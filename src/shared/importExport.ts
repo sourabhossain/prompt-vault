@@ -69,6 +69,9 @@ function checkSettings(s: unknown): string | null {
   if (typeof s.contentEditableEnabled !== 'boolean') {
     return 'settings.contentEditableEnabled must be a boolean';
   }
+  if (s.showFocusIcon !== undefined && typeof s.showFocusIcon !== 'boolean') {
+    return 'settings.showFocusIcon must be a boolean';
+  }
   if (!Array.isArray(s.blocklist) || s.blocklist.some((h) => typeof h !== 'string')) {
     return 'settings.blocklist must be an array of strings';
   }

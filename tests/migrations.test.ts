@@ -21,7 +21,12 @@ function baseVault(schemaVersion = 1): VaultData {
     schemaVersion,
     prompts: [],
     categories: [{ id: 'general', name: 'General', createdAt: 1 }],
-    settings: { triggerSequence: '//', contentEditableEnabled: true, blocklist: [] },
+    settings: {
+      triggerSequence: '//',
+      contentEditableEnabled: true,
+      showFocusIcon: true,
+      blocklist: [],
+    },
   };
 }
 

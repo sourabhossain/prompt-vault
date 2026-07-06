@@ -1,0 +1,85 @@
+import { afterEach, describe, expect, it } from 'vitest';
+import { SuggestionPopup } from '../src/content/ui/suggestionPopup';
+import type { Prompt } from '../src/shared/types';
+
+// Uses the `open` shadow test seam so the closed-in-production popup can be inspected.
+
+afterEach(() => {
+  document.querySelectorAll('[data-prompt-vault-host]').forEach((el) => el.remove());
+});
+
+function mkPrompt(id: string, title: string): Prompt {
+  return {
+    id,
+    title,
+    body: `body of ${title}`,
+    category: 'general',
+    tags: [],
+    createdAt: 0,
+    updatedAt: 0,
+    lastUsedAt: 0,
+    usageCount: 0,
+  };
+}
+
+function shadowOf(): ShadowRoot {
+  const host = document.querySelector('[data-prompt-vault-host]');
+  if (!host?.shadowRoot) throw new Error('no open shadow root');
+  return host.shadowRoot;
+}
+
+describe('SuggestionPopup — focus icon', () => {
+  it('toggles the icon and reflects it on the host', () => {
+    const popup = new SuggestionPopup('open');
+    expect(popup.iconVisible).toBe(false);
+    popup.showIcon(new DOMRect(0, 100, 300, 40), () => undefined);
+    expect(popup.iconVisible).toBe(true);
+    expect(document.querySelector('[data-prompt-vault-host][data-pv-icon-visible]')).toBeTruthy();
+    popup.hideIcon();
+    expect(popup.iconVisible).toBe(false);
+    expect(document.querySelector('[data-prompt-vault-host][data-pv-icon-visible]')).toBeNull();
+  });
+});
+
+describe('SuggestionPopup — browse mode', () => {
+  const all = [mkPrompt('1', 'Email reply'), mkPrompt('2', 'Bug report'), mkPrompt('3', 'Standup')];
+
+  it('opens with the full list, filters, and inserts on click', () => {
+    const picked: Prompt[] = [];
+    const popup = new SuggestionPopup('open');
+    popup.showBrowse(
+      {
+        filter: (q) =>
+          q.trim() ? all.filter((p) => p.title.toLowerCase().includes(q.toLowerCase())) : all,
+        onPick: (p) => picked.push(p),
+        onClose: () => undefined,
+      },
+      new DOMRect(0, 100, 300, 40),
+    );
+
+    const root = shadowOf();
+    expect(root.querySelector('.pv-browse-search')).toBeTruthy();
+    expect(root.querySelectorAll('.pv-item')).toHaveLength(3); // full list
+
+    const search = root.querySelector<HTMLInputElement>('.pv-browse-search')!;
+    search.value = 'bug';
+    search.dispatchEvent(new Event('input', { bubbles: true }));
+    expect(root.querySelectorAll('.pv-item')).toHaveLength(1);
+
+    root.querySelector<HTMLElement>('.pv-item')!.click();
+    expect(picked.map((p) => p.id)).toEqual(['2']);
+  });
+
+  it('reports the close reason from Escape', () => {
+    let reason = '';
+    const popup = new SuggestionPopup('open');
+    popup.showBrowse(
+      { filter: () => all, onPick: () => undefined, onClose: (r) => (reason = r) },
+      new DOMRect(),
+    );
+    shadowOf()
+      .querySelector<HTMLInputElement>('.pv-browse-search')!
+      .dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    expect(reason).toBe('escape');
+  });
+});

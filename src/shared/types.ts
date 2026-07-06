@@ -32,6 +32,8 @@ export interface Settings {
   triggerSequence: string;
   /** Master switch for contenteditable insertion (escape hatch if a site breaks). */
   contentEditableEnabled: boolean;
+  /** Show the floating focus icon on editable fields (discoverability entry point). */
+  showFocusIcon: boolean;
   /** Hostnames where the extension is disabled. */
   blocklist: string[];
 }

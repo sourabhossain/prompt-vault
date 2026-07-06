@@ -24,6 +24,16 @@ describe('insertText', () => {
     expect(capturedInputType).toBe('insertText');
   });
 
+  it('inserts with removeBefore 0 (browse mode) without removing surrounding text', () => {
+    const el = document.createElement('textarea');
+    el.value = 'hi ';
+    document.body.appendChild(el);
+    el.setSelectionRange(3, 3);
+    const result = insertText(el, 0, 'there');
+    expect(result).toEqual({ ok: true });
+    expect(el.value).toBe('hi there');
+  });
+
   it('inserts into a text input', () => {
     const el = document.createElement('input');
     el.type = 'text';

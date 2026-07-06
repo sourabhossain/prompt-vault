@@ -14,6 +14,11 @@ export default defineConfig({
     sourcemap: true,
     // Keep output readable; extension bundles are small and not perf-critical to ship.
     minify: false,
+    rollupOptions: {
+      // Standalone onboarding page (opened via chrome.tabs.create on install); not a
+      // manifest entry, so it is declared here as an extra HTML input for crxjs/Vite.
+      input: { onboarding: 'src/onboarding/index.html' },
+    },
   },
   server: {
     port: 5173,

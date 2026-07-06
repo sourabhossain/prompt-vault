@@ -16,6 +16,7 @@ import {
 import { searchPrompts, sortPrompts, type SortMode } from '../shared/search';
 import { buildExport, validateImport } from '../shared/importExport';
 import { normalizeHostname, validateTriggerSequence } from '../shared/settingsRules';
+import { ONBOARDING_PATH } from '../background/onboarding';
 import type { Category, Prompt, Settings } from '../shared/types';
 
 const root = document.getElementById('app');
@@ -45,7 +46,12 @@ interface State {
 const state: State = {
   prompts: [],
   categories: [],
-  settings: { triggerSequence: '//', contentEditableEnabled: true, blocklist: [] },
+  settings: {
+    triggerSequence: '//',
+    contentEditableEnabled: true,
+    showFocusIcon: true,
+    blocklist: [],
+  },
   query: '',
   sort: 'recent',
   categoryFilter: 'all',
@@ -472,6 +478,17 @@ function buildSettingsSection(): HTMLElement {
     })();
   });
 
+  // Focus-icon toggle
+  const iconToggle = h('input', { attrs: { type: 'checkbox' } });
+  iconToggle.checked = state.settings.showFocusIcon;
+  iconToggle.addEventListener('change', () => {
+    void (async () => {
+      const { warning } = await updateSettings({ showFocusIcon: iconToggle.checked });
+      warn(warning);
+      await reload();
+    })();
+  });
+
   // Blocklist
   const blockInput = h('input', {
     class: 'grow',
@@ -525,9 +542,15 @@ function buildSettingsSection(): HTMLElement {
     triggerMsg,
     h(
       'div',
-      { class: 'toggle', attrs: { style: 'margin:14px 0' } },
+      { class: 'toggle', attrs: { style: 'margin:14px 0 8px' } },
       toggle,
       h('span', { text: 'Enable insertion into rich (contenteditable) editors' }),
+    ),
+    h(
+      'div',
+      { class: 'toggle', attrs: { style: 'margin:0 0 14px' } },
+      iconToggle,
+      h('span', { text: 'Show the floating focus icon on editable fields' }),
     ),
     h('label', { class: 'field' }, h('span', { text: 'Disabled sites (blocklist)' })),
     h(
@@ -659,6 +682,20 @@ function render(): void {
     buildCategoriesSection(),
     buildSettingsSection(),
     buildDataSection(),
+    buildFooter(),
+  );
+}
+
+function buildFooter(): HTMLElement {
+  return h(
+    'footer',
+    { class: 'row', attrs: { style: 'justify-content:center;margin-top:4px' } },
+    button('View onboarding again', {
+      class: 'btn',
+      onClick: () => {
+        void chrome.tabs.create({ url: chrome.runtime.getURL(ONBOARDING_PATH) });
+      },
+    }),
   );
 }
 

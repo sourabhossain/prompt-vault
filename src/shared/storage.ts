@@ -101,7 +101,7 @@ function stripLkg(lkg: LkgSnapshot): VaultData {
     schemaVersion: lkg.schemaVersion,
     prompts: normalizePrompts(lkg.prompts),
     categories: lkg.categories,
-    settings: lkg.settings,
+    settings: { ...DEFAULT_SETTINGS, ...lkg.settings },
   };
 }
 
@@ -161,7 +161,8 @@ export async function readVault(): Promise<ReadResult> {
       schemaVersion: primary.meta.schemaVersion,
       prompts,
       categories: primary.meta.categories,
-      settings: primary.meta.settings,
+      // Normalize: settings persisted before a field existed read as its default.
+      settings: { ...DEFAULT_SETTINGS, ...primary.meta.settings },
     };
     await maybeRefreshLkg(data, primary.meta.writeId);
     return { data };

@@ -7,7 +7,7 @@ export const POPUP_STYLES = `
 
 .pv-popup {
   all: initial;
-  display: block;
+  position: fixed;
   font: 13px/1.4 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   color: #1a1a1e;
   background: #ffffff;
@@ -122,6 +122,57 @@ export const POPUP_STYLES = `
   outline-offset: 1px;
 }
 
+/* --- Focus icon --- */
+.pv-icon {
+  all: initial;
+  position: fixed;
+  width: 20px;
+  height: 20px;
+  display: grid;
+  place-items: center;
+  font: 700 11px/1 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  letter-spacing: -0.5px;
+  color: #ffffff;
+  background: #6366f1;
+  border-radius: 5px;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
+  opacity: 0.45;
+  cursor: pointer;
+  user-select: none;
+}
+
+.pv-icon:hover,
+.pv-icon:focus-visible {
+  opacity: 1;
+  outline: none;
+}
+
+/* --- Browse mode --- */
+.pv-browse-search {
+  all: initial;
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  font: 13px/1.4 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  color: inherit;
+  background: rgba(127, 127, 127, 0.12);
+  border: 1px solid #d7d7de;
+  border-radius: 6px;
+  padding: 6px 8px;
+  margin-bottom: 4px;
+}
+
+.pv-browse-search:focus {
+  outline: 2px solid #6366f1;
+  outline-offset: -1px;
+}
+
+.pv-results {
+  display: block;
+  max-height: 220px;
+  overflow-y: auto;
+}
+
 @media (prefers-color-scheme: dark) {
   .pv-popup {
     color: #ececf1;
@@ -144,6 +195,13 @@ export const POPUP_STYLES = `
   .pv-form-note {
     background: #422006;
     color: #fde68a;
+  }
+  .pv-icon {
+    background: #818cf8;
+    color: #1a1a1e;
+  }
+  .pv-browse-search {
+    border-color: #3a3a44;
   }
 }
 `;

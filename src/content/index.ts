@@ -14,16 +14,17 @@ import { isUnsupportedEditor } from './insertion/unsupportedEditors';
 import { asTextField, caretRect, textBeforeCaret } from './trigger/caret';
 import { caretRectCE, editingHostOf, matchTriggerCE } from './trigger/contentEditable';
 import { matchTrigger, type TriggerMatch } from './trigger/detector';
+import { qualifiesForFocusIcon } from './ui/iconPlacement';
 import { SuggestionPopup } from './ui/suggestionPopup';
 
 const MAX_ITEMS = 8;
 const FILTER_DEBOUNCE_MS = 40;
 
 // Injected into EVERY frame (all_frames: true). Initialization stays fully lazy:
-//   - load time: attach ONE passive `input` listener; nothing else.
-//   - first input into an editable surface: the FIRST storage read (settings).
-//   - first trigger match: create the Shadow DOM host, fetch prompts, attach nav/scroll.
-// A frame the user never types into does zero storage reads and builds no DOM.
+//   - load time: attach TWO passive listeners (`input`, `focusin`); nothing else.
+//   - first input/focus on an editable surface: the FIRST storage read (settings).
+//   - first focus: the focus icon (v1.1). First trigger/browse: Shadow DOM host + prompts.
+// A frame the user never interacts with does zero storage reads and builds no DOM.
 
 type Surface =
   { kind: 'textfield'; el: TextField } | { kind: 'contenteditable'; host: HTMLElement };
@@ -39,6 +40,11 @@ let activeMatch: TriggerMatch | null = null;
 let triggerActive = false;
 let cachedPrompts: Prompt[] = [];
 let filterTimer: number | undefined;
+
+// v1.1 discoverability: focus icon + browse mode.
+let insertionAnchor: Anchor | null = null;
+let iconField: Surface | null = null;
+let iconBlurTimer: number | undefined;
 
 // --- Storage access — strictly via the background worker (never chrome.storage) -------
 
@@ -136,7 +142,12 @@ function ensurePopup(): SuggestionPopup {
 function closePopup(): void {
   triggerActive = false;
   activeMatch = null;
+  insertionAnchor = null;
   popup?.hide();
+  // Re-show the focus icon if the field still has focus (typed-trigger / Escape close).
+  if (iconField && settings?.showFocusIcon && fieldFocused(iconField)) {
+    showFieldIcon(iconField);
+  }
 }
 
 interface Anchor {
@@ -209,7 +220,8 @@ async function resolveVariables(chosen: Prompt, parsed: ParsedVariables): Promis
     return;
   }
 
-  const anchor = buildAnchor(surface);
+  // Capture the field anchor before the form steals focus (unless browse already did).
+  if (!insertionAnchor) insertionAnchor = buildAnchor(surface);
   const caret = currentRect(surface) ?? new DOMRect();
   const note = clipboardDenied
     ? 'Clipboard access was denied — {{clipboard}} will be inserted as empty.'
@@ -217,12 +229,9 @@ async function resolveVariables(chosen: Prompt, parsed: ParsedVariables): Promis
   ensurePopup().showForm(
     parsed.names,
     {
-      onSubmit: (values) => {
-        anchor.restore();
-        finishInsert(chosen, { values, clipboard });
-      },
+      onSubmit: (values) => finishInsert(chosen, { values, clipboard }), // finishInsert restores anchor
       onCancel: () => {
-        anchor.restore(); // focus restoration to the editable field
+        insertionAnchor?.restore(); // focus restoration to the editable field
         closePopup();
       },
       note,
@@ -239,6 +248,7 @@ function finishInsert(
     closePopup();
     return;
   }
+  insertionAnchor?.restore(); // return focus/selection to the field (browse & variable form)
   const { text, cursorOffset } = fillVariables(chosen.body, fill);
   const el = activeSurface.kind === 'textfield' ? activeSurface.el : activeSurface.host;
   const result = insertText(el, activeMatch.removeBefore, text);
@@ -282,6 +292,7 @@ async function update(surface: Surface): Promise<void> {
   }
   activeSurface = surface;
   activeMatch = detected.match;
+  insertionAnchor = null; // typed trigger keeps the field focused; no restore needed
 
   if (!triggerActive) {
     cachedPrompts = await fetchPrompts();
@@ -364,23 +375,94 @@ function attachPopupListeners(): void {
     { capture: true },
   );
 
-  // Close on blur only in list mode; in form mode the form legitimately holds focus.
+  // Close on blur only in list mode; browse/form legitimately hold focus.
   document.addEventListener(
     'focusout',
     () => {
       if (popup?.isListMode) closePopup();
+      // Grace-hide the icon; a re-focus (focusin) cancels this timer so clicking the
+      // icon itself never hides it.
+      window.clearTimeout(iconBlurTimer);
+      iconBlurTimer = window.setTimeout(() => hideFieldIcon(), 150);
     },
     { passive: true },
   );
 
   const reposition = (): void => {
-    if (!popup?.isOpen || !activeSurface) return;
-    const rect = currentRect(activeSurface);
-    if (rect) popup.showAt(rect);
+    // Only the list popup tracks the caret on scroll; browse/form stay put.
+    if (popup?.isListMode && activeSurface) {
+      const rect = currentRect(activeSurface);
+      if (rect) popup.showAt(rect);
+    }
+    // Keep the icon glued to its field, or hide it if the field scrolled out of view.
+    if (iconField && popup?.iconVisible && !popup.isOpen) {
+      showFieldIcon(iconField);
+    }
   };
   window.addEventListener('scroll', reposition, { passive: true, capture: true });
   window.addEventListener('resize', reposition, { passive: true });
 }
 
-// The ONLY load-time footprint: a single passive input listener per frame.
+// --- Focus icon + browse mode (v1.1 discoverability) ---------------------------------
+
+function fieldElementOf(surface: Surface): HTMLElement {
+  return surface.kind === 'textfield' ? surface.el : surface.host;
+}
+
+function fieldFocused(surface: Surface): boolean {
+  const el = fieldElementOf(surface);
+  const active = el.ownerDocument.activeElement;
+  return active === el || (surface.kind === 'contenteditable' && !!active && el.contains(active));
+}
+
+function showFieldIcon(surface: Surface): void {
+  const rect = fieldElementOf(surface).getBoundingClientRect();
+  if (!qualifiesForFocusIcon(rect, window.innerHeight)) {
+    hideFieldIcon();
+    return;
+  }
+  iconField = surface;
+  ensurePopup().showIcon(rect, () => void openBrowse(surface));
+}
+
+function hideFieldIcon(): void {
+  iconField = null;
+  popup?.hideIcon();
+}
+
+async function openBrowse(surface: Surface): Promise<void> {
+  if (!(await ensureInitialized())) return;
+  cachedPrompts = await fetchPrompts();
+  triggerActive = true;
+  activeSurface = surface;
+  activeMatch = { query: '', removeBefore: 0 }; // no trigger text to consume
+  insertionAnchor = buildAnchor(surface);
+  const rect = fieldElementOf(surface).getBoundingClientRect();
+  ensurePopup().showBrowse(
+    {
+      filter: (q) =>
+        q.trim() ? searchPrompts(cachedPrompts, q) : sortPrompts(cachedPrompts, 'recent'),
+      onPick: performInsert,
+      onClose: (reason) => {
+        if (reason === 'escape') insertionAnchor?.restore();
+        closePopup();
+      },
+    },
+    rect,
+  );
+}
+
+async function onFocusIn(ev: FocusEvent): Promise<void> {
+  window.clearTimeout(iconBlurTimer); // a re-focus cancels a pending grace-hide
+  if (!isEditableTarget(ev.target)) return;
+  if (!(await ensureInitialized())) return; // blocklist/disabled => no icon
+  if (!settings?.showFocusIcon) return;
+  if (popup?.isOpen) return; // don't show the icon over an open popup/form
+  const surface = resolveSurface(ev.target);
+  if (!surface) return; // contentEditableEnabled off / unsupported => no icon
+  showFieldIcon(surface);
+}
+
+// Load-time footprint: one passive input listener + one passive focusin listener.
 document.addEventListener('input', (ev) => void onInput(ev), { passive: true });
+document.addEventListener('focusin', (ev) => void onFocusIn(ev), { passive: true });

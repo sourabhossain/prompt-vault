@@ -42,5 +42,6 @@ export const DEFAULT_CATEGORY = { id: 'general', name: 'General' } as const;
 export const DEFAULT_SETTINGS: Settings = {
   triggerSequence: '//',
   contentEditableEnabled: true,
+  showFocusIcon: true,
   blocklist: [],
 };

@@ -2,6 +2,7 @@ import { SCHEMA_VERSION } from '../shared/constants';
 import type { Message, MessageResponse } from '../shared/messages';
 import { incrementUsage, readVault } from '../shared/storage';
 import { runMigrations } from './migrations';
+import { ONBOARDING_PATH, shouldOpenOnboarding } from './onboarding';
 import { enqueue } from './queue';
 
 // Background service worker. MV3 workers are ephemeral — they spin up for an event and
@@ -21,6 +22,11 @@ chrome.runtime.onInstalled.addListener((details) => {
       console.info('[Prompt Vault] initialized storage');
     }
   });
+
+  // Open the onboarding page on fresh install only. chrome.tabs.create needs no permission.
+  if (shouldOpenOnboarding(details.reason)) {
+    void chrome.tabs.create({ url: chrome.runtime.getURL(ONBOARDING_PATH) });
+  }
 });
 
 function errorMessage(err: unknown): string {

@@ -62,6 +62,31 @@ reasonable. Record the tier.
 
 - ⬜ Google Docs ⬜ Monaco / CodeMirror (e.g. StackBlitz)
 
+## 2.5 Focus icon & Browse mode (v1.1) — both entry points
+
+> Insertion is the shared pipeline; if the tier chain fails on a target above, the icon
+> cannot fix it — verify §2 insertion first.
+
+### Focus icon appearance (claude.ai and chatgpt.com)
+
+- ⬜ Clicking into the chat input shows a small, semi-transparent `//` icon in its corner
+- ⬜ Icon is subtle (no pulsing/animation), darkens on hover, never overlaps the caret/text
+- ⬜ Icon hides while the suggestion popup or variable form is open
+- ⬜ Icon hides on blur, and when the field scrolls out of view; repositions on scroll/resize
+- ⬜ Icon does NOT appear on tiny search boxes (small-field suppression)
+
+### Browse mode insert — same five-point criteria as the trigger (claude.ai + chatgpt.com)
+
+- ⬜ Click icon → Browse opens with the full list + a search box; typing filters
+- ⬜ ↑/↓ navigate, Enter inserts, Esc closes and returns focus to the field; click-outside closes
+- ⬜ (1) visible ⬜ (2) registered ⬜ (3) sends ⬜ (4) survives ⬜ (5) undo — tier: `__`
+- ⬜ A prompt with `{{variables}}` opens the fill-in form from Browse and inserts correctly
+
+### Toggle
+
+- ⬜ Options → turn off "Show the floating focus icon" → after reload, no icon appears;
+  the typed `//` trigger still works
+
 ## 3. Template variables
 
 - ⬜ Insert a prompt with `{{name}}` → fill-in form appears at the caret; typing works
@@ -108,6 +133,14 @@ reasonable. Record the tier.
   render correctly (no unreadable contrast) in both light and dark
 
 ---
+
+## 9. Onboarding (fresh install)
+
+- ⬜ Remove the extension from `chrome://extensions`, then Load unpacked again → the
+  onboarding page opens automatically in a new tab (install only)
+- ⬜ Reloading/updating the extension does NOT reopen it (update reason)
+- ⬜ Options page footer → "View onboarding again" reopens the page
+- ⬜ Onboarding renders correctly in light and dark mode; no console errors
 
 ## Sign-off
 

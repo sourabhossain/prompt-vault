@@ -93,7 +93,12 @@ function vault(prompts: Prompt[]): VaultData {
     schemaVersion: 1,
     prompts,
     categories: [{ id: 'general', name: 'General', createdAt: 1 }],
-    settings: { triggerSequence: '//', contentEditableEnabled: true, blocklist: [] },
+    settings: {
+      triggerSequence: '//',
+      contentEditableEnabled: true,
+      showFocusIcon: true,
+      blocklist: [],
+    },
   };
 }
 
@@ -182,7 +187,12 @@ describe('storage repository', () => {
       writeId: 1,
       chunkCount: 1,
       categories: [{ id: 'general', name: 'General', createdAt: 1 }],
-      settings: { triggerSequence: '//', contentEditableEnabled: true, blocklist: [] },
+      settings: {
+        triggerSequence: '//',
+        contentEditableEnabled: true,
+        showFocusIcon: true,
+        blocklist: [],
+      },
       updatedAt: 555,
     });
     sync.__store.set(`${STORAGE_KEYS.chunkPrefix}0`, {
@@ -194,6 +204,22 @@ describe('storage repository', () => {
     const read = await readVault();
     expect(read.warning).toBeUndefined();
     expect(read.data.prompts[0]!.lastUsedAt).toBe(555);
+  });
+
+  it('normalizes missing settings fields to defaults on read', async () => {
+    // Settings persisted before showFocusIcon existed (raw store, no field).
+    sync.__store.set(STORAGE_KEYS.meta, {
+      schemaVersion: 1,
+      writeId: 1,
+      chunkCount: 1,
+      categories: [{ id: 'general', name: 'General', createdAt: 1 }],
+      settings: { triggerSequence: '//', contentEditableEnabled: true, blocklist: [] },
+      updatedAt: 1,
+    });
+    sync.__store.set(`${STORAGE_KEYS.chunkPrefix}0`, { w: 1, i: 0, d: '[]' });
+
+    const read = await readVault();
+    expect(read.data.settings.showFocusIcon).toBe(true);
   });
 
   it('falls back to local storage when the sync quota is exceeded', async () => {

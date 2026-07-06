@@ -16,8 +16,12 @@ editable field on any website with a slash trigger (default `//`).
 - Insertion into `<input>`, `<textarea>`, and rich contenteditable editors
   (ProseMirror/Lexical/classic) via a tiered fallback chain.
 - Template variables: `{{name}}` (fill-in form), `{{clipboard}}`, `{{cursor}}`.
+- **Discoverability (v1.1):** a subtle focus icon appears on editable fields; clicking it
+  opens **Browse mode** — the full library with a search box — which inserts via the exact
+  same pipeline as the typed trigger. A one-time **onboarding page** opens on fresh install.
 - Options page: full management, category rename/delete (reassign to General),
-  settings (custom trigger, contenteditable toggle, per-site blocklist), JSON export/import.
+  settings (custom trigger, contenteditable toggle, **focus-icon toggle**, per-site
+  blocklist), JSON export/import.
 
 ## Tech stack
 
@@ -67,6 +71,12 @@ clobber each other. (Popup/options are extension pages and write directly via th
 repository — the same single write path the popup has always used; routing them through the
 worker too is a post-v1 follow-up.)
 
+**Lazy initialization.** The content script is injected into every frame (`all_frames`), so
+its only load-time footprint is **two passive listeners: `input` and `focusin`**. The first
+storage read (settings) happens on the first field input or focus; prompts, the Shadow DOM
+host, the caret mirror, and the focus icon are all built on demand. A frame the user never
+interacts with does zero storage reads and builds no DOM.
+
 ## Insertion engine
 
 Each editable surface has a strategy behind one `InsertionStrategy` interface, chosen by a
@@ -105,7 +115,7 @@ Data model (`src/shared/types.ts`):
 ```ts
 Prompt   { id, title, body, category, tags[], createdAt, updatedAt, lastUsedAt, usageCount }
 Category { id, name, createdAt }
-Settings { triggerSequence, contentEditableEnabled, blocklist[] }
+Settings { triggerSequence, contentEditableEnabled, showFocusIcon, blocklist[] }
 ```
 
 ### Layout & chunking

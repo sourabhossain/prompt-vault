@@ -17,7 +17,12 @@ function mkPrompt(id: string, extra: Partial<Prompt> = {}): Prompt {
   };
 }
 
-const settings: Settings = { triggerSequence: '//', contentEditableEnabled: true, blocklist: [] };
+const settings: Settings = {
+  triggerSequence: '//',
+  contentEditableEnabled: true,
+  showFocusIcon: true,
+  blocklist: [],
+};
 const categories: Category[] = [{ id: 'general', name: 'General', createdAt: 1 }];
 
 describe('buildExport', () => {
