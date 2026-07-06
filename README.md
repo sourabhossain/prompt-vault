@@ -151,6 +151,26 @@ unit-tested independently of `chrome.storage`.
   by a build gate (`scripts/verify-manifest.mjs`, wired into `npm run build`) that fails
   the build if any WAR entry regresses.
 
+## Build gates
+
+`npm run build` runs `tsc` + `vite build`, then two verification gates that fail the build:
+
+1. **`scripts/verify-manifest.mjs`** — every `web_accessible_resources` entry has
+   `use_dynamic_url: true`.
+2. **`scripts/verify-sw-dom.mjs`** — walks the service worker's transitive chunk graph in
+   `dist/` and enforces three invariants:
+   - **negative:** no DOM-only global (`document`, `window`, …) is referenced at module top
+     level in any SW-reachable chunk (would crash SW registration — MV3 SWs have no DOM);
+   - **positive:** the SW graph contains the real background entry (marker `runMigrations`),
+     so a mis-wiring that hands the SW a wrong-but-DOM-free chunk cannot pass silently;
+   - **collision class:** no two JS entries in `manifest.config.ts` share a basename.
+
+**Entry-naming invariant.** JS entry points must have distinct basenames. Two entries both
+named `index.ts` (background + content) collide in crxjs's basename-keyed manifest mapping
+and cross-wire the service worker to the content chunk — this is why the background entry is
+`src/background/service-worker.ts`, not `index.ts`. HTML entries (popup/options
+`index.html`) are keyed by full path by crxjs and do not collide.
+
 ## Known limitations
 
 - **Sync ceiling:** ~100 KB of prompt JSON before the local fallback engages

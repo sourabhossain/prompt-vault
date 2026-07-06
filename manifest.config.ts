@@ -23,7 +23,9 @@ export default defineManifest({
   host_permissions: ['<all_urls>'],
 
   background: {
-    service_worker: 'src/background/index.ts',
+    // Deliberately NOT src/background/index.ts — a basename collision with
+    // src/content/index.ts wires the SW to the wrong chunk (see scripts/verify-sw-dom.mjs).
+    service_worker: 'src/background/service-worker.ts',
     type: 'module',
   },
 

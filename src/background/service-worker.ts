@@ -8,6 +8,10 @@ import { enqueue } from './queue';
 // are torn down when idle — so all work here is minimal, idempotent, and holds no
 // long-lived in-memory state. This worker is the ONLY writer to chrome.storage on
 // behalf of content scripts, and it serializes writes through enqueue().
+//
+// Entry filename note: this file is intentionally NOT named index.ts. Two entries that
+// share the basename `index.ts` collide in crxjs's manifest mapping and can wire the SW
+// to the wrong chunk. Enforced by scripts/verify-sw-dom.mjs (see README).
 
 chrome.runtime.onInstalled.addListener((details) => {
   void runMigrations().then((outcome) => {
