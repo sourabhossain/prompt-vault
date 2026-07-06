@@ -6,7 +6,16 @@ import {
   STORAGE_KEYS,
 } from './constants';
 import { splitIntoChunks, toChunkRecords, validateAndAssemble } from './chunking';
-import type { Category, ChunkRecord, LkgSnapshot, Prompt, StorageMeta, VaultData } from './types';
+import { mergeImport } from './importExport';
+import type {
+  Category,
+  ChunkRecord,
+  LkgSnapshot,
+  Prompt,
+  Settings,
+  StorageMeta,
+  VaultData,
+} from './types';
 import { uuid } from './uuid';
 
 // The ONLY module that touches chrome.storage. Every other module goes through this
@@ -381,4 +390,67 @@ export async function createCategory(
   data.categories.push(category);
   const { warning } = await writeVault(data);
   return { category, warning };
+}
+
+export async function renameCategory(
+  id: string,
+  name: string,
+): Promise<{ category: Category | null; warning?: StorageWarning }> {
+  const { data } = await readVault();
+  const category = data.categories.find((c) => c.id === id);
+  if (!category) return { category: null };
+  category.name = name.trim();
+  const { warning } = await writeVault(data);
+  return { category, warning };
+}
+
+/**
+ * Delete a category and reassign its prompts to the default "General" category. Returns
+ * the number of prompts reassigned. The default category cannot be deleted.
+ */
+export async function deleteCategory(
+  id: string,
+): Promise<{ deleted: boolean; reassigned: number; warning?: StorageWarning }> {
+  if (id === DEFAULT_CATEGORY.id) return { deleted: false, reassigned: 0 };
+  const { data } = await readVault();
+  const idx = data.categories.findIndex((c) => c.id === id);
+  if (idx === -1) return { deleted: false, reassigned: 0 };
+
+  const now = Date.now();
+  let reassigned = 0;
+  for (const prompt of data.prompts) {
+    if (prompt.category === id) {
+      prompt.category = DEFAULT_CATEGORY.id;
+      prompt.updatedAt = now;
+      reassigned += 1;
+    }
+  }
+  data.categories.splice(idx, 1);
+  const { warning } = await writeVault(data);
+  return { deleted: true, reassigned, warning };
+}
+
+export async function updateSettings(
+  patch: Partial<Settings>,
+): Promise<{ settings: Settings; warning?: StorageWarning }> {
+  const { data } = await readVault();
+  data.settings = { ...data.settings, ...patch };
+  const { warning } = await writeVault(data);
+  return { settings: data.settings, warning };
+}
+
+/**
+ * Merge imported prompts/categories into storage in a SINGLE atomic write (skip prompts
+ * whose id already exists; never overwrite; settings unchanged).
+ */
+export async function importData(incoming: {
+  prompts: Prompt[];
+  categories: Category[];
+}): Promise<{ imported: number; skipped: number; warning?: StorageWarning }> {
+  const { data } = await readVault();
+  const merged = mergeImport(data, incoming);
+  data.prompts = merged.prompts;
+  data.categories = merged.categories;
+  const { warning } = await writeVault(data);
+  return { imported: merged.imported, skipped: merged.skipped, warning };
 }

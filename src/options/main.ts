@@ -1,4 +1,672 @@
 import './options.css';
+import { button, clear, h } from '../popup/dom';
+import {
+  createCategory,
+  createPrompt,
+  deleteCategory,
+  deletePrompt,
+  duplicatePrompt,
+  importData,
+  readVault,
+  renameCategory,
+  updatePrompt,
+  updateSettings,
+  type StorageWarning,
+} from '../shared/storage';
+import { searchPrompts, sortPrompts, type SortMode } from '../shared/search';
+import { buildExport, validateImport } from '../shared/importExport';
+import { normalizeHostname, validateTriggerSequence } from '../shared/settingsRules';
+import type { Category, Prompt, Settings } from '../shared/types';
 
-// Full options UI (management, import/export, per-site settings) arrives in Phase 5.
-// This entry exists so @crxjs registers the options page and the build is complete.
+const root = document.getElementById('app');
+if (!root) throw new Error('Prompt Vault: options root #app not found');
+
+const NEW_CATEGORY = '__new__';
+const PREVIEW_MAX = 200;
+
+interface Banner {
+  kind: 'ok' | 'warn' | 'error' | 'info';
+  text: string;
+}
+
+interface State {
+  prompts: Prompt[];
+  categories: Category[];
+  settings: Settings;
+  query: string;
+  sort: SortMode;
+  categoryFilter: string;
+  view: { mode: 'list' } | { mode: 'edit'; prompt: Prompt | null };
+  deletingPromptId: string | null;
+  deletingCategoryId: string | null;
+  banner: Banner | null;
+}
+
+const state: State = {
+  prompts: [],
+  categories: [],
+  settings: { triggerSequence: '//', contentEditableEnabled: true, blocklist: [] },
+  query: '',
+  sort: 'recent',
+  categoryFilter: 'all',
+  view: { mode: 'list' },
+  deletingPromptId: null,
+  deletingCategoryId: null,
+  banner: null,
+};
+
+let promptListHost: HTMLElement | null = null;
+
+async function reload(): Promise<void> {
+  const { data } = await readVault();
+  state.prompts = data.prompts;
+  state.categories = data.categories;
+  state.settings = data.settings;
+}
+
+function setBanner(banner: Banner | null): void {
+  state.banner = banner;
+}
+
+function warn(warning?: StorageWarning): void {
+  if (warning) setBanner({ kind: 'warn', text: warning.message });
+}
+
+function categoryName(id: string): string {
+  return state.categories.find((c) => c.id === id)?.name ?? 'General';
+}
+
+function visiblePrompts(): Prompt[] {
+  let list = state.prompts;
+  if (state.categoryFilter !== 'all')
+    list = list.filter((p) => p.category === state.categoryFilter);
+  if (state.query.trim() !== '') return searchPrompts(list, state.query);
+  return sortPrompts(list, state.sort);
+}
+
+function optionEl(value: string, label: string, selected: string): HTMLOptionElement {
+  const opt = h('option', { text: label, attrs: { value } });
+  if (value === selected) opt.selected = true;
+  return opt;
+}
+
+// --- Prompt list + editor ------------------------------------------------------------
+
+function renderPromptCard(p: Prompt): HTMLElement {
+  const meta = h(
+    'div',
+    { class: 'row wrap', attrs: { style: 'gap:8px;margin-top:4px' } },
+    h('span', { class: 'chip', text: categoryName(p.category) }),
+    p.usageCount > 0 ? h('span', { class: 'muted', text: `used ${p.usageCount}×` }) : null,
+    ...p.tags.map((t) => h('span', { class: 'tag', text: `#${t}` })),
+  );
+  const preview = p.body.trim()
+    ? h('div', { class: 'preview', text: p.body.slice(0, PREVIEW_MAX) })
+    : null;
+
+  const actions =
+    state.deletingPromptId === p.id
+      ? h(
+          'div',
+          { class: 'card-actions' },
+          h('span', { class: 'inline-error', text: 'Delete this prompt?' }),
+          button('Delete', {
+            class: 'btn danger',
+            onClick: () => {
+              void (async () => {
+                const { warning } = await deletePrompt(p.id);
+                warn(warning);
+                state.deletingPromptId = null;
+                await reload();
+                render();
+              })();
+            },
+          }),
+          button('Cancel', {
+            class: 'btn',
+            onClick: () => {
+              state.deletingPromptId = null;
+              renderPromptList();
+            },
+          }),
+        )
+      : h(
+          'div',
+          { class: 'card-actions' },
+          button('Edit', {
+            class: 'btn',
+            onClick: () => {
+              state.view = { mode: 'edit', prompt: p };
+              render();
+            },
+          }),
+          button('Duplicate', {
+            class: 'btn',
+            onClick: () => {
+              void (async () => {
+                const { warning } = await duplicatePrompt(p.id);
+                warn(warning);
+                await reload();
+                render();
+              })();
+            },
+          }),
+          button('Delete', {
+            class: 'btn danger-outline',
+            onClick: () => {
+              state.deletingPromptId = p.id;
+              renderPromptList();
+            },
+          }),
+        );
+
+  return h(
+    'div',
+    { class: 'card' },
+    h('div', { class: 'card-title', text: p.title || '(untitled)' }),
+    meta,
+    preview,
+    actions,
+  );
+}
+
+function renderPromptList(): void {
+  if (!promptListHost) return;
+  clear(promptListHost);
+  const list = visiblePrompts();
+  if (list.length === 0) {
+    promptListHost.append(h('div', { class: 'empty', text: 'No prompts match.' }));
+    return;
+  }
+  for (const p of list) promptListHost.append(renderPromptCard(p));
+}
+
+function buildPromptsSection(): HTMLElement {
+  const search = h('input', {
+    class: 'grow',
+    attrs: { type: 'search', placeholder: 'Search prompts…', value: state.query },
+  });
+  search.addEventListener('input', () => {
+    state.query = search.value;
+    state.deletingPromptId = null;
+    renderPromptList();
+  });
+
+  const sortSelect = h(
+    'select',
+    {},
+    optionEl('recent', 'Recently used', state.sort),
+    optionEl('most-used', 'Most used', state.sort),
+    optionEl('alphabetical', 'A–Z', state.sort),
+  );
+  sortSelect.addEventListener('change', () => {
+    state.sort = sortSelect.value as SortMode;
+    renderPromptList();
+  });
+
+  const catSelect = h(
+    'select',
+    {},
+    optionEl('all', 'All categories', state.categoryFilter),
+    ...state.categories.map((c) => optionEl(c.id, c.name, state.categoryFilter)),
+  );
+  catSelect.addEventListener('change', () => {
+    state.categoryFilter = catSelect.value;
+    state.deletingPromptId = null;
+    renderPromptList();
+  });
+
+  promptListHost = h('div', {});
+  const section = h(
+    'section',
+    {},
+    h(
+      'div',
+      { class: 'row', attrs: { style: 'margin-bottom:12px' } },
+      h('h2', { text: 'Prompts', attrs: { style: 'margin:0' } }),
+      h('div', { class: 'spacer' }),
+      button('New prompt', {
+        class: 'btn primary',
+        onClick: () => {
+          state.view = { mode: 'edit', prompt: null };
+          render();
+        },
+      }),
+    ),
+    h('div', { class: 'controls' }, search, sortSelect, catSelect),
+    promptListHost,
+  );
+  renderPromptList();
+  return section;
+}
+
+function buildEditorView(prompt: Prompt | null): HTMLElement {
+  const titleInput = h('input', {
+    attrs: { type: 'text', placeholder: 'Title', value: prompt?.title ?? '' },
+  });
+  const bodyInput = h('textarea', {
+    attrs: {
+      placeholder: 'Prompt body…  Use {{variable}}, {{clipboard}}, {{cursor}} (Phase 4).',
+      rows: '12',
+    },
+  });
+  bodyInput.value = prompt?.body ?? '';
+  const tagsInput = h('input', {
+    attrs: {
+      type: 'text',
+      placeholder: 'tags, comma, separated',
+      value: prompt?.tags.join(', ') ?? '',
+    },
+  });
+
+  const catSelect = h(
+    'select',
+    {},
+    ...state.categories.map((c) => {
+      const opt = h('option', { text: c.name, attrs: { value: c.id } });
+      if (prompt ? prompt.category === c.id : c.id === 'general') opt.selected = true;
+      return opt;
+    }),
+    h('option', { text: '➕ New category…', attrs: { value: NEW_CATEGORY } }),
+  );
+  const newCatInput = h('input', {
+    class: 'hidden',
+    attrs: { type: 'text', placeholder: 'New category name' },
+  });
+  catSelect.addEventListener('change', () => {
+    newCatInput.classList.toggle('hidden', catSelect.value !== NEW_CATEGORY);
+  });
+
+  const error = h('div', { class: 'inline-error hidden' });
+
+  function save(): void {
+    const title = titleInput.value.trim();
+    const body = bodyInput.value;
+    if (title === '' && body.trim() === '') {
+      error.textContent = 'Add a title or body before saving.';
+      error.classList.remove('hidden');
+      return;
+    }
+    const tags = tagsInput.value
+      .split(',')
+      .map((t) => t.trim())
+      .filter((t) => t !== '');
+
+    void (async () => {
+      let categoryId = catSelect.value;
+      if (categoryId === NEW_CATEGORY) {
+        const name = newCatInput.value.trim();
+        if (name === '') {
+          error.textContent = 'Name the new category.';
+          error.classList.remove('hidden');
+          return;
+        }
+        const { category, warning } = await createCategory(name);
+        warn(warning);
+        categoryId = category.id;
+      }
+      if (prompt) {
+        const { warning } = await updatePrompt(prompt.id, {
+          title: title || '(untitled)',
+          body,
+          category: categoryId,
+          tags,
+        });
+        warn(warning);
+      } else {
+        const { warning } = await createPrompt({
+          title: title || '(untitled)',
+          body,
+          category: categoryId,
+          tags,
+        });
+        warn(warning);
+      }
+      state.view = { mode: 'list' };
+      await reload();
+      render();
+    })();
+  }
+
+  return h(
+    'section',
+    {},
+    h('h2', { text: prompt ? 'Edit prompt' : 'New prompt' }),
+    h('label', { class: 'field' }, h('span', { text: 'Title' }), titleInput),
+    h('label', { class: 'field' }, h('span', { text: 'Body' }), bodyInput),
+    h('label', { class: 'field' }, h('span', { text: 'Category' }), catSelect),
+    newCatInput,
+    h(
+      'label',
+      { class: 'field', attrs: { style: 'margin-top:12px' } },
+      h('span', { text: 'Tags' }),
+      tagsInput,
+    ),
+    error,
+    h(
+      'div',
+      { class: 'row', attrs: { style: 'margin-top:12px' } },
+      button('Save', { class: 'btn primary', onClick: save }),
+      button('Cancel', {
+        class: 'btn',
+        onClick: () => {
+          state.view = { mode: 'list' };
+          render();
+        },
+      }),
+    ),
+  );
+}
+
+// --- Categories ----------------------------------------------------------------------
+
+function buildCategoriesSection(): HTMLElement {
+  const rows = state.categories.map((c) => {
+    const nameInput = h('input', { class: 'cat-name', attrs: { type: 'text', value: c.name } });
+    const isDefault = c.id === 'general';
+    const affected = state.prompts.filter((p) => p.category === c.id).length;
+
+    const actions =
+      state.deletingCategoryId === c.id
+        ? [
+            h('span', {
+              class: 'inline-warn',
+              text: `Delete "${c.name}"? ${affected} prompt(s) move to General.`,
+            }),
+            button('Delete', {
+              class: 'btn danger',
+              onClick: () => {
+                void (async () => {
+                  const { reassigned, warning } = await deleteCategory(c.id);
+                  warn(warning);
+                  state.deletingCategoryId = null;
+                  setBanner({
+                    kind: 'ok',
+                    text: `Category deleted; ${reassigned} prompt(s) moved to General.`,
+                  });
+                  await reload();
+                  render();
+                })();
+              },
+            }),
+            button('Cancel', {
+              class: 'btn',
+              onClick: () => {
+                state.deletingCategoryId = null;
+                render();
+              },
+            }),
+          ]
+        : [
+            button('Rename', {
+              class: 'btn',
+              onClick: () => {
+                void (async () => {
+                  const name = nameInput.value.trim();
+                  if (name === '') return;
+                  const { warning } = await renameCategory(c.id, name);
+                  warn(warning);
+                  await reload();
+                  render();
+                })();
+              },
+            }),
+            isDefault
+              ? h('span', { class: 'muted', text: 'default' })
+              : button('Delete', {
+                  class: 'btn danger-outline',
+                  onClick: () => {
+                    state.deletingCategoryId = c.id;
+                    render();
+                  },
+                }),
+          ];
+
+    return h('div', { class: 'cat-row' }, nameInput, ...actions);
+  });
+
+  return h('section', {}, h('h2', { text: 'Categories' }), ...rows);
+}
+
+// --- Settings ------------------------------------------------------------------------
+
+function buildSettingsSection(): HTMLElement {
+  // Trigger sequence
+  const triggerInput = h('input', {
+    attrs: { type: 'text', value: state.settings.triggerSequence, maxlength: '3' },
+  });
+  const triggerMsg = h('div', {});
+  function refreshTriggerMsg(): void {
+    const v = validateTriggerSequence(triggerInput.value);
+    clear(triggerMsg);
+    if (!v.ok) triggerMsg.append(h('div', { class: 'inline-error', text: v.error ?? 'Invalid.' }));
+    else if (v.warning) triggerMsg.append(h('div', { class: 'inline-warn', text: v.warning }));
+  }
+  triggerInput.addEventListener('input', refreshTriggerMsg);
+  const saveTrigger = button('Save trigger', {
+    class: 'btn',
+    onClick: () => {
+      const v = validateTriggerSequence(triggerInput.value);
+      if (!v.ok) {
+        refreshTriggerMsg();
+        return;
+      }
+      void (async () => {
+        const { warning } = await updateSettings({ triggerSequence: triggerInput.value });
+        warn(warning);
+        await reload();
+        setBanner({ kind: 'ok', text: `Trigger set to "${triggerInput.value}".` });
+        render();
+      })();
+    },
+  });
+
+  // contentEditable toggle
+  const toggle = h('input', { attrs: { type: 'checkbox' } });
+  toggle.checked = state.settings.contentEditableEnabled;
+  toggle.addEventListener('change', () => {
+    void (async () => {
+      const { warning } = await updateSettings({ contentEditableEnabled: toggle.checked });
+      warn(warning);
+      await reload();
+    })();
+  });
+
+  // Blocklist
+  const blockInput = h('input', {
+    class: 'grow',
+    attrs: { type: 'text', placeholder: 'example.com' },
+  });
+  function addHost(): void {
+    const host = normalizeHostname(blockInput.value);
+    if (!host) return;
+    if (state.settings.blocklist.includes(host)) {
+      blockInput.value = '';
+      return;
+    }
+    void (async () => {
+      const next = [...state.settings.blocklist, host];
+      const { warning } = await updateSettings({ blocklist: next });
+      warn(warning);
+      await reload();
+      render();
+    })();
+  }
+  const blockRows = state.settings.blocklist.map((host) =>
+    h(
+      'div',
+      { class: 'block-row' },
+      h('span', { class: 'host', text: host }),
+      button('Remove', {
+        class: 'btn',
+        onClick: () => {
+          void (async () => {
+            const next = state.settings.blocklist.filter((x) => x !== host);
+            const { warning } = await updateSettings({ blocklist: next });
+            warn(warning);
+            await reload();
+            render();
+          })();
+        },
+      }),
+    ),
+  );
+
+  return h(
+    'section',
+    {},
+    h('h2', { text: 'Settings' }),
+    h(
+      'label',
+      { class: 'field' },
+      h('span', { text: 'Trigger sequence' }),
+      h('div', { class: 'row' }, triggerInput, saveTrigger),
+    ),
+    triggerMsg,
+    h(
+      'div',
+      { class: 'toggle', attrs: { style: 'margin:14px 0' } },
+      toggle,
+      h('span', { text: 'Enable insertion into rich (contenteditable) editors' }),
+    ),
+    h('label', { class: 'field' }, h('span', { text: 'Disabled sites (blocklist)' })),
+    h(
+      'div',
+      { class: 'row', attrs: { style: 'margin-bottom:8px' } },
+      blockInput,
+      button('Add', { class: 'btn', onClick: addHost }),
+    ),
+    ...(blockRows.length > 0
+      ? blockRows
+      : [h('div', { class: 'muted', text: 'No sites blocked.' })]),
+    h(
+      'div',
+      { class: 'muted', attrs: { style: 'margin-top:8px' } },
+      'Changes apply the next time a page loads.',
+    ),
+  );
+}
+
+// --- Data (export / import) ----------------------------------------------------------
+
+function doExport(): void {
+  const file = buildExport(
+    { prompts: state.prompts, categories: state.categories, settings: state.settings },
+    new Date().toISOString(),
+  );
+  const blob = new Blob([JSON.stringify(file, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `prompt-vault-export-${new Date().toISOString().slice(0, 10)}.json`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+}
+
+function doImport(file: File): void {
+  void (async () => {
+    let raw: unknown;
+    try {
+      raw = JSON.parse(await file.text());
+    } catch {
+      setBanner({ kind: 'error', text: 'Import failed: file is not valid JSON.' });
+      render();
+      return;
+    }
+    const result = validateImport(raw);
+    if (!result.ok) {
+      setBanner({ kind: 'error', text: `Import rejected: ${result.error}.` });
+      render();
+      return;
+    }
+    const { imported, skipped, warning } = await importData({
+      prompts: result.data.prompts,
+      categories: result.data.categories,
+    });
+    warn(warning);
+    await reload();
+    if (!warning) {
+      setBanner({
+        kind: 'ok',
+        text: `Imported ${imported} prompt(s); skipped ${skipped} duplicate(s).`,
+      });
+    }
+    render();
+  })();
+}
+
+function buildDataSection(): HTMLElement {
+  const fileInput = h('input', {
+    class: 'hidden',
+    attrs: { type: 'file', accept: 'application/json,.json' },
+  });
+  fileInput.addEventListener('change', () => {
+    const file = fileInput.files?.[0];
+    if (file) doImport(file);
+    fileInput.value = '';
+  });
+
+  return h(
+    'section',
+    {},
+    h('h2', { text: 'Data' }),
+    h(
+      'div',
+      { class: 'row wrap' },
+      button('Export all as JSON', { class: 'btn', onClick: doExport }),
+      button('Import from JSON…', { class: 'btn', onClick: () => fileInput.click() }),
+      fileInput,
+    ),
+    h(
+      'div',
+      { class: 'muted', attrs: { style: 'margin-top:8px' } },
+      'Import skips prompts whose id already exists; it never overwrites.',
+    ),
+  );
+}
+
+// --- Top-level render ----------------------------------------------------------------
+
+function renderBanner(banner: Banner): HTMLElement {
+  return h(
+    'div',
+    { class: `banner ${banner.kind}` },
+    h('span', { class: 'spacer', text: banner.text }),
+    button('Dismiss', {
+      class: 'btn',
+      onClick: () => {
+        state.banner = null;
+        render();
+      },
+    }),
+  );
+}
+
+function render(): void {
+  clear(root!);
+  promptListHost = null;
+  root!.append(h('h1', { text: 'Prompt Vault — Options' }));
+  if (state.banner) root!.append(renderBanner(state.banner));
+
+  if (state.view.mode === 'edit') {
+    root!.append(buildEditorView(state.view.prompt));
+    return;
+  }
+  root!.append(
+    buildPromptsSection(),
+    buildCategoriesSection(),
+    buildSettingsSection(),
+    buildDataSection(),
+  );
+}
+
+async function init(): Promise<void> {
+  const { warning } = await readVault();
+  await reload();
+  warn(warning);
+  render();
+}
+
+void init();

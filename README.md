@@ -3,8 +3,21 @@
 A Manifest V3 Chrome extension to save reusable text prompts and insert them into any
 editable field on any website with a slash trigger (default `//`).
 
-> **Status:** Phase 0 complete (scaffold, build pipeline, typed storage layer with
-> schema versioning). Feature phases follow — see [Roadmap](#roadmap).
+> **Status:** All phases (0–6) implemented and passing every automated gate. **v1 is not
+> "done"** until the manual regression pass on the built `dist/` succeeds — in particular
+> the Phase 3 five-point criteria on claude.ai and chatgpt.com. See
+> [MANUAL_TESTING.md](MANUAL_TESTING.md).
+
+## Features
+
+- Save/edit/duplicate/delete prompts; user-defined categories (default "General").
+- Slash trigger (`//` by default) → inline fuzzy-searchable suggestion popup in any
+  editable field; arrow keys navigate, Enter/Tab insert, Esc dismisses.
+- Insertion into `<input>`, `<textarea>`, and rich contenteditable editors
+  (ProseMirror/Lexical/classic) via a tiered fallback chain.
+- Template variables: `{{name}}` (fill-in form), `{{clipboard}}`, `{{cursor}}`.
+- Options page: full management, category rename/delete (reassign to General),
+  settings (custom trigger, contenteditable toggle, per-site blocklist), JSON export/import.
 
 ## Tech stack
 
@@ -19,7 +32,7 @@ editable field on any website with a slash trigger (default `//`).
 
 ```bash
 npm install
-npm run gen:icons   # generate placeholder PNG icons (real set in Phase 6)
+npm run gen:icons   # regenerate the double-slash glyph icon set (no dependencies)
 npm run build       # tsc --noEmit && vite build  ->  dist/
 npm run dev         # Vite dev server with MV3 HMR
 npm test            # Vitest unit tests
@@ -50,8 +63,9 @@ background communication uses the discriminated-union contract in
 for reads. They read via `GET_PROMPTS` / `GET_SETTINGS` and mutate via `INCREMENT_USAGE`,
 all handled by the background worker, which **serializes every write through a single FIFO
 queue** (`src/background/queue.ts`) so concurrent read-modify-write operations cannot
-clobber each other. (Popup/options are extension pages and currently write directly via
-the repository; routing them through the worker too is a Phase 5 follow-up.)
+clobber each other. (Popup/options are extension pages and write directly via the
+repository — the same single write path the popup has always used; routing them through the
+worker too is a post-v1 follow-up.)
 
 ## Insertion engine
 
@@ -171,6 +185,18 @@ and cross-wire the service worker to the content chunk — this is why the backg
 `src/background/service-worker.ts`, not `index.ts`. HTML entries (popup/options
 `index.html`) are keyed by full path by crxjs and do not collide.
 
+## Accessibility
+
+- Popup, options, suggestion popup, and variable form are fully keyboard-operable
+  (native focusable controls; arrows/Enter/Tab/Esc in the suggestion popup).
+- The suggestion list uses the listbox/option ARIA pattern (`role="listbox"`,
+  `role="option"`, `aria-selected`). Note: because the popup lives in a **closed** Shadow
+  DOM and the page's text field keeps focus, `aria-activedescendant` cannot cross the shadow
+  boundary — screen-reader tracking of the inline list is a known best-effort limitation.
+- The variable fill-in form is a `role="dialog"` (`aria-modal`) with a Tab focus trap and
+  focus restoration to the editable field on submit/cancel.
+- All surfaces are theme-aware (light/dark via `prefers-color-scheme`).
+
 ## Known limitations
 
 - **Sync ceiling:** ~100 KB of prompt JSON before the local fallback engages
@@ -190,8 +216,20 @@ and cross-wire the service worker to the content chunk — this is why the backg
   events, but a framework's MutationObserver may still observe the transient node.
 - **Undo (Ctrl+Z):** behavior is per-editor. `execCommand` (Tier 2) integrates with the
   native undo stack; Tier 1/Tier 3 paths may not, which is a documented per-editor limitation.
+- **`{{cursor}}` placement:** exact for single-line resolved text (text fields use a UTF-16
+  offset; contenteditable moves back by grapheme clusters via `Intl.Segmenter`). For
+  multi-line resolved text in contenteditable it is best-effort, because `selection.modify`
+  counts line breaks as single steps.
+- **`{{clipboard}}`:** read via `navigator.clipboard.readText()` under the insertion user
+  gesture with no extra permission. If the browser denies access, the value is inserted
+  empty and the fill-in form shows a note. Some sites' permissions policies may block it.
 - Cross-origin iframes cannot be reached by the content script (platform limitation);
   same-origin iframes are supported.
+- **Live settings propagation:** settings are read once per frame (lazy init) and take
+  effect on the next page load. Live propagation would require a per-frame
+  `storage.onChanged` / message listener at load, which violates the lazy-init boundary
+  (zero load-time work per iframe) and the "content never touches chrome.storage" policy —
+  so a reload is required by design.
 - **Dev-server manifest (dev-only):** `use_dynamic_url` is applied by a production-build
   hook (`writeBundle`), which the Vite dev server (`npm run dev`) does not run — crxjs
   serves the dev manifest through its own pipeline. So the dev manifest lacks
@@ -200,18 +238,29 @@ and cross-wire the service worker to the content chunk — this is why the backg
 
 ## Roadmap
 
-| Phase | Scope                                                             |
-| ----- | ----------------------------------------------------------------- |
-| 0 ✅  | Scaffold, build pipeline, typed storage + schema versioning       |
-| 1 ✅  | Popup CRUD + storage + search                                     |
-| 2 ✅  | Content-script trigger + suggestion popup + input/textarea insert |
-| 3     | contenteditable insertion + framework event dispatch              |
-| 4     | Template variables + `{{clipboard}}`                              |
-| 5     | Options page, import/export, settings, per-site disable           |
-| 6     | Accessibility, dark mode, icons, store listing                    |
+| Phase | Scope                                                                      |
+| ----- | -------------------------------------------------------------------------- |
+| 0 ✅  | Scaffold, build pipeline, typed storage + schema versioning                |
+| 1 ✅  | Popup CRUD + storage + search                                              |
+| 2 ✅  | Content-script trigger + suggestion popup + input/textarea insert          |
+| 3 ⚑   | contenteditable insertion + framework event dispatch (pending manual pass) |
+| 4 ✅  | Template variables + `{{clipboard}}`                                       |
+| 5 ✅  | Options page, import/export, settings, per-site disable                    |
+| 6 ✅  | Accessibility, dark mode, icons, store listing                             |
 
-### Backlog
+⚑ Phase 3 is implemented and unit-covered, but its five-point criteria on claude.ai and
+chatgpt.com require the manual pass on a working build before v1 is accepted.
 
-- **Phase 6:** enable type-checked ESLint rules (`typescript-eslint`
-  `recommendedTypeChecked`) scoped to `src/shared/`, where the code is free of the
-  `any`-typed `chrome.*` surfaces that make project-wide type-checked linting noisy.
+### Backlog (post-v1)
+
+- Route popup/options writes through the background worker too, for a single process-wide
+  write path (today they write directly via the repository, like the popup always has).
+- Live settings propagation to open tabs without a reload (needs a design that respects the
+  lazy-init boundary — e.g. an opt-in listener only after first trigger).
+- Broaden type-checked ESLint to the chrome-heavy files once `@types/chrome`'s `any`
+  surfaces are wrapped in typed adapters.
+- Richer screen-reader support for the inline suggestion list (blocked by the closed
+  Shadow DOM / cross-shadow `aria-activedescendant` limitation).
+
+_Done in Phase 6: type-checked ESLint (`recommendedTypeChecked`) scoped to `src/shared/`
+(excluding the chrome-heavy `storage.ts`/`messages.ts`)._

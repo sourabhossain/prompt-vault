@@ -1,6 +1,7 @@
 import type { Prompt } from '../../shared/types';
 import { positionPopup } from './position';
 import { POPUP_STYLES } from './styles';
+import { buildVariableForm, type VariableFormOptions } from './variableForm';
 
 const MAX_PREVIEW = 80;
 
@@ -10,10 +11,10 @@ function firstLine(body: string): string {
 }
 
 /**
- * The inline suggestion popup. Rendered inside a CLOSED Shadow DOM attached to a host
- * appended to documentElement, so host-page CSS can neither leak in nor be affected.
- * It is display-only: keyboard navigation is driven externally (the text field keeps
- * focus), and the popup exposes move()/selected()/showAt()/hide().
+ * The inline UI rendered inside a CLOSED Shadow DOM attached to a host appended to
+ * documentElement, so host-page CSS can neither leak in nor be affected. It has two
+ * modes: a display-only suggestion "list" (navigation driven externally while the text
+ * field keeps focus) and a "form" for filling {{variables}} (which owns focus itself).
  */
 export class SuggestionPopup {
   private readonly host: HTMLElement;
@@ -23,7 +24,7 @@ export class SuggestionPopup {
   private itemEls: HTMLElement[] = [];
   private selectedIndex = 0;
   private onPick: (p: Prompt) => void = () => undefined;
-  private open = false;
+  private mode: 'closed' | 'list' | 'form' = 'closed';
 
   constructor() {
     this.host = document.createElement('div');
@@ -49,14 +50,19 @@ export class SuggestionPopup {
   }
 
   get isOpen(): boolean {
-    return this.open;
+    return this.mode !== 'closed';
+  }
+
+  /** Nav keys are only intercepted in list mode; in form mode the form handles its keys. */
+  get isListMode(): boolean {
+    return this.mode === 'list';
   }
 
   setItems(items: Prompt[], onPick: (p: Prompt) => void): void {
     this.items = items;
     this.onPick = onPick;
     this.selectedIndex = 0;
-    this.render();
+    this.renderList();
   }
 
   selected(): Prompt | undefined {
@@ -72,8 +78,35 @@ export class SuggestionPopup {
   }
 
   showAt(caret: DOMRect): void {
-    this.open = true;
+    this.mode = 'list';
     this.host.style.display = 'block';
+    this.positionAt(caret);
+  }
+
+  /** Switch to form mode: render the variable fill-in form and focus its first field. */
+  showForm(fields: string[], options: VariableFormOptions, caret: DOMRect): void {
+    this.mode = 'form';
+    this.itemEls = [];
+    this.listEl.textContent = '';
+    this.listEl.removeAttribute('role'); // the form carries role="dialog"
+    this.listEl.removeAttribute('aria-label');
+    const form = buildVariableForm(this.host.ownerDocument, fields, options);
+    this.listEl.appendChild(form.element);
+    this.host.style.display = 'block';
+    this.positionAt(caret);
+    form.focusFirst();
+  }
+
+  hide(): void {
+    this.mode = 'closed';
+    this.host.style.display = 'none';
+  }
+
+  destroy(): void {
+    this.host.remove();
+  }
+
+  private positionAt(caret: DOMRect): void {
     const width = this.listEl.offsetWidth || 300;
     const height = this.listEl.offsetHeight || 0;
     const { left, top } = positionPopup(
@@ -87,20 +120,15 @@ export class SuggestionPopup {
     this.host.style.top = `${top}px`;
   }
 
-  hide(): void {
-    this.open = false;
-    this.host.style.display = 'none';
-  }
-
-  destroy(): void {
-    this.host.remove();
-  }
-
-  private render(): void {
+  private renderList(): void {
     this.listEl.textContent = '';
+    this.listEl.setAttribute('role', 'listbox');
+    this.listEl.setAttribute('aria-label', 'Prompt suggestions');
     this.itemEls = this.items.map((p, i) => {
       const item = document.createElement('div');
       item.className = i === this.selectedIndex ? 'pv-item selected' : 'pv-item';
+      item.setAttribute('role', 'option');
+      item.setAttribute('aria-selected', i === this.selectedIndex ? 'true' : 'false');
 
       const title = document.createElement('div');
       title.className = 'pv-title';
@@ -125,7 +153,9 @@ export class SuggestionPopup {
 
   private updateHighlight(): void {
     this.itemEls.forEach((el, i) => {
-      el.classList.toggle('selected', i === this.selectedIndex);
+      const on = i === this.selectedIndex;
+      el.classList.toggle('selected', on);
+      el.setAttribute('aria-selected', on ? 'true' : 'false');
     });
   }
 }

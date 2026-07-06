@@ -1,0 +1,88 @@
+import { describe, expect, it } from 'vitest';
+import { countGraphemes, fillVariables, parseVariables } from '../src/shared/variables';
+
+describe('parseVariables', () => {
+  it('extracts unique user variable names in first-seen order', () => {
+    expect(parseVariables('Hi {{name}}, your order {{order}} for {{name}}.')).toEqual({
+      names: ['name', 'order'],
+      hasClipboard: false,
+      hasCursor: false,
+    });
+  });
+
+  it('detects clipboard and cursor tokens without listing them as fields', () => {
+    expect(parseVariables('{{clipboard}} then {{cursor}} and {{who}}')).toEqual({
+      names: ['who'],
+      hasClipboard: true,
+      hasCursor: true,
+    });
+  });
+
+  it('tolerates whitespace inside braces and ignores malformed tokens', () => {
+    expect(parseVariables('{{ spaced }} {not a var} {{}}')).toEqual({
+      names: ['spaced'],
+      hasClipboard: false,
+      hasCursor: false,
+    });
+  });
+
+  it('reports nothing for a plain body', () => {
+    expect(parseVariables('just text')).toEqual({
+      names: [],
+      hasClipboard: false,
+      hasCursor: false,
+    });
+  });
+});
+
+describe('fillVariables', () => {
+  it('substitutes values, leaving missing ones empty', () => {
+    expect(fillVariables('Dear {{name}} ({{title}})', { values: { name: 'Sam' } })).toEqual({
+      text: 'Dear Sam ()',
+    });
+  });
+
+  it('substitutes {{clipboard}}', () => {
+    expect(fillVariables('paste: {{clipboard}}', { clipboard: 'COPIED' })).toEqual({
+      text: 'paste: COPIED',
+    });
+  });
+
+  it('removes {{cursor}} and reports its UTF-16 offset (first wins)', () => {
+    expect(fillVariables('ab{{cursor}}cd{{cursor}}')).toEqual({ text: 'abcd', cursorOffset: 2 });
+  });
+
+  it('computes the cursor offset after substitutions', () => {
+    expect(fillVariables('{{greet}}{{cursor}}!', { values: { greet: 'hello' } })).toEqual({
+      text: 'hello!',
+      cursorOffset: 5,
+    });
+  });
+});
+
+describe('countGraphemes (grapheme-correct cursor math)', () => {
+  it('counts ASCII as one per character', () => {
+    expect(countGraphemes('abc')).toBe(3);
+  });
+
+  it('counts an emoji as a single grapheme', () => {
+    expect(countGraphemes('😀')).toBe(1); // 2 UTF-16 units, 1 grapheme
+  });
+
+  it('counts a combining sequence as a single grapheme (acute)', () => {
+    expect(countGraphemes('á')).toBe(1); // 2 code points, 1 grapheme
+  });
+
+  it('counts a Bangla base + vowel sign as a single grapheme', () => {
+    expect(countGraphemes('কা')).toBe(1); // কা: 2 code points, 1 grapheme
+  });
+
+  it('is what drives the backward move for a tail after {{cursor}}', () => {
+    const { text, cursorOffset } = fillVariables('x{{cursor}}😀কা');
+    expect(cursorOffset).toBe(1);
+    const tail = text.slice(cursorOffset!);
+    // UTF-16 length would over-count; graphemes give the correct selection.modify steps.
+    expect(tail.length).toBe(4); // 😀 (2) + কা (2)
+    expect(countGraphemes(tail)).toBe(2); // emoji + Bangla cluster
+  });
+});

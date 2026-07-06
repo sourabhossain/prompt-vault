@@ -1,6 +1,12 @@
 import { DEFAULT_SETTINGS } from '../shared/constants';
 import { sendMessage } from '../shared/messages';
 import { searchPrompts, sortPrompts } from '../shared/search';
+import {
+  countGraphemes,
+  fillVariables,
+  parseVariables,
+  type ParsedVariables,
+} from '../shared/variables';
 import type { Prompt, Settings } from '../shared/types';
 import { insertText } from './insertion';
 import type { TextField } from './insertion/textField';
@@ -133,18 +139,139 @@ function closePopup(): void {
   popup?.hide();
 }
 
+interface Anchor {
+  restore(): void;
+}
+
+/** Capture the insertion target so it can be restored after the form steals focus. */
+function buildAnchor(surface: Surface): Anchor {
+  if (surface.kind === 'textfield') {
+    const el = surface.el;
+    const start = el.selectionStart;
+    const end = el.selectionEnd;
+    return {
+      restore() {
+        el.focus();
+        if (start !== null && end !== null) el.setSelectionRange(start, end);
+      },
+    };
+  }
+  const host = surface.host;
+  const saved = ceRange(host)?.cloneRange() ?? null;
+  return {
+    restore() {
+      if (saved) {
+        const sel = host.ownerDocument.defaultView?.getSelection?.();
+        if (sel) {
+          sel.removeAllRanges();
+          sel.addRange(saved);
+        }
+      }
+      host.focus();
+    },
+  };
+}
+
+async function readClipboardText(): Promise<{ text: string; denied: boolean }> {
+  try {
+    return { text: await navigator.clipboard.readText(), denied: false };
+  } catch {
+    return { text: '', denied: true };
+  }
+}
+
 function performInsert(chosen: Prompt): void {
   if (!activeSurface || !activeMatch) return;
+  const parsed = parseVariables(chosen.body);
+  if (parsed.names.length === 0 && !parsed.hasClipboard && !parsed.hasCursor) {
+    finishInsert(chosen, {});
+    return;
+  }
+  void resolveVariables(chosen, parsed);
+}
+
+async function resolveVariables(chosen: Prompt, parsed: ParsedVariables): Promise<void> {
+  const surface = activeSurface;
+  if (!surface) return;
+
+  let clipboard = '';
+  let clipboardDenied = false;
+  if (parsed.hasClipboard) {
+    const res = await readClipboardText(); // at the Enter/click user gesture
+    clipboard = res.text;
+    clipboardDenied = res.denied;
+  }
+
+  // Show the form when there are fields to fill, OR to surface the required denial note.
+  const needsForm = parsed.names.length > 0 || (parsed.hasClipboard && clipboardDenied);
+  if (!needsForm) {
+    finishInsert(chosen, { clipboard });
+    return;
+  }
+
+  const anchor = buildAnchor(surface);
+  const caret = currentRect(surface) ?? new DOMRect();
+  const note = clipboardDenied
+    ? 'Clipboard access was denied — {{clipboard}} will be inserted as empty.'
+    : null;
+  ensurePopup().showForm(
+    parsed.names,
+    {
+      onSubmit: (values) => {
+        anchor.restore();
+        finishInsert(chosen, { values, clipboard });
+      },
+      onCancel: () => {
+        anchor.restore(); // focus restoration to the editable field
+        closePopup();
+      },
+      note,
+    },
+    caret,
+  );
+}
+
+function finishInsert(
+  chosen: Prompt,
+  fill: { values?: Record<string, string>; clipboard?: string },
+): void {
+  if (!activeSurface || !activeMatch) {
+    closePopup();
+    return;
+  }
+  const { text, cursorOffset } = fillVariables(chosen.body, fill);
   const el = activeSurface.kind === 'textfield' ? activeSurface.el : activeSurface.host;
-  const result = insertText(el, activeMatch.removeBefore, chosen.body);
+  const result = insertText(el, activeMatch.removeBefore, text);
   // Diagnostic for manual testing (no prompt content): which tier ran and whether the
   // change was verified. console.debug is filtered out unless verbose logging is on.
   if (result.ok && result.tier !== undefined) {
     const flags = `verified=${result.verified === true}${result.frameworkCanceledNoChange ? ' canceledNoChange' : ''}`;
     console.debug(`[Prompt Vault] contenteditable insert: tier=${result.tier} ${flags}`);
   }
+  if (result.ok && cursorOffset !== undefined) {
+    applyCursorOffset(activeSurface, text, cursorOffset);
+  }
+  const id = chosen.id;
   closePopup();
-  if (result.ok) reportUsage(chosen.id);
+  if (result.ok) reportUsage(id);
+}
+
+/**
+ * Place the caret at the {{cursor}} position after insertion. Exact for single-line text;
+ * best-effort across line breaks in contenteditable (selection.modify walks graphemes).
+ */
+function applyCursorOffset(surface: Surface, text: string, cursorOffset: number): void {
+  if (surface.kind === 'textfield') {
+    const el = surface.el;
+    const end = el.selectionEnd ?? el.value.length;
+    const caret = end - (text.length - cursorOffset);
+    if (caret >= 0) el.setSelectionRange(caret, caret);
+    return;
+  }
+  const sel = surface.host.ownerDocument.defaultView?.getSelection?.();
+  if (!sel || typeof sel.modify !== 'function') return;
+  const back = countGraphemes(text.slice(cursorOffset));
+  for (let i = 0; i < back; i++) sel.modify('move', 'backward', 'character');
 }
 
 async function update(surface: Surface): Promise<void> {
@@ -203,7 +330,7 @@ function attachPopupListeners(): void {
   document.addEventListener(
     'keydown',
     (ev) => {
-      if (!popup || !popup.isOpen) return;
+      if (!popup || !popup.isListMode) return; // form mode handles its own keys
       switch (ev.key) {
         case 'ArrowDown':
           popup.move(1);
@@ -237,7 +364,14 @@ function attachPopupListeners(): void {
     { capture: true },
   );
 
-  document.addEventListener('focusout', () => closePopup(), { passive: true });
+  // Close on blur only in list mode; in form mode the form legitimately holds focus.
+  document.addEventListener(
+    'focusout',
+    () => {
+      if (popup?.isListMode) closePopup();
+    },
+    { passive: true },
+  );
 
   const reposition = (): void => {
     if (!popup?.isOpen || !activeSurface) return;

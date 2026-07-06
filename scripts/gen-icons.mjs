@@ -1,6 +1,6 @@
-// Generates placeholder PNG icons (16/32/48/128) with no external dependencies.
-// Real, designed icons land in Phase 6. Uses only Node built-ins (zlib for IDAT,
-// a hand-rolled CRC32 for chunk checksums).
+// Generates the extension icon set (16/32/48/128) with no external dependencies — a
+// stylized double-slash "//" glyph (the product's trigger motif) in white on an indigo
+// rounded square. Uses only Node built-ins (zlib for IDAT, a hand-rolled CRC32).
 import { deflateSync } from 'node:zlib';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -31,27 +31,62 @@ function pngChunk(type, data) {
   return Buffer.concat([length, typeBuf, data, crc]);
 }
 
-function solidPng(size, [r, g, b, a]) {
+const INDIGO = [99, 102, 241];
+const WHITE = [255, 255, 255];
+
+// A rounded-square background with two parallel forward-slash strokes ("//").
+function pixel(x, y, size) {
+  const radius = size * 0.22;
+  // Rounded-corner mask: transparent outside the rounded square.
+  const inCorner = (cx, cy) => (x - cx) ** 2 + (y - cy) ** 2 > radius ** 2;
+  if (
+    (x < radius && y < radius && inCorner(radius, radius)) ||
+    (x > size - radius && y < radius && inCorner(size - radius, radius)) ||
+    (x < radius && y > size - radius && inCorner(radius, size - radius)) ||
+    (x > size - radius && y > size - radius && inCorner(size - radius, size - radius))
+  ) {
+    return [0, 0, 0, 0];
+  }
+
+  // Two "/" strokes: a forward slash lies along constant (x + y). Clip to a central band.
+  const stroke = Math.max(1.2, size * 0.12);
+  const margin = size * 0.24;
+  const s = x + y;
+  const onSlash =
+    (Math.abs(s - size * 0.62) <= stroke / 2 || Math.abs(s - size * 0.98) <= stroke / 2) &&
+    x >= margin &&
+    x <= size - margin &&
+    y >= margin &&
+    y <= size - margin;
+
+  const [r, g, b] = onSlash ? WHITE : INDIGO;
+  return [r, g, b, 255];
+}
+
+function iconPng(size) {
   const signature = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 
   const ihdr = Buffer.alloc(13);
-  ihdr.writeUInt32BE(size, 0); // width
-  ihdr.writeUInt32BE(size, 4); // height
+  ihdr.writeUInt32BE(size, 0);
+  ihdr.writeUInt32BE(size, 4);
   ihdr[8] = 8; // bit depth
   ihdr[9] = 6; // color type: RGBA
-  ihdr[10] = 0; // compression
-  ihdr[11] = 0; // filter
-  ihdr[12] = 0; // interlace
+  ihdr[10] = 0;
+  ihdr[11] = 0;
+  ihdr[12] = 0;
 
-  const row = Buffer.alloc(1 + size * 4); // 1 filter byte + RGBA pixels
-  for (let x = 0; x < size; x++) {
-    const o = 1 + x * 4;
-    row[o] = r;
-    row[o + 1] = g;
-    row[o + 2] = b;
-    row[o + 3] = a;
+  const raw = Buffer.alloc((1 + size * 4) * size);
+  let o = 0;
+  for (let y = 0; y < size; y++) {
+    raw[o++] = 0; // filter: none
+    for (let x = 0; x < size; x++) {
+      const [r, g, b, a] = pixel(x, y, size);
+      raw[o++] = r;
+      raw[o++] = g;
+      raw[o++] = b;
+      raw[o++] = a;
+    }
   }
-  const raw = Buffer.concat(Array.from({ length: size }, () => row));
   const idat = deflateSync(raw);
 
   return Buffer.concat([
@@ -64,9 +99,7 @@ function solidPng(size, [r, g, b, a]) {
 
 const outDir = join(dirname(fileURLToPath(import.meta.url)), '..', 'public', 'icons');
 mkdirSync(outDir, { recursive: true });
-
-const INDIGO = [99, 102, 241, 255]; // #6366F1 placeholder brand color
 for (const size of [16, 32, 48, 128]) {
-  writeFileSync(join(outDir, `icon-${size}.png`), solidPng(size, INDIGO));
+  writeFileSync(join(outDir, `icon-${size}.png`), iconPng(size));
 }
-console.log(`Wrote placeholder icons to ${outDir}`);
+console.log(`Wrote icon set to ${outDir}`);

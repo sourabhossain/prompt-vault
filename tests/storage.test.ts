@@ -2,14 +2,18 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import {
   createCategory,
   createPrompt,
+  deleteCategory,
   deletePrompt,
   duplicatePrompt,
   getMeta,
+  importData,
   incrementUsage,
   listCategories,
   listPrompts,
   readVault,
+  renameCategory,
   updatePrompt,
+  updateSettings,
   writeVault,
 } from '../src/shared/storage';
 import { SAFE_CHUNK_BYTES, STORAGE_KEYS } from '../src/shared/constants';
@@ -262,5 +266,64 @@ describe('prompt & category CRUD', () => {
     expect(c2.id).toBe(c1.id);
     const names = (await listCategories()).map((c) => c.name.toLowerCase());
     expect(names.filter((n) => n === 'work')).toHaveLength(1);
+  });
+});
+
+describe('category, settings & import operations', () => {
+  it('renames a category', async () => {
+    const { category } = await createCategory('Work');
+    const { category: renamed } = await renameCategory(category.id, 'Job');
+    expect(renamed?.name).toBe('Job');
+    expect((await listCategories()).find((c) => c.id === category.id)?.name).toBe('Job');
+  });
+
+  it('deletes a category and reassigns its prompts to General', async () => {
+    const { category } = await createCategory('Work');
+    await createPrompt({ title: 'a', body: 'x', category: category.id });
+    await createPrompt({ title: 'b', body: 'y', category: category.id });
+    const { deleted, reassigned } = await deleteCategory(category.id);
+    expect(deleted).toBe(true);
+    expect(reassigned).toBe(2);
+    expect((await listCategories()).some((c) => c.id === category.id)).toBe(false);
+    expect((await listPrompts()).every((p) => p.category === 'general')).toBe(true);
+  });
+
+  it('refuses to delete the default General category', async () => {
+    const { deleted } = await deleteCategory('general');
+    expect(deleted).toBe(false);
+  });
+
+  it('updates settings', async () => {
+    const { settings } = await updateSettings({ triggerSequence: ';;', blocklist: ['a.com'] });
+    expect(settings.triggerSequence).toBe(';;');
+    expect(settings.blocklist).toEqual(['a.com']);
+    expect((await readVault()).data.settings.triggerSequence).toBe(';;');
+  });
+
+  it('imports prompts atomically, skipping duplicate ids', async () => {
+    const { prompt } = await createPrompt({ title: 'existing', body: 'x' });
+    const incoming = {
+      prompts: [
+        { ...prompt, title: 'should-not-overwrite' },
+        {
+          id: 'new-1',
+          title: 'New',
+          body: 'z',
+          category: 'general',
+          tags: [],
+          createdAt: 1,
+          updatedAt: 1,
+          lastUsedAt: 1,
+          usageCount: 0,
+        },
+      ],
+      categories: [],
+    };
+    const { imported, skipped } = await importData(incoming);
+    expect(imported).toBe(1);
+    expect(skipped).toBe(1);
+    const prompts = await listPrompts();
+    expect(prompts).toHaveLength(2);
+    expect(prompts.find((p) => p.id === prompt.id)?.title).toBe('existing'); // not overwritten
   });
 });
