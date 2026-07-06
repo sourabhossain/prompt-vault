@@ -53,6 +53,37 @@ queue** (`src/background/queue.ts`) so concurrent read-modify-write operations c
 clobber each other. (Popup/options are extension pages and currently write directly via
 the repository; routing them through the worker too is a Phase 5 follow-up.)
 
+## Insertion engine
+
+Each editable surface has a strategy behind one `InsertionStrategy` interface, chosen by a
+detector (`src/content/insertion/detect.ts`); unsupported surfaces return a typed failure,
+never throw. `<input>`/`<textarea>` replace text via the native value setter +
+`InputEvent`. **Contenteditable** (ProseMirror/Lexical/classic) uses a tiered fallback
+chain where **at most one DOM-mutating tier runs**, so a framework's asynchronous
+reconciliation can never cause a double-insert:
+
+1. **Tier 1 — `beforeinput` probe.** Dispatch a cancelable `insertText` `beforeinput`.
+   - Canceled → a framework claimed it → **stop** (we never mutate). `verified` comes from a
+     synchronous content-signature check: changed ⇒ `verified:true`; unchanged ⇒
+     `verified:false` + `frameworkCanceledNoChange:true` (cancellation can also mean
+     rejection: read-only, input filters).
+   - Not canceled → fall through.
+2. **Tier 2 — `execCommand('insertText')`.** Native input pipeline + undo integration; the
+   most reliable path for framework editors. Used when available and it changes content.
+3. **Tier 3 — manual `Range` mutation + `input`.** Last resort (plain text node only,
+   never `innerHTML`); returned with `verified:false`.
+
+The winning tier + verification flags ride in the result and are logged (content-free)
+via `console.debug` for manual-test correlation. Trigger detection reuses the same pure
+`matchTrigger`; the contenteditable path extracts text before the caret across text-node
+boundaries and nested inlines, skipping `contenteditable="false"` islands
+(`src/content/trigger/contentEditable.ts`). Caret anchoring uses
+`Range.getBoundingClientRect` with a last-resort temporary zero-width span (removed
+synchronously, no events).
+
+If a priority editor provably rejects all three tiers because of `isTrusted` checks, the
+extension stops and surfaces it rather than resorting to debugger/keyboard-simulation hacks.
+
 ## Storage schema
 
 Data model (`src/shared/types.ts`):
@@ -115,15 +146,37 @@ unit-tested independently of `chrome.storage`.
 - Prompt bodies are inserted as **plain text only** — never via `innerHTML`.
 - No analytics and no network calls; the extension works fully offline.
 - Prompt contents are never logged to the console.
+- `web_accessible_resources` use `use_dynamic_url: true` (per-session rotating URLs) to
+  reduce extension fingerprinting. This is applied by `build/dynamic-war.mjs` and enforced
+  by a build gate (`scripts/verify-manifest.mjs`, wired into `npm run build`) that fails
+  the build if any WAR entry regresses.
 
 ## Known limitations
 
 - **Sync ceiling:** ~100 KB of prompt JSON before the local fallback engages
   (device-local from that point).
-- Canvas/custom-model editors (Google Docs, Monaco) are detected and fail gracefully
-  rather than inserting (Phase 2+).
+- **Unsupported editors (graceful no-op):** canvas/custom-model and code editors are
+  detected via heuristics and return the typed `unsupported` result — Monaco
+  (`.monaco-editor`), CodeMirror (`.cm-editor`, `.CodeMirror`), and Google Docs
+  (`.kix-appview-editor` or host `docs.google.com`). New surfaces may need heuristics added
+  (`src/content/insertion/unsupportedEditors.ts`).
+- **Async-flushing editors (e.g. Lexical microtask updates):** on the Tier-1
+  framework-canceled path, a synchronous signature check can report a conservative
+  false-negative `verified:false` (+ `frameworkCanceledNoChange`) even though the editor
+  applies the change a microtask later. This is intentional — the extension does no polling
+  or async waits — so the flag is a hint, not a definitive failure.
+- **Contenteditable caret on empty lines:** when a collapsed range reports a zero rect, the
+  extension briefly inserts and removes a zero-width span to measure it. It dispatches no
+  events, but a framework's MutationObserver may still observe the transient node.
+- **Undo (Ctrl+Z):** behavior is per-editor. `execCommand` (Tier 2) integrates with the
+  native undo stack; Tier 1/Tier 3 paths may not, which is a documented per-editor limitation.
 - Cross-origin iframes cannot be reached by the content script (platform limitation);
   same-origin iframes are supported.
+- **Dev-server manifest (dev-only):** `use_dynamic_url` is applied by a production-build
+  hook (`writeBundle`), which the Vite dev server (`npm run dev`) does not run — crxjs
+  serves the dev manifest through its own pipeline. So the dev manifest lacks
+  `use_dynamic_url`. This affects only local development; the shipped `dist/` from
+  `npm run build` is correct and gated. No fix planned.
 
 ## Roadmap
 

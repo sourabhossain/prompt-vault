@@ -4,21 +4,23 @@ import { searchPrompts, sortPrompts } from '../shared/search';
 import type { Prompt, Settings } from '../shared/types';
 import { insertText } from './insertion';
 import type { TextField } from './insertion/textField';
+import { isUnsupportedEditor } from './insertion/unsupportedEditors';
 import { asTextField, caretRect, textBeforeCaret } from './trigger/caret';
+import { caretRectCE, editingHostOf, matchTriggerCE } from './trigger/contentEditable';
 import { matchTrigger, type TriggerMatch } from './trigger/detector';
 import { SuggestionPopup } from './ui/suggestionPopup';
 
 const MAX_ITEMS = 8;
 const FILTER_DEBOUNCE_MS = 40;
 
-// This file is injected into EVERY frame (all_frames: true). To keep idle iframes cheap
-// and reduce fingerprinting, initialization is fully lazy:
+// Injected into EVERY frame (all_frames: true). Initialization stays fully lazy:
 //   - load time: attach ONE passive `input` listener; nothing else.
-//   - first input into a text field: the FIRST storage read (settings) happens here.
-//   - first trigger match: create the Shadow DOM host + caret mirror, fetch prompts,
-//     and attach the nav/scroll listeners.
-// A frame the user never types into does zero storage reads, builds no DOM, and runs no
-// caret measurement.
+//   - first input into an editable surface: the FIRST storage read (settings).
+//   - first trigger match: create the Shadow DOM host, fetch prompts, attach nav/scroll.
+// A frame the user never types into does zero storage reads and builds no DOM.
+
+type Surface =
+  { kind: 'textfield'; el: TextField } | { kind: 'contenteditable'; host: HTMLElement };
 
 let disabled = false;
 let settings: Settings | null = null;
@@ -26,7 +28,7 @@ let initPromise: Promise<boolean> | null = null;
 
 let popup: SuggestionPopup | null = null;
 let popupListenersAttached = false;
-let activeField: TextField | null = null;
+let activeSurface: Surface | null = null;
 let activeMatch: TriggerMatch | null = null;
 let triggerActive = false;
 let cachedPrompts: Prompt[] = [];
@@ -56,14 +58,14 @@ function reportUsage(id: string): void {
   void sendMessage({ type: 'INCREMENT_USAGE', id }).catch(() => undefined);
 }
 
-// --- Lazy init: the first storage read happens here, on first field input ------------
+// --- Lazy init: the first storage read happens here, on first editable input ---------
 
 function ensureInitialized(): Promise<boolean> {
   if (disabled) return Promise.resolve(false);
   initPromise ??= (async () => {
     const loaded = await fetchSettings();
     if (loaded.blocklist.includes(location.hostname)) {
-      disabled = true; // per-site disable: stay inert for the rest of this frame's life
+      disabled = true;
       return false;
     }
     settings = loaded;
@@ -74,6 +76,45 @@ function ensureInitialized(): Promise<boolean> {
 
 function triggerSequence(): string {
   return settings?.triggerSequence || DEFAULT_SETTINGS.triggerSequence;
+}
+
+// --- Surface resolution --------------------------------------------------------------
+
+/** Cheap pre-filter (no settings needed) — is the event target editable at all? */
+function isEditableTarget(target: EventTarget | null): boolean {
+  if (asTextField(target)) return true;
+  return target instanceof Element && editingHostOf(target) !== null;
+}
+
+/** Resolve the concrete surface, honoring the contentEditableEnabled toggle. */
+function resolveSurface(target: EventTarget | null): Surface | null {
+  const tf = asTextField(target);
+  if (tf) return { kind: 'textfield', el: tf };
+  if (!settings?.contentEditableEnabled) return null; // toggle off => Phase 2 behavior
+  if (!(target instanceof Element)) return null;
+  const host = editingHostOf(target);
+  if (host && !isUnsupportedEditor(host)) return { kind: 'contenteditable', host };
+  return null;
+}
+
+function ceRange(host: HTMLElement): Range | null {
+  const sel = host.ownerDocument.defaultView?.getSelection?.();
+  if (!sel || sel.rangeCount === 0) return null;
+  const range = sel.getRangeAt(0);
+  if (!range.collapsed || !host.contains(range.startContainer)) return null;
+  return range;
+}
+
+function detectTrigger(surface: Surface): { match: TriggerMatch; rect: DOMRect | null } | null {
+  const trigger = triggerSequence();
+  if (surface.kind === 'textfield') {
+    const match = matchTrigger(textBeforeCaret(surface.el), trigger);
+    return match ? { match, rect: caretRect(surface.el) } : null;
+  }
+  const range = ceRange(surface.host);
+  if (!range) return null;
+  const match = matchTriggerCE(surface.host, range, trigger);
+  return match ? { match, rect: caretRectCE(range) } : null;
 }
 
 // --- Popup lifecycle (Shadow DOM host + listeners created on first trigger) ----------
@@ -93,28 +134,35 @@ function closePopup(): void {
 }
 
 function performInsert(chosen: Prompt): void {
-  if (!activeField || !activeMatch) return;
-  const result = insertText(activeField, activeMatch.removeBefore, chosen.body);
+  if (!activeSurface || !activeMatch) return;
+  const el = activeSurface.kind === 'textfield' ? activeSurface.el : activeSurface.host;
+  const result = insertText(el, activeMatch.removeBefore, chosen.body);
+  // Diagnostic for manual testing (no prompt content): which tier ran and whether the
+  // change was verified. console.debug is filtered out unless verbose logging is on.
+  if (result.ok && result.tier !== undefined) {
+    const flags = `verified=${result.verified === true}${result.frameworkCanceledNoChange ? ' canceledNoChange' : ''}`;
+    console.debug(`[Prompt Vault] contenteditable insert: tier=${result.tier} ${flags}`);
+  }
   closePopup();
   if (result.ok) reportUsage(chosen.id);
 }
 
-async function update(el: TextField): Promise<void> {
-  const match = matchTrigger(textBeforeCaret(el), triggerSequence());
-  if (!match) {
+async function update(surface: Surface): Promise<void> {
+  const detected = detectTrigger(surface);
+  if (!detected) {
     closePopup();
     return;
   }
-  activeField = el;
-  activeMatch = match;
+  activeSurface = surface;
+  activeMatch = detected.match;
 
   if (!triggerActive) {
     cachedPrompts = await fetchPrompts();
     triggerActive = true;
   }
 
-  const ranked = match.query
-    ? searchPrompts(cachedPrompts, match.query)
+  const ranked = detected.match.query
+    ? searchPrompts(cachedPrompts, detected.match.query)
     : sortPrompts(cachedPrompts, 'recent');
   const items = ranked.slice(0, MAX_ITEMS);
 
@@ -124,29 +172,34 @@ async function update(el: TextField): Promise<void> {
     return;
   }
   p.setItems(items, performInsert);
-  const rect = caretRect(el);
-  if (rect) p.showAt(rect);
+  if (detected.rect) p.showAt(detected.rect);
   else p.hide();
 }
 
-function scheduleUpdate(el: TextField): void {
+function scheduleUpdate(surface: Surface): void {
   window.clearTimeout(filterTimer);
-  filterTimer = window.setTimeout(() => void update(el), FILTER_DEBOUNCE_MS);
+  filterTimer = window.setTimeout(() => void update(surface), FILTER_DEBOUNCE_MS);
 }
 
 async function onInput(ev: Event): Promise<void> {
-  const el = asTextField(ev.target);
-  if (!el) return;
+  if (!isEditableTarget(ev.target)) return;
   if (!(await ensureInitialized())) return;
-  scheduleUpdate(el);
+  const surface = resolveSurface(ev.target);
+  if (!surface) return;
+  scheduleUpdate(surface);
+}
+
+function currentRect(surface: Surface): DOMRect | null {
+  if (surface.kind === 'textfield') return caretRect(surface.el);
+  const range = ceRange(surface.host);
+  return range ? caretRectCE(range) : null;
 }
 
 function attachPopupListeners(): void {
   if (popupListenersAttached) return;
   popupListenersAttached = true;
 
-  // Intercept navigation keys ONLY while the popup is open, so host-page shortcuts are
-  // never affected otherwise.
+  // Intercept navigation keys ONLY while the popup is open.
   document.addEventListener(
     'keydown',
     (ev) => {
@@ -187,10 +240,9 @@ function attachPopupListeners(): void {
   document.addEventListener('focusout', () => closePopup(), { passive: true });
 
   const reposition = (): void => {
-    if (popup?.isOpen && activeField) {
-      const rect = caretRect(activeField);
-      if (rect) popup.showAt(rect);
-    }
+    if (!popup?.isOpen || !activeSurface) return;
+    const rect = currentRect(activeSurface);
+    if (rect) popup.showAt(rect);
   };
   window.addEventListener('scroll', reposition, { passive: true, capture: true });
   window.addEventListener('resize', reposition, { passive: true });

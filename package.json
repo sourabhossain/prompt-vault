@@ -10,8 +10,9 @@
   },
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build",
+    "build": "tsc --noEmit && vite build && node scripts/verify-manifest.mjs",
     "typecheck": "tsc --noEmit",
+    "verify:manifest": "node scripts/verify-manifest.mjs",
     "test": "vitest run",
     "test:watch": "vitest",
     "lint": "eslint .",
