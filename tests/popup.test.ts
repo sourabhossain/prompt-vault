@@ -1,0 +1,98 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+// Integration smoke test for the popup controller, driven through the real DOM in
+// jsdom against an in-memory chrome.storage. Complements the storage/search unit tests
+// by exercising the render → create → delete UI path end to end.
+
+interface FakeArea {
+  get(keys?: string | string[] | null): Promise<Record<string, unknown>>;
+  set(obj: Record<string, unknown>): Promise<void>;
+  remove(keys: string | string[]): Promise<void>;
+}
+
+function makeArea(): FakeArea {
+  const store = new Map<string, unknown>();
+  return {
+    async get(keys) {
+      if (keys == null) {
+        return Object.fromEntries([...store.entries()].map(([k, v]) => [k, structuredClone(v)]));
+      }
+      const list = Array.isArray(keys) ? keys : [keys];
+      const out: Record<string, unknown> = {};
+      for (const k of list) if (store.has(k)) out[k] = structuredClone(store.get(k));
+      return out;
+    },
+    async set(obj) {
+      for (const [k, v] of Object.entries(obj)) store.set(k, structuredClone(v));
+    },
+    async remove(keys) {
+      const list = Array.isArray(keys) ? keys : [keys];
+      for (const k of list) store.delete(k);
+    },
+  };
+}
+
+function findButton(label: string, root: ParentNode = document): HTMLButtonElement {
+  const btn = [...root.querySelectorAll('button')].find((b) => b.textContent === label);
+  if (!btn) throw new Error(`button "${label}" not found`);
+  return btn;
+}
+
+beforeEach(() => {
+  vi.resetModules();
+  document.body.innerHTML = '<main id="app"></main>';
+  (globalThis as unknown as { chrome: unknown }).chrome = {
+    storage: { sync: makeArea(), local: makeArea() },
+  };
+});
+
+async function loadPopup(): Promise<void> {
+  await import('../src/popup/main');
+  await vi.waitFor(() => {
+    if (!document.querySelector('.list-view')) throw new Error('popup not rendered yet');
+  });
+}
+
+async function createPromptViaUi(title: string): Promise<void> {
+  findButton('New').click();
+  const titleInput = document.querySelector<HTMLInputElement>('.editor input.field');
+  if (!titleInput) throw new Error('title input not found');
+  titleInput.value = title;
+  findButton('Save').click();
+  await vi.waitFor(() => {
+    if (document.querySelector('.card-title')?.textContent !== title) {
+      throw new Error('card not rendered yet');
+    }
+  });
+}
+
+describe('popup', () => {
+  it('renders the empty state on first load', async () => {
+    await loadPopup();
+    expect(document.querySelector('.empty')?.textContent).toContain('No prompts yet');
+    expect(findButton('New')).toBeTruthy();
+  });
+
+  it('creates a prompt through the editor and shows it in the list', async () => {
+    await loadPopup();
+    await createPromptViaUi('My prompt');
+    expect(document.querySelector('.card-title')?.textContent).toBe('My prompt');
+  });
+
+  it('requires two steps to delete a prompt (never deletes silently)', async () => {
+    await loadPopup();
+    await createPromptViaUi('Doomed');
+
+    // First click only reveals the confirmation — the prompt is still present.
+    findButton('Delete', document.querySelector('.card')!).click();
+    expect(document.querySelector('.confirm-label')).toBeTruthy();
+    expect(document.querySelector('.card-title')?.textContent).toBe('Doomed');
+
+    // Confirming actually deletes it.
+    findButton('Delete', document.querySelector('.card')!).click();
+    await vi.waitFor(() => {
+      if (!document.querySelector('.empty')) throw new Error('not deleted yet');
+    });
+    expect(document.querySelector('.card')).toBeNull();
+  });
+});

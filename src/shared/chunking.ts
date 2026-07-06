@@ -1,0 +1,93 @@
+import { SAFE_CHUNK_BYTES } from './constants';
+import type { ChunkRecord } from './types';
+
+/** UTF-8 byte length of a single Unicode code point (1..4). */
+function codePointUtf8Length(cp: number): number {
+  if (cp <= 0x7f) return 1;
+  if (cp <= 0x7ff) return 2;
+  if (cp <= 0xffff) return 3;
+  return 4;
+}
+
+/** UTF-8 byte length of a string, counted by code point (no buffer allocation). */
+export function utf8ByteLength(str: string): number {
+  let bytes = 0;
+  for (const ch of str) {
+    bytes += codePointUtf8Length(ch.codePointAt(0)!);
+  }
+  return bytes;
+}
+
+/**
+ * Split a serialized string into chunks whose UTF-8 encoding never exceeds `maxBytes`.
+ *
+ * Splitting happens on Unicode code-point boundaries — never between the high and low
+ * halves of a surrogate pair — so every chunk is a valid standalone string and simple
+ * concatenation reproduces the input exactly. This is what lets astral-plane characters
+ * (emoji, etc.) that straddle a chunk boundary survive a round-trip intact.
+ *
+ * @throws if maxBytes < 4 (a single code point can be up to 4 UTF-8 bytes).
+ */
+export function splitIntoChunks(serialized: string, maxBytes: number = SAFE_CHUNK_BYTES): string[] {
+  if (maxBytes < 4) {
+    throw new Error(`maxBytes must be >= 4 to hold any single UTF-8 code point, got ${maxBytes}`);
+  }
+
+  const chunks: string[] = [];
+  let current = '';
+  let currentBytes = 0;
+
+  for (const ch of serialized) {
+    const chBytes = codePointUtf8Length(ch.codePointAt(0)!);
+    if (currentBytes + chBytes > maxBytes && current.length > 0) {
+      chunks.push(current);
+      current = '';
+      currentBytes = 0;
+    }
+    current += ch;
+    currentBytes += chBytes;
+  }
+
+  if (current.length > 0) chunks.push(current);
+  // A payload that serializes to "" still needs one (empty) chunk so chunkCount is >= 1.
+  if (chunks.length === 0) chunks.push('');
+  return chunks;
+}
+
+/** Wrap raw string slices into writeId-stamped, ordered chunk records. */
+export function toChunkRecords(slices: string[], writeId: number): ChunkRecord[] {
+  return slices.map((d, i) => ({ w: writeId, i, d }));
+}
+
+export type AssembleResult =
+  | { ok: true; serialized: string }
+  | { ok: false; reason: 'count-mismatch' | 'missing-chunk' | 'writeid-mismatch' | 'out-of-order' };
+
+/**
+ * writeId consistency check + reassembly.
+ *
+ * Validates a set of chunk records against the expected writeId and count, then
+ * concatenates them back into the serialized string. Any inconsistency — a leftover
+ * chunk from a previous generation (wrong writeId), a missing chunk from an
+ * interrupted write, or a wrong count — fails the check so the caller can fall back
+ * to the last-known-good cache instead of returning corrupt data.
+ */
+export function validateAndAssemble(
+  chunks: ReadonlyArray<ChunkRecord | undefined>,
+  expectedWriteId: number,
+  expectedCount: number,
+): AssembleResult {
+  if (chunks.length !== expectedCount) {
+    return { ok: false, reason: 'count-mismatch' };
+  }
+
+  let serialized = '';
+  for (let i = 0; i < expectedCount; i++) {
+    const rec = chunks[i];
+    if (!rec) return { ok: false, reason: 'missing-chunk' };
+    if (rec.w !== expectedWriteId) return { ok: false, reason: 'writeid-mismatch' };
+    if (rec.i !== i) return { ok: false, reason: 'out-of-order' };
+    serialized += rec.d;
+  }
+  return { ok: true, serialized };
+}

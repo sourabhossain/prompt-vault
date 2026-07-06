@@ -1,0 +1,266 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import {
+  createCategory,
+  createPrompt,
+  deletePrompt,
+  duplicatePrompt,
+  getMeta,
+  incrementUsage,
+  listCategories,
+  listPrompts,
+  readVault,
+  updatePrompt,
+  writeVault,
+} from '../src/shared/storage';
+import { SAFE_CHUNK_BYTES, STORAGE_KEYS } from '../src/shared/constants';
+import type { ChunkRecord, Prompt, StorageMeta, VaultData } from '../src/shared/types';
+
+// A minimal in-memory stand-in for chrome.storage.StorageArea. It implements exactly
+// the get/set/remove surface that storage.ts uses, plus test hooks to simulate a
+// quota failure and to reach into the raw store for torn-write simulation.
+interface FakeArea {
+  get(keys?: string | string[] | null): Promise<Record<string, unknown>>;
+  set(obj: Record<string, unknown>): Promise<void>;
+  remove(keys: string | string[]): Promise<void>;
+  __store: Map<string, unknown>;
+  __failNextSetWith(err: Error | null): void;
+}
+
+function makeArea(): FakeArea {
+  const store = new Map<string, unknown>();
+  let failNext: Error | null = null;
+  return {
+    async get(keys) {
+      if (keys == null) {
+        return Object.fromEntries([...store.entries()].map(([k, v]) => [k, structuredClone(v)]));
+      }
+      const list = Array.isArray(keys) ? keys : [keys];
+      const out: Record<string, unknown> = {};
+      for (const k of list) {
+        if (store.has(k)) out[k] = structuredClone(store.get(k));
+      }
+      return out;
+    },
+    async set(obj) {
+      if (failNext) {
+        const err = failNext;
+        failNext = null;
+        throw err;
+      }
+      for (const [k, v] of Object.entries(obj)) store.set(k, structuredClone(v));
+    },
+    async remove(keys) {
+      const list = Array.isArray(keys) ? keys : [keys];
+      for (const k of list) store.delete(k);
+    },
+    __store: store,
+    __failNextSetWith(err) {
+      failNext = err;
+    },
+  };
+}
+
+let sync: FakeArea;
+let local: FakeArea;
+
+beforeEach(() => {
+  sync = makeArea();
+  local = makeArea();
+  // Justified cast: the fake exposes precisely the StorageArea surface storage.ts calls.
+  (globalThis as unknown as { chrome: unknown }).chrome = { storage: { sync, local } };
+});
+
+function mkPrompt(id: string, body: string): Prompt {
+  return {
+    id,
+    title: id,
+    body,
+    category: 'general',
+    tags: [],
+    createdAt: 1,
+    updatedAt: 1,
+    lastUsedAt: 1,
+    usageCount: 0,
+  };
+}
+
+function vault(prompts: Prompt[]): VaultData {
+  return {
+    schemaVersion: 1,
+    prompts,
+    categories: [{ id: 'general', name: 'General', createdAt: 1 }],
+    settings: { triggerSequence: '//', contentEditableEnabled: true, blocklist: [] },
+  };
+}
+
+describe('storage repository', () => {
+  it('seeds an empty vault on first run', async () => {
+    const { data, warning } = await readVault();
+    expect(warning).toBeUndefined();
+    expect(data.prompts).toEqual([]);
+    expect(data.categories.map((c) => c.id)).toContain('general');
+  });
+
+  it('round-trips prompts through a single-chunk write', async () => {
+    const data = vault([mkPrompt('a', 'hello'), mkPrompt('b', 'world 😀')]);
+    const res = await writeVault(data);
+    expect(res.warning).toBeUndefined();
+
+    const read = await readVault();
+    expect(read.warning).toBeUndefined();
+    expect(read.data.prompts).toEqual(data.prompts);
+    expect(read.data.settings).toEqual(data.settings);
+  });
+
+  it('round-trips prompts that span multiple chunks', async () => {
+    const big = 'x'.repeat(SAFE_CHUNK_BYTES * 3); // forces >= 3 chunks
+    const data = vault([mkPrompt('big', big)]);
+    await writeVault(data);
+
+    const meta = await getMeta();
+    expect(meta && meta.chunkCount).toBeGreaterThan(1);
+
+    const read = await readVault();
+    expect(read.data.prompts[0]!.body).toBe(big);
+  });
+
+  it('increments writeId on each successful write', async () => {
+    await writeVault(vault([mkPrompt('a', '1')]));
+    const first = (await getMeta())!.writeId;
+    await writeVault(vault([mkPrompt('a', '2')]));
+    const second = (await getMeta())!.writeId;
+    expect(second).toBe(first + 1);
+  });
+
+  it('recovers from the last-known-good cache when a write is torn (writeId mismatch)', async () => {
+    await writeVault(vault([mkPrompt('a', 'first')]));
+    await writeVault(vault([mkPrompt('a', 'second')])); // LKG now holds "second"
+
+    // Simulate a torn write: corrupt chunk 0's writeId so it no longer matches meta.
+    const chunk0Key = `${STORAGE_KEYS.chunkPrefix}0`;
+    const chunk0 = sync.__store.get(chunk0Key) as ChunkRecord;
+    chunk0.w = 999_999;
+    sync.__store.set(chunk0Key, chunk0);
+
+    const read = await readVault();
+    expect(read.warning?.kind).toBe('recovered-from-cache');
+    expect(read.data.prompts).toEqual([mkPrompt('a', 'second')]);
+  });
+
+  it('reports data-lost (not a throw) when torn and no cache exists', async () => {
+    await writeVault(vault([mkPrompt('a', 'only')]));
+    // Wipe the LKG cache, then tear the write.
+    local.__store.delete(STORAGE_KEYS.lastKnownGood);
+    const meta = sync.__store.get(STORAGE_KEYS.meta) as StorageMeta;
+    meta.writeId = 424_242;
+    sync.__store.set(STORAGE_KEYS.meta, meta);
+
+    const read = await readVault();
+    expect(read.warning?.kind).toBe('data-lost');
+    expect(read.data.prompts).toEqual([]);
+  });
+
+  it('normalizes a missing lastUsedAt to createdAt on read (pre-field v1 data)', async () => {
+    // Simulate a vault written before lastUsedAt existed: craft meta + chunk directly.
+    const oldPrompt = {
+      id: 'x',
+      title: 'Old',
+      body: '',
+      category: 'general',
+      tags: [],
+      createdAt: 555,
+      updatedAt: 555,
+      usageCount: 0,
+      // NOTE: no lastUsedAt — this is the pre-field shape.
+    };
+    sync.__store.set(STORAGE_KEYS.meta, {
+      schemaVersion: 1,
+      writeId: 1,
+      chunkCount: 1,
+      categories: [{ id: 'general', name: 'General', createdAt: 1 }],
+      settings: { triggerSequence: '//', contentEditableEnabled: true, blocklist: [] },
+      updatedAt: 555,
+    });
+    sync.__store.set(`${STORAGE_KEYS.chunkPrefix}0`, {
+      w: 1,
+      i: 0,
+      d: JSON.stringify([oldPrompt]),
+    });
+
+    const read = await readVault();
+    expect(read.warning).toBeUndefined();
+    expect(read.data.prompts[0]!.lastUsedAt).toBe(555);
+  });
+
+  it('falls back to local storage when the sync quota is exceeded', async () => {
+    sync.__failNextSetWith(new Error('QUOTA_BYTES quota exceeded'));
+
+    const data = vault([mkPrompt('a', 'needs more room')]);
+    const res = await writeVault(data);
+    expect(res.warning?.kind).toBe('quota-fallback');
+    expect(local.__store.get(STORAGE_KEYS.fallbackFlag)).toBe(true);
+    expect(local.__store.has(STORAGE_KEYS.meta)).toBe(true);
+
+    // Subsequent reads transparently come from local.
+    const read = await readVault();
+    expect(read.warning).toBeUndefined();
+    expect(read.data.prompts).toEqual(data.prompts);
+  });
+});
+
+describe('prompt & category CRUD', () => {
+  it('creates and lists prompts with a default category', async () => {
+    const { prompt } = await createPrompt({ title: 'Hello', body: 'World' });
+    expect(prompt.id).toBeTruthy();
+    expect(prompt.category).toBe('general');
+    expect(prompt.usageCount).toBe(0);
+    expect((await listPrompts()).map((p) => p.title)).toEqual(['Hello']);
+  });
+
+  it('updates a prompt', async () => {
+    const { prompt } = await createPrompt({ title: 'A', body: 'x' });
+    const { prompt: updated } = await updatePrompt(prompt.id, { title: 'B', tags: ['t'] });
+    expect(updated?.title).toBe('B');
+    expect(updated?.tags).toEqual(['t']);
+    expect((await listPrompts())[0]!.title).toBe('B');
+  });
+
+  it('returns null when updating a missing prompt', async () => {
+    const { prompt } = await updatePrompt('nope', { title: 'x' });
+    expect(prompt).toBeNull();
+  });
+
+  it('deletes a prompt (and reports when nothing was deleted)', async () => {
+    const { prompt } = await createPrompt({ title: 'A', body: 'x' });
+    expect((await deletePrompt(prompt.id)).deleted).toBe(true);
+    expect(await listPrompts()).toEqual([]);
+    expect((await deletePrompt('nope')).deleted).toBe(false);
+  });
+
+  it('duplicates a prompt with a new id, "(copy)" title, and reset usage', async () => {
+    const { prompt } = await createPrompt({ title: 'Orig', body: 'x', tags: ['t'] });
+    await incrementUsage(prompt.id);
+    const { prompt: copy } = await duplicatePrompt(prompt.id);
+    expect(copy?.id).not.toBe(prompt.id);
+    expect(copy?.title).toBe('Orig (copy)');
+    expect(copy?.usageCount).toBe(0);
+    expect(copy?.tags).toEqual(['t']);
+    expect(await listPrompts()).toHaveLength(2);
+  });
+
+  it('increments usage count and lastUsedAt', async () => {
+    const { prompt } = await createPrompt({ title: 'A', body: 'x' });
+    await incrementUsage(prompt.id);
+    const after = (await listPrompts()).find((p) => p.id === prompt.id)!;
+    expect(after.usageCount).toBe(1);
+    expect(after.lastUsedAt).toBeGreaterThanOrEqual(prompt.lastUsedAt);
+  });
+
+  it('creates categories and dedupes by name (case-insensitive)', async () => {
+    const { category: c1 } = await createCategory('Work');
+    const { category: c2 } = await createCategory('work');
+    expect(c2.id).toBe(c1.id);
+    const names = (await listCategories()).map((c) => c.name.toLowerCase());
+    expect(names.filter((n) => n === 'work')).toHaveLength(1);
+  });
+});
