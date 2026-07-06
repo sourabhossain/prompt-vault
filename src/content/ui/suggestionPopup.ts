@@ -76,7 +76,13 @@ export class SuggestionPopup {
     this.host.style.display = 'block';
     const width = this.listEl.offsetWidth || 300;
     const height = this.listEl.offsetHeight || 0;
-    const { left, top } = positionPopup(caret, width, height, window.innerWidth, window.innerHeight);
+    const { left, top } = positionPopup(
+      caret,
+      width,
+      height,
+      window.innerWidth,
+      window.innerHeight,
+    );
     this.host.style.left = `${left}px`;
     this.host.style.top = `${top}px`;
   }

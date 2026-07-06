@@ -74,8 +74,7 @@ export function caretRect(el: TextField): DOMRect | null {
   const elRect = el.getBoundingClientRect();
   const markerTop = marker.offsetTop;
   const markerLeft = marker.offsetLeft;
-  const lineHeight =
-    parseFloat(computed.lineHeight) || parseFloat(computed.fontSize) * 1.2 || 16;
+  const lineHeight = parseFloat(computed.lineHeight) || parseFloat(computed.fontSize) * 1.2 || 16;
 
   doc.body.removeChild(mirror);
 

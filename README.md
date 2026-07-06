@@ -46,6 +46,13 @@ src/
 background communication uses the discriminated-union contract in
 `src/shared/messages.ts` (no untyped messages).
 
+**Content-script write policy.** Content scripts never touch `chrome.storage` — not even
+for reads. They read via `GET_PROMPTS` / `GET_SETTINGS` and mutate via `INCREMENT_USAGE`,
+all handled by the background worker, which **serializes every write through a single FIFO
+queue** (`src/background/queue.ts`) so concurrent read-modify-write operations cannot
+clobber each other. (Popup/options are extension pages and currently write directly via
+the repository; routing them through the worker too is a Phase 5 follow-up.)
+
 ## Storage schema
 
 Data model (`src/shared/types.ts`):
@@ -124,7 +131,7 @@ unit-tested independently of `chrome.storage`.
 | ----- | ----------------------------------------------------------------- |
 | 0 ✅  | Scaffold, build pipeline, typed storage + schema versioning       |
 | 1 ✅  | Popup CRUD + storage + search                                     |
-| 2     | Content-script trigger + suggestion popup + input/textarea insert |
+| 2 ✅  | Content-script trigger + suggestion popup + input/textarea insert |
 | 3     | contenteditable insertion + framework event dispatch              |
 | 4     | Template variables + `{{clipboard}}`                              |
 | 5     | Options page, import/export, settings, per-site disable           |
