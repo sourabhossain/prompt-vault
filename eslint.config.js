@@ -7,7 +7,7 @@ import globals from 'globals';
 // and does not fight @types/chrome's many `any`-typed API surfaces. Type safety is
 // enforced separately by `tsc --noEmit` (strict).
 export default tseslint.config(
-  { ignores: ['dist/**', 'node_modules/**', 'coverage/**', 'scripts/**'] },
+  { ignores: ['dist/**', 'node_modules/**', 'coverage/**', 'scripts/**', 'build/**'] },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {

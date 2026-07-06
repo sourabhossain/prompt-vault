@@ -3,13 +3,34 @@ import { sendMessage } from '../shared/messages';
 import { searchPrompts, sortPrompts } from '../shared/search';
 import type { Prompt, Settings } from '../shared/types';
 import { insertText } from './insertion';
+import type { TextField } from './insertion/textField';
 import { asTextField, caretRect, textBeforeCaret } from './trigger/caret';
 import { matchTrigger, type TriggerMatch } from './trigger/detector';
 import { SuggestionPopup } from './ui/suggestionPopup';
-import type { TextField } from './insertion/textField';
 
 const MAX_ITEMS = 8;
 const FILTER_DEBOUNCE_MS = 40;
+
+// This file is injected into EVERY frame (all_frames: true). To keep idle iframes cheap
+// and reduce fingerprinting, initialization is fully lazy:
+//   - load time: attach ONE passive `input` listener; nothing else.
+//   - first input into a text field: the FIRST storage read (settings) happens here.
+//   - first trigger match: create the Shadow DOM host + caret mirror, fetch prompts,
+//     and attach the nav/scroll listeners.
+// A frame the user never types into does zero storage reads, builds no DOM, and runs no
+// caret measurement.
+
+let disabled = false;
+let settings: Settings | null = null;
+let initPromise: Promise<boolean> | null = null;
+
+let popup: SuggestionPopup | null = null;
+let popupListenersAttached = false;
+let activeField: TextField | null = null;
+let activeMatch: TriggerMatch | null = null;
+let triggerActive = false;
+let cachedPrompts: Prompt[] = [];
+let filterTimer: number | undefined;
 
 // --- Storage access — strictly via the background worker (never chrome.storage) -------
 
@@ -35,82 +56,97 @@ function reportUsage(id: string): void {
   void sendMessage({ type: 'INCREMENT_USAGE', id }).catch(() => undefined);
 }
 
-// --- Controller ----------------------------------------------------------------------
+// --- Lazy init: the first storage read happens here, on first field input ------------
 
-function start(settings: Settings): void {
-  const trigger = settings.triggerSequence || DEFAULT_SETTINGS.triggerSequence;
+function ensureInitialized(): Promise<boolean> {
+  if (disabled) return Promise.resolve(false);
+  initPromise ??= (async () => {
+    const loaded = await fetchSettings();
+    if (loaded.blocklist.includes(location.hostname)) {
+      disabled = true; // per-site disable: stay inert for the rest of this frame's life
+      return false;
+    }
+    settings = loaded;
+    return true;
+  })();
+  return initPromise;
+}
 
-  let popup: SuggestionPopup | null = null;
-  let activeField: TextField | null = null;
-  let activeMatch: TriggerMatch | null = null;
-  let triggerActive = false;
-  let cachedPrompts: Prompt[] = [];
-  let filterTimer: number | undefined;
+function triggerSequence(): string {
+  return settings?.triggerSequence || DEFAULT_SETTINGS.triggerSequence;
+}
 
-  const getPopup = (): SuggestionPopup => (popup ??= new SuggestionPopup());
+// --- Popup lifecycle (Shadow DOM host + listeners created on first trigger) ----------
 
-  function closePopup(): void {
-    triggerActive = false;
-    activeMatch = null;
-    popup?.hide();
+function ensurePopup(): SuggestionPopup {
+  if (!popup) {
+    popup = new SuggestionPopup();
+    attachPopupListeners();
   }
+  return popup;
+}
 
-  function performInsert(chosen: Prompt): void {
-    if (!activeField || !activeMatch) return;
-    const result = insertText(activeField, activeMatch.removeBefore, chosen.body);
+function closePopup(): void {
+  triggerActive = false;
+  activeMatch = null;
+  popup?.hide();
+}
+
+function performInsert(chosen: Prompt): void {
+  if (!activeField || !activeMatch) return;
+  const result = insertText(activeField, activeMatch.removeBefore, chosen.body);
+  closePopup();
+  if (result.ok) reportUsage(chosen.id);
+}
+
+async function update(el: TextField): Promise<void> {
+  const match = matchTrigger(textBeforeCaret(el), triggerSequence());
+  if (!match) {
     closePopup();
-    if (result.ok) reportUsage(chosen.id);
+    return;
+  }
+  activeField = el;
+  activeMatch = match;
+
+  if (!triggerActive) {
+    cachedPrompts = await fetchPrompts();
+    triggerActive = true;
   }
 
-  async function update(el: TextField): Promise<void> {
-    const match = matchTrigger(textBeforeCaret(el), trigger);
-    if (!match) {
-      closePopup();
-      return;
-    }
-    activeField = el;
-    activeMatch = match;
+  const ranked = match.query
+    ? searchPrompts(cachedPrompts, match.query)
+    : sortPrompts(cachedPrompts, 'recent');
+  const items = ranked.slice(0, MAX_ITEMS);
 
-    if (!triggerActive) {
-      cachedPrompts = await fetchPrompts();
-      triggerActive = true;
-    }
-
-    const ranked = match.query
-      ? searchPrompts(cachedPrompts, match.query)
-      : sortPrompts(cachedPrompts, 'recent');
-    const items = ranked.slice(0, MAX_ITEMS);
-
-    const p = getPopup();
-    if (items.length === 0) {
-      p.hide();
-      return;
-    }
-    p.setItems(items, performInsert);
-    const rect = caretRect(el);
-    if (rect) p.showAt(rect);
-    else p.hide();
+  const p = ensurePopup();
+  if (items.length === 0) {
+    p.hide();
+    return;
   }
+  p.setItems(items, performInsert);
+  const rect = caretRect(el);
+  if (rect) p.showAt(rect);
+  else p.hide();
+}
 
-  function scheduleUpdate(el: TextField): void {
-    window.clearTimeout(filterTimer);
-    filterTimer = window.setTimeout(() => void update(el), FILTER_DEBOUNCE_MS);
-  }
+function scheduleUpdate(el: TextField): void {
+  window.clearTimeout(filterTimer);
+  filterTimer = window.setTimeout(() => void update(el), FILTER_DEBOUNCE_MS);
+}
 
-  // Input on any text field drives trigger detection.
-  document.addEventListener(
-    'input',
-    (ev) => {
-      const el = asTextField(ev.target);
-      if (!el) return;
-      scheduleUpdate(el);
-    },
-    { passive: true },
-  );
+async function onInput(ev: Event): Promise<void> {
+  const el = asTextField(ev.target);
+  if (!el) return;
+  if (!(await ensureInitialized())) return;
+  scheduleUpdate(el);
+}
 
-  // Keyboard navigation is intercepted ONLY while the popup is open, so host-page
-  // shortcuts are never affected otherwise. Capture phase + stopPropagation keep the
-  // key from reaching the page when we handle it.
+function attachPopupListeners(): void {
+  if (popupListenersAttached) return;
+  popupListenersAttached = true;
+
+  // Intercept navigation keys ONLY while the popup is open, so host-page shortcuts are
+  // never affected otherwise.
   document.addEventListener(
     'keydown',
     (ev) => {
@@ -148,11 +184,8 @@ function start(settings: Settings): void {
     { capture: true },
   );
 
-  // Close on focus loss. Item clicks preventDefault their mousedown, so picking never
-  // triggers this.
   document.addEventListener('focusout', () => closePopup(), { passive: true });
 
-  // Keep the popup glued to the caret while the page or a scroll container moves.
   const reposition = (): void => {
     if (popup?.isOpen && activeField) {
       const rect = caretRect(activeField);
@@ -163,10 +196,5 @@ function start(settings: Settings): void {
   window.addEventListener('resize', reposition, { passive: true });
 }
 
-async function bootstrap(): Promise<void> {
-  const settings = await fetchSettings();
-  if (settings.blocklist.includes(location.hostname)) return; // per-site disable
-  start(settings);
-}
-
-void bootstrap();
+// The ONLY load-time footprint: a single passive input listener per frame.
+document.addEventListener('input', (ev) => void onInput(ev), { passive: true });
