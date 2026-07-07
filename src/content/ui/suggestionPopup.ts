@@ -212,6 +212,20 @@ export class SuggestionPopup {
   }
 
   private onBrowseKey(e: KeyboardEvent, rerender: () => void): void {
+    // Alt+C copies the highlighted prompt's body to the clipboard without closing the popup.
+    // Match the PHYSICAL key (e.code === 'KeyC'), not e.key: on macOS Option+C yields e.key
+    // "ç", which would miss the shortcut AND leak the character into the search box. The call
+    // runs inside this keydown (a user gesture, required by the clipboard API); writeText does
+    // not move focus, so the anchored field keeps it.
+    if (e.altKey && e.code === 'KeyC' && this.browseCopy) {
+      const sel = this.selected();
+      if (sel) {
+        e.preventDefault();
+        void this.browseCopy(sel).then((ok) => this.showBrowseCopyFeedback(ok));
+      }
+      return;
+    }
+
     switch (e.key) {
       case 'ArrowDown':
         this.move(1);
@@ -222,6 +236,8 @@ export class SuggestionPopup {
         e.preventDefault();
         break;
       case 'Enter': {
+        // Enter (and Alt+Enter) is safe to match on e.key: Option/Alt does not remap Enter to
+        // a character on any platform, so e.key stays 'Enter'.
         const sel = this.selected();
         if (!sel) break;
         e.preventDefault();
@@ -238,19 +254,6 @@ export class SuggestionPopup {
         }
         break;
       }
-      case 'c':
-      case 'C':
-        // Alt+C copies the highlighted prompt's body to the clipboard without closing the
-        // popup. The call runs inside this keydown (a user gesture), which the clipboard API
-        // requires; writeText does not move focus, so the anchored field keeps it.
-        if (e.altKey && this.browseCopy) {
-          const sel = this.selected();
-          if (sel) {
-            e.preventDefault();
-            void this.browseCopy(sel).then((ok) => this.showBrowseCopyFeedback(ok));
-          }
-        }
-        break;
       case 'Escape':
         e.preventDefault();
         e.stopPropagation();

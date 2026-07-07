@@ -86,15 +86,49 @@ describe('SuggestionPopup — browse mode', () => {
     );
     const search = shadowOf().querySelector<HTMLInputElement>('.pv-browse-search')!;
 
+    // Enter is matched on e.key (Option/Alt never remaps it), with code set for realism.
     search.dispatchEvent(
-      new KeyboardEvent('keydown', { key: 'Enter', altKey: true, bubbles: true }),
+      new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', altKey: true, bubbles: true }),
     );
     expect(pinned.map((p) => p.id)).toEqual(['1']); // first item pinned, not inserted
     expect(picked).toHaveLength(0);
 
-    search.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    search.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', bubbles: true }),
+    );
     expect(picked.map((p) => p.id)).toEqual(['1']); // plain Enter still inserts
     expect(pinned).toHaveLength(1);
+  });
+
+  it('copies on Alt+C by physical key code — macOS Option+C sends key "ç" (no leak)', () => {
+    const copied: Prompt[] = [];
+    const popup = new SuggestionPopup('open');
+    popup.showBrowse(
+      {
+        filter: () => all,
+        onPick: () => undefined,
+        onClose: () => undefined,
+        onCopy: (p) => {
+          copied.push(p);
+          return Promise.resolve(true);
+        },
+      },
+      new DOMRect(0, 100, 300, 40),
+    );
+    const search = shadowOf().querySelector<HTMLInputElement>('.pv-browse-search')!;
+
+    // macOS Option+C: key is the accented character, but code is still the physical KeyC.
+    const macEvent = new KeyboardEvent('keydown', {
+      key: 'ç',
+      code: 'KeyC',
+      altKey: true,
+      bubbles: true,
+      cancelable: true,
+    });
+    search.dispatchEvent(macEvent);
+
+    expect(copied.map((p) => p.id)).toEqual(['1']);
+    expect(macEvent.defaultPrevented).toBe(true); // the "ç" never reaches the search box
   });
 
   it('reports the close reason from Escape', () => {
