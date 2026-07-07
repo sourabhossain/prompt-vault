@@ -110,17 +110,13 @@
   gap: 2px;
   flex: none;
   opacity: 0;
-  transition: opacity 80ms var(--pv-ease);
+  transition: opacity var(--pv-dur-fast) var(--pv-ease);
 }
 .card:hover .row-actions,
 .card:focus-within .row-actions {
   opacity: 1;
 }
-@media (prefers-reduced-motion: reduce) {
-  .row-actions {
-    transition: none;
-  }
-}
+/* --pv-dur-fast collapses to 0ms under prefers-reduced-motion (see tokens.ts). */
 
 .icon-btn {
   display: inline-flex;

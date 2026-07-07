@@ -40,6 +40,7 @@ const STRUCTURE = `
   --pv-shadow-floating: 0 6px 24px -6px rgba(0, 0, 0, 0.22), 0 2px 6px -3px rgba(0, 0, 0, 0.12);
 
   --pv-dur: 140ms;
+  --pv-dur-fast: 80ms;
   --pv-ease: cubic-bezier(0.2, 0, 0, 1);
 `;
 
@@ -119,7 +120,7 @@ ${selector} {
   ${selector} { ${DARK} }
 }
 @media (prefers-reduced-motion: reduce) {
-  ${selector} { --pv-dur: 0ms; }
+  ${selector} { --pv-dur: 0ms; --pv-dur-fast: 0ms; }
 }`;
 }
 

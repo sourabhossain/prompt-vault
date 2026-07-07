@@ -309,19 +309,25 @@ path and don't collide.)
 | 5 ✅  | Options page, import/export, settings, per-site disable                    |
 | 6 ✅  | Accessibility, dark mode, icons, store listing                             |
 
-⚑ Phase 3 is implemented and unit-covered, but its five-point criteria on claude.ai and
-chatgpt.com require the manual pass on a working build before v1 is accepted.
+⚑ Phase 3 is implemented and unit-covered; its five-point criteria on claude.ai and
+chatgpt.com are validated by the final manual regression on the packaged build (see
+`MANUAL_TESTING.md`), which is the 1.0.0 acceptance gate.
 
-### Backlog (post-v1)
+### Backlog (post-1.0)
 
-- Route popup/options writes through the background worker too, for a single process-wide
-  write path (today they write directly via the repository, like the popup always has).
-- Live settings propagation to open tabs without a reload (needs a design that respects the
-  lazy-init boundary — e.g. an opt-in listener only after first trigger).
-- Broaden type-checked ESLint to the chrome-heavy files once `@types/chrome`'s `any`
-  surfaces are wrapped in typed adapters.
-- Richer screen-reader support for the inline suggestion list (blocked by the closed
+- **Single write path:** route popup/options writes through the background worker too (today
+  they write directly via the repository, like the popup always has).
+- **Category names in the content popup:** the suggestion/browse list omits the category
+  label because the content script has category ids but not names without extra plumbing.
+- **Category-dot purism:** the meta dot derives a low-saturation hue from the category id; a
+  stricter neutral-only treatment is an option.
+- **i18n / locale-aware relative time:** `formatRelativeTime` and copy are English-only;
+  locale-aware `Intl` formatting and translated strings are future work.
+- **Multi-line `{{cursor}}`:** exact for single-line resolved text; best-effort across line
+  breaks in contenteditable (`selection.modify` counts a break as one step).
+- **Richer screen-reader support** for the inline suggestion list (blocked by the closed
   Shadow DOM / cross-shadow `aria-activedescendant` limitation).
-
-_Done in Phase 6: type-checked ESLint (`recommendedTypeChecked`) scoped to `src/shared/`
-(excluding the chrome-heavy `storage.ts`/`messages.ts`)._
+- **Live settings propagation** to open tabs without a reload (needs a design that respects
+  the lazy-init boundary).
+- **Browse-mode mouse copy:** browse rows are click-to-insert only; a pointer affordance for
+  copy would fight the insertion target (Alt+C covers the keyboard path today).

@@ -30,9 +30,9 @@ function registerContextMenu(): void {
 chrome.runtime.onInstalled.addListener((details) => {
   void runMigrations().then((outcome) => {
     if (outcome.ran.length > 0) {
-      console.info(`[Prompt Vault] migrated storage ${outcome.from} -> ${outcome.to}`);
+      console.debug(`[Prompt Vault] migrated storage ${outcome.from} -> ${outcome.to}`);
     } else if (details.reason === 'install') {
-      console.info('[Prompt Vault] initialized storage');
+      console.debug('[Prompt Vault] initialized storage');
     }
   });
 

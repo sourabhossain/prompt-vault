@@ -57,10 +57,13 @@ export default defineManifest({
   // no runtime import, no CSP exposure. all_frames:true is applied there (same-origin child
   // frames run their own instance; cross-origin frames are isolated — a platform limitation).
 
+  // Icons live in public/ and Vite copies them to the dist root, so they are referenced at
+  // icons/… (not public/icons/…) — referencing the public/ source path would make crxjs emit
+  // a second, redundant copy under dist/public/icons.
   icons: {
-    16: 'public/icons/icon-16.png',
-    32: 'public/icons/icon-32.png',
-    48: 'public/icons/icon-48.png',
-    128: 'public/icons/icon-128.png',
+    16: 'icons/icon-16.png',
+    32: 'icons/icon-32.png',
+    48: 'icons/icon-48.png',
+    128: 'icons/icon-128.png',
   },
 });
