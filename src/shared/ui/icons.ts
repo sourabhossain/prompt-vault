@@ -99,8 +99,11 @@ export function pencilIcon(doc: Document = document): SVGSVGElement {
   return svg;
 }
 
-/** Two offset sheets — duplicate. */
-export function copyIcon(doc: Document = document): SVGSVGElement {
+/**
+ * Duplicate — layered cards with a small plus: "make another copy inside the vault". The
+ * plus disambiguates it from a plain two-sheets glyph so the clipboard icon owns "copy".
+ */
+export function duplicateIcon(doc: Document = document): SVGSVGElement {
   const svg = frame(doc);
   svg.append(
     rect(doc, 6, 6, 7.5, 7.5, 1.6),
@@ -108,7 +111,23 @@ export function copyIcon(doc: Document = document): SVGSVGElement {
       doc,
       'M2.7 10.7 C2 10.7 1.4 10.1 1.4 9.4 V2.7 C1.4 2 2 1.4 2.7 1.4 H9.4 C10.1 1.4 10.7 2 10.7 2.7',
     ),
+    line(doc, 9.75, 8.1, 9.75, 11.4),
+    line(doc, 8.1, 9.75, 11.4, 9.75),
   );
+  return svg;
+}
+
+/** Clipboard (board + clip tab) — copy the body to the system clipboard. */
+export function clipboardIcon(doc: Document = document): SVGSVGElement {
+  const svg = frame(doc);
+  svg.append(rect(doc, 3.5, 3, 9, 11, 1.6), rect(doc, 6, 1.8, 4, 2.8, 0.9));
+  return svg;
+}
+
+/** Check — transient "Copied" confirmation. */
+export function checkIcon(doc: Document = document): SVGSVGElement {
+  const svg = frame(doc);
+  svg.append(path(doc, 'M3.5 8.5 L6.8 11.8 L12.5 4.8'));
   return svg;
 }
 

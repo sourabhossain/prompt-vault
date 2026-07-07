@@ -1,7 +1,17 @@
 import { h } from './dom';
-import { copyIcon, pencilIcon, pinIcon, slashMark, trashIcon } from '../shared/ui/icons';
+import {
+  checkIcon,
+  clipboardIcon,
+  duplicateIcon,
+  pencilIcon,
+  pinIcon,
+  slashMark,
+  trashIcon,
+} from '../shared/ui/icons';
 import { categoryDotColor } from '../shared/ui/categoryColor';
 import { formatRelativeTime } from '../shared/relativeTime';
+import { copyPromptBody } from '../shared/clipboard';
+import { announce } from '../shared/ui/live';
 import type { Prompt } from '../shared/types';
 
 // Shared prompt-list row for the toolbar popup and the options page. Anatomy:
@@ -40,6 +50,54 @@ function iconButton(
     },
     icon,
   );
+}
+
+/**
+ * Clipboard-copy button with self-contained inline feedback: on success the icon swaps to a
+ * check for 1200ms (tooltip → "Copied", announced politely), on failure it flashes danger
+ * ("Copy failed"). Copying never re-renders the list, so this button stays mounted through
+ * the timeout. No usageCount/lastUsedAt change — copying is not insertion.
+ */
+function copyButton(p: Prompt): HTMLButtonElement {
+  const btn = h(
+    'button',
+    {
+      class: 'icon-btn',
+      attrs: { type: 'button', 'aria-label': 'Copy to clipboard', title: 'Copy to clipboard' },
+    },
+    clipboardIcon(document),
+  );
+
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const reset = (): void => {
+    btn.classList.remove('copied', 'copy-failed');
+    btn.replaceChildren(clipboardIcon(document));
+    btn.setAttribute('aria-label', 'Copy to clipboard');
+    btn.setAttribute('title', 'Copy to clipboard');
+  };
+
+  btn.addEventListener('click', () => {
+    void (async () => {
+      const { ok } = await copyPromptBody(p);
+      clearTimeout(timer);
+      if (ok) {
+        btn.classList.remove('copy-failed');
+        btn.classList.add('copied');
+        btn.replaceChildren(checkIcon(document));
+        btn.setAttribute('aria-label', 'Copied');
+        btn.setAttribute('title', 'Copied');
+        announce('Copied');
+      } else {
+        btn.classList.remove('copied');
+        btn.classList.add('copy-failed');
+        btn.setAttribute('aria-label', 'Copy failed');
+        btn.setAttribute('title', 'Copy failed');
+      }
+      timer = setTimeout(reset, 1200);
+    })();
+  });
+
+  return btn;
 }
 
 function metaLine(p: Prompt, categoryName: string, now: number): HTMLElement {
@@ -123,6 +181,7 @@ export function renderPromptRow(
     : h(
         'div',
         { class: 'row-actions' },
+        copyButton(p),
         iconButton(
           pinIcon(document, p.pinned),
           p.pinned ? 'Unpin prompt' : 'Pin prompt',
@@ -130,7 +189,7 @@ export function renderPromptRow(
           { pressed: p.pinned },
         ),
         iconButton(pencilIcon(document), 'Edit prompt', () => hnd.onEdit(p)),
-        iconButton(copyIcon(document), 'Duplicate prompt', () => hnd.onDuplicate(p)),
+        iconButton(duplicateIcon(document), 'Duplicate prompt', () => hnd.onDuplicate(p)),
         iconButton(trashIcon(document), 'Delete prompt', () => hnd.onDeleteRequest(p), {
           danger: true,
         }),

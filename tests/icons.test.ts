@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
-  copyIcon,
+  checkIcon,
+  clipboardIcon,
+  duplicateIcon,
   pencilIcon,
   pinIcon,
   plusIcon,
@@ -18,7 +20,9 @@ const icons = {
   'pin-filled': () => pinIcon(document, true),
   plus: () => plusIcon(document),
   pencil: () => pencilIcon(document),
-  copy: () => copyIcon(document),
+  duplicate: () => duplicateIcon(document),
+  clipboard: () => clipboardIcon(document),
+  check: () => checkIcon(document),
   trash: () => trashIcon(document),
 };
 

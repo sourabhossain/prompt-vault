@@ -125,6 +125,8 @@ ${tokensCss(':host')}
 }
 
 .pv-num { font-family: var(--pv-font-mono); font-variant-numeric: tabular-nums; }
+.pv-footer .pv-copied { color: var(--pv-ok-fg); }
+.pv-footer .pv-copy-failed { color: var(--pv-danger); }
 
 .pv-empty {
   display: flex;

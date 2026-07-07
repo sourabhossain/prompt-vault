@@ -146,6 +146,15 @@
 .icon-btn.danger-hover:hover {
   color: var(--pv-danger);
 }
+/* Transient clipboard-copy feedback (see promptRow copyButton). */
+.icon-btn.copied,
+.icon-btn.copied:hover {
+  color: var(--pv-ok-fg);
+}
+.icon-btn.copy-failed,
+.icon-btn.copy-failed:hover {
+  color: var(--pv-danger);
+}
 .icon-btn:focus-visible {
   outline: 2px solid var(--pv-focus-ring);
   outline-offset: 1px;

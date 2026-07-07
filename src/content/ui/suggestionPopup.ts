@@ -8,7 +8,7 @@ const MAX_PREVIEW = 80;
 const ICON_SIZE = 20;
 const ICON_PAD = 4;
 const LIST_HINTS = '↑↓ navigate · ↵ insert · esc close';
-const BROWSE_HINTS = '↑↓ navigate · ↵ insert · alt+↵ pin · esc close';
+const BROWSE_HINTS = '↑↓ navigate · ↵ insert · alt+↵ pin · alt+c copy · esc';
 
 function firstLine(body: string): string {
   const line = body.split('\n', 1)[0] ?? '';
@@ -21,6 +21,8 @@ export interface BrowseOptions {
   onClose: (reason: 'escape' | 'outside') => void;
   /** Toggle pin on the given prompt (Alt+Enter while browsing). */
   onTogglePin?: (p: Prompt) => void;
+  /** Copy the prompt body to the clipboard (Alt+C); resolves true on success. */
+  onCopy?: (p: Prompt) => Promise<boolean>;
 }
 
 /**
@@ -42,6 +44,10 @@ export class SuggestionPopup {
   private iconOnClick: (() => void) | null = null;
   private browseOnClose: ((reason: 'escape' | 'outside') => void) | null = null;
   private browseTogglePin: ((p: Prompt) => void) | null = null;
+  private browseCopy: ((p: Prompt) => Promise<boolean>) | null = null;
+  private browseCountEl: HTMLElement | null = null;
+  private browseMatchCount = 0;
+  private browseCopyTimer: ReturnType<typeof setTimeout> | undefined;
   private outsideHandler: ((ev: Event) => void) | null = null;
 
   constructor(shadowMode: 'open' | 'closed' = 'closed') {
@@ -157,6 +163,7 @@ export class SuggestionPopup {
     this.onPick = options.onPick;
     this.browseOnClose = options.onClose;
     this.browseTogglePin = options.onTogglePin ?? null;
+    this.browseCopy = options.onCopy ?? null;
     this.popupEl.textContent = '';
 
     const search = document.createElement('input');
@@ -184,7 +191,10 @@ export class SuggestionPopup {
         this.renderOptions(results, matches);
       }
       footer.textContent = '';
-      footer.append(this.hintSpan(BROWSE_HINTS), this.countSpan(matches.length, 'shown'));
+      const count = this.countSpan(matches.length, 'shown');
+      this.browseCountEl = count;
+      this.browseMatchCount = matches.length;
+      footer.append(this.hintSpan(BROWSE_HINTS), count);
     };
 
     search.addEventListener('input', rerender);
@@ -228,6 +238,19 @@ export class SuggestionPopup {
         }
         break;
       }
+      case 'c':
+      case 'C':
+        // Alt+C copies the highlighted prompt's body to the clipboard without closing the
+        // popup. The call runs inside this keydown (a user gesture), which the clipboard API
+        // requires; writeText does not move focus, so the anchored field keeps it.
+        if (e.altKey && this.browseCopy) {
+          const sel = this.selected();
+          if (sel) {
+            e.preventDefault();
+            void this.browseCopy(sel).then((ok) => this.showBrowseCopyFeedback(ok));
+          }
+        }
+        break;
       case 'Escape':
         e.preventDefault();
         e.stopPropagation();
@@ -236,6 +259,23 @@ export class SuggestionPopup {
       default:
         break;
     }
+  }
+
+  /** Transient (1200ms) "Copied" / "Copy failed" note in the footer's count slot. */
+  private showBrowseCopyFeedback(ok: boolean): void {
+    const el = this.browseCountEl;
+    if (!el) return;
+    clearTimeout(this.browseCopyTimer);
+    el.textContent = ok ? 'Copied' : 'Copy failed';
+    el.classList.add(ok ? 'pv-copied' : 'pv-copy-failed');
+    this.browseCopyTimer = setTimeout(() => {
+      el.classList.remove('pv-copied', 'pv-copy-failed');
+      el.textContent = '';
+      const num = document.createElement('span');
+      num.className = 'pv-num';
+      num.textContent = String(this.browseMatchCount);
+      el.append(num, ' shown');
+    }, 1200);
   }
 
   // --- Variable form mode ------------------------------------------------------------

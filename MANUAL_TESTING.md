@@ -99,6 +99,21 @@ reasonable. Record the tier.
 - ⬜ Delete is two-step: the trash icon swaps the cluster for an inline "Delete? / Cancel";
   Esc or a click outside cancels; only the confirm "Delete" removes it
 - ⬜ Options: identical row anatomy, actions, and two-step delete; ordering matches
+
+### Copy to clipboard (v1.3.3)
+
+- ⬜ Popup row: hover → click the clipboard icon → it swaps to a check with tooltip "Copied";
+  paste into another app → the prompt body appears; the icon reverts after ~1.2s
+- ⬜ A prompt containing `{{name}}` and `{{cursor}}`: the pasted text keeps `{{name}}` verbatim
+  and has `{{cursor}}` removed
+- ⬜ Copy does NOT change the row's "used N times" / last-used time (copying ≠ inserting)
+- ⬜ Copy is distinct from Duplicate: the Duplicate icon (layered cards + plus) still clones
+  the prompt into the vault; the clipboard icon never creates a new prompt
+- ⬜ Options row: same clipboard behaviour and feedback
+- ⬜ Browse mode on claude.ai/chatgpt.com: highlight a prompt, press **Alt+C** → the footer
+  shows "Copied", the popup stays open and the field keeps focus; paste verifies the body
+- ⬜ Failure path (if the browser can simulate a denied clipboard): the icon flashes danger
+  with tooltip "Copy failed" — no browser alert
 - ⬜ Browse mode (icon or Alt+P): Alt+Enter pins the selected item; it moves to the top; the
   search box keeps focus (the footer shows the `alt+↵ pin` hint)
 - ⬜ Typed `//` suggestion list shows pinned items first with a ★ glyph

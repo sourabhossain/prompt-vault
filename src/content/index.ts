@@ -1,4 +1,5 @@
 import { DEFAULT_SETTINGS } from '../shared/constants';
+import { copyPromptBody } from '../shared/clipboard';
 import { sendMessage, type TabMessage } from '../shared/messages';
 import { pinnedFirst, searchPrompts, sortPrompts } from '../shared/search';
 import {
@@ -461,6 +462,7 @@ async function openBrowse(surface: Surface): Promise<void> {
         if (target) target.pinned = next; // optimistic; popup re-renders from cachedPrompts
         reportPin(p.id, next);
       },
+      onCopy: (p) => copyPromptBody(p).then((r) => r.ok),
     },
     rect,
   );

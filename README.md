@@ -24,6 +24,13 @@ editable field on any website with a slash trigger (default `//`).
   toggle in popup/options, or Alt+Enter in browse); **save selection as prompt** via the
   right-click context menu; a **global shortcut** (default **Alt+P**, remappable at
   `chrome://extensions/shortcuts`) to open browse on the focused field.
+- **Copy to clipboard (v1.3.3):** copy a prompt's body to the system clipboard from the
+  toolbar-popup and options row actions (clipboard icon → "Copied"), or with **Alt+C** in
+  browse mode. This is distinct from **Duplicate** (which clones the prompt inside the vault).
+  The body is copied as plain text: `{{name}}`/`{{clipboard}}` placeholders are kept
+  **verbatim** (a copy usually wants the reusable template) and `{{cursor}}` is stripped
+  (it only means something during insertion). Copying does **not** count as usage, so it never
+  changes `usageCount` or `lastUsedAt`.
 - **Design identity (v1.3):** see the section below.
 - Options page: full management, category rename/delete (reassign to General),
   settings (custom trigger, contenteditable toggle, **focus-icon toggle**, per-site
