@@ -91,8 +91,14 @@ reasonable. Record the tier.
 
 ### Pin / favorite
 
-- ⬜ Toolbar popup: click the ★ on a card → it pins; the card jumps to the top; ★ is filled
-- ⬜ Options: same pin toggle; ordering matches (pinned first, then the active sort)
+- ⬜ Toolbar popup: hover a row → action icons fade in (pin/edit/duplicate/delete); the pin
+  reads as a pushpin; click it → row pins, jumps to the top, and shows a small filled pushpin
+  indicator next to its title; unpinned rows show no pin
+- ⬜ Keyboard only: Tab into a row → the action cluster reveals on focus (not mouse-only)
+- ⬜ Row meta reads "category · used N times · <relative time>" (e.g. "2h ago", "never used")
+- ⬜ Delete is two-step: the trash icon swaps the cluster for an inline "Delete? / Cancel";
+  Esc or a click outside cancels; only the confirm "Delete" removes it
+- ⬜ Options: identical row anatomy, actions, and two-step delete; ordering matches
 - ⬜ Browse mode (icon or Alt+P): Alt+Enter pins the selected item; it moves to the top; the
   search box keeps focus (the footer shows the `alt+↵ pin` hint)
 - ⬜ Typed `//` suggestion list shows pinned items first with a ★ glyph
@@ -181,8 +187,11 @@ enabled (macOS: Reduce Motion; Linux/Win: OS setting or DevTools rendering emula
   focus rings, and the focus icon are all amber, never purple
 - ⬜ **No filled category pills** — categories are a small color dot + muted text; no
   saturated-background, white-text, rounded-full badges anywhere
-- ⬜ **No unicode/emoji icons** — the pin is a proper stroke SVG (not ★/☆), the "new" glyph is
-  an SVG plus (not ➕); nothing renders as a fallback character on any platform
+- ⬜ **No unicode/emoji icons** — the pin is a proper stroke pushpin SVG (not ★/☆, not a
+  location map-pin), row actions are stroke SVGs (pencil/copy/trash), the "new" glyph is an
+  SVG plus (not ➕); nothing renders as a fallback character on any platform
+- ⬜ **Row actions are hover/focus-revealed** — hidden at rest, no always-on text buttons; the
+  row scans as title → preview → quiet meta
 - ⬜ **No bordered-card grid** — list rows have no per-item border; separation is spacing +
   faint hairline dividers, hover is a subtle background shift, not a border-color change
 - ⬜ **Numbers are mono/tabular** — usage counts and the browse result count use the mono role
