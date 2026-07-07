@@ -10,10 +10,10 @@
   },
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build && node scripts/verify-manifest.mjs && node scripts/verify-sw-dom.mjs",
+    "build": "tsc --noEmit && vite build && vite build --config vite.content.config.ts && node build/inject-content-script.mjs && node scripts/verify-sw-dom.mjs && node scripts/verify-content-standalone.mjs",
     "typecheck": "tsc --noEmit",
-    "verify:manifest": "node scripts/verify-manifest.mjs",
     "verify:sw": "node scripts/verify-sw-dom.mjs",
+    "verify:content": "node scripts/verify-content-standalone.mjs",
     "test": "vitest run",
     "test:watch": "vitest",
     "lint": "eslint .",

@@ -39,18 +39,13 @@ export default defineManifest({
     open_in_tab: true,
   },
 
-  // The slash-trigger runs on every site the user types into. all_frames:true injects
-  // into same-origin child frames too (each frame runs its own self-contained instance);
-  // cross-origin frames get an isolated instance and cannot be coordinated (a platform
-  // limitation, not a bug). run_at document_idle keeps injection off the critical path.
-  content_scripts: [
-    {
-      matches: ['<all_urls>'],
-      js: ['src/content/index.ts'],
-      run_at: 'document_idle',
-      all_frames: true,
-    },
-  ],
+  // NOTE: content_scripts are intentionally NOT declared here. crxjs would ESM-wrap the
+  // content script and load its real chunk via a runtime import() of a web-accessible
+  // resource — which strict-site CSP and use_dynamic_url gating can block. Instead the
+  // content script is built as a self-contained classic IIFE (vite.content.config.ts) and
+  // injected into the manifest by build/inject-content-script.mjs. No web_accessible_resources,
+  // no runtime import, no CSP exposure. all_frames:true is applied there (same-origin child
+  // frames run their own instance; cross-origin frames are isolated — a platform limitation).
 
   icons: {
     16: 'public/icons/icon-16.png',

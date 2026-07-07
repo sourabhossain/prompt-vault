@@ -170,17 +170,22 @@ unit-tested independently of `chrome.storage`.
 - Prompt bodies are inserted as **plain text only** — never via `innerHTML`.
 - No analytics and no network calls; the extension works fully offline.
 - Prompt contents are never logged to the console.
-- `web_accessible_resources` use `use_dynamic_url: true` (per-session rotating URLs) to
-  reduce extension fingerprinting. This is applied by `build/dynamic-war.mjs` and enforced
-  by a build gate (`scripts/verify-manifest.mjs`, wired into `npm run build`) that fails
-  the build if any WAR entry regresses.
+- **No `web_accessible_resources` at all.** The content script is built as a single
+  self-contained classic **IIFE** (`vite.content.config.ts`) and injected directly — it
+  loads no chunks at runtime, so it needs no web-accessible resources. This removes the
+  fingerprinting surface entirely (better than the earlier `use_dynamic_url` approach) and
+  eliminates the strict-site CSP / dynamic-URL gating that could block a runtime `import()`.
 
 ## Build gates
 
-`npm run build` runs `tsc` + `vite build`, then two verification gates that fail the build:
+`npm run build` runs `tsc`, the crxjs build, the standalone content-script IIFE build
+(`vite.content.config.ts`, minified), manifest injection (`build/inject-content-script.mjs`),
+then two verification gates that fail the build:
 
-1. **`scripts/verify-manifest.mjs`** — every `web_accessible_resources` entry has
-   `use_dynamic_url: true`.
+1. **`scripts/verify-content-standalone.mjs`** — the content script is a directly-injected
+   IIFE (`content-script.js`) with **no** runtime `import()`, **no** `chrome.runtime.getURL`
+   chunk loading, and the manifest has **no `web_accessible_resources`**. Guards against
+   regressing to the crxjs ESM loader (which strict-site CSP can block).
 2. **`scripts/verify-sw-dom.mjs`** — walks the service worker's transitive chunk graph in
    `dist/` and enforces three invariants:
    - **negative:** no DOM-only global (`document`, `window`, …) is referenced at module top
@@ -189,11 +194,11 @@ unit-tested independently of `chrome.storage`.
      so a mis-wiring that hands the SW a wrong-but-DOM-free chunk cannot pass silently;
    - **collision class:** no two JS entries in `manifest.config.ts` share a basename.
 
-**Entry-naming invariant.** JS entry points must have distinct basenames. Two entries both
-named `index.ts` (background + content) collide in crxjs's basename-keyed manifest mapping
-and cross-wire the service worker to the content chunk — this is why the background entry is
-`src/background/service-worker.ts`, not `index.ts`. HTML entries (popup/options
-`index.html`) are keyed by full path by crxjs and do not collide.
+**Entry-naming invariant.** crxjs-managed JS entries must have distinct basenames — two
+`index.ts` entries collide in its basename-keyed manifest mapping. This is why the
+background entry is `src/background/service-worker.ts`. (The content script is now built
+outside crxjs as an IIFE, so it is no longer a crxjs entry; HTML entries are keyed by full
+path and don't collide.)
 
 ## Accessibility
 
@@ -240,11 +245,11 @@ and cross-wire the service worker to the content chunk — this is why the backg
   `storage.onChanged` / message listener at load, which violates the lazy-init boundary
   (zero load-time work per iframe) and the "content never touches chrome.storage" policy —
   so a reload is required by design.
-- **Dev-server manifest (dev-only):** `use_dynamic_url` is applied by a production-build
-  hook (`writeBundle`), which the Vite dev server (`npm run dev`) does not run — crxjs
-  serves the dev manifest through its own pipeline. So the dev manifest lacks
-  `use_dynamic_url`. This affects only local development; the shipped `dist/` from
-  `npm run build` is correct and gated. No fix planned.
+- **Content script in dev (`npm run dev`):** the content script is built by a separate
+  production step (`vite.content.config.ts`) and injected via `build/inject-content-script.mjs`,
+  so it is **not** part of the crxjs dev server / HMR. Iterating on the content script means
+  re-running `npm run build` and reloading the unpacked extension. The shipped `dist/` is the
+  source of truth for testing; this affects local development only.
 
 ## Roadmap
 
