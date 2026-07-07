@@ -71,6 +71,32 @@ describe('SuggestionPopup — browse mode', () => {
     expect(picked.map((p) => p.id)).toEqual(['2']);
   });
 
+  it('toggles pin on the selected item with Alt+Enter (not plain Enter)', () => {
+    const picked: Prompt[] = [];
+    const pinned: Prompt[] = [];
+    const popup = new SuggestionPopup('open');
+    popup.showBrowse(
+      {
+        filter: () => all,
+        onPick: (p) => picked.push(p),
+        onClose: () => undefined,
+        onTogglePin: (p) => pinned.push(p),
+      },
+      new DOMRect(0, 100, 300, 40),
+    );
+    const search = shadowOf().querySelector<HTMLInputElement>('.pv-browse-search')!;
+
+    search.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Enter', altKey: true, bubbles: true }),
+    );
+    expect(pinned.map((p) => p.id)).toEqual(['1']); // first item pinned, not inserted
+    expect(picked).toHaveLength(0);
+
+    search.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    expect(picked.map((p) => p.id)).toEqual(['1']); // plain Enter still inserts
+    expect(pinned).toHaveLength(1);
+  });
+
   it('reports the close reason from Escape', () => {
     let reason = '';
     const popup = new SuggestionPopup('open');

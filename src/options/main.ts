@@ -295,6 +295,9 @@ function buildEditorView(prompt: Prompt | null): HTMLElement {
       });
     }
     pendingDraft = null; // consumed
+    // The body is prefilled; drop the caret into the empty title so the user can name it
+    // immediately. rAF defers until after render() has appended the field to the document.
+    requestAnimationFrame(() => titleInput.focus());
   }
 
   const tagsInput = h('input', {

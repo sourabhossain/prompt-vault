@@ -139,6 +139,19 @@ function buildListView(): HTMLElement {
       updateResults();
     }, 120);
   });
+  search.addEventListener('keydown', (e) => {
+    // Esc clears the search when it has text; if already empty, let the event bubble so
+    // the browser can close the popup.
+    if (e.key === 'Escape' && search.value !== '') {
+      e.preventDefault();
+      e.stopPropagation();
+      window.clearTimeout(searchDebounce);
+      search.value = '';
+      state.query = '';
+      state.deletingId = null;
+      updateResults();
+    }
+  });
 
   const sortSelect = h(
     'select',

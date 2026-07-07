@@ -21,7 +21,7 @@ editable field on any website with a slash trigger (default `//`).
   opens **Browse mode** — the full library with a search box — which inserts via the exact
   same pipeline as the typed trigger. A one-time **onboarding page** opens on fresh install.
 - **Power features (v1.2):** pin/favorite prompts (pinned sort to the top of every list;
-  toggle in popup/options, or Ctrl/Cmd+P in browse); **save selection as prompt** via the
+  toggle in popup/options, or Alt+Enter in browse); **save selection as prompt** via the
   right-click context menu; a **global shortcut** (default **Alt+P**, remappable at
   `chrome://extensions/shortcuts`) to open browse on the focused field.
 - **Design system (v1.2):** one shared token file (`src/shared/ui/tokens.ts`) drives colors,

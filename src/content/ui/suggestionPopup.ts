@@ -7,6 +7,7 @@ const MAX_PREVIEW = 80;
 const ICON_SIZE = 20;
 const ICON_PAD = 4;
 const LIST_HINTS = '↑↓ navigate · ↵ insert · esc close';
+const BROWSE_HINTS = '↑↓ navigate · ↵ insert · alt+↵ pin · esc close';
 
 function firstLine(body: string): string {
   const line = body.split('\n', 1)[0] ?? '';
@@ -17,7 +18,7 @@ export interface BrowseOptions {
   filter: (query: string) => Prompt[];
   onPick: (p: Prompt) => void;
   onClose: (reason: 'escape' | 'outside') => void;
-  /** Toggle pin on the given prompt (Ctrl/Cmd+P while browsing). */
+  /** Toggle pin on the given prompt (Alt+Enter while browsing). */
   onTogglePin?: (p: Prompt) => void;
 }
 
@@ -182,7 +183,7 @@ export class SuggestionPopup {
         this.renderOptions(results, matches);
       }
       footer.textContent = '';
-      footer.append(this.hintSpan(LIST_HINTS), this.hintSpan(`${matches.length} shown`));
+      footer.append(this.hintSpan(BROWSE_HINTS), this.hintSpan(`${matches.length} shown`));
     };
 
     search.addEventListener('input', rerender);
@@ -211,9 +212,17 @@ export class SuggestionPopup {
         break;
       case 'Enter': {
         const sel = this.selected();
-        if (sel) {
-          e.preventDefault();
-          e.stopPropagation();
+        if (!sel) break;
+        e.preventDefault();
+        e.stopPropagation();
+        if (e.altKey) {
+          // Alt+Enter toggles pin on the selected item — a modifier combo (not typed
+          // text) with no browser-shortcut collision, unlike Ctrl/Cmd+P (print).
+          if (this.browseTogglePin) {
+            this.browseTogglePin(sel);
+            rerender();
+          }
+        } else {
           this.onPick(sel);
         }
         break;
@@ -222,19 +231,6 @@ export class SuggestionPopup {
         e.preventDefault();
         e.stopPropagation();
         this.browseOnClose?.('escape');
-        break;
-      case 'p':
-      case 'P':
-        // Ctrl/Cmd+P toggles pin on the selected item — safe while the search box is
-        // focused (a modifier combo, not typed text) and it suppresses the print dialog.
-        if (e.ctrlKey || e.metaKey) {
-          const sel = this.selected();
-          if (sel && this.browseTogglePin) {
-            e.preventDefault();
-            this.browseTogglePin(sel);
-            rerender();
-          }
-        }
         break;
       default:
         break;

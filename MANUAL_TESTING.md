@@ -93,8 +93,8 @@ reasonable. Record the tier.
 
 - ⬜ Toolbar popup: click the ★ on a card → it pins; the card jumps to the top; ★ is filled
 - ⬜ Options: same pin toggle; ordering matches (pinned first, then the active sort)
-- ⬜ Browse mode (icon or Alt+P): Ctrl/Cmd+P pins the selected item; it moves to the top; the
-  search box keeps focus and no print dialog appears
+- ⬜ Browse mode (icon or Alt+P): Alt+Enter pins the selected item; it moves to the top; the
+  search box keeps focus (the footer shows the `alt+↵ pin` hint)
 - ⬜ Typed `//` suggestion list shows pinned items first with a ★ glyph
 - ⬜ Export → Import round-trip preserves pinned state
 
@@ -127,6 +127,8 @@ reasonable. Record the tier.
 ## 4. Popup & Options management
 
 - ⬜ Popup: create / edit / duplicate / delete (two-step confirm) / search / sort
+- ⬜ Popup search: with text typed, Esc clears the field and restores the full list; pressing
+  Esc again (empty field) lets the popup close
 - ⬜ Options: same CRUD with larger editor + body preview; changes reflect in the popup
 - ⬜ Categories: rename; delete a non-empty category → confirmation states the affected
   count, and its prompts move to General; General cannot be deleted
