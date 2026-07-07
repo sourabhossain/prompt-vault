@@ -1,126 +1,186 @@
-// Styles for the suggestion popup, injected into its closed Shadow DOM. Because the
-// popup lives in a shadow root, these rules cannot leak out and host-page CSS cannot
-// leak in. `color-scheme` + prefers-color-scheme make it theme-aware.
+import { tokensCss } from '../../shared/ui/tokens';
+
+// Content-UI styles, injected into the CLOSED Shadow DOM. Tokens are mirrored in from the
+// single source (tokensCss) onto :host, then every rule consumes --pv-* — no hardcoded
+// values. Encapsulation means host-page CSS can neither leak in nor be affected.
 
 export const POPUP_STYLES = `
+${tokensCss(':host')}
+
 :host, * { box-sizing: border-box; }
+
+@keyframes pv-in {
+  from { opacity: 0; transform: translateY(-3px) scale(0.98); }
+  to { opacity: 1; transform: none; }
+}
 
 .pv-popup {
   all: initial;
   position: fixed;
-  font: 13px/1.4 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  color: #1a1a1e;
-  background: #ffffff;
-  border: 1px solid #d7d7de;
-  border-radius: 8px;
-  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.18);
+  font-family: var(--pv-font);
+  font-size: var(--pv-fs-body);
+  line-height: var(--pv-lh);
+  color: var(--pv-fg);
+  background: var(--pv-elevated);
+  border: 1px solid var(--pv-border);
+  border-radius: var(--pv-radius-popup);
+  box-shadow: var(--pv-shadow-floating);
   width: 300px;
-  max-height: 260px;
+  overflow: hidden;
+  animation: pv-in var(--pv-dur) var(--pv-ease) both;
+}
+
+.pv-list, .pv-results {
+  display: block;
+  max-height: 240px;
   overflow-y: auto;
-  padding: 4px;
+  padding: var(--pv-space-1);
 }
 
 .pv-item {
-  padding: 6px 8px;
-  border-radius: 6px;
+  display: block;
+  padding: var(--pv-space-2);
+  border-radius: var(--pv-radius-control);
+  border-left: 2px solid transparent;
   cursor: pointer;
+  transition: background-color var(--pv-dur) var(--pv-ease);
 }
 
 .pv-item.selected {
-  background: #6366f1;
-  color: #ffffff;
+  background: var(--pv-accent-tint);
+  border-left-color: var(--pv-accent);
+}
+
+.pv-item-top {
+  display: flex;
+  align-items: center;
+  gap: var(--pv-space-2);
+}
+
+.pv-pin {
+  font-size: var(--pv-fs-meta);
+  color: var(--pv-accent);
+  line-height: 1;
 }
 
 .pv-title {
-  font-weight: 600;
+  flex: 1;
+  min-width: 0;
+  font-size: var(--pv-fs-body);
+  font-weight: 500;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
 .pv-preview {
-  margin-top: 1px;
-  font-size: 12px;
-  opacity: 0.7;
+  margin-top: 2px;
+  font-size: var(--pv-fs-secondary);
+  color: var(--pv-fg-muted);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-.pv-item.selected .pv-preview {
-  opacity: 0.85;
+.pv-footer {
+  display: flex;
+  gap: var(--pv-space-2);
+  justify-content: space-between;
+  padding: var(--pv-space-2);
+  border-top: 1px solid var(--pv-border);
+  font-size: var(--pv-fs-meta);
+  color: var(--pv-fg-subtle);
 }
+
+.pv-empty {
+  padding: var(--pv-space-6) var(--pv-space-3);
+  text-align: center;
+  font-size: var(--pv-fs-secondary);
+  color: var(--pv-fg-muted);
+}
+
+.pv-browse-search {
+  all: initial;
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  font-family: var(--pv-font);
+  font-size: var(--pv-fs-body);
+  color: var(--pv-fg);
+  background: var(--pv-surface);
+  border: 0;
+  border-bottom: 1px solid var(--pv-border);
+  padding: var(--pv-space-3);
+}
+
+.pv-browse-search:focus { outline: none; }
 
 /* --- Variable fill-in form --- */
 .pv-form {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding: 6px;
+  gap: var(--pv-space-2);
+  padding: var(--pv-space-3);
 }
 
-.pv-field {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-}
-
-.pv-field-label {
-  font-size: 11px;
+.pv-form-title {
+  font-size: var(--pv-fs-emphasis);
   font-weight: 600;
-  opacity: 0.75;
+  margin-bottom: var(--pv-space-1);
 }
+
+.pv-field { display: flex; flex-direction: column; gap: var(--pv-space-1); }
+
+.pv-field-label { font-size: var(--pv-fs-meta); font-weight: 600; color: var(--pv-fg-muted); }
+
+.pv-field-hint { font-size: var(--pv-fs-meta); color: var(--pv-fg-subtle); font-family: var(--pv-font-mono); }
 
 .pv-field-input {
   font: inherit;
-  padding: 6px 8px;
-  color: inherit;
-  background: rgba(127, 127, 127, 0.12);
-  border: 1px solid #d7d7de;
-  border-radius: 6px;
+  padding: var(--pv-space-2);
+  color: var(--pv-fg);
+  background: var(--pv-surface);
+  border: 1px solid var(--pv-border);
+  border-radius: var(--pv-radius-control);
 }
 
-.pv-field-input:focus {
-  outline: 2px solid #6366f1;
-  outline-offset: -1px;
+.pv-field-input:focus { outline: 2px solid var(--pv-focus-ring); outline-offset: -1px; }
+
+.pv-clip-preview {
+  font-size: var(--pv-fs-secondary);
+  color: var(--pv-fg-muted);
+  background: var(--pv-surface);
+  border-radius: var(--pv-radius-control);
+  padding: var(--pv-space-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .pv-form-note {
-  font-size: 12px;
-  padding: 6px 8px;
-  border-radius: 6px;
-  background: #fef3c7;
-  color: #713f12;
+  font-size: var(--pv-fs-secondary);
+  padding: var(--pv-space-2);
+  border-radius: var(--pv-radius-control);
+  background: var(--pv-warn-bg);
+  color: var(--pv-warn-fg);
 }
 
-.pv-form-actions {
-  display: flex;
-  gap: 6px;
-  justify-content: flex-end;
-}
+.pv-form-actions { display: flex; gap: var(--pv-space-2); justify-content: flex-end; }
 
 .pv-btn {
   font: inherit;
-  font-size: 12px;
-  padding: 5px 10px;
+  font-size: var(--pv-fs-secondary);
+  padding: var(--pv-space-1) var(--pv-space-3);
   cursor: pointer;
-  color: inherit;
-  background: rgba(127, 127, 127, 0.12);
-  border: 1px solid #d7d7de;
-  border-radius: 6px;
+  color: var(--pv-fg);
+  background: var(--pv-surface);
+  border: 1px solid var(--pv-border);
+  border-radius: var(--pv-radius-control);
 }
 
-.pv-btn.pv-primary {
-  background: #6366f1;
-  color: #ffffff;
-  border-color: transparent;
-  font-weight: 600;
-}
+.pv-btn.pv-primary { background: var(--pv-accent); color: var(--pv-accent-fg); border-color: transparent; font-weight: 600; }
 
-.pv-btn:focus-visible {
-  outline: 2px solid #6366f1;
-  outline-offset: 1px;
-}
+.pv-btn:focus-visible { outline: 2px solid var(--pv-focus-ring); outline-offset: 1px; }
 
 /* --- Focus icon --- */
 .pv-icon {
@@ -130,78 +190,25 @@ export const POPUP_STYLES = `
   height: 20px;
   display: grid;
   place-items: center;
-  font: 700 11px/1 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  font-family: var(--pv-font);
+  font-weight: 700;
+  font-size: var(--pv-fs-meta);
   letter-spacing: -0.5px;
-  color: #ffffff;
-  background: #6366f1;
-  border-radius: 5px;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
-  opacity: 0.45;
+  color: var(--pv-accent-fg);
+  background: var(--pv-accent);
+  border-radius: var(--pv-radius-control);
+  box-shadow: var(--pv-shadow-resting);
+  opacity: 0.6;
   cursor: pointer;
   user-select: none;
+  transition: opacity var(--pv-dur) var(--pv-ease), transform var(--pv-dur) var(--pv-ease);
 }
 
-.pv-icon:hover,
-.pv-icon:focus-visible {
-  opacity: 1;
-  outline: none;
-}
+.pv-icon:hover { opacity: 1; transform: scale(1.08); }
+.pv-icon:focus-visible { opacity: 1; outline: 2px solid var(--pv-focus-ring); outline-offset: 2px; }
 
-/* --- Browse mode --- */
-.pv-browse-search {
-  all: initial;
-  display: block;
-  box-sizing: border-box;
-  width: 100%;
-  font: 13px/1.4 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  color: inherit;
-  background: rgba(127, 127, 127, 0.12);
-  border: 1px solid #d7d7de;
-  border-radius: 6px;
-  padding: 6px 8px;
-  margin-bottom: 4px;
-}
-
-.pv-browse-search:focus {
-  outline: 2px solid #6366f1;
-  outline-offset: -1px;
-}
-
-.pv-results {
-  display: block;
-  max-height: 220px;
-  overflow-y: auto;
-}
-
-@media (prefers-color-scheme: dark) {
-  .pv-popup {
-    color: #ececf1;
-    background: #26262c;
-    border-color: #3a3a44;
-    box-shadow: 0 6px 24px rgba(0, 0, 0, 0.5);
-  }
-  .pv-item.selected {
-    background: #818cf8;
-    color: #1a1a1e;
-  }
-  .pv-field-input,
-  .pv-btn {
-    border-color: #3a3a44;
-  }
-  .pv-btn.pv-primary {
-    background: #818cf8;
-    color: #1a1a1e;
-  }
-  .pv-form-note {
-    background: #422006;
-    color: #fde68a;
-  }
-  .pv-icon {
-    background: #818cf8;
-    color: #1a1a1e;
-  }
-  .pv-browse-search {
-    border-color: #3a3a44;
-  }
+/* High-contrast / forced-colors: never rely on background color alone for selection. */
+@media (forced-colors: active) {
+  .pv-item.selected { outline: 2px solid Highlight; border-left-color: Highlight; }
 }
 `;

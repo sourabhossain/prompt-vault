@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
+  clearDraft,
   createCategory,
   createPrompt,
   deleteCategory,
@@ -10,13 +11,16 @@ import {
   incrementUsage,
   listCategories,
   listPrompts,
+  readDraft,
   readVault,
   renameCategory,
+  saveDraft,
+  setPinned,
   updatePrompt,
   updateSettings,
   writeVault,
 } from '../src/shared/storage';
-import { SAFE_CHUNK_BYTES, STORAGE_KEYS } from '../src/shared/constants';
+import { MAX_DRAFT_LENGTH, SAFE_CHUNK_BYTES, STORAGE_KEYS } from '../src/shared/constants';
 import type { ChunkRecord, Prompt, StorageMeta, VaultData } from '../src/shared/types';
 
 // A minimal in-memory stand-in for chrome.storage.StorageArea. It implements exactly
@@ -81,6 +85,7 @@ function mkPrompt(id: string, body: string): Prompt {
     body,
     category: 'general',
     tags: [],
+    pinned: false,
     createdAt: 1,
     updatedAt: 1,
     lastUsedAt: 1,
@@ -293,6 +298,29 @@ describe('prompt & category CRUD', () => {
     const names = (await listCategories()).map((c) => c.name.toLowerCase());
     expect(names.filter((n) => n === 'work')).toHaveLength(1);
   });
+
+  it('toggles pinned and normalizes it to false for pre-field data', async () => {
+    const { prompt } = await createPrompt({ title: 'a', body: 'x' });
+    expect(prompt.pinned).toBe(false);
+    await setPinned(prompt.id, true);
+    expect((await listPrompts())[0]!.pinned).toBe(true);
+  });
+});
+
+describe('capture-selection draft', () => {
+  it('saves, reads, and clears a draft', async () => {
+    const { truncated } = await saveDraft('hello selection');
+    expect(truncated).toBe(false);
+    expect(await readDraft()).toBe('hello selection');
+    await clearDraft();
+    expect(await readDraft()).toBeNull();
+  });
+
+  it('truncates an over-long selection to the cap', async () => {
+    const { truncated } = await saveDraft('x'.repeat(MAX_DRAFT_LENGTH + 500));
+    expect(truncated).toBe(true);
+    expect((await readDraft())!.length).toBe(MAX_DRAFT_LENGTH);
+  });
 });
 
 describe('category, settings & import operations', () => {
@@ -337,6 +365,7 @@ describe('category, settings & import operations', () => {
           body: 'z',
           category: 'general',
           tags: [],
+          pinned: false,
           createdAt: 1,
           updatedAt: 1,
           lastUsedAt: 1,

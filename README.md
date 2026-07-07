@@ -15,10 +15,18 @@ editable field on any website with a slash trigger (default `//`).
   editable field; arrow keys navigate, Enter/Tab insert, Esc dismisses.
 - Insertion into `<input>`, `<textarea>`, and rich contenteditable editors
   (ProseMirror/Lexical/classic) via a tiered fallback chain.
-- Template variables: `{{name}}` (fill-in form), `{{clipboard}}`, `{{cursor}}`.
+- Template variables: `{{name}}` (fill-in form with humanized labels), `{{clipboard}}` (with
+  a preview), `{{cursor}}`.
 - **Discoverability (v1.1):** a subtle focus icon appears on editable fields; clicking it
   opens **Browse mode** — the full library with a search box — which inserts via the exact
   same pipeline as the typed trigger. A one-time **onboarding page** opens on fresh install.
+- **Power features (v1.2):** pin/favorite prompts (pinned sort to the top of every list;
+  toggle in popup/options, or Ctrl/Cmd+P in browse); **save selection as prompt** via the
+  right-click context menu; a **global shortcut** (default **Alt+P**, remappable at
+  `chrome://extensions/shortcuts`) to open browse on the focused field.
+- **Design system (v1.2):** one shared token file (`src/shared/ui/tokens.ts`) drives colors,
+  spacing, type scale, radii, elevation, and motion across every surface (pages + Shadow-DOM
+  content UI); first-class light/dark palettes; `prefers-reduced-motion` respected.
 - Options page: full management, category rename/delete (reassign to General),
   settings (custom trigger, contenteditable toggle, **focus-icon toggle**, per-site
   blocklist), JSON export/import.
@@ -164,8 +172,11 @@ unit-tested independently of `chrome.storage`.
 
 ## Security
 
-- Minimal permissions: only `storage` + `<all_urls>` host permissions (justified inline
-  in `manifest.config.ts`). No `tabs`, `scripting`, or `clipboardRead`.
+- Minimal permissions: `storage` + `contextMenus` + `<all_urls>` host permissions (justified
+  inline in `manifest.config.ts`). `contextMenus` powers the "Save selection to Prompt Vault"
+  right-click item; the selected text is stored as a local draft and inserted as plain text
+  only. No `tabs`, `scripting`, or `clipboardRead` (the global shortcut uses the `commands`
+  API, which needs no permission, and `chrome.tabs.create`/`sendMessage` need none either).
 - No remote code, no `eval`, no inline scripts (MV3 CSP compliant).
 - Prompt bodies are inserted as **plain text only** — never via `innerHTML`.
 - No analytics and no network calls; the extension works fully offline.

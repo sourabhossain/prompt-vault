@@ -1,43 +1,22 @@
+/* Palette mapped from the shared design tokens (injected on :root at runtime). */
 :root {
-  color-scheme: light dark;
-  --bg: #ffffff;
-  --fg: #1a1a1e;
-  --muted: #6b6b76;
-  --border: #e2e2e8;
-  --surface: #f6f6f9;
-  --surface-hover: #eeeef3;
-  --accent: #6366f1;
-  --accent-fg: #ffffff;
-  --danger: #dc2626;
-  --warn-bg: #fef3c7;
-  --warn-fg: #713f12;
-  --info-bg: #e0e7ff;
-  --info-fg: #3730a3;
-  --danger-bg: #fee2e2;
-  --danger-fg: #7f1d1d;
-  --ok-bg: #dcfce7;
-  --ok-fg: #14532d;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #16161a;
-    --fg: #ececf1;
-    --muted: #9a9aa5;
-    --border: #33333c;
-    --surface: #212127;
-    --surface-hover: #2b2b33;
-    --accent: #818cf8;
-    --accent-fg: #16161a;
-    --warn-bg: #422006;
-    --warn-fg: #fde68a;
-    --info-bg: #1e1b4b;
-    --info-fg: #c7d2fe;
-    --danger-bg: #450a0a;
-    --danger-fg: #fecaca;
-    --ok-bg: #052e16;
-    --ok-fg: #bbf7d0;
-  }
+  --bg: var(--pv-bg);
+  --fg: var(--pv-fg);
+  --muted: var(--pv-fg-muted);
+  --border: var(--pv-border);
+  --surface: var(--pv-surface);
+  --surface-hover: var(--pv-surface-hover);
+  --accent: var(--pv-accent);
+  --accent-fg: var(--pv-accent-fg);
+  --danger: var(--pv-danger);
+  --warn-bg: var(--pv-warn-bg);
+  --warn-fg: var(--pv-warn-fg);
+  --info-bg: var(--pv-info-bg);
+  --info-fg: var(--pv-info-fg);
+  --danger-bg: var(--pv-warn-bg);
+  --danger-fg: var(--pv-danger);
+  --ok-bg: var(--pv-ok-bg);
+  --ok-fg: var(--pv-ok-fg);
 }
 
 * {
@@ -197,8 +176,44 @@ label.field > span {
   background: var(--bg);
 }
 
+.card-title-row {
+  display: flex;
+  align-items: center;
+  gap: var(--pv-space-2, 8px);
+}
+
+.pin-btn {
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  font-size: 15px;
+  line-height: 1;
+  color: var(--muted);
+  padding: 2px 4px;
+  border-radius: 6px;
+}
+
+.pin-btn.pinned {
+  color: var(--accent);
+}
+
+.pin-btn:hover {
+  background: var(--surface-hover);
+}
+
+.pin-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
 .card-title {
+  flex: 1;
+  min-width: 0;
   font-weight: 600;
+}
+
+.card.pinned {
+  border-color: var(--accent);
 }
 
 .chip {

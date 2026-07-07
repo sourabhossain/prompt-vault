@@ -9,6 +9,7 @@ function mkPrompt(id: string, extra: Partial<Prompt> = {}): Prompt {
     body: '',
     category: 'general',
     tags: [],
+    pinned: false,
     createdAt: 10,
     updatedAt: 10,
     lastUsedAt: 10,
@@ -105,6 +106,24 @@ describe('mergeImport', () => {
       { prompts: [noLast as Prompt], categories: [] },
     );
     expect(r.prompts[0]!.lastUsedAt).toBe(77);
+  });
+
+  it('preserves the pinned flag through import', () => {
+    const r = mergeImport(
+      { prompts: [], categories },
+      { prompts: [mkPrompt('p', { pinned: true })], categories: [] },
+    );
+    expect(r.prompts[0]!.pinned).toBe(true);
+  });
+
+  it('rejects a non-boolean pinned field', () => {
+    const bad = {
+      schemaVersion: 1,
+      prompts: [{ ...mkPrompt('a'), pinned: 'yes' }],
+      categories,
+      settings,
+    };
+    expect(validateImport(bad).ok).toBe(false);
   });
 });
 

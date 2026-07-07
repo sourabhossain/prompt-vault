@@ -1,9 +1,22 @@
 import { SCHEMA_VERSION } from '../shared/constants';
-import type { Message, MessageResponse } from '../shared/messages';
-import { incrementUsage, readVault } from '../shared/storage';
+import type { Message, MessageResponse, TabMessage } from '../shared/messages';
+import { incrementUsage, readVault, saveDraft, setPinned } from '../shared/storage';
 import { runMigrations } from './migrations';
 import { ONBOARDING_PATH, shouldOpenOnboarding } from './onboarding';
 import { enqueue } from './queue';
+
+const SAVE_SELECTION_ID = 'pv-save-selection';
+
+/** Idempotent: removeAll first so repeated install/startup never throws a duplicate-id error. */
+function registerContextMenu(): void {
+  chrome.contextMenus.removeAll(() => {
+    chrome.contextMenus.create({
+      id: SAVE_SELECTION_ID,
+      title: 'Save selection to Prompt Vault',
+      contexts: ['selection'],
+    });
+  });
+}
 
 // Background service worker. MV3 workers are ephemeral — they spin up for an event and
 // are torn down when idle — so all work here is minimal, idempotent, and holds no
@@ -23,10 +36,34 @@ chrome.runtime.onInstalled.addListener((details) => {
     }
   });
 
+  registerContextMenu();
+
   // Open the onboarding page on fresh install only. chrome.tabs.create needs no permission.
   if (shouldOpenOnboarding(details.reason)) {
     void chrome.tabs.create({ url: chrome.runtime.getURL(ONBOARDING_PATH) });
   }
+});
+
+// The SW is ephemeral; re-register the menu on each startup (removeAll makes it safe).
+chrome.runtime.onStartup.addListener(registerContextMenu);
+
+// Feature B: save the selected text as a pending draft, then open the options editor.
+chrome.contextMenus.onClicked.addListener((info) => {
+  if (info.menuItemId !== SAVE_SELECTION_ID) return;
+  const text = info.selectionText ?? '';
+  if (text.trim() === '') return;
+  void saveDraft(text).then(() => chrome.runtime.openOptionsPage());
+});
+
+// Feature C: global shortcut → tell the active tab's content script to open browse mode.
+chrome.commands.onCommand.addListener((command) => {
+  if (command !== 'open-browse') return;
+  void chrome.tabs.query({ active: true, currentWindow: true }).then((tabs) => {
+    const tabId = tabs[0]?.id;
+    if (tabId === undefined) return;
+    const message: TabMessage = { type: 'OPEN_BROWSE' };
+    chrome.tabs.sendMessage(tabId, message).catch(() => undefined); // no content script on restricted pages
+  });
 });
 
 function errorMessage(err: unknown): string {
@@ -62,6 +99,12 @@ chrome.runtime.onMessage.addListener(
       case 'INCREMENT_USAGE':
         // Writes are serialized through the queue so simultaneous bumps don't clobber.
         enqueue(() => incrementUsage(message.id))
+          .then(() => sendResponse({ type: 'OK' }))
+          .catch((err: unknown) => sendResponse({ type: 'ERROR', message: errorMessage(err) }));
+        return true;
+
+      case 'SET_PINNED':
+        enqueue(() => setPinned(message.id, message.pinned))
           .then(() => sendResponse({ type: 'OK' }))
           .catch((err: unknown) => sendResponse({ type: 'ERROR', message: errorMessage(err) }));
         return true;

@@ -1,6 +1,6 @@
 import { DEFAULT_SETTINGS } from '../shared/constants';
-import { sendMessage } from '../shared/messages';
-import { searchPrompts, sortPrompts } from '../shared/search';
+import { sendMessage, type TabMessage } from '../shared/messages';
+import { pinnedFirst, searchPrompts, sortPrompts } from '../shared/search';
 import {
   countGraphemes,
   fillVariables,
@@ -68,6 +68,10 @@ async function fetchPrompts(): Promise<Prompt[]> {
 
 function reportUsage(id: string): void {
   void sendMessage({ type: 'INCREMENT_USAGE', id }).catch(() => undefined);
+}
+
+function reportPin(id: string, pinned: boolean): void {
+  void sendMessage({ type: 'SET_PINNED', id, pinned }).catch(() => undefined);
 }
 
 // --- Lazy init: the first storage read happens here, on first editable input ---------
@@ -234,6 +238,8 @@ async function resolveVariables(chosen: Prompt, parsed: ParsedVariables): Promis
         insertionAnchor?.restore(); // focus restoration to the editable field
         closePopup();
       },
+      title: chosen.title || undefined,
+      clipboardPreview: parsed.hasClipboard && !clipboardDenied ? clipboard : null,
       note,
     },
     caret,
@@ -302,16 +308,16 @@ async function update(surface: Surface): Promise<void> {
   const ranked = detected.match.query
     ? searchPrompts(cachedPrompts, detected.match.query)
     : sortPrompts(cachedPrompts, 'recent');
-  const items = ranked.slice(0, MAX_ITEMS);
-
-  const p = ensurePopup();
-  if (items.length === 0) {
-    p.hide();
+  const items = pinnedFirst(ranked).slice(0, MAX_ITEMS);
+  if (!detected.rect) {
+    closePopup(); // can't anchor without a caret rect
     return;
   }
-  p.setItems(items, performInsert);
-  if (detected.rect) p.showAt(detected.rect);
-  else p.hide();
+  const emptyMessage =
+    cachedPrompts.length === 0
+      ? 'No prompts yet — add some from the toolbar popup.'
+      : `No prompts match "${detected.match.query}"`;
+  ensurePopup().showList(items, performInsert, detected.rect, emptyMessage);
 }
 
 function scheduleUpdate(surface: Surface): void {
@@ -392,7 +398,7 @@ function attachPopupListeners(): void {
     // Only the list popup tracks the caret on scroll; browse/form stay put.
     if (popup?.isListMode && activeSurface) {
       const rect = currentRect(activeSurface);
-      if (rect) popup.showAt(rect);
+      if (rect) popup.reposition(rect);
     }
     // Keep the icon glued to its field, or hide it if the field scrolled out of view.
     if (iconField && popup?.iconVisible && !popup.isOpen) {
@@ -441,11 +447,19 @@ async function openBrowse(surface: Surface): Promise<void> {
   ensurePopup().showBrowse(
     {
       filter: (q) =>
-        q.trim() ? searchPrompts(cachedPrompts, q) : sortPrompts(cachedPrompts, 'recent'),
+        pinnedFirst(
+          q.trim() ? searchPrompts(cachedPrompts, q) : sortPrompts(cachedPrompts, 'recent'),
+        ),
       onPick: performInsert,
       onClose: (reason) => {
         if (reason === 'escape') insertionAnchor?.restore();
         closePopup();
+      },
+      onTogglePin: (p) => {
+        const target = cachedPrompts.find((x) => x.id === p.id);
+        const next = !(target?.pinned ?? p.pinned);
+        if (target) target.pinned = next; // optimistic; popup re-renders from cachedPrompts
+        reportPin(p.id, next);
       },
     },
     rect,
@@ -463,6 +477,22 @@ async function onFocusIn(ev: FocusEvent): Promise<void> {
   showFieldIcon(surface);
 }
 
-// Load-time footprint: one passive input listener + one passive focusin listener.
+// Feature C: the global shortcut arrives as a message from the background worker. It can
+// come before any input/focus, so ensureInitialized() runs on demand here. If no supported
+// editable field is focused, do nothing visible.
+async function onCommandOpenBrowse(): Promise<void> {
+  if (!(await ensureInitialized())) return; // respects the blocklist
+  const surface = resolveSurface(document.activeElement); // respects contentEditableEnabled + unsupported
+  if (!surface) return; // no qualifying focused field → no-op
+  void openBrowse(surface);
+}
+
+// Load-time footprint: passive input + focusin listeners, plus a runtime message listener
+// for the global-shortcut command (no work until a message arrives).
 document.addEventListener('input', (ev) => void onInput(ev), { passive: true });
 document.addEventListener('focusin', (ev) => void onFocusIn(ev), { passive: true });
+// Optional chaining guards test environments with a partial chrome mock; the real
+// content-script runtime always provides onMessage.
+chrome.runtime.onMessage?.addListener((message: TabMessage) => {
+  if (message.type === 'OPEN_BROWSE') void onCommandOpenBrowse();
+});

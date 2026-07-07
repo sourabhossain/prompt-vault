@@ -9,6 +9,7 @@ function mkPrompt(id: string): Prompt {
     body: '',
     category: 'general',
     tags: [],
+    pinned: false,
     createdAt: 1,
     updatedAt: 1,
     lastUsedAt: 1,

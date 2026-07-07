@@ -1,4 +1,5 @@
 import './popup.css';
+import { injectTokens } from '../shared/ui/tokens';
 import { button, clear, h } from './dom';
 import { renderResults, type CardHandlers } from './PromptList';
 import { renderEditor } from './PromptEditor';
@@ -8,10 +9,11 @@ import {
   deletePrompt,
   duplicatePrompt,
   readVault,
+  setPinned,
   updatePrompt,
   type StorageWarning,
 } from '../shared/storage';
-import { searchPrompts, sortPrompts, type SortMode } from '../shared/search';
+import { pinnedFirst, searchPrompts, sortPrompts, type SortMode } from '../shared/search';
 import type { Category, Prompt } from '../shared/types';
 
 const root = document.getElementById('app');
@@ -57,8 +59,9 @@ function visiblePrompts(): Prompt[] {
   if (state.categoryFilter !== 'all') {
     list = list.filter((p) => p.category === state.categoryFilter);
   }
-  if (state.query.trim() !== '') return searchPrompts(list, state.query);
-  return sortPrompts(list, state.sort);
+  const ordered =
+    state.query.trim() !== '' ? searchPrompts(list, state.query) : sortPrompts(list, state.sort);
+  return pinnedFirst(ordered);
 }
 
 function emptyMessage(): string {
@@ -75,6 +78,12 @@ const cardHandlers: CardHandlers = {
   },
   onDuplicate: async (p) => {
     const { warning } = await duplicatePrompt(p.id);
+    setWarning(warning);
+    await reload();
+    render();
+  },
+  onTogglePin: async (p) => {
+    const { warning } = await setPinned(p.id, !p.pinned);
     setWarning(warning);
     await reload();
     render();
@@ -249,6 +258,7 @@ function render(): void {
 }
 
 async function init(): Promise<void> {
+  injectTokens();
   const { warning } = await readVault();
   await reload();
   setWarning(warning);

@@ -13,7 +13,17 @@ export default defineManifest({
   //  - "tabs"/"scripting": not used; content scripts are declared statically (Phase 2).
   //  - "clipboardRead": the {{clipboard}} variable (Phase 4) uses navigator.clipboard
   //    behind a user gesture, which requires no permission.
-  permissions: ['storage'],
+  //  - "contextMenus": the "Save selection to Prompt Vault" right-click item (Feature B).
+  permissions: ['storage', 'contextMenus'],
+
+  // Global shortcut (Feature C) to open browse mode on the focused field. User-remappable
+  // at chrome://extensions/shortcuts. No permission needed for the commands API.
+  commands: {
+    'open-browse': {
+      suggested_key: { default: 'Alt+P', mac: 'Alt+P' },
+      description: 'Prompt Vault: browse & insert into the focused field',
+    },
+  },
 
   // host_permissions <all_urls>: the slash-trigger content script (Phase 2) must run on
   // every site the user types into — ChatGPT, Gmail, LinkedIn, and arbitrary intranet

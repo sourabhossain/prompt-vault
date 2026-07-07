@@ -1,24 +1,12 @@
+/* Palette mapped from the shared design tokens (injected on :root at runtime). */
 :root {
-  color-scheme: light dark;
-  --bg: #f6f6f9;
-  --fg: #1a1a1e;
-  --muted: #6b6b76;
-  --card: #ffffff;
-  --border: #e2e2e8;
-  --accent: #6366f1;
-  --accent-fg: #ffffff;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #16161a;
-    --fg: #ececf1;
-    --muted: #9a9aa5;
-    --card: #212127;
-    --border: #33333c;
-    --accent: #818cf8;
-    --accent-fg: #16161a;
-  }
+  --bg: var(--pv-surface);
+  --fg: var(--pv-fg);
+  --muted: var(--pv-fg-muted);
+  --card: var(--pv-elevated);
+  --border: var(--pv-border);
+  --accent: var(--pv-accent);
+  --accent-fg: var(--pv-accent-fg);
 }
 
 * {

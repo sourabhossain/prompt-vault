@@ -42,6 +42,9 @@ servers, no analytics, no network requests. Prompt Vault works fully offline.
 - **storage** — stores your prompt library, categories, and settings in Chrome's
   `storage.sync` (with a `storage.local` fallback if the sync quota is exceeded). This is
   the only place your data lives; nothing is transmitted off the device.
+- **contextMenus** — adds a single right-click item, "Save selection to Prompt Vault," shown
+  only when text is selected. It stores the selected text as a local draft and opens the
+  options editor prefilled with it; the text is handled as plain text and never sent anywhere.
 - **host permissions `<all_urls>`** — the slash trigger must work in the text box you are
   already typing in, on any website (an AI chat, a webmail compose box, an intranet app).
   The content script only reads the text immediately around your caret to detect the

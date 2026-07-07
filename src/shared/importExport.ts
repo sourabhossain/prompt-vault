@@ -52,6 +52,9 @@ function checkPrompt(p: unknown, i: number): string | null {
   if (p.lastUsedAt !== undefined && typeof p.lastUsedAt !== 'number') {
     return `prompts[${i}].lastUsedAt must be a number`;
   }
+  if (p.pinned !== undefined && typeof p.pinned !== 'boolean') {
+    return `prompts[${i}].pinned must be a boolean`;
+  }
   return null;
 }
 
@@ -138,7 +141,7 @@ export function mergeImport(
       skipped += 1;
       continue;
     }
-    prompts.push({ ...p, lastUsedAt: p.lastUsedAt ?? p.createdAt });
+    prompts.push({ ...p, lastUsedAt: p.lastUsedAt ?? p.createdAt, pinned: p.pinned ?? false });
     promptIds.add(p.id);
     imported += 1;
   }

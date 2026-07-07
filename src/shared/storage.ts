@@ -1,6 +1,7 @@
 import {
   DEFAULT_CATEGORY,
   DEFAULT_SETTINGS,
+  MAX_DRAFT_LENGTH,
   SAFE_CHUNK_BYTES,
   SCHEMA_VERSION,
   STORAGE_KEYS,
@@ -61,7 +62,11 @@ function emptyVault(): VaultData {
  * createdAt so the "recently used" sort always has a valid value.
  */
 function normalizePrompts(prompts: Prompt[]): Prompt[] {
-  return prompts.map((p) => ({ ...p, lastUsedAt: p.lastUsedAt ?? p.createdAt }));
+  return prompts.map((p) => ({
+    ...p,
+    lastUsedAt: p.lastUsedAt ?? p.createdAt,
+    pinned: p.pinned ?? false,
+  }));
 }
 
 async function isFallbackActive(): Promise<boolean> {
@@ -273,6 +278,26 @@ export async function getMeta(): Promise<StorageMeta | undefined> {
   return res[STORAGE_KEYS.meta] as StorageMeta | undefined;
 }
 
+// --- Pending draft (context-menu "save selection", stored in local, never synced) ------
+
+/** Save a captured selection as a pending draft, truncated to MAX_DRAFT_LENGTH. */
+export async function saveDraft(text: string): Promise<{ truncated: boolean }> {
+  const truncated = text.length > MAX_DRAFT_LENGTH;
+  const body = truncated ? text.slice(0, MAX_DRAFT_LENGTH) : text;
+  await chrome.storage.local.set({ [STORAGE_KEYS.draft]: body });
+  return { truncated };
+}
+
+export async function readDraft(): Promise<string | null> {
+  const res = await chrome.storage.local.get(STORAGE_KEYS.draft);
+  const value = res[STORAGE_KEYS.draft];
+  return typeof value === 'string' ? value : null;
+}
+
+export async function clearDraft(): Promise<void> {
+  await chrome.storage.local.remove(STORAGE_KEYS.draft);
+}
+
 // --- Prompt & category CRUD -----------------------------------------------------
 // These are read-modify-write over the whole vault. That is correct for the popup
 // (a single writer at a time); write() handles chunking, the writeId seal, LKG, and
@@ -306,6 +331,7 @@ export async function createPrompt(
     body: input.body,
     category: input.category ?? DEFAULT_CATEGORY.id,
     tags: input.tags ?? [],
+    pinned: false,
     createdAt: now,
     updatedAt: now,
     lastUsedAt: now,
@@ -358,6 +384,7 @@ export async function duplicatePrompt(
     id: uuid(),
     title: `${original.title} (copy)`,
     tags: [...original.tags],
+    pinned: false,
     createdAt: now,
     updatedAt: now,
     lastUsedAt: now,
@@ -366,6 +393,20 @@ export async function duplicatePrompt(
   data.prompts.push(copy);
   const { warning } = await writeVault(data);
   return { prompt: copy, warning };
+}
+
+/** Set a prompt's pinned state. */
+export async function setPinned(
+  id: string,
+  pinned: boolean,
+): Promise<{ prompt: Prompt | null; warning?: StorageWarning }> {
+  const { data } = await readVault();
+  const prompt = data.prompts.find((p) => p.id === id);
+  if (!prompt) return { prompt: null };
+  prompt.pinned = pinned;
+  prompt.updatedAt = Date.now();
+  const { warning } = await writeVault(data);
+  return { prompt, warning };
 }
 
 /** Bumps usageCount and lastUsedAt. Called on insertion (Phase 2). No-op if missing. */

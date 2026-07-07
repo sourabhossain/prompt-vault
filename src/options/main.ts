@@ -1,19 +1,24 @@
 import './options.css';
+import { injectTokens } from '../shared/ui/tokens';
 import { button, clear, h } from '../popup/dom';
 import {
+  clearDraft,
   createCategory,
   createPrompt,
   deleteCategory,
   deletePrompt,
   duplicatePrompt,
   importData,
+  readDraft,
   readVault,
   renameCategory,
+  setPinned,
   updatePrompt,
   updateSettings,
   type StorageWarning,
 } from '../shared/storage';
-import { searchPrompts, sortPrompts, type SortMode } from '../shared/search';
+import { pinnedFirst, searchPrompts, sortPrompts, type SortMode } from '../shared/search';
+import { MAX_DRAFT_LENGTH, STORAGE_KEYS } from '../shared/constants';
 import { buildExport, validateImport } from '../shared/importExport';
 import { normalizeHostname, validateTriggerSequence } from '../shared/settingsRules';
 import { ONBOARDING_PATH } from '../background/onboarding';
@@ -62,6 +67,8 @@ const state: State = {
 };
 
 let promptListHost: HTMLElement | null = null;
+// Feature B: a captured selection waiting to become a new prompt (consumed by the editor).
+let pendingDraft: { body: string; truncated: boolean } | null = null;
 
 async function reload(): Promise<void> {
   const { data } = await readVault();
@@ -86,8 +93,9 @@ function visiblePrompts(): Prompt[] {
   let list = state.prompts;
   if (state.categoryFilter !== 'all')
     list = list.filter((p) => p.category === state.categoryFilter);
-  if (state.query.trim() !== '') return searchPrompts(list, state.query);
-  return sortPrompts(list, state.sort);
+  const ordered =
+    state.query.trim() !== '' ? searchPrompts(list, state.query) : sortPrompts(list, state.sort);
+  return pinnedFirst(ordered);
 }
 
 function optionEl(value: string, label: string, selected: string): HTMLOptionElement {
@@ -166,14 +174,32 @@ function renderPromptCard(p: Prompt): HTMLElement {
           }),
         );
 
-  return h(
+  const titleRow = h(
     'div',
-    { class: 'card' },
+    { class: 'card-title-row' },
+    h('button', {
+      class: p.pinned ? 'pin-btn pinned' : 'pin-btn',
+      text: p.pinned ? '★' : '☆',
+      attrs: {
+        type: 'button',
+        'aria-label': p.pinned ? 'Unpin' : 'Pin',
+        title: p.pinned ? 'Unpin' : 'Pin',
+      },
+      on: {
+        click: () => {
+          void (async () => {
+            const { warning } = await setPinned(p.id, !p.pinned);
+            warn(warning);
+            await reload();
+            render();
+          })();
+        },
+      },
+    }),
     h('div', { class: 'card-title', text: p.title || '(untitled)' }),
-    meta,
-    preview,
-    actions,
   );
+
+  return h('div', { class: p.pinned ? 'card pinned' : 'card' }, titleRow, meta, preview, actions);
 }
 
 function renderPromptList(): void {
@@ -257,6 +283,20 @@ function buildEditorView(prompt: Prompt | null): HTMLElement {
     },
   });
   bodyInput.value = prompt?.body ?? '';
+
+  // Feature B: prefill a new prompt's body from a captured selection draft.
+  let draftNotice: HTMLElement | null = null;
+  if (prompt === null && pendingDraft) {
+    bodyInput.value = pendingDraft.body;
+    if (pendingDraft.truncated) {
+      draftNotice = h('div', {
+        class: 'inline-warn',
+        text: `The selection was long and was truncated to ${MAX_DRAFT_LENGTH} characters.`,
+      });
+    }
+    pendingDraft = null; // consumed
+  }
+
   const tagsInput = h('input', {
     attrs: {
       type: 'text',
@@ -340,6 +380,7 @@ function buildEditorView(prompt: Prompt | null): HTMLElement {
     h('h2', { text: prompt ? 'Edit prompt' : 'New prompt' }),
     h('label', { class: 'field' }, h('span', { text: 'Title' }), titleInput),
     h('label', { class: 'field' }, h('span', { text: 'Body' }), bodyInput),
+    ...(draftNotice ? [draftNotice] : []),
     h('label', { class: 'field' }, h('span', { text: 'Category' }), catSelect),
     newCatInput,
     h(
@@ -699,11 +740,29 @@ function buildFooter(): HTMLElement {
   );
 }
 
+/** Feature B: if a captured-selection draft is pending, open the new-prompt editor on it. */
+async function loadDraftIfAny(): Promise<void> {
+  const draft = await readDraft();
+  if (draft === null) return;
+  await clearDraft();
+  pendingDraft = { body: draft, truncated: draft.length >= MAX_DRAFT_LENGTH };
+  state.view = { mode: 'edit', prompt: null };
+  render();
+}
+
 async function init(): Promise<void> {
+  injectTokens();
   const { warning } = await readVault();
   await reload();
   warn(warning);
   render();
+  await loadDraftIfAny();
+  // If the options page is already open when the context-menu draft is saved, react to it.
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if (area === 'local' && changes[STORAGE_KEYS.draft]?.newValue !== undefined) {
+      void loadDraftIfAny();
+    }
+  });
 }
 
 void init();

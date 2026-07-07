@@ -18,7 +18,12 @@ export const STORAGE_KEYS = {
   fallbackFlag: `${NS}:fallback`,
   /** local: last-known-good snapshot for torn-write recovery. */
   lastKnownGood: `${NS}:lkg`,
+  /** local: pending "save selection as prompt" draft body (context menu → options). */
+  draft: `${NS}:draft`,
 } as const;
+
+/** Max characters kept from a captured selection (context-menu save); longer is truncated. */
+export const MAX_DRAFT_LENGTH = 8000;
 
 /**
  * chrome.storage.sync hard limits.

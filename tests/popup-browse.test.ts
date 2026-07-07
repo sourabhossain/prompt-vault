@@ -15,6 +15,7 @@ function mkPrompt(id: string, title: string): Prompt {
     body: `body of ${title}`,
     category: 'general',
     tags: [],
+    pinned: false,
     createdAt: 0,
     updatedAt: 0,
     lastUsedAt: 0,

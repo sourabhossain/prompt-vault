@@ -9,6 +9,8 @@ export interface Prompt {
   /** References Category.id. Defaults to the seeded "general" category. */
   category: string;
   tags: string[];
+  /** Pinned prompts sort to the top of every list. Normalized to false on read. */
+  pinned: boolean;
   createdAt: number;
   updatedAt: number;
   /**

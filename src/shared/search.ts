@@ -44,6 +44,17 @@ export function searchPrompts(prompts: Prompt[], query: string): Prompt[] {
   return scored.map((s) => s.prompt);
 }
 
+/**
+ * Stable-partition pinned prompts to the front, preserving each group's existing order.
+ * Apply as the final step after sortPrompts/searchPrompts so pinned items lead everywhere.
+ */
+export function pinnedFirst(prompts: Prompt[]): Prompt[] {
+  const pinned: Prompt[] = [];
+  const rest: Prompt[] = [];
+  for (const p of prompts) (p.pinned ? pinned : rest).push(p);
+  return [...pinned, ...rest];
+}
+
 /** Returns a sorted copy for the given mode. Non-mutating. */
 export function sortPrompts(prompts: Prompt[], mode: SortMode): Prompt[] {
   const copy = prompts.slice();

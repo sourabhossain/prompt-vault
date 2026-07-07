@@ -1,19 +1,25 @@
-// The fill-in form shown (inside the suggestion popup's closed Shadow DOM) when a chosen
-// prompt contains {{variables}}. Built as a real <form> in a light-DOM-testable factory so
-// the Enter/submit behavior can be asserted directly.
+import { humanizeLabel } from '../../shared/humanize';
+
+// The fill-in form shown (inside the popup's closed Shadow DOM) when a chosen prompt
+// contains {{variables}}. Built as a real <form> so Enter/submit behavior is testable.
 
 export interface VariableFormOptions {
   onSubmit: (values: Record<string, string>) => void;
   onCancel: () => void;
-  /** Shown inline when set — required when clipboard access was denied (amendment 4). */
+  /** Prompt title, shown as the form header so the user knows what they're filling. */
+  title?: string;
+  /** Captured clipboard content preview (when the body uses {{clipboard}}). */
+  clipboardPreview?: string | null;
+  /** Inline warning shown when clipboard access was denied. */
   note?: string | null;
 }
 
 export interface VariableForm {
   element: HTMLFormElement;
-  /** Focus the first field (or the submit button when there are no fields). */
   focusFirst: () => void;
 }
+
+const CLIP_PREVIEW_MAX = 80;
 
 export function buildVariableForm(
   doc: Document,
@@ -27,21 +33,49 @@ export function buildVariableForm(
   form.setAttribute('aria-modal', 'true');
   form.setAttribute('aria-label', 'Fill in prompt variables');
 
+  if (options.title) {
+    const header = doc.createElement('div');
+    header.className = 'pv-form-title';
+    header.textContent = options.title;
+    form.appendChild(header);
+  }
+
   const inputs = new Map<string, HTMLInputElement>();
   for (const field of fields) {
     const row = doc.createElement('label');
     row.className = 'pv-field';
+
     const caption = doc.createElement('span');
     caption.className = 'pv-field-label';
-    caption.textContent = field;
+    const humanized = humanizeLabel(field);
+    caption.textContent = humanized;
+    row.appendChild(caption);
+
+    // Show the raw name as a muted mono hint only when it differs from the humanized label.
+    if (humanized !== field) {
+      const hint = doc.createElement('span');
+      hint.className = 'pv-field-hint';
+      hint.textContent = `{{${field}}}`;
+      row.appendChild(hint);
+    }
+
     const input = doc.createElement('input');
     input.type = 'text';
     input.className = 'pv-field-input';
     input.name = field;
     input.autocomplete = 'off';
     inputs.set(field, input);
-    row.append(caption, input);
+    row.appendChild(input);
     form.appendChild(row);
+  }
+
+  if (options.clipboardPreview) {
+    const clip = doc.createElement('div');
+    clip.className = 'pv-clip-preview';
+    const text = options.clipboardPreview;
+    const shown = text.length > CLIP_PREVIEW_MAX ? `${text.slice(0, CLIP_PREVIEW_MAX)}…` : text;
+    clip.textContent = `Clipboard: ${shown}`;
+    form.appendChild(clip);
   }
 
   if (options.note) {
@@ -70,9 +104,7 @@ export function buildVariableForm(
     return values;
   }
 
-  // Enter/submit must trigger OUR onSubmit only and never reach a host-page form ancestor
-  // (amendment 3). We handle Enter explicitly (jsdom does not do implicit submission) and
-  // stop propagation; the submit event covers the Insert button click.
+  // Enter/submit must trigger OUR onSubmit only and never reach a host-page form ancestor.
   form.addEventListener('submit', (e) => {
     e.preventDefault();
     e.stopPropagation();
@@ -88,7 +120,6 @@ export function buildVariableForm(
       e.stopPropagation();
       options.onCancel();
     } else if (e.key === 'Tab') {
-      // Focus trap: keep Tab within the form while it is open.
       const focusables: HTMLElement[] = [...inputs.values(), submit, cancel];
       const first = focusables[0]!;
       const last = focusables[focusables.length - 1]!;

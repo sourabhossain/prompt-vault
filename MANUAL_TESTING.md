@@ -87,6 +87,32 @@ reasonable. Record the tier.
 - ⬜ Options → turn off "Show the floating focus icon" → after reload, no icon appears;
   the typed `//` trigger still works
 
+## 2.6 Power features (v1.2)
+
+### Pin / favorite
+
+- ⬜ Toolbar popup: click the ★ on a card → it pins; the card jumps to the top; ★ is filled
+- ⬜ Options: same pin toggle; ordering matches (pinned first, then the active sort)
+- ⬜ Browse mode (icon or Alt+P): Ctrl/Cmd+P pins the selected item; it moves to the top; the
+  search box keeps focus and no print dialog appears
+- ⬜ Typed `//` suggestion list shows pinned items first with a ★ glyph
+- ⬜ Export → Import round-trip preserves pinned state
+
+### Save selection as prompt (context menu)
+
+- ⬜ Select text on any page → right-click → "Save selection to Prompt Vault" → the options
+  page opens with a new-prompt editor, body prefilled, title empty and focused
+- ⬜ Saving creates the prompt; the draft does not reappear on reopen (draft cleared)
+- ⬜ A very long selection (> 8000 chars) is truncated with a visible notice in the editor
+- ⬜ Selection with HTML-ish text (e.g. `<b>x</b>`) inserts/renders as literal text everywhere
+
+### Global shortcut
+
+- ⬜ Focus a supported field on claude.ai/chatgpt.com → press Alt+P → browse opens anchored to it
+- ⬜ With no field focused (click empty page area) → Alt+P does nothing visible
+- ⬜ On a blocklisted site → Alt+P does nothing
+- ⬜ Remap the shortcut at `chrome://extensions/shortcuts` → the new key works
+
 ## 3. Template variables
 
 - ⬜ Insert a prompt with `{{name}}` → fill-in form appears at the caret; typing works
@@ -141,6 +167,27 @@ reasonable. Record the tier.
 - ⬜ Reloading/updating the extension does NOT reopen it (update reason)
 - ⬜ Options page footer → "View onboarding again" reopens the page
 - ⬜ Onboarding renders correctly in light and dark mode; no console errors
+
+## 10. UI / design audit (v1.2) — each surface, light + dark + reduced-motion
+
+Run each surface in **light**, then **dark** (OS/browser theme), then with **prefers-reduced-motion**
+enabled (macOS: Reduce Motion; Linux/Win: OS setting or DevTools rendering emulation).
+
+- ⬜ Suggestion popup — item anatomy (title + muted preview), selected row has accent tint +
+  left bar, footer key-hints visible, empty/zero-result states designed; no width jitter
+  while filtering; open animation smooth (and disabled under reduced-motion)
+- ⬜ Browse mode — search field, result count in footer, same item/selection styling
+- ⬜ Variable form — humanized labels, `{{raw}}` hint when different, clipboard preview,
+  accent Insert button, title header; denial note reads as a warning not an error
+- ⬜ Focus icon — subtle (~60% opacity), crisp glyph, hover opacity+scale, focus ring; never
+  covers the caret/adjacent UI
+- ⬜ Toolbar popup — consistent control heights, hover states, danger-styled delete confirm,
+  accent New button, designed empty state
+- ⬜ Options — section structure (Prompts/Categories/Settings/Data), inline category rename,
+  import summary panel, designed empty state
+- ⬜ Onboarding — three sections with examples, on the token system, dark-mode correct
+- ⬜ Contrast: text is readable (AA) on every background in both themes
+- ⬜ Keyboard-only: focus-visible rings on all interactive elements across every surface
 
 ## Sign-off
 

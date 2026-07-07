@@ -6,6 +6,7 @@ import { buildVariableForm, type VariableFormOptions } from './variableForm';
 const MAX_PREVIEW = 80;
 const ICON_SIZE = 20;
 const ICON_PAD = 4;
+const LIST_HINTS = '↑↓ navigate · ↵ insert · esc close';
 
 function firstLine(body: string): string {
   const line = body.split('\n', 1)[0] ?? '';
@@ -16,18 +17,15 @@ export interface BrowseOptions {
   filter: (query: string) => Prompt[];
   onPick: (p: Prompt) => void;
   onClose: (reason: 'escape' | 'outside') => void;
+  /** Toggle pin on the given prompt (Ctrl/Cmd+P while browsing). */
+  onTogglePin?: (p: Prompt) => void;
 }
 
 /**
- * All extension UI lives in one CLOSED Shadow DOM host appended to documentElement, so
- * host-page CSS can neither leak in nor be affected. The host is a zero-size container;
- * the popup and the focus icon are each `position: fixed` and positioned independently.
- *
- * Modes: `list` (typed-trigger suggestions, navigation driven externally while the field
- * keeps focus), `browse` (full list + search input; owns focus), `form` (variable fill-in;
- * owns focus). The focus icon is independent of the popup mode.
- *
- * `shadowMode` defaults to `closed` in production; tests may pass `open` to inspect it.
+ * All extension UI lives in one CLOSED Shadow DOM host appended to documentElement. The
+ * host is a zero-size container; the popup and the focus icon are each position:fixed and
+ * positioned independently. Modes: list (typed trigger), browse (search + full list),
+ * form (variable fill-in). `shadowMode` defaults to closed; tests pass 'open' to inspect.
  */
 export class SuggestionPopup {
   private readonly host: HTMLElement;
@@ -41,13 +39,12 @@ export class SuggestionPopup {
   private mode: 'closed' | 'list' | 'browse' | 'form' = 'closed';
   private iconOnClick: (() => void) | null = null;
   private browseOnClose: ((reason: 'escape' | 'outside') => void) | null = null;
+  private browseTogglePin: ((p: Prompt) => void) | null = null;
   private outsideHandler: ((ev: Event) => void) | null = null;
 
   constructor(shadowMode: 'open' | 'closed' = 'closed') {
     this.host = document.createElement('div');
     this.host.setAttribute('data-prompt-vault-host', '');
-    // Zero-size container: fixed-positioned children are viewport-relative regardless,
-    // and a 0×0 host never blocks page interaction.
     Object.assign(this.host.style, {
       position: 'fixed',
       top: '0',
@@ -67,7 +64,7 @@ export class SuggestionPopup {
     this.iconEl.textContent = '//';
     this.iconEl.setAttribute('aria-label', 'Open Prompt Vault');
     this.iconEl.style.display = 'none';
-    this.iconEl.addEventListener('mousedown', (e) => e.preventDefault()); // don't blur field
+    this.iconEl.addEventListener('mousedown', (e) => e.preventDefault());
     this.iconEl.addEventListener('click', () => this.iconOnClick?.());
 
     this.popupEl = document.createElement('div');
@@ -82,7 +79,6 @@ export class SuggestionPopup {
     return this.mode !== 'closed';
   }
 
-  /** Nav keys are only intercepted in list mode; browse/form handle their own keys. */
   get isListMode(): boolean {
     return this.mode === 'list';
   }
@@ -116,9 +112,27 @@ export class SuggestionPopup {
 
   // --- Typed-trigger list mode -------------------------------------------------------
 
-  setItems(items: Prompt[], onPick: (p: Prompt) => void): void {
+  showList(
+    items: Prompt[],
+    onPick: (p: Prompt) => void,
+    caret: DOMRect,
+    emptyMessage: string,
+  ): void {
+    this.setMode('list');
+    this.hideIcon();
     this.onPick = onPick;
-    this.renderOptions(this.popupEl, items);
+    this.popupEl.textContent = '';
+    const list = document.createElement('div');
+    list.className = 'pv-list';
+    if (items.length === 0) {
+      this.items = [];
+      this.itemEls = [];
+      list.appendChild(this.emptyEl(emptyMessage));
+    } else {
+      this.renderOptions(list, items);
+    }
+    this.popupEl.append(list, this.footerEl(LIST_HINTS));
+    this.reveal(caret);
   }
 
   selected(): Prompt | undefined {
@@ -133,13 +147,6 @@ export class SuggestionPopup {
     this.itemEls[this.selectedIndex]?.scrollIntoView({ block: 'nearest' });
   }
 
-  showAt(caret: DOMRect): void {
-    this.setMode('list');
-    this.hideIcon();
-    this.popupEl.style.display = 'block';
-    this.positionAt(caret);
-  }
-
   // --- Browse mode -------------------------------------------------------------------
 
   showBrowse(options: BrowseOptions, caret: DOMRect): void {
@@ -147,10 +154,8 @@ export class SuggestionPopup {
     this.hideIcon();
     this.onPick = options.onPick;
     this.browseOnClose = options.onClose;
-
+    this.browseTogglePin = options.onTogglePin ?? null;
     this.popupEl.textContent = '';
-    this.popupEl.removeAttribute('role');
-    this.popupEl.removeAttribute('aria-label');
 
     const search = document.createElement('input');
     search.type = 'search';
@@ -160,49 +165,80 @@ export class SuggestionPopup {
 
     const results = document.createElement('div');
     results.className = 'pv-results';
+    const footer = this.footerEl('');
 
-    const rerender = (): void => this.renderOptions(results, options.filter(search.value));
-    search.addEventListener('input', rerender);
-    search.addEventListener('keydown', (e) => {
-      switch (e.key) {
-        case 'ArrowDown':
-          this.move(1);
-          e.preventDefault();
-          break;
-        case 'ArrowUp':
-          this.move(-1);
-          e.preventDefault();
-          break;
-        case 'Enter': {
-          const sel = this.selected();
-          if (sel) {
-            e.preventDefault();
-            e.stopPropagation();
-            this.onPick(sel);
-          }
-          break;
-        }
-        case 'Escape':
-          e.preventDefault();
-          e.stopPropagation();
-          this.browseOnClose?.('escape');
-          break;
-        default:
-          break;
+    const rerender = (): void => {
+      const matches = options.filter(search.value);
+      results.textContent = '';
+      if (matches.length === 0) {
+        this.items = [];
+        this.itemEls = [];
+        results.appendChild(
+          this.emptyEl(
+            search.value.trim() ? `No prompts match "${search.value}"` : 'No prompts yet.',
+          ),
+        );
+      } else {
+        this.renderOptions(results, matches);
       }
-    });
+      footer.textContent = '';
+      footer.append(this.hintSpan(LIST_HINTS), this.hintSpan(`${matches.length} shown`));
+    };
 
-    this.popupEl.append(search, results);
-    this.popupEl.style.display = 'block';
-    this.positionAt(caret);
-    this.renderOptions(results, options.filter(''));
+    search.addEventListener('input', rerender);
+    search.addEventListener('keydown', (e) => this.onBrowseKey(e, rerender));
+
+    this.popupEl.append(search, results, footer);
+    this.reveal(caret);
+    rerender();
     search.focus();
 
-    // Close when the user clicks outside the popup.
     this.outsideHandler = (ev: Event) => {
       if (ev.target !== this.host) this.browseOnClose?.('outside');
     };
     document.addEventListener('pointerdown', this.outsideHandler, { capture: true });
+  }
+
+  private onBrowseKey(e: KeyboardEvent, rerender: () => void): void {
+    switch (e.key) {
+      case 'ArrowDown':
+        this.move(1);
+        e.preventDefault();
+        break;
+      case 'ArrowUp':
+        this.move(-1);
+        e.preventDefault();
+        break;
+      case 'Enter': {
+        const sel = this.selected();
+        if (sel) {
+          e.preventDefault();
+          e.stopPropagation();
+          this.onPick(sel);
+        }
+        break;
+      }
+      case 'Escape':
+        e.preventDefault();
+        e.stopPropagation();
+        this.browseOnClose?.('escape');
+        break;
+      case 'p':
+      case 'P':
+        // Ctrl/Cmd+P toggles pin on the selected item — safe while the search box is
+        // focused (a modifier combo, not typed text) and it suppresses the print dialog.
+        if (e.ctrlKey || e.metaKey) {
+          const sel = this.selected();
+          if (sel && this.browseTogglePin) {
+            e.preventDefault();
+            this.browseTogglePin(sel);
+            rerender();
+          }
+        }
+        break;
+      default:
+        break;
+    }
   }
 
   // --- Variable form mode ------------------------------------------------------------
@@ -210,14 +246,12 @@ export class SuggestionPopup {
   showForm(fields: string[], options: VariableFormOptions, caret: DOMRect): void {
     this.setMode('form');
     this.hideIcon();
+    this.items = [];
     this.itemEls = [];
     this.popupEl.textContent = '';
-    this.popupEl.removeAttribute('role');
-    this.popupEl.removeAttribute('aria-label');
     const form = buildVariableForm(this.host.ownerDocument, fields, options);
     this.popupEl.appendChild(form.element);
-    this.popupEl.style.display = 'block';
-    this.positionAt(caret);
+    this.reveal(caret);
     form.focusFirst();
   }
 
@@ -230,9 +264,22 @@ export class SuggestionPopup {
     }
   }
 
+  /** Move an already-open popup to follow the caret on scroll — no re-render, no re-animate. */
+  reposition(caret: DOMRect): void {
+    if (this.mode === 'closed') return;
+    this.positionAt(caret);
+  }
+
   destroy(): void {
     this.hide();
     this.host.remove();
+  }
+
+  // --- internals ---------------------------------------------------------------------
+
+  private reveal(caret: DOMRect): void {
+    this.popupEl.style.display = 'block';
+    this.positionAt(caret);
   }
 
   private setMode(mode: 'closed' | 'list' | 'browse' | 'form'): void {
@@ -254,27 +301,57 @@ export class SuggestionPopup {
     this.popupEl.style.top = `${top}px`;
   }
 
+  private emptyEl(message: string): HTMLElement {
+    const el = document.createElement('div');
+    el.className = 'pv-empty';
+    el.textContent = message;
+    return el;
+  }
+
+  private hintSpan(text: string): HTMLElement {
+    const span = document.createElement('span');
+    span.textContent = text;
+    return span;
+  }
+
+  private footerEl(hints: string): HTMLElement {
+    const footer = document.createElement('div');
+    footer.className = 'pv-footer';
+    if (hints) footer.appendChild(this.hintSpan(hints));
+    return footer;
+  }
+
   private renderOptions(host: HTMLElement, items: Prompt[]): void {
     this.items = items;
     this.selectedIndex = 0;
     host.textContent = '';
     host.setAttribute('role', 'listbox');
-    host.setAttribute('aria-label', 'Prompt suggestions');
+    host.setAttribute('aria-label', 'Prompts');
     this.itemEls = items.map((p, i) => {
       const item = document.createElement('div');
       item.className = i === 0 ? 'pv-item selected' : 'pv-item';
       item.setAttribute('role', 'option');
       item.setAttribute('aria-selected', i === 0 ? 'true' : 'false');
 
+      const top = document.createElement('div');
+      top.className = 'pv-item-top';
+      if (p.pinned) {
+        const pin = document.createElement('span');
+        pin.className = 'pv-pin';
+        pin.textContent = '★';
+        pin.setAttribute('aria-label', 'pinned');
+        top.appendChild(pin);
+      }
       const title = document.createElement('div');
       title.className = 'pv-title';
       title.textContent = p.title || '(untitled)';
+      top.appendChild(title);
 
       const preview = document.createElement('div');
       preview.className = 'pv-preview';
       preview.textContent = firstLine(p.body);
 
-      item.append(title, preview);
+      item.append(top, preview);
       item.addEventListener('mousedown', (e) => e.preventDefault());
       item.addEventListener('mouseenter', () => {
         this.selectedIndex = i;

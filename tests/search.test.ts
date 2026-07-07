@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { searchPrompts, sortPrompts } from '../src/shared/search';
+import { pinnedFirst, searchPrompts, sortPrompts } from '../src/shared/search';
 import type { Prompt } from '../src/shared/types';
 
 function p(partial: Partial<Prompt> & { id: string; title: string }): Prompt {
@@ -7,6 +7,7 @@ function p(partial: Partial<Prompt> & { id: string; title: string }): Prompt {
     body: '',
     category: 'general',
     tags: [],
+    pinned: false,
     createdAt: 0,
     updatedAt: 0,
     lastUsedAt: 0,
@@ -76,5 +77,26 @@ describe('sortPrompts', () => {
     const before = prompts.map((x) => x.id);
     sortPrompts(prompts, 'recent');
     expect(prompts.map((x) => x.id)).toEqual(before);
+  });
+});
+
+describe('pinnedFirst', () => {
+  it('moves pinned items to the front, preserving order within each group', () => {
+    const list = [
+      p({ id: 'a', title: 'A' }),
+      p({ id: 'b', title: 'B', pinned: true }),
+      p({ id: 'c', title: 'C' }),
+      p({ id: 'd', title: 'D', pinned: true }),
+    ];
+    expect(pinnedFirst(list).map((x) => x.id)).toEqual(['b', 'd', 'a', 'c']);
+  });
+
+  it('composes with the active sort: pinned first, then the rest by sort', () => {
+    const list = [
+      p({ id: 'a', title: 'A', usageCount: 1, pinned: true }),
+      p({ id: 'b', title: 'B', usageCount: 5 }),
+      p({ id: 'c', title: 'C', usageCount: 3 }),
+    ];
+    expect(pinnedFirst(sortPrompts(list, 'most-used')).map((x) => x.id)).toEqual(['a', 'b', 'c']);
   });
 });

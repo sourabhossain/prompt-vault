@@ -4,6 +4,7 @@ import type { Category, Prompt } from '../shared/types';
 export interface CardHandlers {
   onEdit: (p: Prompt) => void;
   onDuplicate: (p: Prompt) => void;
+  onTogglePin: (p: Prompt) => void;
   onDeleteRequest: (p: Prompt) => void;
   onDeleteConfirm: (p: Prompt) => void;
   onDeleteCancel: () => void;
@@ -48,14 +49,23 @@ function renderCard(
           button('Delete', { class: 'btn danger-outline', onClick: () => hnd.onDeleteRequest(p) }),
         );
 
-  return h(
+  const titleRow = h(
     'div',
-    { class: 'card' },
+    { class: 'card-title-row' },
+    h('button', {
+      class: p.pinned ? 'pin-btn pinned' : 'pin-btn',
+      text: p.pinned ? '★' : '☆',
+      attrs: {
+        type: 'button',
+        'aria-label': p.pinned ? 'Unpin' : 'Pin',
+        title: p.pinned ? 'Unpin' : 'Pin',
+      },
+      on: { click: () => hnd.onTogglePin(p) },
+    }),
     h('div', { class: 'card-title', text: p.title || '(untitled)' }),
-    meta,
-    tags,
-    actions,
   );
+
+  return h('div', { class: p.pinned ? 'card pinned' : 'card' }, titleRow, meta, tags, actions);
 }
 
 export function renderResults(

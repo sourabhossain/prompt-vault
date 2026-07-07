@@ -15,6 +15,7 @@ function samplePrompt(): Prompt {
     body: 'Hello!',
     category: 'general',
     tags: [],
+    pinned: false,
     createdAt: 1,
     updatedAt: 1,
     lastUsedAt: 1,
