@@ -24,12 +24,40 @@ editable field on any website with a slash trigger (default `//`).
   toggle in popup/options, or Alt+Enter in browse); **save selection as prompt** via the
   right-click context menu; a **global shortcut** (default **Alt+P**, remappable at
   `chrome://extensions/shortcuts`) to open browse on the focused field.
-- **Design system (v1.2):** one shared token file (`src/shared/ui/tokens.ts`) drives colors,
-  spacing, type scale, radii, elevation, and motion across every surface (pages + Shadow-DOM
-  content UI); first-class light/dark palettes; `prefers-reduced-motion` respected.
+- **Design identity (v1.3):** see the section below.
 - Options page: full management, category rename/delete (reassign to General),
   settings (custom trigger, contenteditable toggle, **focus-icon toggle**, per-site
   blocklist), JSON export/import.
+
+## Design identity
+
+The UI aims for the quiet, dense, neutral-dominant feel of Linear / Raycast / Things — quality
+from restraint, not decoration. All design values live in one token file
+(`src/shared/ui/tokens.ts`), injected onto `:root` for the extension pages and mirrored into
+the content script's Shadow DOM (`:host`). Nothing hardcodes a color, size, or duration.
+
+- **Palette — warm graphite + one burnt-amber accent.** A warm-neutral gray ramp does ~90% of
+  the work; the single accent (`#b45309` light, `#e8a44c` dark) is used _only_ for the primary
+  action, selection, and focus. The amber evokes a highlighter marking text — the product's
+  core act — and is a deliberate move away from the violet/blue/teal that reads as
+  AI-generated. Dark mode is designed independently (warm near-black), not inverted. WCAG AA is
+  verified for body and muted-metadata text in both modes.
+- **Type roles.** System font stack for UI text and titles (no bundled webfont — Inter et al.
+  have themselves become a "premium SaaS" tell; the system stack is quieter and dependency-free,
+  which the Shadow-DOM UI requires anyway). A monospace role carries the trigger sequence,
+  variable names, and all numbers (usage counts, result counts) with tabular figures.
+- **Signature — the `//` mark.** One crafted double-slash, drawn as inline SVG from the icon
+  set, is the product's identity: the extension icon, the focus icon, the empty-state glyph,
+  and the onboarding motif. One signature; everything else stays quiet.
+- **Iconography.** A single stroke-based inline-SVG set (`src/shared/ui/icons.ts`, 1.5px stroke,
+  16px optical box, `currentColor`) — no icon font, no dependency, and **no unicode/emoji
+  glyphs** anywhere in the UI (enforced by `tests/icons.test.ts`).
+- **Structure over borders.** Lists are borderless rows separated by spacing and low-alpha
+  hairline dividers, with hover/selection shown by a subtle fill (not a border). Categories are
+  a 6px dot + muted text, never a filled pill. One accent primary button per view; everything
+  else is quiet until hover; danger styling is reserved for the delete-confirm step. Popups get
+  one refined shadow; nothing else casts one. Motion is opacity/transform only, 120–160ms, and
+  `prefers-reduced-motion` collapses it to 0ms.
 
 ## Tech stack
 

@@ -29,7 +29,7 @@ export function renderEditor(props: EditorProps): HTMLElement {
 
   const bodyInput = h('textarea', {
     class: 'field body',
-    attrs: { placeholder: 'Prompt body…  Use {{variable}} placeholders (Phase 4).', rows: '6' },
+    attrs: { placeholder: 'Prompt body. Use {{variable}} placeholders.', rows: '6' },
   });
   bodyInput.value = p?.body ?? '';
 
@@ -46,7 +46,7 @@ export function renderEditor(props: EditorProps): HTMLElement {
       if (p ? p.category === c.id : c.id === 'general') opt.selected = true;
       return opt;
     }),
-    h('option', { text: '➕ New category…', attrs: { value: NEW_CATEGORY } }),
+    h('option', { text: 'New category…', attrs: { value: NEW_CATEGORY } }),
   );
 
   const newCategoryInput = h('input', {
@@ -105,7 +105,7 @@ export function renderEditor(props: EditorProps): HTMLElement {
     h(
       'div',
       { class: 'editor-actions' },
-      button('Save', { class: 'btn primary', onClick: submit }),
+      button('Save prompt', { class: 'btn primary', onClick: submit }),
       button('Cancel', { class: 'btn', onClick: props.onCancel }),
     ),
   );

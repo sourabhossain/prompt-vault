@@ -1,5 +1,7 @@
 import './options.css';
 import { injectTokens } from '../shared/ui/tokens';
+import { pinIcon, plusIcon, slashMark } from '../shared/ui/icons';
+import { categoryDotColor } from '../shared/ui/categoryColor';
 import { button, clear, h } from '../popup/dom';
 import {
   clearDraft,
@@ -109,9 +111,25 @@ function optionEl(value: string, label: string, selected: string): HTMLOptionEle
 function renderPromptCard(p: Prompt): HTMLElement {
   const meta = h(
     'div',
-    { class: 'row wrap', attrs: { style: 'gap:8px;margin-top:4px' } },
-    h('span', { class: 'chip', text: categoryName(p.category) }),
-    p.usageCount > 0 ? h('span', { class: 'muted', text: `used ${p.usageCount}×` }) : null,
+    { class: 'row wrap', attrs: { style: 'gap:12px;margin-top:4px' } },
+    h(
+      'span',
+      { class: 'meta-cat' },
+      h('span', {
+        class: 'cat-dot',
+        attrs: { style: `background:${categoryDotColor(p.category)}`, 'aria-hidden': 'true' },
+      }),
+      h('span', { text: categoryName(p.category) }),
+    ),
+    p.usageCount > 0
+      ? h(
+          'span',
+          { class: 'muted' },
+          'used ',
+          h('span', { class: 'num', text: String(p.usageCount) }),
+          '×',
+        )
+      : null,
     ...p.tags.map((t) => h('span', { class: 'tag', text: `#${t}` })),
   );
   const preview = p.body.trim()
@@ -166,7 +184,7 @@ function renderPromptCard(p: Prompt): HTMLElement {
             },
           }),
           button('Delete', {
-            class: 'btn danger-outline',
+            class: 'btn',
             onClick: () => {
               state.deletingPromptId = p.id;
               renderPromptList();
@@ -177,25 +195,28 @@ function renderPromptCard(p: Prompt): HTMLElement {
   const titleRow = h(
     'div',
     { class: 'card-title-row' },
-    h('button', {
-      class: p.pinned ? 'pin-btn pinned' : 'pin-btn',
-      text: p.pinned ? '★' : '☆',
-      attrs: {
-        type: 'button',
-        'aria-label': p.pinned ? 'Unpin' : 'Pin',
-        title: p.pinned ? 'Unpin' : 'Pin',
-      },
-      on: {
-        click: () => {
-          void (async () => {
-            const { warning } = await setPinned(p.id, !p.pinned);
-            warn(warning);
-            await reload();
-            render();
-          })();
+    h(
+      'button',
+      {
+        class: p.pinned ? 'pin-btn pinned' : 'pin-btn',
+        attrs: {
+          type: 'button',
+          'aria-label': p.pinned ? 'Unpin' : 'Pin',
+          title: p.pinned ? 'Unpin' : 'Pin',
+        },
+        on: {
+          click: () => {
+            void (async () => {
+              const { warning } = await setPinned(p.id, !p.pinned);
+              warn(warning);
+              await reload();
+              render();
+            })();
+          },
         },
       },
-    }),
+      pinIcon(document, p.pinned),
+    ),
     h('div', { class: 'card-title', text: p.title || '(untitled)' }),
   );
 
@@ -207,7 +228,18 @@ function renderPromptList(): void {
   clear(promptListHost);
   const list = visiblePrompts();
   if (list.length === 0) {
-    promptListHost.append(h('div', { class: 'empty', text: 'No prompts match.' }));
+    const message =
+      state.query.trim() !== ''
+        ? 'Nothing matches that search yet.'
+        : 'No prompts yet — create your first one.';
+    promptListHost.append(
+      h(
+        'div',
+        { class: 'empty' },
+        h('div', { class: 'empty-mark', attrs: { 'aria-hidden': 'true' } }, slashMark(document)),
+        h('div', { text: message }),
+      ),
+    );
     return;
   }
   for (const p of list) promptListHost.append(renderPromptCard(p));
@@ -257,13 +289,21 @@ function buildPromptsSection(): HTMLElement {
       { class: 'row', attrs: { style: 'margin-bottom:12px' } },
       h('h2', { text: 'Prompts', attrs: { style: 'margin:0' } }),
       h('div', { class: 'spacer' }),
-      button('New prompt', {
-        class: 'btn primary',
-        onClick: () => {
-          state.view = { mode: 'edit', prompt: null };
-          render();
+      h(
+        'button',
+        {
+          class: 'btn primary',
+          attrs: { type: 'button' },
+          on: {
+            click: () => {
+              state.view = { mode: 'edit', prompt: null };
+              render();
+            },
+          },
         },
-      }),
+        plusIcon(document),
+        h('span', { text: 'New prompt' }),
+      ),
     ),
     h('div', { class: 'controls' }, search, sortSelect, catSelect),
     promptListHost,
@@ -278,7 +318,7 @@ function buildEditorView(prompt: Prompt | null): HTMLElement {
   });
   const bodyInput = h('textarea', {
     attrs: {
-      placeholder: 'Prompt body…  Use {{variable}}, {{clipboard}}, {{cursor}} (Phase 4).',
+      placeholder: 'Prompt body. Use {{variable}}, {{clipboard}}, or {{cursor}} placeholders.',
       rows: '12',
     },
   });
@@ -316,7 +356,7 @@ function buildEditorView(prompt: Prompt | null): HTMLElement {
       if (prompt ? prompt.category === c.id : c.id === 'general') opt.selected = true;
       return opt;
     }),
-    h('option', { text: '➕ New category…', attrs: { value: NEW_CATEGORY } }),
+    h('option', { text: 'New category…', attrs: { value: NEW_CATEGORY } }),
   );
   const newCatInput = h('input', {
     class: 'hidden',
@@ -396,7 +436,7 @@ function buildEditorView(prompt: Prompt | null): HTMLElement {
     h(
       'div',
       { class: 'row', attrs: { style: 'margin-top:12px' } },
-      button('Save', { class: 'btn primary', onClick: save }),
+      button('Save prompt', { class: 'btn primary', onClick: save }),
       button('Cancel', {
         class: 'btn',
         onClick: () => {

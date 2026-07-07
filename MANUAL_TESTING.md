@@ -170,26 +170,43 @@ reasonable. Record the tier.
 - ⬜ Options page footer → "View onboarding again" reopens the page
 - ⬜ Onboarding renders correctly in light and dark mode; no console errors
 
-## 10. UI / design audit (v1.2) — each surface, light + dark + reduced-motion
+## 10. UI / design audit (v1.3) — each surface, light + dark + reduced-motion
 
 Run each surface in **light**, then **dark** (OS/browser theme), then with **prefers-reduced-motion**
 enabled (macOS: Reduce Motion; Linux/Win: OS setting or DevTools rendering emulation).
 
+**The AI-generated tells must be GONE — check for each explicitly:**
+
+- ⬜ **No violet/purple** anywhere — the accent is a warm burnt-amber; New buttons, selection,
+  focus rings, and the focus icon are all amber, never purple
+- ⬜ **No filled category pills** — categories are a small color dot + muted text; no
+  saturated-background, white-text, rounded-full badges anywhere
+- ⬜ **No unicode/emoji icons** — the pin is a proper stroke SVG (not ★/☆), the "new" glyph is
+  an SVG plus (not ➕); nothing renders as a fallback character on any platform
+- ⬜ **No bordered-card grid** — list rows have no per-item border; separation is spacing +
+  faint hairline dividers, hover is a subtle background shift, not a border-color change
+- ⬜ **Numbers are mono/tabular** — usage counts and the browse result count use the mono role
+
+Then per surface:
+
 - ⬜ Suggestion popup — item anatomy (title + muted preview), selected row has accent tint +
-  left bar, footer key-hints visible, empty/zero-result states designed; no width jitter
-  while filtering; open animation smooth (and disabled under reduced-motion)
-- ⬜ Browse mode — search field, result count in footer, same item/selection styling
+  left bar, footer key-hints visible, empty/zero-result states show the `//` mark; no width
+  jitter while filtering; open animation smooth (and disabled under reduced-motion)
+- ⬜ Browse mode — search field, mono result count in footer, same item/selection styling
 - ⬜ Variable form — humanized labels, `{{raw}}` hint when different, clipboard preview,
   accent Insert button, title header; denial note reads as a warning not an error
-- ⬜ Focus icon — subtle (~60% opacity), crisp glyph, hover opacity+scale, focus ring; never
-  covers the caret/adjacent UI
-- ⬜ Toolbar popup — consistent control heights, hover states, danger-styled delete confirm,
-  accent New button, designed empty state
-- ⬜ Options — section structure (Prompts/Categories/Settings/Data), inline category rename,
-  import summary panel, designed empty state
-- ⬜ Onboarding — three sections with examples, on the token system, dark-mode correct
-- ⬜ Contrast: text is readable (AA) on every background in both themes
-- ⬜ Keyboard-only: focus-visible rings on all interactive elements across every surface
+- ⬜ Focus icon — the `//` signature mark, subtle (~55% opacity), hover opacity+slight scale,
+  focus ring; never covers the caret/adjacent UI
+- ⬜ Toolbar popup — dense control heights, borderless rows with hover, quiet action buttons,
+  a single amber New-prompt button, danger only on the delete-confirm step, `//`-mark empty state
+- ⬜ Options — section structure (Prompts/Categories/Settings/Data), sentence-case labels,
+  inline category rename, import summary panel, `//`-mark empty state
+- ⬜ Onboarding — hero + chip use the `//` SVG mark, privacy card uses the amber tint (no
+  purple), dark-mode correct
+- ⬜ Contrast: text is readable (AA) on every background in both themes — **especially the muted
+  category/metadata text and footer hints**
+- ⬜ Keyboard-only: focus-visible rings (amber) on all interactive elements across every surface
+- ⬜ Forced-colors / high-contrast mode: selection still distinguishable (outline fallback)
 
 ## Sign-off
 

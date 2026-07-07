@@ -54,11 +54,11 @@ async function loadPopup(): Promise<void> {
 }
 
 async function createPromptViaUi(title: string): Promise<void> {
-  findButton('New').click();
+  findButton('New prompt').click();
   const titleInput = document.querySelector<HTMLInputElement>('.editor input.field');
   if (!titleInput) throw new Error('title input not found');
   titleInput.value = title;
-  findButton('Save').click();
+  findButton('Save prompt').click();
   await vi.waitFor(() => {
     if (document.querySelector('.card-title')?.textContent !== title) {
       throw new Error('card not rendered yet');
@@ -70,7 +70,7 @@ describe('popup', () => {
   it('renders the empty state on first load', async () => {
     await loadPopup();
     expect(document.querySelector('.empty')?.textContent).toContain('No prompts yet');
-    expect(findButton('New')).toBeTruthy();
+    expect(findButton('New prompt')).toBeTruthy();
   });
 
   it('creates a prompt through the editor and shows it in the list', async () => {

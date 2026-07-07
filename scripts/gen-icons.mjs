@@ -1,6 +1,6 @@
-// Generates the extension icon set (16/32/48/128) with no external dependencies — a
-// stylized double-slash "//" glyph (the product's trigger motif) in white on an indigo
-// rounded square. Uses only Node built-ins (zlib for IDAT, a hand-rolled CRC32).
+// Generates the extension icon set (16/32/48/128) with no external dependencies — the
+// product signature: a stylized double-slash "//" mark in white on a burnt-amber rounded
+// square (the v1.3 accent). Uses only Node built-ins (zlib for IDAT, a hand-rolled CRC32).
 import { deflateSync } from 'node:zlib';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -31,7 +31,8 @@ function pngChunk(type, data) {
   return Buffer.concat([length, typeBuf, data, crc]);
 }
 
-const INDIGO = [99, 102, 241];
+// Burnt-amber accent (matches --pv-accent #b45309). White // mark reads crisply on it.
+const AMBER = [180, 83, 9];
 const WHITE = [255, 255, 255];
 
 // A rounded-square background with two parallel forward-slash strokes ("//").
@@ -59,7 +60,7 @@ function pixel(x, y, size) {
     y >= margin &&
     y <= size - margin;
 
-  const [r, g, b] = onSlash ? WHITE : INDIGO;
+  const [r, g, b] = onSlash ? WHITE : AMBER;
   return [r, g, b, 255];
 }
 

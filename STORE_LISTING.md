@@ -24,13 +24,21 @@ into any editable field on any site with a quick slash trigger.
 **Features**
 
 - Create, edit, duplicate, delete, and organize prompts into categories.
+- Pin the prompts you reach for most so they stay at the top.
 - Search and sort by recently used, most used, or alphabetical.
 - Template variables: `{{name}}` placeholders you fill in a quick form, `{{clipboard}}`
   to paste clipboard contents, and `{{cursor}}` to control where the caret lands.
+- Save any selected text as a new prompt from the right-click menu, or open your library
+  on the field you're in with a keyboard shortcut.
 - Settings: customize the trigger sequence (e.g. `;;` or `/p`), disable rich-editor
   insertion, and block specific sites.
 - Export and import your whole library as JSON for backup or moving between devices.
 - Syncs across your Chrome profile via Chrome storage.
+
+**Built to stay out of the way**
+
+Prompt Vault is quiet and dense by design — a neutral interface with one warm accent, quick
+keyboard-first flows, and no clutter. It works the same in light and dark mode.
 
 **Private by design**
 

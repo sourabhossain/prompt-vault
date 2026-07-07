@@ -1,5 +1,6 @@
 import './popup.css';
 import { injectTokens } from '../shared/ui/tokens';
+import { plusIcon } from '../shared/ui/icons';
 import { button, clear, h } from './dom';
 import { renderResults, type CardHandlers } from './PromptList';
 import { renderEditor } from './PromptEditor';
@@ -65,8 +66,8 @@ function visiblePrompts(): Prompt[] {
 }
 
 function emptyMessage(): string {
-  if (state.query.trim() !== '') return 'No prompts match your search.';
-  if (state.prompts.length === 0) return 'No prompts yet. Click “New” to create one.';
+  if (state.query.trim() !== '') return 'Nothing matches that search yet.';
+  if (state.prompts.length === 0) return 'No prompts yet — create your first one.';
   return 'No prompts in this category.';
 }
 
@@ -184,14 +185,22 @@ function buildListView(): HTMLElement {
       'div',
       { class: 'header-row' },
       h('h1', { class: 'app-title', text: 'Prompt Vault' }),
-      button('New', {
-        class: 'btn primary',
-        onClick: () => {
-          state.deletingId = null;
-          state.view = { mode: 'edit', prompt: null };
-          render();
+      h(
+        'button',
+        {
+          class: 'btn primary',
+          attrs: { type: 'button' },
+          on: {
+            click: () => {
+              state.deletingId = null;
+              state.view = { mode: 'edit', prompt: null };
+              render();
+            },
+          },
         },
-      }),
+        plusIcon(document),
+        h('span', { text: 'New prompt' }),
+      ),
     ),
     search,
     h('div', { class: 'controls' }, sortSelect, categorySelect),

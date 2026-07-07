@@ -1,4 +1,5 @@
 import type { Prompt } from '../../shared/types';
+import { pinIcon, slashMark } from '../../shared/ui/icons';
 import { positionPopup } from './position';
 import { POPUP_STYLES } from './styles';
 import { buildVariableForm, type VariableFormOptions } from './variableForm';
@@ -62,7 +63,7 @@ export class SuggestionPopup {
     this.iconEl = document.createElement('button');
     this.iconEl.type = 'button';
     this.iconEl.className = 'pv-icon';
-    this.iconEl.textContent = '//';
+    this.iconEl.appendChild(slashMark(document));
     this.iconEl.setAttribute('aria-label', 'Open Prompt Vault');
     this.iconEl.style.display = 'none';
     this.iconEl.addEventListener('mousedown', (e) => e.preventDefault());
@@ -183,7 +184,7 @@ export class SuggestionPopup {
         this.renderOptions(results, matches);
       }
       footer.textContent = '';
-      footer.append(this.hintSpan(BROWSE_HINTS), this.hintSpan(`${matches.length} shown`));
+      footer.append(this.hintSpan(BROWSE_HINTS), this.countSpan(matches.length, 'shown'));
     };
 
     search.addEventListener('input', rerender);
@@ -300,13 +301,29 @@ export class SuggestionPopup {
   private emptyEl(message: string): HTMLElement {
     const el = document.createElement('div');
     el.className = 'pv-empty';
-    el.textContent = message;
+    const mark = document.createElement('span');
+    mark.className = 'pv-mark';
+    mark.setAttribute('aria-hidden', 'true');
+    mark.appendChild(slashMark(document));
+    const text = document.createElement('span');
+    text.textContent = message;
+    el.append(mark, text);
     return el;
   }
 
   private hintSpan(text: string): HTMLElement {
     const span = document.createElement('span');
     span.textContent = text;
+    return span;
+  }
+
+  /** A footer count with the number in the tabular mono role (e.g. "3 shown"). */
+  private countSpan(n: number, label: string): HTMLElement {
+    const span = document.createElement('span');
+    const num = document.createElement('span');
+    num.className = 'pv-num';
+    num.textContent = String(n);
+    span.append(num, ` ${label}`);
     return span;
   }
 
@@ -334,7 +351,7 @@ export class SuggestionPopup {
       if (p.pinned) {
         const pin = document.createElement('span');
         pin.className = 'pv-pin';
-        pin.textContent = '★';
+        pin.appendChild(pinIcon(document, true));
         pin.setAttribute('aria-label', 'pinned');
         top.appendChild(pin);
       }
