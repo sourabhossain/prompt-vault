@@ -53,6 +53,10 @@ const LIGHT = `
   --pv-border: #e6e4e0;
   --pv-border-strong: #d3d0ca;
   --pv-divider: rgba(28, 27, 26, 0.08);
+  --pv-fill-hover: rgba(28, 27, 26, 0.04);
+  --pv-fill-selected: rgba(28, 27, 26, 0.06);
+  --pv-scrollbar-thumb: rgba(28, 27, 26, 0.18);
+  --pv-surface-blur: rgba(244, 243, 241, 0.98);
   --pv-fg: #1c1b1a;
   --pv-fg-muted: #57544f;
   --pv-fg-subtle: #6f6b64;
@@ -80,6 +84,12 @@ const DARK = `
   --pv-border: #34322e;
   --pv-border-strong: #45423d;
   --pv-divider: rgba(237, 235, 231, 0.09);
+  /* White-on-dark overlays read fainter than black-on-light at equal alpha, so the dark
+     hover/selected fills are nudged up slightly for perceptual parity with the light spec. */
+  --pv-fill-hover: rgba(237, 235, 231, 0.06);
+  --pv-fill-selected: rgba(237, 235, 231, 0.09);
+  --pv-scrollbar-thumb: rgba(237, 235, 231, 0.2);
+  --pv-surface-blur: rgba(32, 31, 29, 0.98);
   --pv-fg: #edebe7;
   --pv-fg-muted: #a8a39b;
   --pv-fg-subtle: #8b857c;

@@ -1,0 +1,187 @@
+/* Shared prompt-list row anatomy for the toolbar popup AND the options page. Uses the design
+   tokens directly (--pv-*) so it is self-contained regardless of each page's local aliases.
+   Rows are borderless, inset, and separated by hairline dividers — the v1.3 container language.
+   Actions are hidden at rest and revealed on hover OR keyboard focus-within. */
+
+.results {
+  display: flex;
+  flex-direction: column;
+}
+
+.card {
+  margin: 0 var(--pv-space-1);
+  padding: var(--pv-space-2) 10px;
+  border-radius: 6px;
+  border-bottom: 1px solid var(--pv-divider);
+}
+
+.card:last-child,
+.card:last-of-type {
+  border-bottom: 0;
+}
+
+.card:hover {
+  background: var(--pv-fill-hover);
+}
+
+/* Line 1: title (+ pinned indicator) … actions right */
+.row-head {
+  display: flex;
+  align-items: center;
+  gap: var(--pv-space-2);
+  min-height: 22px;
+}
+
+.row-title-wrap {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.card-title {
+  min-width: 0;
+  font-size: var(--pv-fs-body);
+  font-weight: 500;
+  color: var(--pv-fg);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pin-indicator {
+  display: inline-flex;
+  flex: none;
+  color: var(--pv-fg-muted);
+}
+.pin-indicator svg {
+  width: 12px;
+  height: 12px;
+}
+
+.row-spacer {
+  flex: 1;
+}
+
+/* Line 2: one-line body preview */
+.preview {
+  margin-top: 2px;
+  font-size: var(--pv-fs-secondary);
+  line-height: 1.35;
+  color: var(--pv-fg-subtle);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Line 3: quiet meta */
+.row-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+  font-size: var(--pv-fs-meta);
+  color: var(--pv-fg-subtle);
+}
+.meta-cat {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.cat-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  flex: none;
+}
+.meta-sep {
+  opacity: 0.7;
+}
+.row-meta .num {
+  font-family: var(--pv-font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Action cluster — revealed on hover or keyboard focus. */
+.row-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex: none;
+  opacity: 0;
+  transition: opacity 80ms var(--pv-ease);
+}
+.card:hover .row-actions,
+.card:focus-within .row-actions {
+  opacity: 1;
+}
+@media (prefers-reduced-motion: reduce) {
+  .row-actions {
+    transition: none;
+  }
+}
+
+.icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  border-radius: 6px;
+  cursor: pointer;
+  color: var(--pv-fg-subtle);
+}
+.icon-btn svg {
+  width: 16px;
+  height: 16px;
+}
+.icon-btn:hover {
+  background: var(--pv-fill-hover);
+  color: var(--pv-fg);
+}
+.icon-btn.danger-hover:hover {
+  color: var(--pv-danger);
+}
+.icon-btn:focus-visible {
+  outline: 2px solid var(--pv-focus-ring);
+  outline-offset: 1px;
+}
+
+/* Inline two-step delete confirm replaces the cluster. */
+.row-confirm {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+}
+.confirm-text {
+  font-size: var(--pv-fs-secondary);
+  color: var(--pv-fg-muted);
+}
+.confirm-btn {
+  font: inherit;
+  font-size: var(--pv-fs-secondary);
+  height: 24px;
+  padding: 0 8px;
+  border: 1px solid var(--pv-border);
+  background: transparent;
+  color: var(--pv-fg);
+  border-radius: 6px;
+  cursor: pointer;
+}
+.confirm-btn:hover {
+  background: var(--pv-surface-hover);
+}
+.confirm-btn.danger {
+  background: var(--pv-danger);
+  color: var(--pv-danger-fg);
+  border-color: transparent;
+}
+.confirm-btn:focus-visible {
+  outline: 2px solid var(--pv-focus-ring);
+  outline-offset: 1px;
+}

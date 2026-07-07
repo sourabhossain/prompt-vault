@@ -1,8 +1,14 @@
 import './options.css';
+import '../shared/ui/rows.css';
 import { injectTokens } from '../shared/ui/tokens';
-import { pinIcon, plusIcon, slashMark } from '../shared/ui/icons';
-import { categoryDotColor } from '../shared/ui/categoryColor';
+import { plusIcon } from '../shared/ui/icons';
 import { button, clear, h } from '../popup/dom';
+import {
+  armConfirmDismiss,
+  renderEmpty,
+  renderPromptRow,
+  type RowHandlers,
+} from '../popup/promptRow';
 import {
   clearDraft,
   createCategory,
@@ -30,7 +36,6 @@ const root = document.getElementById('app');
 if (!root) throw new Error('Prompt Vault: options root #app not found');
 
 const NEW_CATEGORY = '__new__';
-const PREVIEW_MAX = 200;
 
 interface Banner {
   kind: 'ok' | 'warn' | 'error' | 'info';
@@ -108,120 +113,58 @@ function optionEl(value: string, label: string, selected: string): HTMLOptionEle
 
 // --- Prompt list + editor ------------------------------------------------------------
 
-function renderPromptCard(p: Prompt): HTMLElement {
-  const meta = h(
-    'div',
-    { class: 'row wrap', attrs: { style: 'gap:12px;margin-top:4px' } },
-    h(
-      'span',
-      { class: 'meta-cat' },
-      h('span', {
-        class: 'cat-dot',
-        attrs: { style: `background:${categoryDotColor(p.category)}`, 'aria-hidden': 'true' },
-      }),
-      h('span', { text: categoryName(p.category) }),
-    ),
-    p.usageCount > 0
-      ? h(
-          'span',
-          { class: 'muted' },
-          'used ',
-          h('span', { class: 'num', text: String(p.usageCount) }),
-          '×',
-        )
-      : null,
-    ...p.tags.map((t) => h('span', { class: 'tag', text: `#${t}` })),
-  );
-  const preview = p.body.trim()
-    ? h('div', { class: 'preview', text: p.body.slice(0, PREVIEW_MAX) })
-    : null;
-
-  const actions =
-    state.deletingPromptId === p.id
-      ? h(
-          'div',
-          { class: 'card-actions' },
-          h('span', { class: 'inline-error', text: 'Delete this prompt?' }),
-          button('Delete', {
-            class: 'btn danger',
-            onClick: () => {
-              void (async () => {
-                const { warning } = await deletePrompt(p.id);
-                warn(warning);
-                state.deletingPromptId = null;
-                await reload();
-                render();
-              })();
-            },
-          }),
-          button('Cancel', {
-            class: 'btn',
-            onClick: () => {
-              state.deletingPromptId = null;
-              renderPromptList();
-            },
-          }),
-        )
-      : h(
-          'div',
-          { class: 'card-actions' },
-          button('Edit', {
-            class: 'btn',
-            onClick: () => {
-              state.view = { mode: 'edit', prompt: p };
-              render();
-            },
-          }),
-          button('Duplicate', {
-            class: 'btn',
-            onClick: () => {
-              void (async () => {
-                const { warning } = await duplicatePrompt(p.id);
-                warn(warning);
-                await reload();
-                render();
-              })();
-            },
-          }),
-          button('Delete', {
-            class: 'btn',
-            onClick: () => {
-              state.deletingPromptId = p.id;
-              renderPromptList();
-            },
-          }),
-        );
-
-  const titleRow = h(
-    'div',
-    { class: 'card-title-row' },
-    h(
-      'button',
-      {
-        class: p.pinned ? 'pin-btn pinned' : 'pin-btn',
-        attrs: {
-          type: 'button',
-          'aria-label': p.pinned ? 'Unpin' : 'Pin',
-          title: p.pinned ? 'Unpin' : 'Pin',
-        },
-        on: {
-          click: () => {
-            void (async () => {
-              const { warning } = await setPinned(p.id, !p.pinned);
-              warn(warning);
-              await reload();
-              render();
-            })();
-          },
-        },
-      },
-      pinIcon(document, p.pinned),
-    ),
-    h('div', { class: 'card-title', text: p.title || '(untitled)' }),
-  );
-
-  return h('div', { class: p.pinned ? 'card pinned' : 'card' }, titleRow, meta, preview, actions);
+// Cleanup for the Esc/outside-click dismiss while a delete confirm is showing.
+let disarmConfirm: (() => void) | null = null;
+function clearConfirmArm(): void {
+  disarmConfirm?.();
+  disarmConfirm = null;
 }
+
+const rowHandlers: RowHandlers = {
+  onEdit: (p) => {
+    clearConfirmArm();
+    state.deletingPromptId = null;
+    state.view = { mode: 'edit', prompt: p };
+    render();
+  },
+  onDuplicate: (p) => {
+    void (async () => {
+      const { warning } = await duplicatePrompt(p.id);
+      warn(warning);
+      await reload();
+      render();
+    })();
+  },
+  onTogglePin: (p) => {
+    void (async () => {
+      const { warning } = await setPinned(p.id, !p.pinned);
+      warn(warning);
+      await reload();
+      render();
+    })();
+  },
+  onDeleteRequest: (p) => {
+    clearConfirmArm();
+    state.deletingPromptId = p.id;
+    renderPromptList();
+    disarmConfirm = armConfirmDismiss(() => rowHandlers.onDeleteCancel());
+  },
+  onDeleteCancel: () => {
+    clearConfirmArm();
+    state.deletingPromptId = null;
+    renderPromptList();
+  },
+  onDeleteConfirm: (p) => {
+    clearConfirmArm();
+    void (async () => {
+      const { warning } = await deletePrompt(p.id);
+      warn(warning);
+      state.deletingPromptId = null;
+      await reload();
+      render();
+    })();
+  },
+};
 
 function renderPromptList(): void {
   if (!promptListHost) return;
@@ -232,17 +175,23 @@ function renderPromptList(): void {
       state.query.trim() !== ''
         ? 'Nothing matches that search yet.'
         : 'No prompts yet — create your first one.';
-    promptListHost.append(
-      h(
-        'div',
-        { class: 'empty' },
-        h('div', { class: 'empty-mark', attrs: { 'aria-hidden': 'true' } }, slashMark(document)),
-        h('div', { text: message }),
-      ),
-    );
+    promptListHost.append(renderEmpty(message));
     return;
   }
-  for (const p of list) promptListHost.append(renderPromptCard(p));
+  const now = Date.now();
+  const results = h('div', { class: 'results' });
+  for (const p of list) {
+    results.append(
+      renderPromptRow(
+        p,
+        categoryName(p.category),
+        state.deletingPromptId === p.id,
+        rowHandlers,
+        now,
+      ),
+    );
+  }
+  promptListHost.append(results);
 }
 
 function buildPromptsSection(): HTMLElement {

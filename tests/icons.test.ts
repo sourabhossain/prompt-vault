@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { pinIcon, plusIcon, slashMark } from '../src/shared/ui/icons';
+import {
+  copyIcon,
+  pencilIcon,
+  pinIcon,
+  plusIcon,
+  slashMark,
+  trashIcon,
+} from '../src/shared/ui/icons';
 
 // The icon set is the ONLY source of iconography. These assertions lock in that every icon
 // is a stroke-based inline SVG carrying NO text glyph (no unicode symbol / emoji), so nothing
@@ -10,6 +17,9 @@ const icons = {
   'pin-outline': () => pinIcon(document, false),
   'pin-filled': () => pinIcon(document, true),
   plus: () => plusIcon(document),
+  pencil: () => pencilIcon(document),
+  copy: () => copyIcon(document),
+  trash: () => trashIcon(document),
 };
 
 // The SVG markup for these icons is pure ASCII; any codepoint >= 128 is a unicode symbol /
@@ -31,7 +41,7 @@ describe('icon set — inline SVG only, no text glyphs', () => {
       expect(hasNonAscii(el.outerHTML)).toBe(false);
       // Only vector primitives.
       for (const child of el.children) {
-        expect(['line', 'path', 'circle']).toContain(child.tagName.toLowerCase());
+        expect(['line', 'path', 'circle', 'rect']).toContain(child.tagName.toLowerCase());
       }
       expect(el.children.length).toBeGreaterThan(0);
     });
@@ -39,8 +49,10 @@ describe('icon set — inline SVG only, no text glyphs', () => {
 
   it('icons inherit color (currentColor) so they adapt to light/dark', () => {
     expect(slashMark(document).getAttribute('fill')).toBe('none');
-    expect(pinIcon(document, true).querySelector('path')?.getAttribute('fill')).toBe(
+    // The pushpin head is a filled circle when pinned, outline (no fill) when not.
+    expect(pinIcon(document, true).querySelector('circle')?.getAttribute('fill')).toBe(
       'currentColor',
     );
+    expect(pinIcon(document, false).querySelector('circle')?.getAttribute('fill')).toBeNull();
   });
 });

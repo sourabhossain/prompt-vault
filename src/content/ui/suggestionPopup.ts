@@ -346,25 +346,35 @@ export class SuggestionPopup {
       item.setAttribute('role', 'option');
       item.setAttribute('aria-selected', i === 0 ? 'true' : 'false');
 
-      const top = document.createElement('div');
-      top.className = 'pv-item-top';
+      const main = document.createElement('div');
+      main.className = 'pv-item-main';
+
+      const titleText = p.title || '(untitled)';
+      const title = document.createElement('div');
+      title.className = 'pv-title';
+      title.textContent = titleText;
+      main.appendChild(title);
+
+      // Show the preview only when it adds information — never a second line that just
+      // repeats the title (short single-line prompts).
+      const previewText = firstLine(p.body);
+      if (previewText && previewText !== titleText) {
+        const preview = document.createElement('div');
+        preview.className = 'pv-preview';
+        preview.textContent = previewText;
+        main.appendChild(preview);
+      }
+
+      item.appendChild(main);
+
       if (p.pinned) {
         const pin = document.createElement('span');
         pin.className = 'pv-pin';
         pin.appendChild(pinIcon(document, true));
         pin.setAttribute('aria-label', 'pinned');
-        top.appendChild(pin);
+        item.appendChild(pin);
       }
-      const title = document.createElement('div');
-      title.className = 'pv-title';
-      title.textContent = p.title || '(untitled)';
-      top.appendChild(title);
 
-      const preview = document.createElement('div');
-      preview.className = 'pv-preview';
-      preview.textContent = firstLine(p.body);
-
-      item.append(top, preview);
       item.addEventListener('mousedown', (e) => e.preventDefault());
       item.addEventListener('mouseenter', () => {
         this.selectedIndex = i;

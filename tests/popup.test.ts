@@ -38,6 +38,12 @@ function findButton(label: string, root: ParentNode = document): HTMLButtonEleme
   return btn;
 }
 
+function findByLabel(label: string, root: ParentNode = document): HTMLButtonElement {
+  const btn = root.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`);
+  if (!btn) throw new Error(`button [aria-label="${label}"] not found`);
+  return btn;
+}
+
 beforeEach(() => {
   vi.resetModules();
   document.body.innerHTML = '<main id="app"></main>';
@@ -83,12 +89,12 @@ describe('popup', () => {
     await loadPopup();
     await createPromptViaUi('Doomed');
 
-    // First click only reveals the confirmation — the prompt is still present.
-    findButton('Delete', document.querySelector('.card')!).click();
-    expect(document.querySelector('.confirm-label')).toBeTruthy();
+    // First activation only reveals the confirmation — the prompt is still present.
+    findByLabel('Delete prompt', document.querySelector('.card')!).click();
+    expect(document.querySelector('.row-confirm')).toBeTruthy();
     expect(document.querySelector('.card-title')?.textContent).toBe('Doomed');
 
-    // Confirming actually deletes it.
+    // Confirming actually deletes it (the confirm "Delete" is a text button).
     findButton('Delete', document.querySelector('.card')!).click();
     await vi.waitFor(() => {
       if (!document.querySelector('.empty')) throw new Error('not deleted yet');

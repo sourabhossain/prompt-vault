@@ -46,6 +46,23 @@ function circle(doc: Document, cx: number, cy: number, r: number): SVGCircleElem
   return c;
 }
 
+function rect(
+  doc: Document,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  r: number,
+): SVGRectElement {
+  const el = doc.createElementNS(NS, 'rect');
+  el.setAttribute('x', String(x));
+  el.setAttribute('y', String(y));
+  el.setAttribute('width', String(w));
+  el.setAttribute('height', String(h));
+  el.setAttribute('rx', String(r));
+  return el;
+}
+
 /** The product signature: a crafted double-slash. Icon, empty-state glyph, onboarding motif. */
 export function slashMark(doc: Document = document): SVGSVGElement {
   const svg = frame(doc);
@@ -53,22 +70,57 @@ export function slashMark(doc: Document = document): SVGSVGElement {
   return svg;
 }
 
-/** Pin / favorite indicator. Outline = not pinned, filled = pinned. */
+/**
+ * Pushpin (tack stuck in a board, tilted ~45°): a round head at top-right with a needle down
+ * to a point at bottom-left. Outline = unpinned, filled head = pinned.
+ */
 export function pinIcon(doc: Document = document, filled = false): SVGSVGElement {
   const svg = frame(doc);
-  const drop = path(doc, 'M8 2.25c-2.2 0-4 1.8-4 4 0 2.9 4 7.5 4 7.5s4-4.6 4-7.5c0-2.2-1.8-4-4-4z');
-  if (filled) {
-    drop.setAttribute('fill', 'currentColor');
-    svg.append(drop);
-  } else {
-    svg.append(drop, circle(doc, 8, 6.25, 1.35));
-  }
+  const head = circle(doc, 10.5, 5.5, 2.4);
+  if (filled) head.setAttribute('fill', 'currentColor');
+  svg.append(head, line(doc, 8.8, 7.2, 3.7, 12.3));
   return svg;
 }
 
-/** Plus — used to mark the single primary "new" action. */
+/** Plus — marks the single primary "new" action. */
 export function plusIcon(doc: Document = document): SVGSVGElement {
   const svg = frame(doc);
   svg.append(line(doc, 8, 3.5, 8, 12.5), line(doc, 3.5, 8, 12.5, 8));
+  return svg;
+}
+
+/** Pencil — edit. */
+export function pencilIcon(doc: Document = document): SVGSVGElement {
+  const svg = frame(doc);
+  svg.append(
+    path(doc, 'M10.8 3.6 L12.4 5.2 L5.6 12 L3.5 12.5 L4 10.4 Z'),
+    line(doc, 9.3, 5.1, 10.9, 6.7),
+  );
+  return svg;
+}
+
+/** Two offset sheets — duplicate. */
+export function copyIcon(doc: Document = document): SVGSVGElement {
+  const svg = frame(doc);
+  svg.append(
+    rect(doc, 6, 6, 7.5, 7.5, 1.6),
+    path(
+      doc,
+      'M2.7 10.7 C2 10.7 1.4 10.1 1.4 9.4 V2.7 C1.4 2 2 1.4 2.7 1.4 H9.4 C10.1 1.4 10.7 2 10.7 2.7',
+    ),
+  );
+  return svg;
+}
+
+/** Trash can — delete. */
+export function trashIcon(doc: Document = document): SVGSVGElement {
+  const svg = frame(doc);
+  svg.append(
+    line(doc, 2.5, 4.3, 13.5, 4.3),
+    path(doc, 'M6.2 4.3 V3.4 A1 1 0 0 1 7.2 2.4 H8.8 A1 1 0 0 1 9.8 3.4 V4.3'),
+    path(doc, 'M4.3 4.3 L4.9 12.8 A1.1 1.1 0 0 0 6 13.8 H10 A1.1 1.1 0 0 0 11.1 12.8 L11.7 4.3'),
+    line(doc, 6.7, 6.6, 6.9, 11.4),
+    line(doc, 9.3, 6.6, 9.1, 11.4),
+  );
   return svg;
 }

@@ -21,7 +21,7 @@ ${tokensCss(':host')}
   font-size: var(--pv-fs-body);
   line-height: var(--pv-lh);
   color: var(--pv-fg);
-  background: var(--pv-elevated);
+  background: var(--pv-surface);
   border: 1px solid var(--pv-border);
   border-radius: var(--pv-radius-popup);
   box-shadow: var(--pv-shadow-floating);
@@ -30,56 +30,83 @@ ${tokensCss(':host')}
   animation: pv-in var(--pv-dur) var(--pv-ease) both;
 }
 
+/* Frosted surface where supported; the near-opaque (98%) fill keeps text contrast intact,
+   and the plain surface above is the fallback when backdrop-filter is unavailable. */
+@supports ((backdrop-filter: blur(12px)) or (-webkit-backdrop-filter: blur(12px))) {
+  .pv-popup {
+    background: var(--pv-surface-blur);
+    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(12px);
+  }
+}
+
 .pv-list, .pv-results {
   display: block;
   max-height: 260px;
   overflow-y: auto;
-  padding: var(--pv-space-1);
+  padding: var(--pv-space-1) 0;
+  scrollbar-width: thin;
+  scrollbar-color: var(--pv-scrollbar-thumb) transparent;
 }
 
-/* Rows carry no border — structure comes from spacing + a subtle hover/selection fill. */
+/* Overlay-style thin scrollbar, scoped to the shadow root — never touches the host page. */
+.pv-list::-webkit-scrollbar, .pv-results::-webkit-scrollbar { width: 6px; }
+.pv-list::-webkit-scrollbar-track, .pv-results::-webkit-scrollbar-track { background: transparent; }
+.pv-list::-webkit-scrollbar-thumb, .pv-results::-webkit-scrollbar-thumb {
+  background: var(--pv-scrollbar-thumb);
+  border-radius: 3px;
+}
+
+/* Rows are inset from the popup edge; structure comes from spacing + a quiet neutral fill.
+   The 2px accent bar on the selected row is the ONLY amber in the row. */
 .pv-item {
-  display: block;
-  padding: 6px var(--pv-space-2);
-  border-radius: var(--pv-radius-control);
+  display: flex;
+  align-items: center;
+  gap: var(--pv-space-2);
+  margin: 0 var(--pv-space-1);
+  padding: var(--pv-space-2) 10px;
+  border-radius: 6px;
   cursor: pointer;
   transition: background-color var(--pv-dur) var(--pv-ease);
 }
 
-.pv-item:hover { background: var(--pv-surface); }
+.pv-item:hover { background: var(--pv-fill-hover); }
 
 .pv-item.selected {
-  background: var(--pv-accent-tint);
+  background: var(--pv-fill-selected);
   box-shadow: inset 2px 0 0 var(--pv-accent);
 }
 
-.pv-item-top {
+.pv-item-main {
+  flex: 1;
+  min-width: 0;
   display: flex;
-  align-items: center;
-  gap: 6px;
+  flex-direction: column;
 }
 
 .pv-pin {
   display: inline-flex;
   flex: none;
-  color: var(--pv-accent);
+  color: var(--pv-fg-subtle);
 }
-.pv-pin svg { width: 13px; height: 13px; }
+.pv-pin svg { width: 14px; height: 14px; }
+.pv-item.selected .pv-pin { color: var(--pv-fg-muted); }
 
 .pv-title {
-  flex: 1;
   min-width: 0;
   font-size: var(--pv-fs-body);
   font-weight: 500;
+  color: var(--pv-fg);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
 .pv-preview {
-  margin-top: 1px;
+  margin-top: 2px;
   font-size: var(--pv-fs-secondary);
-  color: var(--pv-fg-muted);
+  line-height: 1.35;
+  color: var(--pv-fg-subtle);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -90,8 +117,9 @@ ${tokensCss(':host')}
   gap: var(--pv-space-2);
   justify-content: space-between;
   align-items: center;
-  padding: 6px var(--pv-space-3);
+  padding: var(--pv-space-2) var(--pv-space-3);
   border-top: 1px solid var(--pv-divider);
+  font-family: var(--pv-font-mono);
   font-size: var(--pv-fs-meta);
   color: var(--pv-fg-subtle);
 }
@@ -111,21 +139,29 @@ ${tokensCss(':host')}
 .pv-empty .pv-mark { color: var(--pv-fg-subtle); opacity: 0.7; }
 .pv-empty .pv-mark svg { width: 26px; height: 26px; stroke-width: 1.25; }
 
+/* Command-palette style: the input is the popup's top edge — flush, no box, transparent,
+   separated from the list only by a hairline divider. */
 .pv-browse-search {
   all: initial;
   display: block;
   box-sizing: border-box;
   width: 100%;
+  height: 38px;
   font-family: var(--pv-font);
   font-size: var(--pv-fs-body);
   color: var(--pv-fg);
-  background: var(--pv-surface);
+  background: transparent;
   border: 0;
   border-bottom: 1px solid var(--pv-divider);
-  padding: var(--pv-space-2) var(--pv-space-3);
+  padding: 0 var(--pv-space-3);
 }
 
+.pv-browse-search::placeholder { color: var(--pv-fg-subtle); }
+/* No focus ring — the popup is the focus context. Keep a forced-colors fallback only. */
 .pv-browse-search:focus { outline: none; }
+@media (forced-colors: active) {
+  .pv-browse-search:focus { outline: 1px solid Highlight; outline-offset: -1px; }
+}
 
 /* --- Variable fill-in form --- */
 .pv-form {

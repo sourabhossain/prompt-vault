@@ -1,8 +1,10 @@
 import './popup.css';
+import '../shared/ui/rows.css';
 import { injectTokens } from '../shared/ui/tokens';
 import { plusIcon } from '../shared/ui/icons';
 import { button, clear, h } from './dom';
 import { renderResults, type CardHandlers } from './PromptList';
+import { armConfirmDismiss } from './promptRow';
 import { renderEditor } from './PromptEditor';
 import {
   createCategory,
@@ -44,6 +46,13 @@ const state: State = {
 
 let resultsHost: HTMLElement | null = null;
 let searchDebounce: number | undefined;
+// Cleanup for the Esc/outside-click dismiss listeners while a delete confirm is showing.
+let disarmConfirm: (() => void) | null = null;
+
+function clearConfirmArm(): void {
+  disarmConfirm?.();
+  disarmConfirm = null;
+}
 
 async function reload(): Promise<void> {
   const { data } = await readVault();
@@ -90,14 +99,18 @@ const cardHandlers: CardHandlers = {
     render();
   },
   onDeleteRequest: (p) => {
+    clearConfirmArm();
     state.deletingId = p.id;
     updateResults();
+    disarmConfirm = armConfirmDismiss(() => cardHandlers.onDeleteCancel());
   },
   onDeleteCancel: () => {
+    clearConfirmArm();
     state.deletingId = null;
     updateResults();
   },
   onDeleteConfirm: async (p) => {
+    clearConfirmArm();
     const { warning } = await deletePrompt(p.id);
     setWarning(warning);
     state.deletingId = null;
