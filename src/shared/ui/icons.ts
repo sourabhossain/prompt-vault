@@ -131,6 +131,13 @@ export function checkIcon(doc: Document = document): SVGSVGElement {
   return svg;
 }
 
+/** Magnifier (search): circle lens with a short handle, on the shared 16px stroke frame. */
+export function searchIcon(doc: Document = document): SVGSVGElement {
+  const svg = frame(doc);
+  svg.append(circle(doc, 7, 7, 4), line(doc, 10, 10, 13.3, 13.3));
+  return svg;
+}
+
 /** Trash can — delete. */
 export function trashIcon(doc: Document = document): SVGSVGElement {
   const svg = frame(doc);

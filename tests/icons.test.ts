@@ -6,6 +6,7 @@ import {
   pencilIcon,
   pinIcon,
   plusIcon,
+  searchIcon,
   slashMark,
   trashIcon,
 } from '../src/shared/ui/icons';
@@ -23,6 +24,7 @@ const icons = {
   duplicate: () => duplicateIcon(document),
   clipboard: () => clipboardIcon(document),
   check: () => checkIcon(document),
+  search: () => searchIcon(document),
   trash: () => trashIcon(document),
 };
 

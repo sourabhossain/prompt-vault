@@ -1,7 +1,7 @@
 import './popup.css';
 import '../shared/ui/rows.css';
 import { injectTokens } from '../shared/ui/tokens';
-import { plusIcon } from '../shared/ui/icons';
+import { plusIcon, searchIcon } from '../shared/ui/icons';
 import { button, clear, h } from './dom';
 import { renderResults, type CardHandlers } from './PromptList';
 import { armConfirmDismiss } from './promptRow';
@@ -253,6 +253,12 @@ function buildListView(): HTMLElement {
     class: 'search',
     attrs: { type: 'search', placeholder: 'Search prompts…', value: state.query },
   });
+  const searchWrap = h(
+    'div',
+    { class: 'search-wrap' },
+    h('span', { class: 'search-icon', attrs: { 'aria-hidden': 'true' } }, searchIcon(document)),
+    search,
+  );
   search.addEventListener('input', () => {
     window.clearTimeout(searchDebounce);
     searchDebounce = window.setTimeout(() => {
@@ -323,7 +329,7 @@ function buildListView(): HTMLElement {
         h('span', { text: 'New prompt' }),
       ),
     ),
-    search,
+    searchWrap,
     h('div', { class: 'controls' }, sortSelect, categorySelect),
   );
 
