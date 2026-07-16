@@ -41,7 +41,7 @@ editable field on any site with a quick slash trigger.
 - Template variables: `{{name}}` placeholders you fill in a quick form, `{{clipboard}}` to
   paste clipboard contents, and `{{cursor}}` to control where the caret lands.
 - Save any selected text as a new prompt from the right-click menu, or open your library on
-  the field you're in with a keyboard shortcut (Alt+P, remappable).
+  the field you're in with a keyboard shortcut (Alt+P, or Option+P on Mac; remappable).
 - Settings: customize the trigger sequence (e.g. `;;` or `/p`), disable rich-editor insertion,
   and block specific sites.
 - Export and import your whole library as JSON for backup or moving between devices.
