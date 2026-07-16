@@ -229,7 +229,7 @@ async function resolveVariables(chosen: Prompt, parsed: ParsedVariables): Promis
   if (!insertionAnchor) insertionAnchor = buildAnchor(surface);
   const caret = currentRect(surface) ?? new DOMRect();
   const note = clipboardDenied
-    ? 'Clipboard access was denied — {{clipboard}} will be inserted as empty.'
+    ? 'Clipboard access was denied. {{clipboard}} will be inserted as empty.'
     : null;
   ensurePopup().showForm(
     parsed.names,
@@ -316,7 +316,7 @@ async function update(surface: Surface): Promise<void> {
   }
   const emptyMessage =
     cachedPrompts.length === 0
-      ? 'No prompts yet — add some from the toolbar popup.'
+      ? 'No prompts yet. Add some from the toolbar popup.'
       : `No prompts match "${detected.match.query}"`;
   ensurePopup().showList(items, performInsert, detected.rect, emptyMessage);
 }

@@ -27,7 +27,7 @@ import {
 } from '../shared/storage';
 import { pinnedFirst, searchPrompts, sortPrompts, type SortMode } from '../shared/search';
 import { MAX_DRAFT_LENGTH, STORAGE_KEYS } from '../shared/constants';
-import { buildExport, validateImport } from '../shared/importExport';
+import { downloadExport, readImportFile } from '../shared/dataTransfer';
 import { normalizeHostname, validateTriggerSequence } from '../shared/settingsRules';
 import { ONBOARDING_PATH } from '../background/onboarding';
 import type { Category, Prompt, Settings } from '../shared/types';
@@ -63,6 +63,7 @@ const state: State = {
     contentEditableEnabled: true,
     showFocusIcon: true,
     blocklist: [],
+    backupHintDismissed: false,
   },
   query: '',
   sort: 'recent',
@@ -174,7 +175,7 @@ function renderPromptList(): void {
     const message =
       state.query.trim() !== ''
         ? 'Nothing matches that search yet.'
-        : 'No prompts yet — create your first one.';
+        : 'No prompts yet. Create your first one.';
     promptListHost.append(renderEmpty(message));
     return;
   }
@@ -606,34 +607,24 @@ function buildSettingsSection(): HTMLElement {
 // --- Data (export / import) ----------------------------------------------------------
 
 function doExport(): void {
-  const file = buildExport(
-    { prompts: state.prompts, categories: state.categories, settings: state.settings },
-    new Date().toISOString(),
-  );
-  const blob = new Blob([JSON.stringify(file, null, 2)], { type: 'application/json' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = `prompt-vault-export-${new Date().toISOString().slice(0, 10)}.json`;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  URL.revokeObjectURL(url);
+  downloadExport({
+    prompts: state.prompts,
+    categories: state.categories,
+    settings: state.settings,
+  });
 }
 
 function doImport(file: File): void {
   void (async () => {
-    let raw: unknown;
-    try {
-      raw = JSON.parse(await file.text());
-    } catch {
-      setBanner({ kind: 'error', text: 'Import failed: file is not valid JSON.' });
-      render();
-      return;
-    }
-    const result = validateImport(raw);
+    const result = await readImportFile(file);
     if (!result.ok) {
-      setBanner({ kind: 'error', text: `Import rejected: ${result.error}.` });
+      setBanner({
+        kind: 'error',
+        text:
+          result.kind === 'invalid-json'
+            ? 'Import failed: file is not valid JSON.'
+            : `Import rejected: ${result.error}.`,
+      });
       render();
       return;
     }
@@ -703,7 +694,7 @@ function renderBanner(banner: Banner): HTMLElement {
 function render(): void {
   clear(root!);
   promptListHost = null;
-  root!.append(h('h1', { text: 'Prompt Vault — Options' }));
+  root!.append(h('h1', { text: 'Prompt Vault Options' }));
   if (state.banner) root!.append(renderBanner(state.banner));
 
   if (state.view.mode === 'edit') {

@@ -38,6 +38,11 @@ export interface Settings {
   showFocusIcon: boolean;
   /** Hostnames where the extension is disabled. */
   blocklist: string[];
+  /**
+   * Whether the user has dismissed the one-line "export a backup" hint in the popup.
+   * Normalized to false (not dismissed) on read; shown once, never nags.
+   */
+  backupHintDismissed: boolean;
 }
 
 /**

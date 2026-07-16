@@ -11,37 +11,51 @@ import {
   createPrompt,
   deletePrompt,
   duplicatePrompt,
+  importData,
   readVault,
   setPinned,
   updatePrompt,
+  updateSettings,
   type StorageWarning,
 } from '../shared/storage';
+import { downloadExport, readImportFile } from '../shared/dataTransfer';
 import { pinnedFirst, searchPrompts, sortPrompts, type SortMode } from '../shared/search';
-import type { Category, Prompt } from '../shared/types';
+import { DEFAULT_SETTINGS } from '../shared/constants';
+import type { Category, Prompt, Settings } from '../shared/types';
 
 const root = document.getElementById('app');
 if (!root) throw new Error('Prompt Vault: popup root #app not found');
 
+/** A transient popup message for import outcomes / errors (distinct from storage warnings). */
+interface Notice {
+  kind: 'ok' | 'error';
+  text: string;
+}
+
 interface State {
   prompts: Prompt[];
   categories: Category[];
+  settings: Settings;
   query: string;
   sort: SortMode;
   categoryFilter: string; // 'all' | category id
   deletingId: string | null;
   view: { mode: 'list' } | { mode: 'edit'; prompt: Prompt | null };
   warning: StorageWarning | null;
+  notice: Notice | null;
 }
 
 const state: State = {
   prompts: [],
   categories: [],
+  settings: { ...DEFAULT_SETTINGS },
   query: '',
   sort: 'recent',
   categoryFilter: 'all',
   deletingId: null,
   view: { mode: 'list' },
   warning: null,
+  notice: null,
 };
 
 let resultsHost: HTMLElement | null = null;
@@ -58,6 +72,7 @@ async function reload(): Promise<void> {
   const { data } = await readVault();
   state.prompts = data.prompts;
   state.categories = data.categories;
+  state.settings = data.settings;
 }
 
 function setWarning(warning?: StorageWarning): void {
@@ -76,7 +91,7 @@ function visiblePrompts(): Prompt[] {
 
 function emptyMessage(): string {
   if (state.query.trim() !== '') return 'Nothing matches that search yet.';
-  if (state.prompts.length === 0) return 'No prompts yet — create your first one.';
+  if (state.prompts.length === 0) return 'No prompts yet. Create your first one.';
   return 'No prompts in this category.';
 }
 
@@ -138,6 +153,99 @@ function optionEl(value: string, label: string, selected: string): HTMLOptionEle
   const opt = h('option', { text: label, attrs: { value } });
   if (value === selected) opt.selected = true;
   return opt;
+}
+
+// --- Data actions (export / import), reusing the shared dataTransfer glue -------------
+
+function doExport(): void {
+  downloadExport({
+    prompts: state.prompts,
+    categories: state.categories,
+    settings: state.settings,
+  });
+}
+
+function doImport(file: File): void {
+  void (async () => {
+    const result = await readImportFile(file);
+    if (!result.ok) {
+      state.notice = {
+        kind: 'error',
+        text:
+          result.kind === 'invalid-json'
+            ? 'Import failed: that file is not valid JSON.'
+            : `Import rejected: ${result.error}.`,
+      };
+      render();
+      return;
+    }
+    const { imported, skipped, warning } = await importData({
+      prompts: result.data.prompts,
+      categories: result.data.categories,
+    });
+    setWarning(warning);
+    await reload();
+    if (!warning) {
+      state.notice = {
+        kind: 'ok',
+        text: `Imported ${imported}; skipped ${skipped} duplicate(s).`,
+      };
+    }
+    render();
+  })();
+}
+
+async function dismissBackupHint(): Promise<void> {
+  const { warning } = await updateSettings({ backupHintDismissed: true });
+  setWarning(warning);
+  await reload();
+  render();
+}
+
+/** Quiet toolbar row: export / import + a link out to the full options page. */
+function buildActions(): HTMLElement {
+  const fileInput = h('input', {
+    class: 'hidden',
+    attrs: { type: 'file', accept: 'application/json,.json' },
+  });
+  fileInput.addEventListener('change', () => {
+    const file = fileInput.files?.[0];
+    if (file) doImport(file);
+    fileInput.value = '';
+  });
+
+  // One-line, non-nagging backup hint: only when there is something to lose and it has not
+  // been dismissed. Dismissal persists in normalized settings, so it never shows twice.
+  const showHint = state.prompts.length > 0 && !state.settings.backupHintDismissed;
+  const hint = showHint
+    ? h(
+        'div',
+        { class: 'backup-hint' },
+        h('span', {
+          class: 'backup-hint-text',
+          text: "Export a backup so you don't lose your prompts.",
+        }),
+        button('Dismiss', { class: 'btn tiny', onClick: () => void dismissBackupHint() }),
+      )
+    : null;
+
+  const row = h(
+    'div',
+    { class: 'actions-row' },
+    button('Export', { class: 'btn', onClick: doExport }),
+    button('Import', { class: 'btn', onClick: () => fileInput.click() }),
+    h('span', { class: 'actions-spacer' }),
+    button('Options', {
+      class: 'btn',
+      onClick: () => {
+        chrome.runtime.openOptionsPage?.();
+        window.close();
+      },
+    }),
+    fileInput,
+  );
+
+  return h('div', { class: 'popup-actions' }, ...(hint ? [hint] : []), row);
 }
 
 function buildListView(): HTMLElement {
@@ -220,7 +328,7 @@ function buildListView(): HTMLElement {
   );
 
   resultsHost = h('div', { class: 'results-host' });
-  const view = h('div', { class: 'list-view' }, header, resultsHost);
+  const view = h('div', { class: 'list-view' }, header, resultsHost, buildActions());
   updateResults();
   return view;
 }
@@ -285,10 +393,26 @@ function renderBanner(warning: StorageWarning): HTMLElement {
   );
 }
 
+function renderNotice(notice: Notice): HTMLElement {
+  return h(
+    'div',
+    { class: `banner ${notice.kind}` },
+    h('span', { class: 'banner-text', text: notice.text }),
+    button('Dismiss', {
+      class: 'btn tiny',
+      onClick: () => {
+        state.notice = null;
+        render();
+      },
+    }),
+  );
+}
+
 function render(): void {
   clear(root!);
   resultsHost = null;
   if (state.warning) root!.append(renderBanner(state.warning));
+  if (state.notice) root!.append(renderNotice(state.notice));
   root!.append(state.view.mode === 'list' ? buildListView() : buildEditorView(state.view.prompt));
 }
 

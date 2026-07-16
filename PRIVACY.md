@@ -1,6 +1,6 @@
-# Prompt Vault — Privacy Policy
+# Prompt Vault Privacy Policy
 
-_Last updated: 2026-07-07 · Applies to Prompt Vault version 1.0.0_
+_Last updated: 2026-07-16 · Applies to Prompt Vault version 1.0.1_
 
 Prompt Vault is a browser extension that saves reusable text prompts and inserts them into
 editable fields. This policy explains exactly what the extension does and does not do with
@@ -11,7 +11,7 @@ or to anyone else.**
 
 - **Your prompts, categories, and settings.** These are saved using the browser's built-in
   extension storage (`chrome.storage`). When Chrome Sync is enabled on your browser account,
-  the browser itself may sync this data across your own signed-in devices — this happens
+  the browser itself may sync this data across your own signed-in devices. This happens
   entirely within your browser account and never passes through any server operated by us.
   If the data exceeds the sync quota, it is stored locally on the device instead.
 
@@ -50,10 +50,10 @@ is never sent anywhere.
 
 ## Permissions and why they are needed
 
-- **storage** — to save your prompts, categories, and settings in the browser's extension
+- **storage**: to save your prompts, categories, and settings in the browser's extension
   storage.
-- **contextMenus** — to add the single “Save selection to Prompt Vault” right-click item.
-- **Host access to all sites (`<all_urls>`)** — so the slash trigger works in the text box you
+- **contextMenus**: to add the single “Save selection to Prompt Vault” right-click item.
+- **Host access to all sites (`<all_urls>`)**: so the slash trigger works in the text box you
   are already typing in, on any website. The extension only reads text around your cursor to
   detect the trigger and only writes the prompt text you insert. It fetches and runs no remote
   code and makes no network requests.

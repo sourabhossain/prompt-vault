@@ -103,6 +103,7 @@ function vault(prompts: Prompt[]): VaultData {
       contentEditableEnabled: true,
       showFocusIcon: true,
       blocklist: [],
+      backupHintDismissed: false,
     },
   };
 }

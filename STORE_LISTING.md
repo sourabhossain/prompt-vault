@@ -1,13 +1,13 @@
-# Chrome Web Store Submission Sheet — Prompt Vault 1.0.0
+# Chrome Web Store Submission Sheet: Prompt Vault 1.0.1
 
 Everything the reviewer form asks for. Copy fields verbatim; capture the assets from the real
-packaged build (`prompt-vault-1.0.0.zip`).
+packaged build (`prompt-vault-1.0.1.zip`).
 
 ---
 
 ## Product identity
 
-- **Name:** Prompt Vault — Slash Prompts Anywhere
+- **Name:** Prompt Vault: Slash Prompts Anywhere
 - **Category:** Productivity
 - **Language:** English
 - **Single purpose (required statement):** Prompt Vault lets you save reusable text prompts and
@@ -49,7 +49,7 @@ editable field on any site with a quick slash trigger.
 
 **Built to stay out of the way**
 
-Prompt Vault is quiet and dense by design — a neutral interface with one warm accent, quick
+Prompt Vault is quiet and dense by design, a neutral interface with one warm accent, quick
 keyboard-first flows, and no clutter. It works the same in light and dark mode.
 
 **Private by design**
@@ -66,7 +66,7 @@ extension storage (`storage.sync`, with a `storage.local` fallback if the sync q
 exceeded). This is the only place your data lives; nothing is transmitted off the device.
 
 **Host access to all sites (`<all_urls>`).** The core feature is a slash trigger that must work
-in the text box you are already typing in, on any website — an AI chat, a webmail compose box,
+in the text box you are already typing in, on any website: an AI chat, a webmail compose box,
 an intranet app. The content script therefore needs to run on all URLs. It only reads the small
 amount of text immediately around your caret to detect the trigger, and only writes the prompt
 text you explicitly insert. It fetches and executes no remote code and makes no network
@@ -90,7 +90,7 @@ permission.)_
 - **Sold to third parties:** No.
 - **Used or transferred for purposes unrelated to the single purpose:** No.
 - **Used or transferred to determine creditworthiness / for lending:** No.
-- **Remote code:** No — the extension contains no remotely hosted code.
+- **Remote code:** No. The extension contains no remotely hosted code.
 - **Privacy policy URL:** _(host `PRIVACY.md` and paste the public URL here)_
 - Certify the three “developer program policies” compliance checkboxes.
 
@@ -105,17 +105,17 @@ permission.)_
 | Small promo tile   | 440×280 PNG/JPEG                 | 1               | Required for search placement.                 |
 | Marquee promo tile | 1400×560                         | optional        | Skip for launch.                               |
 
-### Screenshot shot list (capture from the real build — 5)
+### Screenshot shot list (capture from the real build, 5 shots)
 
-1. **Inline suggestion popup on claude.ai** — type `//em` in the chat box; show the popup
+1. **Inline suggestion popup on claude.ai**: type `//em` in the chat box; show the popup
    anchored to the caret with 2–3 results, one pinned (pushpin), footer key hints. (Dark mode.)
-2. **Browse mode on chatgpt.com** — click the focus icon; show the search field + full list +
+2. **Browse mode on chatgpt.com**: click the focus icon; show the search field + full list +
    result count in the footer. (Light mode.)
-3. **Toolbar popup** — the prompt library with a pinned row at top, a row hover-revealing the
+3. **Toolbar popup**: the prompt library with a pinned row at top, a row hover-revealing the
    action cluster (copy/pin/edit/duplicate/delete). (Light mode.)
-4. **Variable fill-in form** — a prompt with `{{name}}` and `{{clipboard}}` open, showing the
+4. **Variable fill-in form**: a prompt with `{{name}}` and `{{clipboard}}` open, showing the
    humanized label, the `{{raw}}` hint, and the clipboard preview. (Dark mode.)
-5. **Options page** — Prompts + Categories + Settings visible, including the trigger field and
+5. **Options page**: Prompts + Categories + Settings visible, including the trigger field and
    per-site blocklist. (Light mode.)
 
 ### Demo GIF storyboard (15–20 s, capture on claude.ai)
@@ -129,4 +129,4 @@ permission.)_
 5. (12–16 s) Click the focus icon → browse opens; press Alt+C on a row → footer shows “Copied”.
 6. (16–20 s) End on the toolbar popup with a pinned prompt and the hover action row visible.
 
-_Do not fabricate assets — capture all screenshots and the GIF from the packaged build._
+_Do not fabricate assets. Capture all screenshots and the GIF from the packaged build._

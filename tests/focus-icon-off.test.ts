@@ -10,6 +10,7 @@ const settings: Settings = {
   contentEditableEnabled: true,
   showFocusIcon: false,
   blocklist: [],
+  backupHintDismissed: false,
 };
 
 (globalThis as unknown as { chrome: unknown }).chrome = {

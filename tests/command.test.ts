@@ -13,6 +13,7 @@ const settings: Settings = {
   contentEditableEnabled: true,
   showFocusIcon: true,
   blocklist: [],
+  backupHintDismissed: false,
 };
 
 function samplePrompt(): Prompt {

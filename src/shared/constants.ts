@@ -49,4 +49,5 @@ export const DEFAULT_SETTINGS: Settings = {
   contentEditableEnabled: true,
   showFocusIcon: true,
   blocklist: [],
+  backupHintDismissed: false,
 };

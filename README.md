@@ -4,7 +4,7 @@ A Manifest V3 Chrome extension to save reusable text prompts and insert them int
 editable field on any website with a slash trigger (default `//`).
 
 > **Status:** All phases (0–6) implemented and passing every automated gate. **v1 is not
-> "done"** until the manual regression pass on the built `dist/` succeeds — in particular
+> "done"** until the manual regression pass on the built `dist/` succeeds, in particular
 > the Phase 3 five-point criteria on claude.ai and chatgpt.com. See
 > [MANUAL_TESTING.md](MANUAL_TESTING.md).
 
@@ -18,7 +18,7 @@ editable field on any website with a slash trigger (default `//`).
 - Template variables: `{{name}}` (fill-in form with humanized labels), `{{clipboard}}` (with
   a preview), `{{cursor}}`.
 - **Discoverability (v1.1):** a subtle focus icon appears on editable fields; clicking it
-  opens **Browse mode** — the full library with a search box — which inserts via the exact
+  opens **Browse mode**, the full library with a search box, which inserts via the exact
   same pipeline as the typed trigger. A one-time **onboarding page** opens on fresh install.
 - **Power features (v1.2):** pin/favorite prompts (pinned sort to the top of every list;
   toggle in popup/options, or Alt+Enter in browse); **save selection as prompt** via the
@@ -38,26 +38,26 @@ editable field on any website with a slash trigger (default `//`).
 
 ## Design identity
 
-The UI aims for the quiet, dense, neutral-dominant feel of Linear / Raycast / Things — quality
+The UI aims for the quiet, dense, neutral-dominant feel of Linear / Raycast / Things. Quality
 from restraint, not decoration. All design values live in one token file
 (`src/shared/ui/tokens.ts`), injected onto `:root` for the extension pages and mirrored into
 the content script's Shadow DOM (`:host`). Nothing hardcodes a color, size, or duration.
 
-- **Palette — warm graphite + one burnt-amber accent.** A warm-neutral gray ramp does ~90% of
+- **Palette: warm graphite + one burnt-amber accent.** A warm-neutral gray ramp does ~90% of
   the work; the single accent (`#b45309` light, `#e8a44c` dark) is used _only_ for the primary
-  action, selection, and focus. The amber evokes a highlighter marking text — the product's
-  core act — and is a deliberate move away from the violet/blue/teal that reads as
+  action, selection, and focus. The amber evokes a highlighter marking text, the product's
+  core act, and is a deliberate move away from the violet/blue/teal that reads as
   AI-generated. Dark mode is designed independently (warm near-black), not inverted. WCAG AA is
   verified for body and muted-metadata text in both modes.
-- **Type roles.** System font stack for UI text and titles (no bundled webfont — Inter et al.
+- **Type roles.** System font stack for UI text and titles (no bundled webfont, Inter et al.
   have themselves become a "premium SaaS" tell; the system stack is quieter and dependency-free,
   which the Shadow-DOM UI requires anyway). A monospace role carries the trigger sequence,
   variable names, and all numbers (usage counts, result counts) with tabular figures.
-- **Signature — the `//` mark.** One crafted double-slash, drawn as inline SVG from the icon
+- **Signature: the `//` mark.** One crafted double-slash, drawn as inline SVG from the icon
   set, is the product's identity: the extension icon, the focus icon, the empty-state glyph,
   and the onboarding motif. One signature; everything else stays quiet.
 - **Iconography.** A single stroke-based inline-SVG set (`src/shared/ui/icons.ts`, 1.5px stroke,
-  16px optical box, `currentColor`) — no icon font, no dependency, and **no unicode/emoji
+  16px optical box, `currentColor`). No icon font, no dependency, and **no unicode/emoji
   glyphs** anywhere in the UI (enforced by `tests/icons.test.ts`).
 - **Structure over borders.** Lists are borderless rows separated by spacing and low-alpha
   hairline dividers, with hover/selection shown by a subtle fill (not a border). Categories are
@@ -106,12 +106,12 @@ src/
 background communication uses the discriminated-union contract in
 `src/shared/messages.ts` (no untyped messages).
 
-**Content-script write policy.** Content scripts never touch `chrome.storage` — not even
+**Content-script write policy.** Content scripts never touch `chrome.storage`, not even
 for reads. They read via `GET_PROMPTS` / `GET_SETTINGS` and mutate via `INCREMENT_USAGE`,
 all handled by the background worker, which **serializes every write through a single FIFO
 queue** (`src/background/queue.ts`) so concurrent read-modify-write operations cannot
 clobber each other. (Popup/options are extension pages and write directly via the
-repository — the same single write path the popup has always used; routing them through the
+repository, the same single write path the popup has always used; routing them through the
 worker too is a post-v1 follow-up.)
 
 **Lazy initialization.** The content script is injected into every frame (`all_frames`), so
@@ -129,15 +129,15 @@ never throw. `<input>`/`<textarea>` replace text via the native value setter +
 chain where **at most one DOM-mutating tier runs**, so a framework's asynchronous
 reconciliation can never cause a double-insert:
 
-1. **Tier 1 — `beforeinput` probe.** Dispatch a cancelable `insertText` `beforeinput`.
+1. **Tier 1: `beforeinput` probe.** Dispatch a cancelable `insertText` `beforeinput`.
    - Canceled → a framework claimed it → **stop** (we never mutate). `verified` comes from a
      synchronous content-signature check: changed ⇒ `verified:true`; unchanged ⇒
      `verified:false` + `frameworkCanceledNoChange:true` (cancellation can also mean
      rejection: read-only, input filters).
    - Not canceled → fall through.
-2. **Tier 2 — `execCommand('insertText')`.** Native input pipeline + undo integration; the
+2. **Tier 2: `execCommand('insertText')`.** Native input pipeline + undo integration; the
    most reliable path for framework editors. Used when available and it changes content.
-3. **Tier 3 — manual `Range` mutation + `input`.** Last resort (plain text node only,
+3. **Tier 3: manual `Range` mutation + `input`.** Last resort (plain text node only,
    never `innerHTML`); returned with `verified:false`.
 
 The winning tier + verification flags ride in the result and are logged (content-free)
@@ -158,7 +158,7 @@ Data model (`src/shared/types.ts`):
 ```ts
 Prompt   { id, title, body, category, tags[], createdAt, updatedAt, lastUsedAt, usageCount }
 Category { id, name, createdAt }
-Settings { triggerSequence, contentEditableEnabled, showFocusIcon, blocklist[] }
+Settings { triggerSequence, contentEditableEnabled, showFocusIcon, blocklist[], backupHintDismissed }
 ```
 
 ### Layout & chunking
@@ -166,10 +166,10 @@ Settings { triggerSequence, contentEditableEnabled, showFocusIcon, blocklist[] }
 `chrome.storage.sync` limits are **8 KB per item / 100 KB total / 512 items**. The
 repository stores:
 
-| Key            | Contents                                                                       |
-| -------------- | ------------------------------------------------------------------------------ |
-| `pv:meta`      | `StorageMeta` — `schemaVersion`, `writeId`, `chunkCount`, categories, settings |
-| `pv:chunk:{i}` | `ChunkRecord` `{ w, i, d }` — a UTF-8-safe slice of the serialized `Prompt[]`  |
+| Key            | Contents                                                                      |
+| -------------- | ----------------------------------------------------------------------------- |
+| `pv:meta`      | `StorageMeta`: `schemaVersion`, `writeId`, `chunkCount`, categories, settings |
+| `pv:chunk:{i}` | `ChunkRecord` `{ w, i, d }`: a UTF-8-safe slice of the serialized `Prompt[]`  |
 
 The full `Prompt[]` is serialized to one JSON string and split into chunks of
 **≤ 7 KB each** (headroom under the 8 KB item cap for the key and the `{w,i,d}`
@@ -183,7 +183,7 @@ handled automatically because the _byte stream_ is chunked, not individual promp
 Multi-item writes are not atomic, so a write is committed in a specific order:
 
 1. write all chunks stamped with a new, incremented `writeId`;
-2. commit `pv:meta` **last** — its `writeId` is the seal;
+2. commit `pv:meta` **last**, whose `writeId` is the seal;
 3. delete any stale chunks from a previously longer write.
 
 On read, every chunk's `writeId` must equal `meta.writeId` and all indices must be
@@ -205,6 +205,18 @@ warning for the UI to surface. Reads consult the flag to choose the source.
 seeds a fresh vault on first run. The pure chaining logic (`applyMigrations`) is
 unit-tested independently of `chrome.storage`.
 
+### Where your data lives
+
+Prompts, categories, and settings are stored in your browser via `chrome.storage`, in
+`chrome.storage.sync` (or `chrome.storage.local` once the quota fallback engages). With
+Chrome Sync on, the browser mirrors this data across your own signed-in devices. There is
+no server, account, or analytics.
+
+Uninstalling removes the local copy on that device; a synced copy may remain in your
+Google account and can return on reinstall. Clearing browser data deletes the vault. Use
+**Export** (in the toolbar popup or the options page) to save a JSON backup. Import skips
+prompts whose id already exists, so re-importing never overwrites or duplicates prompts.
+
 ## Security
 
 - Minimal permissions: `storage` + `contextMenus` + `<all_urls>` host permissions (justified
@@ -213,11 +225,11 @@ unit-tested independently of `chrome.storage`.
   only. No `tabs`, `scripting`, or `clipboardRead` (the global shortcut uses the `commands`
   API, which needs no permission, and `chrome.tabs.create`/`sendMessage` need none either).
 - No remote code, no `eval`, no inline scripts (MV3 CSP compliant).
-- Prompt bodies are inserted as **plain text only** — never via `innerHTML`.
+- Prompt bodies are inserted as **plain text only**, never via `innerHTML`.
 - No analytics and no network calls; the extension works fully offline.
 - Prompt contents are never logged to the console.
 - **No `web_accessible_resources` at all.** The content script is built as a single
-  self-contained classic **IIFE** (`vite.content.config.ts`) and injected directly — it
+  self-contained classic **IIFE** (`vite.content.config.ts`) and injected directly, it
   loads no chunks at runtime, so it needs no web-accessible resources. This removes the
   fingerprinting surface entirely (better than the earlier `use_dynamic_url` approach) and
   eliminates the strict-site CSP / dynamic-URL gating that could block a runtime `import()`.
@@ -228,19 +240,19 @@ unit-tested independently of `chrome.storage`.
 (`vite.content.config.ts`, minified), manifest injection (`build/inject-content-script.mjs`),
 then two verification gates that fail the build:
 
-1. **`scripts/verify-content-standalone.mjs`** — the content script is a directly-injected
+1. **`scripts/verify-content-standalone.mjs`**: the content script is a directly-injected
    IIFE (`content-script.js`) with **no** runtime `import()`, **no** `chrome.runtime.getURL`
    chunk loading, and the manifest has **no `web_accessible_resources`**. Guards against
    regressing to the crxjs ESM loader (which strict-site CSP can block).
-2. **`scripts/verify-sw-dom.mjs`** — walks the service worker's transitive chunk graph in
+2. **`scripts/verify-sw-dom.mjs`**: walks the service worker's transitive chunk graph in
    `dist/` and enforces three invariants:
    - **negative:** no DOM-only global (`document`, `window`, …) is referenced at module top
-     level in any SW-reachable chunk (would crash SW registration — MV3 SWs have no DOM);
+     level in any SW-reachable chunk (would crash SW registration, since MV3 SWs have no DOM);
    - **positive:** the SW graph contains the real background entry (marker `runMigrations`),
      so a mis-wiring that hands the SW a wrong-but-DOM-free chunk cannot pass silently;
    - **collision class:** no two JS entries in `manifest.config.ts` share a basename.
 
-**Entry-naming invariant.** crxjs-managed JS entries must have distinct basenames — two
+**Entry-naming invariant.** crxjs-managed JS entries must have distinct basenames, two
 `index.ts` entries collide in its basename-keyed manifest mapping. This is why the
 background entry is `src/background/service-worker.ts`. (The content script is now built
 outside crxjs as an IIFE, so it is no longer a crxjs entry; HTML entries are keyed by full
@@ -253,7 +265,7 @@ path and don't collide.)
 - The suggestion list uses the listbox/option ARIA pattern (`role="listbox"`,
   `role="option"`, `aria-selected`). Note: because the popup lives in a **closed** Shadow
   DOM and the page's text field keeps focus, `aria-activedescendant` cannot cross the shadow
-  boundary — screen-reader tracking of the inline list is a known best-effort limitation.
+  boundary. Screen-reader tracking of the inline list is a known best-effort limitation.
 - The variable fill-in form is a `role="dialog"` (`aria-modal`) with a Tab focus trap and
   focus restoration to the editable field on submit/cancel.
 - All surfaces are theme-aware (light/dark via `prefers-color-scheme`).
@@ -263,15 +275,15 @@ path and don't collide.)
 - **Sync ceiling:** ~100 KB of prompt JSON before the local fallback engages
   (device-local from that point).
 - **Unsupported editors (graceful no-op):** canvas/custom-model and code editors are
-  detected via heuristics and return the typed `unsupported` result — Monaco
+  detected via heuristics and return the typed `unsupported` result. Monaco
   (`.monaco-editor`), CodeMirror (`.cm-editor`, `.CodeMirror`), and Google Docs
   (`.kix-appview-editor` or host `docs.google.com`). New surfaces may need heuristics added
   (`src/content/insertion/unsupportedEditors.ts`).
 - **Async-flushing editors (e.g. Lexical microtask updates):** on the Tier-1
   framework-canceled path, a synchronous signature check can report a conservative
   false-negative `verified:false` (+ `frameworkCanceledNoChange`) even though the editor
-  applies the change a microtask later. This is intentional — the extension does no polling
-  or async waits — so the flag is a hint, not a definitive failure.
+  applies the change a microtask later. This is intentional. The extension does no polling
+  or async waits, so the flag is a hint, not a definitive failure.
 - **Contenteditable caret on empty lines:** when a collapsed range reports a zero rect, the
   extension briefly inserts and removes a zero-width span to measure it. It dispatches no
   events, but a framework's MutationObserver may still observe the transient node.
@@ -289,7 +301,7 @@ path and don't collide.)
 - **Live settings propagation:** settings are read once per frame (lazy init) and take
   effect on the next page load. Live propagation would require a per-frame
   `storage.onChanged` / message listener at load, which violates the lazy-init boundary
-  (zero load-time work per iframe) and the "content never touches chrome.storage" policy —
+  (zero load-time work per iframe) and the "content never touches chrome.storage" policy,
   so a reload is required by design.
 - **Content script in dev (`npm run dev`):** the content script is built by a separate
   production step (`vite.content.config.ts`) and injected via `build/inject-content-script.mjs`,
