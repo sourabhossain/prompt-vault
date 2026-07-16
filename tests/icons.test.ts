@@ -35,7 +35,7 @@ function hasNonAscii(s: string): boolean {
   return false;
 }
 
-describe('icon set — inline SVG only, no text glyphs', () => {
+describe('icon set: inline SVG only, no text glyphs', () => {
   for (const [name, make] of Object.entries(icons)) {
     it(`${name} is an <svg> with vector children and no text content`, () => {
       const el = make();
@@ -55,10 +55,8 @@ describe('icon set — inline SVG only, no text glyphs', () => {
 
   it('icons inherit color (currentColor) so they adapt to light/dark', () => {
     expect(slashMark(document).getAttribute('fill')).toBe('none');
-    // The pushpin head is a filled circle when pinned, outline (no fill) when not.
-    expect(pinIcon(document, true).querySelector('circle')?.getAttribute('fill')).toBe(
-      'currentColor',
-    );
-    expect(pinIcon(document, false).querySelector('circle')?.getAttribute('fill')).toBeNull();
+    // The pushpin body fills with currentColor when pinned, outline (no fill) when not.
+    expect(pinIcon(document, true).querySelector('path[fill="currentColor"]')).not.toBeNull();
+    expect(pinIcon(document, false).querySelector('path[fill="currentColor"]')).toBeNull();
   });
 });

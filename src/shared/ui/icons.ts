@@ -1,16 +1,18 @@
 // The one source of iconography for the whole UI. Every icon is an inline SVG built from
-// DOM (no innerHTML, no icon font, no dependency, no unicode/emoji glyphs). All icons share
-// a 16px optical box, 1.5px single stroke, round caps/joins, and `currentColor` so they
-// inherit text color and adapt to light/dark automatically.
+// DOM (no innerHTML, no icon font, no dependency, no remote resource, no unicode/emoji
+// glyphs). Geometry is copied from the Lucide icon set (MIT licensed, path data only) onto a
+// shared 24x24 grid so the whole set reads as one family: 1.5px single stroke, round
+// caps/joins, and `currentColor` so icons inherit text color and adapt to light/dark.
 //
-// If you need a new glyph anywhere in the product, add it here — this module is the ONLY
-// place icons come from (see tests/icons.test.ts, which asserts no text glyphs escape it).
+// If you need a new glyph anywhere in the product, add it here (this module is the ONLY place
+// icons come from; see tests/icons.test.ts, which asserts no text glyphs escape it).
 
 const NS = 'http://www.w3.org/2000/svg';
 
 function frame(doc: Document): SVGSVGElement {
   const svg = doc.createElementNS(NS, 'svg');
-  svg.setAttribute('viewBox', '0 0 16 16');
+  // 24x24 viewBox is the Lucide authoring grid; width/height keep the optical render size.
+  svg.setAttribute('viewBox', '0 0 24 24');
   svg.setAttribute('width', '16');
   svg.setAttribute('height', '16');
   svg.setAttribute('fill', 'none');
@@ -63,90 +65,91 @@ function rect(
   return el;
 }
 
-/** The product signature: a crafted double-slash. Icon, empty-state glyph, onboarding motif. */
+/**
+ * The product signature: a crafted double-slash. Icon, empty-state glyph, onboarding motif.
+ * Not a Lucide glyph; its bespoke geometry is scaled to the shared 24x24 grid.
+ */
 export function slashMark(doc: Document = document): SVGSVGElement {
   const svg = frame(doc);
-  svg.append(line(doc, 5, 12.5, 8, 3.5), line(doc, 9.5, 12.5, 12.5, 3.5));
+  svg.append(line(doc, 7.5, 18.75, 12, 5.25), line(doc, 14.25, 18.75, 18.75, 5.25));
   return svg;
 }
 
 /**
- * Pushpin (tack stuck in a board, tilted ~45°): a round head at top-right with a needle down
- * to a point at bottom-left. Outline = unpinned, filled head = pinned.
+ * Pushpin (Lucide "pin"): an upright thumbtack seen head-on. Outline when unpinned; the body
+ * fills with currentColor when pinned.
  */
 export function pinIcon(doc: Document = document, filled = false): SVGSVGElement {
   const svg = frame(doc);
-  const head = circle(doc, 10.5, 5.5, 2.4);
-  if (filled) head.setAttribute('fill', 'currentColor');
-  svg.append(head, line(doc, 8.8, 7.2, 3.7, 12.3));
+  const body = path(
+    doc,
+    'M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z',
+  );
+  if (filled) body.setAttribute('fill', 'currentColor');
+  svg.append(path(doc, 'M12 17v5'), body);
   return svg;
 }
 
-/** Plus — marks the single primary "new" action. */
+/** Plus (Lucide "plus"): the single primary "new" action. */
 export function plusIcon(doc: Document = document): SVGSVGElement {
   const svg = frame(doc);
-  svg.append(line(doc, 8, 3.5, 8, 12.5), line(doc, 3.5, 8, 12.5, 8));
+  svg.append(line(doc, 5, 12, 19, 12), line(doc, 12, 5, 12, 19));
   return svg;
 }
 
-/** Pencil — edit. */
+/** Pencil (Lucide "pencil"): edit. */
 export function pencilIcon(doc: Document = document): SVGSVGElement {
   const svg = frame(doc);
   svg.append(
-    path(doc, 'M10.8 3.6 L12.4 5.2 L5.6 12 L3.5 12.5 L4 10.4 Z'),
-    line(doc, 9.3, 5.1, 10.9, 6.7),
+    path(doc, 'M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z'),
+    line(doc, 15, 5, 19, 9),
   );
   return svg;
 }
 
-/**
- * Duplicate — layered cards with a small plus: "make another copy inside the vault". The
- * plus disambiguates it from a plain two-sheets glyph so the clipboard icon owns "copy".
- */
+/** Duplicate (Lucide "copy"): two overlapping cards, make another copy inside the vault. */
 export function duplicateIcon(doc: Document = document): SVGSVGElement {
   const svg = frame(doc);
   svg.append(
-    rect(doc, 6, 6, 7.5, 7.5, 1.6),
-    path(
-      doc,
-      'M2.7 10.7 C2 10.7 1.4 10.1 1.4 9.4 V2.7 C1.4 2 2 1.4 2.7 1.4 H9.4 C10.1 1.4 10.7 2 10.7 2.7',
-    ),
-    line(doc, 9.75, 8.1, 9.75, 11.4),
-    line(doc, 8.1, 9.75, 11.4, 9.75),
+    rect(doc, 8, 8, 14, 14, 2),
+    path(doc, 'M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2'),
   );
   return svg;
 }
 
-/** Clipboard (board + clip tab) — copy the body to the system clipboard. */
+/** Clipboard (Lucide "clipboard"): copy the body to the system clipboard. */
 export function clipboardIcon(doc: Document = document): SVGSVGElement {
   const svg = frame(doc);
-  svg.append(rect(doc, 3.5, 3, 9, 11, 1.6), rect(doc, 6, 1.8, 4, 2.8, 0.9));
+  svg.append(
+    rect(doc, 8, 2, 8, 4, 1),
+    path(doc, 'M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2'),
+  );
   return svg;
 }
 
-/** Check — transient "Copied" confirmation. */
+/** Check (Lucide "check"): transient "Copied" confirmation. */
 export function checkIcon(doc: Document = document): SVGSVGElement {
   const svg = frame(doc);
-  svg.append(path(doc, 'M3.5 8.5 L6.8 11.8 L12.5 4.8'));
+  svg.append(path(doc, 'M20 6 9 17l-5-5'));
   return svg;
 }
 
-/** Magnifier (search): circle lens with a short handle, on the shared 16px stroke frame. */
+/** Magnifier (Lucide "search"): circle lens with a short handle. */
 export function searchIcon(doc: Document = document): SVGSVGElement {
   const svg = frame(doc);
-  svg.append(circle(doc, 7, 7, 4), line(doc, 10, 10, 13.3, 13.3));
+  svg.append(circle(doc, 11, 11, 8), line(doc, 21, 21, 16.65, 16.65));
   return svg;
 }
 
-/** Trash can — delete. */
+/** Trash can (Lucide "trash-2"): delete. */
 export function trashIcon(doc: Document = document): SVGSVGElement {
   const svg = frame(doc);
   svg.append(
-    line(doc, 2.5, 4.3, 13.5, 4.3),
-    path(doc, 'M6.2 4.3 V3.4 A1 1 0 0 1 7.2 2.4 H8.8 A1 1 0 0 1 9.8 3.4 V4.3'),
-    path(doc, 'M4.3 4.3 L4.9 12.8 A1.1 1.1 0 0 0 6 13.8 H10 A1.1 1.1 0 0 0 11.1 12.8 L11.7 4.3'),
-    line(doc, 6.7, 6.6, 6.9, 11.4),
-    line(doc, 9.3, 6.6, 9.1, 11.4),
+    path(doc, 'M3 6h18'),
+    path(doc, 'M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6'),
+    path(doc, 'M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2'),
+    line(doc, 10, 11, 10, 17),
+    line(doc, 14, 11, 14, 17),
   );
   return svg;
 }
