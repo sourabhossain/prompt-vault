@@ -1,0 +1,76 @@
+/* The ONE button system for the extension pages (toolbar popup AND options). Imported by both
+   main.ts files so they render identical buttons. Uses the design tokens directly (--pv-*) so it
+   is self-contained regardless of each page's local aliases. Three tiers, quiet by default:
+
+     Tier 1  .btn.primary        at most one per view; accent text/icon, thin border, amber-tint
+                                  hover. The accent whispers, never a filled slab.
+     Tier 2  .btn                secondary (default); neutral text, hairline border, faint
+                                  neutral fill on hover. No accent.
+     Tier 3  .btn.danger-outline neutral at rest, danger color on hover (pre-confirm)
+             .btn.danger         solid danger for the explicit confirm action.
+
+   One shared height (34px) and radius (6px) so buttons line up with the inputs beside them. */
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 12px;
+  font: inherit;
+  font-size: 13px;
+  color: var(--pv-fg);
+  background: transparent;
+  border: 1px solid var(--pv-border);
+  border-radius: 6px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.btn:hover {
+  background: var(--pv-fill-hover);
+  color: var(--pv-fg);
+}
+
+.btn:focus-visible {
+  outline: 2px solid var(--pv-focus-ring);
+  outline-offset: 1px;
+}
+
+.btn svg {
+  width: 15px;
+  height: 15px;
+}
+
+/* Tier 1: primary. Quiet, accent-colored text + icon (via currentColor), thin border. */
+.btn.primary {
+  color: var(--pv-accent);
+  border-color: var(--pv-border);
+  font-weight: 500;
+}
+
+.btn.primary:hover {
+  background: var(--pv-accent-tint);
+  border-color: transparent;
+  color: var(--pv-accent);
+}
+
+/* Tier 3: danger. Neutral at rest; danger color appears only on hover (the pre-confirm button)
+   or as the solid fill of the explicit confirm button. */
+.btn.danger-outline:hover {
+  background: transparent;
+  color: var(--pv-danger);
+  border-color: var(--pv-danger);
+}
+
+.btn.danger {
+  background: var(--pv-danger);
+  color: var(--pv-danger-fg);
+  border-color: transparent;
+}
+
+.btn.danger:hover {
+  background: var(--pv-danger);
+  filter: brightness(0.96);
+}

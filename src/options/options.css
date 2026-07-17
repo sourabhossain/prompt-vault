@@ -89,17 +89,27 @@ section {
   font-size: 12px;
 }
 
+/* Inputs use the same quiet, recessed language as the popup search: a subtle fill and no
+   resting border (the accent ring appears only on focus), so inputs and buttons feel like one
+   system instead of generic white form boxes. */
 input[type='text'],
 input[type='search'],
 textarea,
 select {
   width: 100%;
-  padding: 6px 10px;
   font: inherit;
   color: var(--fg);
   background: var(--elevated);
-  border: 1px solid var(--border);
+  border: 1px solid transparent;
   border-radius: 6px;
+}
+
+/* Single-line controls share the button height so Add / Save trigger / Rename line up exactly. */
+input[type='text'],
+input[type='search'],
+select {
+  height: 34px;
+  padding: 0 10px;
 }
 
 input[type='text']:focus,
@@ -110,7 +120,12 @@ select:focus {
   outline-offset: -1px;
 }
 
+::placeholder {
+  color: var(--subtle);
+}
+
 textarea {
+  padding: 6px 10px;
   resize: vertical;
   min-height: 180px;
   font-family: var(--pv-font-mono, ui-monospace, monospace);
@@ -130,53 +145,8 @@ label.field > span {
   color: var(--muted);
 }
 
-/* --- Buttons: quiet by default, one accent primary per view, danger only on confirm --- */
-.btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 12px;
-  font: inherit;
-  font-size: 13px;
-  color: var(--fg);
-  background: transparent;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  cursor: pointer;
-  white-space: nowrap;
-}
-
-.btn:hover {
-  background: var(--surface-hover);
-}
-
-.btn:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 1px;
-}
-
-.btn svg {
-  width: 15px;
-  height: 15px;
-}
-
-.btn.primary {
-  background: var(--accent);
-  color: var(--accent-fg);
-  border-color: transparent;
-  font-weight: 600;
-}
-
-.btn.primary:hover {
-  background: var(--accent);
-  filter: brightness(0.94);
-}
-
-.btn.danger {
-  background: var(--danger);
-  color: var(--danger-fg);
-  border-color: transparent;
-}
+/* Button tiers (.btn, .btn.primary, .btn.danger, .btn.danger-outline) live in the shared
+   controls.css, imported by main.ts, so the options page and popup render one button system. */
 
 .controls {
   display: flex;
@@ -290,8 +260,4 @@ label.field > span {
 
 .hidden {
   display: none;
-}
-
-footer .btn {
-  color: var(--muted);
 }

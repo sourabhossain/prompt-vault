@@ -106,13 +106,13 @@ body {
 .search,
 .control {
   width: 100%;
-  height: 36px;
+  height: 34px;
   padding: 0 10px;
   font: inherit;
   color: var(--fg);
   background: var(--surface);
   border: 1px solid transparent;
-  border-radius: 8px;
+  border-radius: 6px;
 }
 
 .search {
@@ -159,20 +159,7 @@ body {
 .actions-row {
   display: flex;
   align-items: center;
-  gap: 4px;
-}
-
-/* Secondary to the list: quiet muted text buttons, smaller than list controls. */
-.actions-row .btn {
-  height: 26px;
-  padding: 0 8px;
-  font-size: 11px;
-  color: var(--muted);
-}
-
-.actions-row .btn:hover {
-  color: var(--fg);
-  background: var(--surface-hover);
+  gap: 6px;
 }
 
 .actions-spacer {
@@ -212,57 +199,12 @@ body {
   stroke-width: 1.25;
 }
 
-/* --- Buttons: one primary per view; the rest quiet until hover --- */
-.btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  height: 28px;
-  padding: 0 10px;
-  font: inherit;
-  font-size: 12px;
-  color: var(--fg);
-  background: transparent;
-  border: 1px solid transparent;
-  border-radius: 6px;
-  cursor: pointer;
-}
+/* Button tiers (.btn, .btn.primary, .btn.danger, .btn.danger-outline) live in the shared
+   controls.css, imported by main.ts, so the popup and options render one button system. */
 
-.btn:hover {
-  background: var(--surface-hover);
-}
-
-.btn:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 1px;
-}
-
-.btn svg {
-  width: 14px;
-  height: 14px;
-}
-
-/* Quiet primary: the accent whispers through the text + icon, not a filled slab. It stays
-   the clear primary via placement and accent color; hover lifts on a soft amber tint. */
-.btn.primary {
-  background: transparent;
-  color: var(--accent);
-  border-color: var(--border);
-  font-weight: 500;
-}
-
-.btn.primary:hover {
-  background: var(--accent-tint);
-  border-color: transparent;
-}
-
-.btn.danger {
-  background: var(--danger);
-  color: var(--danger-fg);
-}
-
+/* Compact size variant for inline quiet actions (e.g. the "Dismiss" in banners / backup hint). */
 .btn.tiny {
-  height: 24px;
+  height: 26px;
   padding: 0 8px;
   font-size: 11px;
 }

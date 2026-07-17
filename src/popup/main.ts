@@ -1,4 +1,5 @@
 import './popup.css';
+import '../shared/ui/controls.css';
 import '../shared/ui/rows.css';
 import { injectTokens } from '../shared/ui/tokens';
 import { plusIcon, searchIcon } from '../shared/ui/icons';
