@@ -60,11 +60,14 @@ h2 {
   font-weight: 600;
 }
 
-/* Sections group by a single quiet fill — not a border around everything. */
+/* Sections group by a single quiet fill, not a border around everything. */
 section {
   border-radius: 10px;
   padding: 18px 20px;
   background: var(--surface);
+  /* Rows live on the section surface; the action-overlay mask must fade into that, not the
+     page background. */
+  --pv-row-surface: var(--pv-surface);
 }
 
 .row {
@@ -191,7 +194,7 @@ label.field > span {
 
 /* --- Prompt rows --- */
 /* Row anatomy (.card, .row-*, .icon-btn, .row-confirm, .preview, .meta-*) lives in the shared
-   rows.css, imported by main.ts — one source for the popup and options list. */
+   rows.css, imported by main.ts, one source for the popup and options list. */
 
 .cat-row {
   display: flex;

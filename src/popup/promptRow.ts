@@ -15,9 +15,10 @@ import { announce } from '../shared/ui/live';
 import type { Prompt } from '../shared/types';
 
 // Shared prompt-list row for the toolbar popup and the options page. Anatomy:
-//   line 1 — title (+ pinned indicator) … hover/focus-revealed action cluster (or delete confirm)
-//   line 2 — one-line body preview (omitted when it just repeats the title)
-//   line 3 — quiet meta: category dot+name · usage (mono) · relative last-used time
+//   line 1: title (+ pinned indicator), with the hover/focus-revealed action cluster (or the
+//           delete confirm) overlaid on the right
+//   line 2: one-line body preview (omitted when it just repeats the title)
+//   line 3: quiet meta: category dot+name · usage (mono) · relative last-used time
 
 export interface RowHandlers {
   onEdit: (p: Prompt) => void;
@@ -56,7 +57,7 @@ function iconButton(
  * Clipboard-copy button with self-contained inline feedback: on success the icon swaps to a
  * check for 1200ms (tooltip → "Copied", announced politely), on failure it flashes danger
  * ("Copy failed"). Copying never re-renders the list, so this button stays mounted through
- * the timeout. No usageCount/lastUsedAt change — copying is not insertion.
+ * the timeout. No usageCount/lastUsedAt change; copying is not insertion.
  */
 function copyButton(p: Prompt): HTMLButtonElement {
   const btn = h(
@@ -142,7 +143,8 @@ export function renderPromptRow(
   const titleWrap = h(
     'div',
     { class: 'row-title-wrap' },
-    h('div', { class: 'card-title', text: titleText }),
+    // Native tooltip carries the full title so a single-line-ellipsis truncation is recoverable.
+    h('div', { class: 'card-title', text: titleText, attrs: { title: titleText } }),
   );
   if (p.pinned) {
     titleWrap.appendChild(
