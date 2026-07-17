@@ -1,4 +1,4 @@
-# Manual Regression — Prompt Vault 1.0.0
+# Manual Regression — Prompt Vault 1.0.1
 
 Automated tests (Vitest, 185) cover pure logic, trigger extraction, insertion routing, event
 dispatch, variables, settings rules, import/export, relative time, and the clipboard/icon

@@ -9,11 +9,11 @@ export default defineManifest({
   version: pkg.version,
   description: pkg.description,
 
-  // "storage" is the only API permission needed for the vault. Notably absent:
+  // "storage" backs the vault; "contextMenus" adds the "Save selection to Prompt Vault"
+  // right-click item. Notably absent:
   //  - "tabs"/"scripting": not used; content scripts are declared statically.
   //  - "clipboardRead": the {{clipboard}} variable uses navigator.clipboard
   //    behind a user gesture, which requires no permission.
-  //  - "contextMenus": the "Save selection to Prompt Vault" right-click item.
   permissions: ['storage', 'contextMenus'],
 
   // host_permissions <all_urls>: the slash-trigger content script must run on

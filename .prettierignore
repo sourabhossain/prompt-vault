@@ -1,0 +1,3 @@
+# Local Claude Code harness settings; not part of the extension. Prettier honors the repo
+# .gitignore but not the global git excludes file, so it is listed explicitly here.
+.claude/
