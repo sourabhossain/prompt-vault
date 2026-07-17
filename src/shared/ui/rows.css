@@ -1,6 +1,6 @@
 /* Shared prompt-list row anatomy for the toolbar popup AND the options page. Uses the design
    tokens directly (--pv-*) so it is self-contained regardless of each page's local aliases.
-   Rows are borderless, inset, and separated by hairline dividers — the v1.3 container language.
+   Rows are borderless, inset, and separated by hairline dividers (the v1.3 container language).
    Actions are hidden at rest and revealed on hover OR keyboard focus-within. */
 
 .results {
@@ -24,8 +24,10 @@
   background: var(--pv-fill-hover);
 }
 
-/* Line 1: title (+ pinned indicator) … actions right */
+/* Line 1: title (+ pinned indicator). The action cluster overlays the right on hover/focus,
+   so it is the positioning context and the title keeps the full row width at rest. */
 .row-head {
+  position: relative;
   display: flex;
   align-items: center;
   gap: var(--pv-space-2);
@@ -60,8 +62,10 @@
   height: 12px;
 }
 
+/* A fixed right gap only. It must NOT grow (a flexible spacer would split the row with the
+   title and truncate it early); the title's flex:1 fills the rest. */
 .row-spacer {
-  flex: 1;
+  flex: 0 0 var(--pv-space-2);
 }
 
 /* Line 2: one-line body preview */
@@ -103,20 +107,35 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Action cluster — revealed on hover or keyboard focus. */
+/* Action cluster: absolutely overlaid on the row's right so it reserves NO layout at rest
+   (the title gets the full width). Hidden until the row is hovered or keyboard-focused, then
+   it fades in over the right side. A short gradient masks any truncated title/meta beneath it
+   by fading into the row's own background (--pv-row-surface, defaults to the page bg). */
 .row-actions {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
   display: flex;
   align-items: center;
   gap: 2px;
-  flex: none;
+  padding-left: var(--pv-space-4);
+  background: linear-gradient(
+    to right,
+    transparent,
+    var(--pv-row-surface, var(--pv-bg)) var(--pv-space-3)
+  );
   opacity: 0;
+  pointer-events: none;
   transition: opacity var(--pv-dur-fast) var(--pv-ease);
 }
 .card:hover .row-actions,
 .card:focus-within .row-actions {
   opacity: 1;
+  pointer-events: auto;
 }
-/* --pv-dur-fast collapses to 0ms under prefers-reduced-motion (see tokens.ts). */
+/* --pv-dur-fast collapses to 0ms under prefers-reduced-motion (see tokens.ts). Keyboard users
+   still reach the buttons: tabbing focus into one triggers :focus-within, which reveals them. */
 
 .icon-btn {
   display: inline-flex;

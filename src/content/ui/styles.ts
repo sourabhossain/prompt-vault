@@ -84,6 +84,13 @@ ${tokensCss(':host')}
   flex-direction: column;
 }
 
+/* Browse "save selection" action row: leading icon + label, separated from the prompt list
+   below by a hairline divider. Inherits .pv-item layout, hover, and selection styling. */
+.pv-save-item { border-bottom: 1px solid var(--pv-divider); }
+.pv-save-icon { display: inline-flex; flex: none; color: var(--pv-fg-subtle); }
+.pv-save-icon svg { width: 15px; height: 15px; }
+.pv-save-item.selected .pv-save-icon { color: var(--pv-fg-muted); }
+
 .pv-pin {
   display: inline-flex;
   flex: none;

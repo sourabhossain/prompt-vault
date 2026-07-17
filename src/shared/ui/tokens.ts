@@ -3,7 +3,7 @@
 // Shadow DOM (prepended to POPUP_STYLES). No component hardcodes colors/sizes/durations —
 // everything references a --pv-* custom property defined here.
 //
-// Identity (v1.3): a warm-graphite neutral ramp does ~90% of the work; a single burnt-amber
+// Identity: a warm-graphite neutral ramp does ~90% of the work; a single burnt-amber
 // accent (evoking a highlighter marking text — the product's core act) is used ONLY for the
 // primary action, selection, and focus. No violet, no gradients, no pills.
 

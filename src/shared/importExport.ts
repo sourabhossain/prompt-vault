@@ -75,6 +75,9 @@ function checkSettings(s: unknown): string | null {
   if (s.showFocusIcon !== undefined && typeof s.showFocusIcon !== 'boolean') {
     return 'settings.showFocusIcon must be a boolean';
   }
+  if (s.backupHintDismissed !== undefined && typeof s.backupHintDismissed !== 'boolean') {
+    return 'settings.backupHintDismissed must be a boolean';
+  }
   if (!Array.isArray(s.blocklist) || s.blocklist.some((h) => typeof h !== 'string')) {
     return 'settings.blocklist must be an array of strings';
   }

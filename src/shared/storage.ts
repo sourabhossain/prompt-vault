@@ -409,7 +409,7 @@ export async function setPinned(
   return { prompt, warning };
 }
 
-/** Bumps usageCount and lastUsedAt. Called on insertion (Phase 2). No-op if missing. */
+/** Bumps usageCount and lastUsedAt. Called on insertion. No-op if missing. */
 export async function incrementUsage(id: string): Promise<{ warning?: StorageWarning }> {
   const { data } = await readVault();
   const prompt = data.prompts.find((p) => p.id === id);

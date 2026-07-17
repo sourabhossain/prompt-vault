@@ -1,6 +1,6 @@
 import { DEFAULT_SETTINGS } from '../shared/constants';
 import { copyPromptBody } from '../shared/clipboard';
-import { sendMessage, type TabMessage } from '../shared/messages';
+import { sendMessage } from '../shared/messages';
 import { pinnedFirst, searchPrompts, sortPrompts } from '../shared/search';
 import {
   countGraphemes,
@@ -24,7 +24,7 @@ const FILTER_DEBOUNCE_MS = 40;
 // Injected into EVERY frame (all_frames: true). Initialization stays fully lazy:
 //   - load time: attach TWO passive listeners (`input`, `focusin`); nothing else.
 //   - first input/focus on an editable surface: the FIRST storage read (settings).
-//   - first focus: the focus icon (v1.1). First trigger/browse: Shadow DOM host + prompts.
+//   - first focus: the focus icon. First trigger/browse: Shadow DOM host + prompts.
 // A frame the user never interacts with does zero storage reads and builds no DOM.
 
 type Surface =
@@ -42,7 +42,7 @@ let triggerActive = false;
 let cachedPrompts: Prompt[] = [];
 let filterTimer: number | undefined;
 
-// v1.1 discoverability: focus icon + browse mode.
+// Focus icon + browse mode state.
 let insertionAnchor: Anchor | null = null;
 let iconField: Surface | null = null;
 let iconBlurTimer: number | undefined;
@@ -95,8 +95,6 @@ function triggerSequence(): string {
   return settings?.triggerSequence || DEFAULT_SETTINGS.triggerSequence;
 }
 
-// --- Surface resolution --------------------------------------------------------------
-
 /** Cheap pre-filter (no settings needed) — is the event target editable at all? */
 function isEditableTarget(target: EventTarget | null): boolean {
   if (asTextField(target)) return true;
@@ -107,7 +105,7 @@ function isEditableTarget(target: EventTarget | null): boolean {
 function resolveSurface(target: EventTarget | null): Surface | null {
   const tf = asTextField(target);
   if (tf) return { kind: 'textfield', el: tf };
-  if (!settings?.contentEditableEnabled) return null; // toggle off => Phase 2 behavior
+  if (!settings?.contentEditableEnabled) return null;
   if (!(target instanceof Element)) return null;
   const host = editingHostOf(target);
   if (host && !isUnsupportedEditor(host)) return { kind: 'contenteditable', host };
@@ -149,10 +147,23 @@ function closePopup(): void {
   activeMatch = null;
   insertionAnchor = null;
   popup?.hide();
-  // Re-show the focus icon if the field still has focus (typed-trigger / Escape close).
-  if (iconField && settings?.showFocusIcon && fieldFocused(iconField)) {
-    showFieldIcon(iconField);
-  }
+  restoreFocusIcon();
+}
+
+/**
+ * Bring the focus icon back after the popup/form closes if a supported, non-blocklisted
+ * editable element still holds focus. This must NOT depend on the module's `iconField`: browse
+ * mode and the variable form move focus into the overlay, which fired a focusout that scheduled
+ * the grace-hide, nulling `iconField` before the overlay closed. So resolve the icon from the
+ * currently focused element instead, and cancel the pending grace-hide so it cannot immediately
+ * hide the icon we just restored. Reuses resolveSurface + showFieldIcon (no duplicate logic).
+ * Runs only after popup.hide(), so it never reintroduces the icon while the popup is open.
+ */
+function restoreFocusIcon(): void {
+  window.clearTimeout(iconBlurTimer);
+  if (!settings?.showFocusIcon) return; // also null on blocklisted sites => no icon
+  const focused = resolveSurface(document.activeElement); // honors contentEditableEnabled + unsupported
+  if (focused) showFieldIcon(focused); // showFieldIcon applies small-field suppression
 }
 
 interface Anchor {
@@ -229,7 +240,7 @@ async function resolveVariables(chosen: Prompt, parsed: ParsedVariables): Promis
   if (!insertionAnchor) insertionAnchor = buildAnchor(surface);
   const caret = currentRect(surface) ?? new DOMRect();
   const note = clipboardDenied
-    ? 'Clipboard access was denied — {{clipboard}} will be inserted as empty.'
+    ? 'Clipboard access was denied. {{clipboard}} will be inserted as empty.'
     : null;
   ensurePopup().showForm(
     parsed.names,
@@ -316,7 +327,7 @@ async function update(surface: Surface): Promise<void> {
   }
   const emptyMessage =
     cachedPrompts.length === 0
-      ? 'No prompts yet — add some from the toolbar popup.'
+      ? 'No prompts yet. Add some from the toolbar popup.'
       : `No prompts match "${detected.match.query}"`;
   ensurePopup().showList(items, performInsert, detected.rect, emptyMessage);
 }
@@ -410,16 +421,10 @@ function attachPopupListeners(): void {
   window.addEventListener('resize', reposition, { passive: true });
 }
 
-// --- Focus icon + browse mode (v1.1 discoverability) ---------------------------------
+// --- Focus icon + browse mode (discoverability) --------------------------------------
 
 function fieldElementOf(surface: Surface): HTMLElement {
   return surface.kind === 'textfield' ? surface.el : surface.host;
-}
-
-function fieldFocused(surface: Surface): boolean {
-  const el = fieldElementOf(surface);
-  const active = el.ownerDocument.activeElement;
-  return active === el || (surface.kind === 'contenteditable' && !!active && el.contains(active));
 }
 
 function showFieldIcon(surface: Surface): void {
@@ -439,6 +444,11 @@ function hideFieldIcon(): void {
 
 async function openBrowse(surface: Surface): Promise<void> {
   if (!(await ensureInitialized())) return;
+  // Capture the page selection now, before search.focus() can disturb it. When present, browse
+  // offers a "save selected text as prompt" row that routes through the SAME pv:draft flow as
+  // the context menu (worker SAVE_SELECTION), never duplicating the save logic.
+  const raw = currentSelectionText();
+  const selection = raw.trim() === '' ? null : raw;
   cachedPrompts = await fetchPrompts();
   triggerActive = true;
   activeSurface = surface;
@@ -463,6 +473,15 @@ async function openBrowse(surface: Surface): Promise<void> {
         reportPin(p.id, next);
       },
       onCopy: (p) => copyPromptBody(p).then((r) => r.ok),
+      saveSelection: selection
+        ? {
+            preview: selection,
+            onSave: () => {
+              void sendMessage({ type: 'SAVE_SELECTION', text: selection }).catch(() => undefined);
+              closePopup();
+            },
+          }
+        : undefined,
     },
     rect,
   );
@@ -479,22 +498,20 @@ async function onFocusIn(ev: FocusEvent): Promise<void> {
   showFieldIcon(surface);
 }
 
-// Feature C: the global shortcut arrives as a message from the background worker. It can
-// come before any input/focus, so ensureInitialized() runs on demand here. If no supported
-// editable field is focused, do nothing visible.
-async function onCommandOpenBrowse(): Promise<void> {
-  if (!(await ensureInitialized())) return; // respects the blocklist
-  const surface = resolveSurface(document.activeElement); // respects contentEditableEnabled + unsupported
-  if (!surface) return; // no qualifying focused field → no-op
-  void openBrowse(surface);
+/**
+ * Read the current selection as plain text. A selection inside a focused <input>/<textarea>
+ * is NOT part of the document Selection API, so read those from the field's own value;
+ * everything else (contentEditable, page text) comes from window.getSelection().
+ */
+function currentSelectionText(): string {
+  const tf = asTextField(document.activeElement);
+  if (tf && tf.selectionStart !== null && tf.selectionEnd !== null) {
+    const value = tf.value.slice(tf.selectionStart, tf.selectionEnd);
+    if (value !== '') return value;
+  }
+  return window.getSelection()?.toString() ?? '';
 }
 
-// Load-time footprint: passive input + focusin listeners, plus a runtime message listener
-// for the global-shortcut command (no work until a message arrives).
+// Load-time footprint: passive input + focusin listeners (no work until an event fires).
 document.addEventListener('input', (ev) => void onInput(ev), { passive: true });
 document.addEventListener('focusin', (ev) => void onFocusIn(ev), { passive: true });
-// Optional chaining guards test environments with a partial chrome mock; the real
-// content-script runtime always provides onMessage.
-chrome.runtime.onMessage?.addListener((message: TabMessage) => {
-  if (message.type === 'OPEN_BROWSE') void onCommandOpenBrowse();
-});

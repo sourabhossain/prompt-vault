@@ -85,6 +85,32 @@ describe('popup', () => {
     expect(document.querySelector('.card-title')?.textContent).toBe('My prompt');
   });
 
+  it('surfaces quiet export / import / options actions in the toolbar popup', async () => {
+    await loadPopup();
+    expect(findButton('Export')).toBeTruthy();
+    expect(findButton('Import')).toBeTruthy();
+    expect(findButton('Options')).toBeTruthy();
+    // Quiet styling: no loud accent on the data actions.
+    expect(findButton('Export').classList.contains('primary')).toBe(false);
+  });
+
+  it('shows the backup hint only once there are prompts, and hides it after dismiss', async () => {
+    await loadPopup();
+    // Empty vault: nothing to lose, so no nudge.
+    expect(document.querySelector('.backup-hint')).toBeNull();
+
+    await createPromptViaUi('Worth backing up');
+    expect(document.querySelector('.backup-hint')).toBeTruthy();
+
+    findButton('Dismiss', document.querySelector('.backup-hint')!).click();
+    await vi.waitFor(() => {
+      if (document.querySelector('.backup-hint')) throw new Error('hint still showing');
+    });
+    expect(document.querySelector('.backup-hint')).toBeNull();
+    // The prompt is still there — dismissing the hint doesn't touch data.
+    expect(document.querySelector('.card-title')?.textContent).toBe('Worth backing up');
+  });
+
   it('requires two steps to delete a prompt (never deletes silently)', async () => {
     await loadPopup();
     await createPromptViaUi('Doomed');

@@ -1,14 +1,14 @@
-# Manual Regression — Prompt Vault 1.0.0
+# Manual Regression — Prompt Vault 1.0.1
 
 Automated tests (Vitest, 185) cover pure logic, trigger extraction, insertion routing, event
 dispatch, variables, settings rules, import/export, relative time, and the clipboard/icon
 rules. **Real editor state registration, caret geometry, `execCommand` fidelity,
 `selection.modify`, clipboard, focus, and visual theming require a browser** — this ordered
-run on the packaged build is the **1.0.0 acceptance gate**.
+run on the packaged build is the **1.0.1 acceptance gate**.
 
 **Setup**
 
-1. `npm run package` → confirm it prints `[package] OK: prompt-vault-1.0.0.zip …`.
+1. `npm run package` → confirm it prints `[package] OK: prompt-vault-1.0.1.zip …`.
 2. Unzip it (or use `dist/`) → `chrome://extensions` → Developer mode → **Load unpacked**.
 3. Confirm the service worker registers with **no errors** and the toolbar icon shows the
    amber `//` mark.
@@ -31,7 +31,7 @@ Legend: ⬜ not run · ✅ pass · ❌ fail (note details + tier + console). Run
   it renders correctly in light and dark with no console errors
 - ⬜ Toolbar popup on an empty vault shows the `//`-mark empty state ("No prompts yet — create
   your first one.") and a single amber **New prompt** button
-- ⬜ On a supported field, click the focus icon (or Alt+P) with **zero prompts** → browse opens
+- ⬜ On a supported field, click the focus icon with **zero prompts** → browse opens
   and shows the empty state, no crash
 - ⬜ Reloading/updating the extension does **not** reopen onboarding; Options footer → "View
   onboarding again" reopens it
@@ -57,7 +57,7 @@ Use a `data:text/html` page with a `<textarea>` and `<input type=text>`.
 
 ## 4. AI chat & rich editors — priority order (five-point + tier)
 
-> Insertion is the shared pipeline for the trigger, browse, and the shortcut — verify it here first.
+> Insertion is the shared pipeline for the trigger and browse; verify it here first.
 
 - ⬜ **claude.ai (MUST PASS)** — (1)⬜ (2)⬜ (3)⬜ (4)⬜ (5)⬜ — tier `__`
 - ⬜ **chatgpt.com (MUST PASS)** — (1)⬜ (2)⬜ (3)⬜ (4)⬜ (5)⬜ — tier `__`
@@ -126,13 +126,7 @@ Use a `data:text/html` page with a `<textarea>` and `<input type=text>`.
 - ⬜ A very long selection (> 8000 chars) is truncated with a visible notice in the editor
 - ⬜ HTML-ish text (e.g. `<b>x</b>`) is stored/rendered as literal text everywhere
 
-## 10. Global shortcut
-
-- ⬜ Focus a supported field → **Alt+P** opens browse anchored to it
-- ⬜ No field focused → Alt+P does nothing; on a blocklisted site → Alt+P does nothing
-- ⬜ Remap at `chrome://extensions/shortcuts` → the new key works
-
-## 11. Management, search, categories
+## 10. Management, search, categories
 
 - ⬜ Popup & options: create / edit / duplicate / delete / search / sort all work; changes in
   one surface reflect in the other
@@ -141,7 +135,7 @@ Use a `data:text/html` page with a `<textarea>` and `<input type=text>`.
 - ⬜ Categories: rename; delete a non-empty category → confirmation states the affected count,
   prompts move to General; General cannot be deleted
 
-## 12. Export / import
+## 11. Export / import
 
 - ⬜ Export → downloads `prompt-vault-export-YYYY-MM-DD.json`
 - ⬜ Re-import the same file → reports `imported 0, skipped N` (all duplicates)
@@ -149,7 +143,7 @@ Use a `data:text/html` page with a `<textarea>` and `<input type=text>`.
 - ⬜ Import an **empty-but-valid** export (no prompts) → accepted, imports 0, nothing breaks
 - ⬜ Import a malformed file → rejected with a precise field error; nothing changes
 
-## 13. Settings & blocklist (end to end)
+## 12. Settings & blocklist (end to end)
 
 - ⬜ Change trigger to `;;` → after reload, `;;` triggers and `//` does not
 - ⬜ Single-char trigger (`/`) → shows the accidental-fire warning but is accepted
@@ -157,13 +151,13 @@ Use a `data:text/html` page with a `<textarea>` and `<input type=text>`.
 - ⬜ Add a site to the blocklist (paste a full URL — it normalizes) → after reload, no popup there
 - ⬜ Remove it → after reload, the popup works there again
 
-## 14. Long content & storage edges
+## 13. Long content & storage edges
 
 - ⬜ A prompt near the sync chunk-boundary size saves, reloads, and inserts intact (no corruption)
 - ⬜ Very long title/body: list truncates cleanly; the copy still copies the full body
 - ⬜ Tooltips/preview truncate without breaking layout or horizontal-scrolling any surface
 
-## 15. Error surfaces (each states what happened + what to do, in the interface voice)
+## 14. Error surfaces (each states what happened + what to do, in the interface voice)
 
 - ⬜ **Quota fallback:** exceed the sync quota (import a large library) → a non-blocking
   `quota-fallback` warning appears; data still saves (to local); app keeps working
@@ -173,7 +167,7 @@ Use a `data:text/html` page with a `<textarea>` and `<input type=text>`.
 - ⬜ **Clipboard failure:** if the browser can simulate a denied clipboard, Copy flashes danger
   with tooltip "Copy failed" (and browse footer shows "Copy failed") — no browser alert
 
-## 16. Accessibility
+## 15. Accessibility
 
 - ⬜ Popup, options, suggestion popup, and variable form are fully keyboard-operable
 - ⬜ Suggestion list: arrows move selection, Enter inserts, Esc closes — no mouse
@@ -184,7 +178,7 @@ Use a `data:text/html` page with a `<textarea>` and `<input type=text>`.
 - ⬜ **Forced-colors / high-contrast:** selection stays distinguishable (outline fallback);
   icons and text remain visible
 
-## 17. Visual / design audit — every surface in light AND dark
+## 16. Visual / design audit — every surface in light AND dark
 
 **The AI-generated tells must be GONE:**
 
@@ -208,5 +202,5 @@ Use a `data:text/html` page with a `<textarea>` and `<input type=text>`.
 
 ## Sign-off
 
-**1.0.0 is accepted when** §1–§3 and §6–§17 pass, and **§4 claude.ai + chatgpt.com** meet all
+**1.0.1 is accepted when** §1–§3 and §6–§17 pass, and **§4 claude.ai + chatgpt.com** meet all
 five criteria. Note any ❌ with the tier it landed on and console output.

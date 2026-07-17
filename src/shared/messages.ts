@@ -14,7 +14,10 @@ export type Message =
   | { type: 'GET_PROMPTS' }
   | { type: 'GET_SETTINGS' }
   | { type: 'INCREMENT_USAGE'; id: string }
-  | { type: 'SET_PINNED'; id: string; pinned: boolean };
+  | { type: 'SET_PINNED'; id: string; pinned: boolean }
+  // Content -> worker: text the browse-mode save row read from the page selection. The worker
+  // routes it through the same pv:draft flow as the context-menu "Save selection" item.
+  | { type: 'SAVE_SELECTION'; text: string };
 
 /** Responses returned FROM the background service worker. */
 export type MessageResponse =
@@ -29,9 +32,3 @@ export type MessageResponse =
 export function sendMessage(message: Message): Promise<MessageResponse> {
   return chrome.runtime.sendMessage(message) as Promise<MessageResponse>;
 }
-
-/**
- * Messages sent FROM the background worker TO a tab's content script
- * (via chrome.tabs.sendMessage). Distinct from Message (content → worker).
- */
-export type TabMessage = { type: 'OPEN_BROWSE' };

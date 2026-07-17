@@ -23,6 +23,7 @@ const settings: Settings = {
   contentEditableEnabled: true,
   showFocusIcon: true,
   blocklist: [],
+  backupHintDismissed: false,
 };
 const categories: Category[] = [{ id: 'general', name: 'General', createdAt: 1 }];
 
@@ -74,6 +75,17 @@ describe('validateImport', () => {
       settings: { triggerSequence: '//', contentEditableEnabled: 'yes', blocklist: [] },
     });
     expect(r.ok).toBe(false);
+  });
+
+  it('accepts settings carrying backupHintDismissed and rejects a non-boolean one', () => {
+    expect(
+      validateImport({ ...valid, settings: { ...settings, backupHintDismissed: true } }).ok,
+    ).toBe(true);
+    const r = validateImport({
+      ...valid,
+      settings: { ...settings, backupHintDismissed: 'no' },
+    });
+    expect(r).toEqual({ ok: false, error: 'settings.backupHintDismissed must be a boolean' });
   });
 
   it('allows a prompt without lastUsedAt (older export)', () => {

@@ -131,6 +131,68 @@ describe('SuggestionPopup — browse mode', () => {
     expect(macEvent.defaultPrevented).toBe(true); // the "ç" never reaches the search box
   });
 
+  it('shows the save-selection row only when a selection is provided', () => {
+    const popupNoSel = new SuggestionPopup('open');
+    popupNoSel.showBrowse(
+      { filter: () => all, onPick: () => undefined, onClose: () => undefined },
+      new DOMRect(0, 100, 300, 40),
+    );
+    // No selection => no save row; the list is unchanged.
+    expect(shadowOf().querySelector('.pv-save-item')).toBeNull();
+    expect(shadowOf().querySelectorAll('.pv-item')).toHaveLength(3);
+    document.querySelectorAll('[data-prompt-vault-host]').forEach((el) => el.remove());
+
+    let saved = 0;
+    const popup = new SuggestionPopup('open');
+    popup.showBrowse(
+      {
+        filter: () => all,
+        onPick: () => undefined,
+        onClose: () => undefined,
+        saveSelection: { preview: 'some selected text', onSave: () => (saved += 1) },
+      },
+      new DOMRect(0, 100, 300, 40),
+    );
+    const root = shadowOf();
+    const saveRow = root.querySelector<HTMLElement>('.pv-save-item');
+    expect(saveRow).toBeTruthy();
+    expect(saveRow?.textContent).toContain('Save selected text as prompt');
+    expect(saveRow?.textContent).toContain('some selected text');
+    // The row sits above the prompts and is reflected on the host for state visibility.
+    expect(document.querySelector('[data-prompt-vault-host][data-pv-save-row]')).toBeTruthy();
+
+    // Clicking the row triggers the (reused) save action.
+    saveRow!.click();
+    expect(saved).toBe(1);
+  });
+
+  it('keeps Enter inserting the top prompt; ArrowUp reaches the save row, Enter saves', () => {
+    const picked: Prompt[] = [];
+    let saved = 0;
+    const popup = new SuggestionPopup('open');
+    popup.showBrowse(
+      {
+        filter: () => all,
+        onPick: (p) => picked.push(p),
+        onClose: () => undefined,
+        saveSelection: { preview: 'clip', onSave: () => (saved += 1) },
+      },
+      new DOMRect(0, 100, 300, 40),
+    );
+    const search = shadowOf().querySelector<HTMLInputElement>('.pv-browse-search')!;
+
+    // Default selection is the first PROMPT, so Enter inserts it (save row does not hijack Enter).
+    search.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    expect(picked.map((p) => p.id)).toEqual(['1']);
+    expect(saved).toBe(0);
+
+    // ArrowUp moves to the save row; Enter now runs the save action, not an insert.
+    search.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true }));
+    search.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    expect(saved).toBe(1);
+    expect(picked).toHaveLength(1); // no extra insert
+  });
+
   it('reports the close reason from Escape', () => {
     let reason = '';
     const popup = new SuggestionPopup('open');

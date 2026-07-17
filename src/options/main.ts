@@ -1,4 +1,5 @@
 import './options.css';
+import '../shared/ui/controls.css';
 import '../shared/ui/rows.css';
 import { injectTokens } from '../shared/ui/tokens';
 import { plusIcon } from '../shared/ui/icons';
@@ -27,7 +28,7 @@ import {
 } from '../shared/storage';
 import { pinnedFirst, searchPrompts, sortPrompts, type SortMode } from '../shared/search';
 import { MAX_DRAFT_LENGTH, STORAGE_KEYS } from '../shared/constants';
-import { buildExport, validateImport } from '../shared/importExport';
+import { downloadExport, readImportFile } from '../shared/dataTransfer';
 import { normalizeHostname, validateTriggerSequence } from '../shared/settingsRules';
 import { ONBOARDING_PATH } from '../background/onboarding';
 import type { Category, Prompt, Settings } from '../shared/types';
@@ -63,6 +64,7 @@ const state: State = {
     contentEditableEnabled: true,
     showFocusIcon: true,
     blocklist: [],
+    backupHintDismissed: false,
   },
   query: '',
   sort: 'recent',
@@ -74,7 +76,7 @@ const state: State = {
 };
 
 let promptListHost: HTMLElement | null = null;
-// Feature B: a captured selection waiting to become a new prompt (consumed by the editor).
+// A captured selection waiting to become a new prompt (consumed by the editor).
 let pendingDraft: { body: string; truncated: boolean } | null = null;
 
 async function reload(): Promise<void> {
@@ -174,7 +176,7 @@ function renderPromptList(): void {
     const message =
       state.query.trim() !== ''
         ? 'Nothing matches that search yet.'
-        : 'No prompts yet — create your first one.';
+        : 'No prompts yet. Create your first one.';
     promptListHost.append(renderEmpty(message));
     return;
   }
@@ -273,7 +275,7 @@ function buildEditorView(prompt: Prompt | null): HTMLElement {
   });
   bodyInput.value = prompt?.body ?? '';
 
-  // Feature B: prefill a new prompt's body from a captured selection draft.
+  // Prefill a new prompt's body from a captured selection draft.
   let draftNotice: HTMLElement | null = null;
   if (prompt === null && pendingDraft) {
     bodyInput.value = pendingDraft.body;
@@ -606,34 +608,24 @@ function buildSettingsSection(): HTMLElement {
 // --- Data (export / import) ----------------------------------------------------------
 
 function doExport(): void {
-  const file = buildExport(
-    { prompts: state.prompts, categories: state.categories, settings: state.settings },
-    new Date().toISOString(),
-  );
-  const blob = new Blob([JSON.stringify(file, null, 2)], { type: 'application/json' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = `prompt-vault-export-${new Date().toISOString().slice(0, 10)}.json`;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  URL.revokeObjectURL(url);
+  downloadExport({
+    prompts: state.prompts,
+    categories: state.categories,
+    settings: state.settings,
+  });
 }
 
 function doImport(file: File): void {
   void (async () => {
-    let raw: unknown;
-    try {
-      raw = JSON.parse(await file.text());
-    } catch {
-      setBanner({ kind: 'error', text: 'Import failed: file is not valid JSON.' });
-      render();
-      return;
-    }
-    const result = validateImport(raw);
+    const result = await readImportFile(file);
     if (!result.ok) {
-      setBanner({ kind: 'error', text: `Import rejected: ${result.error}.` });
+      setBanner({
+        kind: 'error',
+        text:
+          result.kind === 'invalid-json'
+            ? 'Import failed: file is not valid JSON.'
+            : `Import rejected: ${result.error}.`,
+      });
       render();
       return;
     }
@@ -703,7 +695,7 @@ function renderBanner(banner: Banner): HTMLElement {
 function render(): void {
   clear(root!);
   promptListHost = null;
-  root!.append(h('h1', { text: 'Prompt Vault — Options' }));
+  root!.append(h('h1', { text: 'Prompt Vault Options' }));
   if (state.banner) root!.append(renderBanner(state.banner));
 
   if (state.view.mode === 'edit') {
@@ -732,7 +724,7 @@ function buildFooter(): HTMLElement {
   );
 }
 
-/** Feature B: if a captured-selection draft is pending, open the new-prompt editor on it. */
+/** If a captured-selection draft is pending, open the new-prompt editor on it. */
 async function loadDraftIfAny(): Promise<void> {
   const draft = await readDraft();
   if (draft === null) return;

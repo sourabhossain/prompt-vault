@@ -27,6 +27,7 @@ function baseVault(schemaVersion = 1): VaultData {
       contentEditableEnabled: true,
       showFocusIcon: true,
       blocklist: [],
+      backupHintDismissed: false,
     },
   };
 }
