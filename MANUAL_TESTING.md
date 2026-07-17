@@ -4,11 +4,11 @@ Automated tests (Vitest, 185) cover pure logic, trigger extraction, insertion ro
 dispatch, variables, settings rules, import/export, relative time, and the clipboard/icon
 rules. **Real editor state registration, caret geometry, `execCommand` fidelity,
 `selection.modify`, clipboard, focus, and visual theming require a browser** — this ordered
-run on the packaged build is the **1.0.0 acceptance gate**.
+run on the packaged build is the **1.0.1 acceptance gate**.
 
 **Setup**
 
-1. `npm run package` → confirm it prints `[package] OK: prompt-vault-1.0.0.zip …`.
+1. `npm run package` → confirm it prints `[package] OK: prompt-vault-1.0.1.zip …`.
 2. Unzip it (or use `dist/`) → `chrome://extensions` → Developer mode → **Load unpacked**.
 3. Confirm the service worker registers with **no errors** and the toolbar icon shows the
    amber `//` mark.
@@ -202,5 +202,5 @@ Use a `data:text/html` page with a `<textarea>` and `<input type=text>`.
 
 ## Sign-off
 
-**1.0.0 is accepted when** §1–§3 and §6–§17 pass, and **§4 claude.ai + chatgpt.com** meet all
+**1.0.1 is accepted when** §1–§3 and §6–§17 pass, and **§4 claude.ai + chatgpt.com** meet all
 five criteria. Note any ❌ with the tier it landed on and console output.

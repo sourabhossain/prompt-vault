@@ -9,8 +9,10 @@ export default defineManifest({
   version: pkg.version,
   description: pkg.description,
 
-  // "storage" backs the vault; "contextMenus" adds the "Save selection to Prompt Vault"
-  // right-click item. Notably absent:
+  // Permissions present and why:
+  //  - "storage": backs the vault (sync, with local fallback).
+  //  - "contextMenus": adds the "Save selection to Prompt Vault" right-click item.
+  // Notably absent:
   //  - "tabs"/"scripting": not used; content scripts are declared statically.
   //  - "clipboardRead": the {{clipboard}} variable uses navigator.clipboard
   //    behind a user gesture, which requires no permission.
