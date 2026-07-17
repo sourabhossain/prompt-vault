@@ -90,4 +90,4 @@ Prompts are stored locally in your browser and sync with your Chrome account whe
 
 ## License
 
-MIT, declared in [package.json](package.json). TODO (maintainer): add a `LICENSE` file to the repository.
+MIT, see [LICENSE](LICENSE).
