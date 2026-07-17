@@ -23,8 +23,9 @@ export default defineManifest({
       suggested_key: { default: 'Alt+P', mac: 'Alt+P' },
       description: 'Prompt Vault: browse & insert into the focused field',
     },
+    // Defined but unbound by default: saving a selection now lives in browse mode and the
+    // right-click menu. Users may still assign a key at chrome://extensions/shortcuts.
     'save-selection': {
-      suggested_key: { default: 'Alt+Shift+S', mac: 'Alt+Shift+S' },
       description: 'Prompt Vault: save the current selection as a prompt',
     },
   },

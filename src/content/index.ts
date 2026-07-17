@@ -446,6 +446,11 @@ function hideFieldIcon(): void {
 
 async function openBrowse(surface: Surface): Promise<void> {
   if (!(await ensureInitialized())) return;
+  // Capture the page selection now, before search.focus() can disturb it. When present, browse
+  // offers a "save selected text as prompt" row that routes through the SAME pv:draft flow as
+  // the context menu / shortcut (worker SAVE_SELECTION), never duplicating the save logic.
+  const raw = currentSelectionText();
+  const selection = raw.trim() === '' ? null : raw;
   cachedPrompts = await fetchPrompts();
   triggerActive = true;
   activeSurface = surface;
@@ -470,6 +475,15 @@ async function openBrowse(surface: Surface): Promise<void> {
         reportPin(p.id, next);
       },
       onCopy: (p) => copyPromptBody(p).then((r) => r.ok),
+      saveSelection: selection
+        ? {
+            preview: selection,
+            onSave: () => {
+              void sendMessage({ type: 'SAVE_SELECTION', text: selection }).catch(() => undefined);
+              closePopup();
+            },
+          }
+        : undefined,
     },
     rect,
   );

@@ -1,5 +1,5 @@
 import type { Prompt } from '../../shared/types';
-import { pinIcon, slashMark } from '../../shared/ui/icons';
+import { pinIcon, plusIcon, slashMark } from '../../shared/ui/icons';
 import { positionPopup } from './position';
 import { POPUP_STYLES } from './styles';
 import { buildVariableForm, type VariableFormOptions } from './variableForm';
@@ -23,6 +23,12 @@ export interface BrowseOptions {
   onTogglePin?: (p: Prompt) => void;
   /** Copy the prompt body to the clipboard (Alt+C); resolves true on success. */
   onCopy?: (p: Prompt) => Promise<boolean>;
+  /**
+   * Optional "save selected text as prompt" action. Provided only when there is a non-empty
+   * page selection; shown as a row atop the browse list. `preview` is the selected text
+   * (truncated for display); `onSave` routes through the existing save/draft flow.
+   */
+  saveSelection?: { preview: string; onSave: () => void };
 }
 
 /**
@@ -49,6 +55,10 @@ export class SuggestionPopup {
   private browseMatchCount = 0;
   private browseCopyTimer: ReturnType<typeof setTimeout> | undefined;
   private outsideHandler: ((ev: Event) => void) | null = null;
+  private saveSelection: { preview: string; onSave: () => void } | null = null;
+  // 1 when a save-selection row occupies itemEls[0] (browse only), else 0. Lets selected()
+  // map the highlighted row back to a prompt (or recognize the save row).
+  private saveRowOffset = 0;
 
   constructor(shadowMode: 'open' | 'closed' = 'closed') {
     this.host = document.createElement('div');
@@ -128,6 +138,7 @@ export class SuggestionPopup {
   ): void {
     this.setMode('list');
     this.hideIcon();
+    this.saveRowOffset = 0; // list mode has no save row
     this.onPick = onPick;
     this.popupEl.textContent = '';
     const list = document.createElement('div');
@@ -144,15 +155,18 @@ export class SuggestionPopup {
   }
 
   selected(): Prompt | undefined {
-    return this.items[this.selectedIndex];
+    // Offset accounts for a leading save row (browse); on the save row this returns undefined.
+    const i = this.selectedIndex - this.saveRowOffset;
+    return i >= 0 ? this.items[i] : undefined;
   }
 
   move(delta: number): void {
-    if (this.items.length === 0) return;
-    const n = this.items.length;
+    // Navigate over all rows (itemEls), which may include the leading save row.
+    if (this.itemEls.length === 0) return;
+    const n = this.itemEls.length;
     this.selectedIndex = (this.selectedIndex + delta + n) % n;
     this.updateHighlight();
-    this.itemEls[this.selectedIndex]?.scrollIntoView({ block: 'nearest' });
+    this.itemEls[this.selectedIndex]?.scrollIntoView?.({ block: 'nearest' });
   }
 
   // --- Browse mode -------------------------------------------------------------------
@@ -164,6 +178,7 @@ export class SuggestionPopup {
     this.browseOnClose = options.onClose;
     this.browseTogglePin = options.onTogglePin ?? null;
     this.browseCopy = options.onCopy ?? null;
+    this.saveSelection = options.saveSelection ?? null;
     this.popupEl.textContent = '';
 
     const search = document.createElement('input');
@@ -178,18 +193,10 @@ export class SuggestionPopup {
 
     const rerender = (): void => {
       const matches = options.filter(search.value);
-      results.textContent = '';
-      if (matches.length === 0) {
-        this.items = [];
-        this.itemEls = [];
-        results.appendChild(
-          this.emptyEl(
-            search.value.trim() ? `No prompts match "${search.value}"` : 'No prompts yet.',
-          ),
-        );
-      } else {
-        this.renderOptions(results, matches);
-      }
+      const emptyMessage = search.value.trim()
+        ? `No prompts match "${search.value}"`
+        : 'No prompts yet.';
+      this.renderBrowseResults(results, matches, emptyMessage);
       footer.textContent = '';
       const count = this.countSpan(matches.length, 'shown');
       this.browseCountEl = count;
@@ -238,6 +245,13 @@ export class SuggestionPopup {
       case 'Enter': {
         // Enter (and Alt+Enter) is safe to match on e.key: Option/Alt does not remap Enter to
         // a character on any platform, so e.key stays 'Enter'.
+        // The save-selection row (index 0 when present) runs its own action on plain Enter.
+        if (this.saveRowOffset === 1 && this.selectedIndex === 0) {
+          e.preventDefault();
+          e.stopPropagation();
+          if (!e.altKey) this.saveSelection?.onSave();
+          break;
+        }
         const sel = this.selected();
         if (!sel) break;
         e.preventDefault();
@@ -298,6 +312,9 @@ export class SuggestionPopup {
   hide(): void {
     this.setMode('closed');
     this.popupEl.style.display = 'none';
+    this.saveSelection = null;
+    this.saveRowOffset = 0;
+    this.host.removeAttribute('data-pv-save-row');
     if (this.outsideHandler) {
       document.removeEventListener('pointerdown', this.outsideHandler, { capture: true });
       this.outsideHandler = null;
@@ -377,56 +394,133 @@ export class SuggestionPopup {
     return footer;
   }
 
+  /** Build one prompt row. `elIndex` is its position within itemEls (offset by any save row). */
+  private buildPromptItem(p: Prompt, elIndex: number): HTMLElement {
+    const item = document.createElement('div');
+    item.className = 'pv-item';
+    item.setAttribute('role', 'option');
+    item.setAttribute('aria-selected', 'false');
+
+    const main = document.createElement('div');
+    main.className = 'pv-item-main';
+
+    const titleText = p.title || '(untitled)';
+    const title = document.createElement('div');
+    title.className = 'pv-title';
+    title.textContent = titleText;
+    main.appendChild(title);
+
+    // Show the preview only when it adds information (never a second line that just
+    // repeats the title, as with short single-line prompts).
+    const previewText = firstLine(p.body);
+    if (previewText && previewText !== titleText) {
+      const preview = document.createElement('div');
+      preview.className = 'pv-preview';
+      preview.textContent = previewText;
+      main.appendChild(preview);
+    }
+
+    item.appendChild(main);
+
+    if (p.pinned) {
+      const pin = document.createElement('span');
+      pin.className = 'pv-pin';
+      pin.appendChild(pinIcon(document, true));
+      pin.setAttribute('aria-label', 'pinned');
+      item.appendChild(pin);
+    }
+
+    item.addEventListener('mousedown', (e) => e.preventDefault());
+    item.addEventListener('mouseenter', () => {
+      this.selectedIndex = elIndex;
+      this.updateHighlight();
+    });
+    item.addEventListener('click', () => this.onPick(p));
+    return item;
+  }
+
+  /** Typed-trigger list: prompts only, first row selected. */
   private renderOptions(host: HTMLElement, items: Prompt[]): void {
     this.items = items;
-    this.selectedIndex = 0;
+    this.saveRowOffset = 0;
     host.textContent = '';
     host.setAttribute('role', 'listbox');
     host.setAttribute('aria-label', 'Prompts');
     this.itemEls = items.map((p, i) => {
-      const item = document.createElement('div');
-      item.className = i === 0 ? 'pv-item selected' : 'pv-item';
-      item.setAttribute('role', 'option');
-      item.setAttribute('aria-selected', i === 0 ? 'true' : 'false');
-
-      const main = document.createElement('div');
-      main.className = 'pv-item-main';
-
-      const titleText = p.title || '(untitled)';
-      const title = document.createElement('div');
-      title.className = 'pv-title';
-      title.textContent = titleText;
-      main.appendChild(title);
-
-      // Show the preview only when it adds information — never a second line that just
-      // repeats the title (short single-line prompts).
-      const previewText = firstLine(p.body);
-      if (previewText && previewText !== titleText) {
-        const preview = document.createElement('div');
-        preview.className = 'pv-preview';
-        preview.textContent = previewText;
-        main.appendChild(preview);
-      }
-
-      item.appendChild(main);
-
-      if (p.pinned) {
-        const pin = document.createElement('span');
-        pin.className = 'pv-pin';
-        pin.appendChild(pinIcon(document, true));
-        pin.setAttribute('aria-label', 'pinned');
-        item.appendChild(pin);
-      }
-
-      item.addEventListener('mousedown', (e) => e.preventDefault());
-      item.addEventListener('mouseenter', () => {
-        this.selectedIndex = i;
-        this.updateHighlight();
-      });
-      item.addEventListener('click', () => this.onPick(p));
-      host.appendChild(item);
-      return item;
+      const el = this.buildPromptItem(p, i);
+      host.appendChild(el);
+      return el;
     });
+    this.selectedIndex = 0;
+    this.updateHighlight();
+  }
+
+  /** Browse results: an optional "save selection" row on top, then the filtered prompts. */
+  private renderBrowseResults(host: HTMLElement, matches: Prompt[], emptyMessage: string): void {
+    this.items = matches;
+    host.textContent = '';
+    host.setAttribute('role', 'listbox');
+    host.setAttribute('aria-label', 'Prompts');
+    const els: HTMLElement[] = [];
+
+    if (this.saveSelection) {
+      const row = this.buildSaveRow(this.saveSelection);
+      host.appendChild(row);
+      els.push(row);
+      this.host.setAttribute('data-pv-save-row', '');
+    } else {
+      this.host.removeAttribute('data-pv-save-row');
+    }
+    this.saveRowOffset = this.saveSelection ? 1 : 0;
+
+    if (matches.length === 0) {
+      host.appendChild(this.emptyEl(emptyMessage));
+    } else {
+      for (const p of matches) {
+        const el = this.buildPromptItem(p, els.length);
+        host.appendChild(el);
+        els.push(el);
+      }
+    }
+    this.itemEls = els;
+    // Default to the first prompt so Enter inserts the top match; the save row (index 0) is a
+    // single ArrowUp away. When there are no prompts, the save row is the only navigable row.
+    this.selectedIndex = matches.length > 0 ? this.saveRowOffset : 0;
+    this.updateHighlight();
+  }
+
+  /** The "Save selected text as prompt" action row (browse only, when a selection exists). */
+  private buildSaveRow(saveSel: { preview: string; onSave: () => void }): HTMLElement {
+    const item = document.createElement('div');
+    item.className = 'pv-item pv-save-item';
+    item.setAttribute('role', 'option');
+    item.setAttribute('aria-selected', 'false');
+
+    const icon = document.createElement('span');
+    icon.className = 'pv-save-icon';
+    icon.setAttribute('aria-hidden', 'true');
+    icon.appendChild(plusIcon(document));
+    item.appendChild(icon);
+
+    const main = document.createElement('div');
+    main.className = 'pv-item-main';
+    const title = document.createElement('div');
+    title.className = 'pv-title';
+    title.textContent = 'Save selected text as prompt';
+    main.appendChild(title);
+    const preview = document.createElement('div');
+    preview.className = 'pv-preview';
+    preview.textContent = firstLine(saveSel.preview);
+    main.appendChild(preview);
+    item.appendChild(main);
+
+    item.addEventListener('mousedown', (e) => e.preventDefault());
+    item.addEventListener('mouseenter', () => {
+      this.selectedIndex = 0;
+      this.updateHighlight();
+    });
+    item.addEventListener('click', () => saveSel.onSave());
+    return item;
   }
 
   private updateHighlight(): void {
