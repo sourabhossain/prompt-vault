@@ -22,8 +22,9 @@ editable field on any website with a slash trigger (default `//`).
   same pipeline as the typed trigger. A one-time **onboarding page** opens on fresh install.
 - **Power features (v1.2):** pin/favorite prompts (pinned sort to the top of every list;
   toggle in popup/options, or Alt+Enter in browse); **save selection as prompt** via the
-  right-click context menu; a **global shortcut** (default **Alt+P**, shown as **Option+P** on
-  macOS; remappable at `chrome://extensions/shortcuts`) to open browse on the focused field.
+  right-click context menu or the **Alt+Shift+S** shortcut (**Option+Shift+S** on macOS); a **global
+  shortcut** (default **Alt+P**, shown as **Option+P** on macOS; remappable at
+  `chrome://extensions/shortcuts`) to open browse on the focused field.
 - **Copy to clipboard (v1.3.3):** copy a prompt's body to the system clipboard from the
   toolbar-popup and options row actions (clipboard icon → "Copied"), or with **Alt+C** in
   browse mode. This is distinct from **Duplicate** (which clones the prompt inside the vault).

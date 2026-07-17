@@ -149,10 +149,23 @@ function closePopup(): void {
   activeMatch = null;
   insertionAnchor = null;
   popup?.hide();
-  // Re-show the focus icon if the field still has focus (typed-trigger / Escape close).
-  if (iconField && settings?.showFocusIcon && fieldFocused(iconField)) {
-    showFieldIcon(iconField);
-  }
+  restoreFocusIcon();
+}
+
+/**
+ * Bring the focus icon back after the popup/form closes if a supported, non-blocklisted
+ * editable element still holds focus. This must NOT depend on the module's `iconField`: browse
+ * mode and the variable form move focus into the overlay, which fired a focusout that scheduled
+ * the grace-hide, nulling `iconField` before the overlay closed. So resolve the icon from the
+ * currently focused element instead, and cancel the pending grace-hide so it cannot immediately
+ * hide the icon we just restored. Reuses resolveSurface + showFieldIcon (no duplicate logic).
+ * Runs only after popup.hide(), so it never reintroduces the icon while the popup is open.
+ */
+function restoreFocusIcon(): void {
+  window.clearTimeout(iconBlurTimer);
+  if (!settings?.showFocusIcon) return; // also null on blocklisted sites => no icon
+  const focused = resolveSurface(document.activeElement); // honors contentEditableEnabled + unsupported
+  if (focused) showFieldIcon(focused); // showFieldIcon applies small-field suppression
 }
 
 interface Anchor {
@@ -416,12 +429,6 @@ function fieldElementOf(surface: Surface): HTMLElement {
   return surface.kind === 'textfield' ? surface.el : surface.host;
 }
 
-function fieldFocused(surface: Surface): boolean {
-  const el = fieldElementOf(surface);
-  const active = el.ownerDocument.activeElement;
-  return active === el || (surface.kind === 'contenteditable' && !!active && el.contains(active));
-}
-
 function showFieldIcon(surface: Surface): void {
   const rect = fieldElementOf(surface).getBoundingClientRect();
   if (!qualifiesForFocusIcon(rect, window.innerHeight)) {
@@ -489,12 +496,37 @@ async function onCommandOpenBrowse(): Promise<void> {
   void openBrowse(surface);
 }
 
+/**
+ * Read the current selection as plain text. A selection inside a focused <input>/<textarea>
+ * is NOT part of the document Selection API, so read those from the field's own value;
+ * everything else (contentEditable, page text) comes from window.getSelection().
+ */
+function currentSelectionText(): string {
+  const tf = asTextField(document.activeElement);
+  if (tf && tf.selectionStart !== null && tf.selectionEnd !== null) {
+    const value = tf.value.slice(tf.selectionStart, tf.selectionEnd);
+    if (value !== '') return value;
+  }
+  return window.getSelection()?.toString() ?? '';
+}
+
+// Save-selection shortcut: read the selection here (the worker cannot see the page), then hand
+// the plain text to the worker, which routes it through the same pv:draft flow as the
+// right-click "Save selection" item. Nothing is inserted into the page. No selection => no-op.
+async function onCommandSaveSelection(): Promise<void> {
+  if (!(await ensureInitialized())) return; // respects the blocklist
+  const text = currentSelectionText();
+  if (text.trim() === '') return;
+  void sendMessage({ type: 'SAVE_SELECTION', text }).catch(() => undefined);
+}
+
 // Load-time footprint: passive input + focusin listeners, plus a runtime message listener
-// for the global-shortcut command (no work until a message arrives).
+// for the global-shortcut commands (no work until a message arrives).
 document.addEventListener('input', (ev) => void onInput(ev), { passive: true });
 document.addEventListener('focusin', (ev) => void onFocusIn(ev), { passive: true });
 // Optional chaining guards test environments with a partial chrome mock; the real
 // content-script runtime always provides onMessage.
 chrome.runtime.onMessage?.addListener((message: TabMessage) => {
   if (message.type === 'OPEN_BROWSE') void onCommandOpenBrowse();
+  else if (message.type === 'SAVE_SELECTION') void onCommandSaveSelection();
 });

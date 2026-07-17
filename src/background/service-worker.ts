@@ -47,21 +47,30 @@ chrome.runtime.onInstalled.addListener((details) => {
 // The SW is ephemeral; re-register the menu on each startup (removeAll makes it safe).
 chrome.runtime.onStartup.addListener(registerContextMenu);
 
-// Feature B: save the selected text as a pending draft, then open the options editor.
-chrome.contextMenus.onClicked.addListener((info) => {
-  if (info.menuItemId !== SAVE_SELECTION_ID) return;
-  const text = info.selectionText ?? '';
+/**
+ * Feature B: save selected text as a pending draft, then open the options editor prefilled.
+ * The single path shared by the context-menu item and the save-selection keyboard shortcut.
+ */
+function saveSelectionAsDraft(text: string): void {
   if (text.trim() === '') return;
   void saveDraft(text).then(() => chrome.runtime.openOptionsPage());
+}
+
+// Context menu: Chrome hands us the selection text directly.
+chrome.contextMenus.onClicked.addListener((info) => {
+  if (info.menuItemId !== SAVE_SELECTION_ID) return;
+  saveSelectionAsDraft(info.selectionText ?? '');
 });
 
-// Feature C: global shortcut → tell the active tab's content script to open browse mode.
+// Global shortcuts. open-browse and save-selection both ask the active tab's content script to
+// act (the SW has no access to the page selection); a restricted page simply has no listener.
 chrome.commands.onCommand.addListener((command) => {
-  if (command !== 'open-browse') return;
+  if (command !== 'open-browse' && command !== 'save-selection') return;
   void chrome.tabs.query({ active: true, currentWindow: true }).then((tabs) => {
     const tabId = tabs[0]?.id;
     if (tabId === undefined) return;
-    const message: TabMessage = { type: 'OPEN_BROWSE' };
+    const message: TabMessage =
+      command === 'open-browse' ? { type: 'OPEN_BROWSE' } : { type: 'SAVE_SELECTION' };
     chrome.tabs.sendMessage(tabId, message).catch(() => undefined); // no content script on restricted pages
   });
 });
@@ -108,6 +117,12 @@ chrome.runtime.onMessage.addListener(
           .then(() => sendResponse({ type: 'OK' }))
           .catch((err: unknown) => sendResponse({ type: 'ERROR', message: errorMessage(err) }));
         return true;
+
+      case 'SAVE_SELECTION':
+        // Reuse the same draft flow as the context menu (no duplicate logic).
+        saveSelectionAsDraft(message.text);
+        sendResponse({ type: 'OK' });
+        return false;
 
       default: {
         const _exhaustive: never = message;

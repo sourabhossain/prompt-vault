@@ -23,6 +23,10 @@ export default defineManifest({
       suggested_key: { default: 'Alt+P', mac: 'Alt+P' },
       description: 'Prompt Vault: browse & insert into the focused field',
     },
+    'save-selection': {
+      suggested_key: { default: 'Alt+Shift+S', mac: 'Alt+Shift+S' },
+      description: 'Prompt Vault: save the current selection as a prompt',
+    },
   },
 
   // host_permissions <all_urls>: the slash-trigger content script (Phase 2) must run on
