@@ -1,5 +1,5 @@
 import { SCHEMA_VERSION } from '../shared/constants';
-import type { Message, MessageResponse, TabMessage } from '../shared/messages';
+import type { Message, MessageResponse } from '../shared/messages';
 import { incrementUsage, readVault, saveDraft, setPinned } from '../shared/storage';
 import { runMigrations } from './migrations';
 import { ONBOARDING_PATH, shouldOpenOnboarding } from './onboarding';
@@ -48,31 +48,17 @@ chrome.runtime.onInstalled.addListener((details) => {
 chrome.runtime.onStartup.addListener(registerContextMenu);
 
 /**
- * Feature B: save selected text as a pending draft, then open the options editor prefilled.
- * The single path shared by the context-menu item and the save-selection keyboard shortcut.
+ * Save selected text as a pending draft, then open the options editor prefilled.
+ * The single path shared by the context-menu item and the browse-mode save row.
  */
 function saveSelectionAsDraft(text: string): void {
   if (text.trim() === '') return;
   void saveDraft(text).then(() => chrome.runtime.openOptionsPage());
 }
 
-// Context menu: Chrome hands us the selection text directly.
 chrome.contextMenus.onClicked.addListener((info) => {
   if (info.menuItemId !== SAVE_SELECTION_ID) return;
   saveSelectionAsDraft(info.selectionText ?? '');
-});
-
-// Global shortcuts. open-browse and save-selection both ask the active tab's content script to
-// act (the SW has no access to the page selection); a restricted page simply has no listener.
-chrome.commands.onCommand.addListener((command) => {
-  if (command !== 'open-browse' && command !== 'save-selection') return;
-  void chrome.tabs.query({ active: true, currentWindow: true }).then((tabs) => {
-    const tabId = tabs[0]?.id;
-    if (tabId === undefined) return;
-    const message: TabMessage =
-      command === 'open-browse' ? { type: 'OPEN_BROWSE' } : { type: 'SAVE_SELECTION' };
-    chrome.tabs.sendMessage(tabId, message).catch(() => undefined); // no content script on restricted pages
-  });
 });
 
 function errorMessage(err: unknown): string {

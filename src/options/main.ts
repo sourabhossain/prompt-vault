@@ -76,7 +76,7 @@ const state: State = {
 };
 
 let promptListHost: HTMLElement | null = null;
-// Feature B: a captured selection waiting to become a new prompt (consumed by the editor).
+// A captured selection waiting to become a new prompt (consumed by the editor).
 let pendingDraft: { body: string; truncated: boolean } | null = null;
 
 async function reload(): Promise<void> {
@@ -275,7 +275,7 @@ function buildEditorView(prompt: Prompt | null): HTMLElement {
   });
   bodyInput.value = prompt?.body ?? '';
 
-  // Feature B: prefill a new prompt's body from a captured selection draft.
+  // Prefill a new prompt's body from a captured selection draft.
   let draftNotice: HTMLElement | null = null;
   if (prompt === null && pendingDraft) {
     bodyInput.value = pendingDraft.body;
@@ -724,7 +724,7 @@ function buildFooter(): HTMLElement {
   );
 }
 
-/** Feature B: if a captured-selection draft is pending, open the new-prompt editor on it. */
+/** If a captured-selection draft is pending, open the new-prompt editor on it. */
 async function loadDraftIfAny(): Promise<void> {
   const draft = await readDraft();
   if (draft === null) return;

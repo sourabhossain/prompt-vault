@@ -28,7 +28,7 @@ export interface Category {
   createdAt: number;
 }
 
-/** User settings (Phase 5). Synced with prompt metadata. */
+/** User settings. Synced with prompt metadata. */
 export interface Settings {
   /** Trigger sequence that opens the suggestion popup. Default "//". */
   triggerSequence: string;

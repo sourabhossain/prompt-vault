@@ -105,8 +105,6 @@ export class SuggestionPopup {
     return this.iconEl.style.display !== 'none';
   }
 
-  // --- Focus icon --------------------------------------------------------------------
-
   showIcon(fieldRect: DOMRect, onClick: () => void): void {
     this.iconOnClick = onClick;
     const left = Math.max(
@@ -127,8 +125,6 @@ export class SuggestionPopup {
     this.iconEl.style.display = 'none';
     this.host.removeAttribute('data-pv-icon-visible');
   }
-
-  // --- Typed-trigger list mode -------------------------------------------------------
 
   showList(
     items: Prompt[],
@@ -168,8 +164,6 @@ export class SuggestionPopup {
     this.updateHighlight();
     this.itemEls[this.selectedIndex]?.scrollIntoView?.({ block: 'nearest' });
   }
-
-  // --- Browse mode -------------------------------------------------------------------
 
   showBrowse(options: BrowseOptions, caret: DOMRect): void {
     this.setMode('browse');
@@ -295,8 +289,6 @@ export class SuggestionPopup {
     }, 1200);
   }
 
-  // --- Variable form mode ------------------------------------------------------------
-
   showForm(fields: string[], options: VariableFormOptions, caret: DOMRect): void {
     this.setMode('form');
     this.hideIcon();
@@ -331,8 +323,6 @@ export class SuggestionPopup {
     this.hide();
     this.host.remove();
   }
-
-  // --- internals ---------------------------------------------------------------------
 
   private reveal(caret: DOMRect): void {
     this.popupEl.style.display = 'block';

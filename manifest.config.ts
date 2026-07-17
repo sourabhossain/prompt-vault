@@ -10,27 +10,13 @@ export default defineManifest({
   description: pkg.description,
 
   // "storage" is the only API permission needed for the vault. Notably absent:
-  //  - "tabs"/"scripting": not used; content scripts are declared statically (Phase 2).
-  //  - "clipboardRead": the {{clipboard}} variable (Phase 4) uses navigator.clipboard
+  //  - "tabs"/"scripting": not used; content scripts are declared statically.
+  //  - "clipboardRead": the {{clipboard}} variable uses navigator.clipboard
   //    behind a user gesture, which requires no permission.
-  //  - "contextMenus": the "Save selection to Prompt Vault" right-click item (Feature B).
+  //  - "contextMenus": the "Save selection to Prompt Vault" right-click item.
   permissions: ['storage', 'contextMenus'],
 
-  // Global shortcut (Feature C) to open browse mode on the focused field. User-remappable
-  // at chrome://extensions/shortcuts. No permission needed for the commands API.
-  commands: {
-    'open-browse': {
-      suggested_key: { default: 'Alt+P', mac: 'Alt+P' },
-      description: 'Prompt Vault: browse & insert into the focused field',
-    },
-    // Defined but unbound by default: saving a selection now lives in browse mode and the
-    // right-click menu. Users may still assign a key at chrome://extensions/shortcuts.
-    'save-selection': {
-      description: 'Prompt Vault: save the current selection as a prompt',
-    },
-  },
-
-  // host_permissions <all_urls>: the slash-trigger content script (Phase 2) must run on
+  // host_permissions <all_urls>: the slash-trigger content script must run on
   // every site the user types into — ChatGPT, Gmail, LinkedIn, and arbitrary intranet
   // apps alike — so the host surface is genuinely all URLs. "activeTab" is insufficient
   // because insertion is keystroke-triggered and must work without first clicking the

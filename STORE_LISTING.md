@@ -40,8 +40,8 @@ editable field on any site with a quick slash trigger.
 - Search and sort by recently used, most used, or alphabetical.
 - Template variables: `{{name}}` placeholders you fill in a quick form, `{{clipboard}}` to
   paste clipboard contents, and `{{cursor}}` to control where the caret lands.
-- Save any selected text as a new prompt from the right-click menu, or open your library on
-  the field you're in with a keyboard shortcut (Alt+P, or Option+P on Mac; remappable).
+- Save any selected text as a new prompt from the right-click menu, or from the save row at
+  the top of browse mode.
 - Settings: customize the trigger sequence (e.g. `;;` or `/p`), disable rich-editor insertion,
   and block specific sites.
 - Export and import your whole library as JSON for backup or moving between devices.
@@ -78,9 +78,8 @@ script with no web-accessible resources and no remotely loaded code.
 when text is selected. It stores the selected text as a local draft and opens the options editor
 pre-filled with it; the text is handled as plain text and is never sent anywhere.
 
-_(The global shortcut uses the `commands` API, which requires no permission. Clipboard copy and
-the `{{clipboard}}` variable use `navigator.clipboard` under a user gesture, which requires no
-permission.)_
+_(Clipboard copy and the `{{clipboard}}` variable use `navigator.clipboard` under a user
+gesture, which requires no permission.)_
 
 ## Privacy practices declarations (dashboard selections)
 

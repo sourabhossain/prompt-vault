@@ -1,5 +1,4 @@
-// Shared helpers for <input> and <textarea> insertion. These are the two surfaces
-// supported in Phase 2 (contenteditable is Phase 3).
+// Shared helpers for <input> and <textarea> insertion.
 
 export type TextField = HTMLInputElement | HTMLTextAreaElement;
 
