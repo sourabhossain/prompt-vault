@@ -44,10 +44,39 @@ export const SAFE_CHUNK_BYTES = 7_000;
 /** Seeded on first run; always present so prompts have a valid category. */
 export const DEFAULT_CATEGORY = { id: 'general', name: 'General' } as const;
 
+/**
+ * Hostnames that get the floating focus icon by default on a fresh install (the
+ * "allowlist" mode). Ordered by usage. Edit this single list to change the defaults;
+ * matching is host-or-subdomain (see settingsRules.hostnameMatchesEntry).
+ */
+export const DEFAULT_FOCUS_ICON_ALLOWLIST = [
+  'chatgpt.com',
+  'chat.openai.com',
+  'gemini.google.com',
+  'claude.ai',
+  'grok.com',
+  'perplexity.ai',
+  'copilot.microsoft.com',
+  'chat.deepseek.com',
+  'poe.com',
+  'meta.ai',
+  'chat.mistral.ai',
+  'chat.qwen.ai',
+  'kimi.com',
+  'chat.z.ai',
+  'huggingface.co',
+  'lmarena.ai',
+  't3.chat',
+] as const;
+
 export const DEFAULT_SETTINGS: Settings = {
   triggerSequence: '//',
   contentEditableEnabled: true,
+  // Legacy; kept true so the derive maps any pre-field vault to "all" (its old behavior).
   showFocusIcon: true,
+  // Fresh installs default to showing the icon only on AI chat sites.
+  focusIconMode: 'allowlist',
+  focusIconAllowlist: [...DEFAULT_FOCUS_ICON_ALLOWLIST],
   blocklist: [],
   backupHintDismissed: false,
 };

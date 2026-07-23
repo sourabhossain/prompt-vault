@@ -12,6 +12,8 @@ const settings: Settings = {
   triggerSequence: '//',
   contentEditableEnabled: true,
   showFocusIcon: true,
+  focusIconMode: 'all',
+  focusIconAllowlist: [],
   blocklist: [],
   backupHintDismissed: false,
 };

@@ -102,6 +102,8 @@ function vault(prompts: Prompt[]): VaultData {
       triggerSequence: '//',
       contentEditableEnabled: true,
       showFocusIcon: true,
+      focusIconMode: 'all',
+      focusIconAllowlist: [],
       blocklist: [],
       backupHintDismissed: false,
     },
@@ -226,6 +228,64 @@ describe('storage repository', () => {
 
     const read = await readVault();
     expect(read.data.settings.showFocusIcon).toBe(true);
+  });
+
+  it('derives focusIconMode from a legacy showFocusIcon on read (existing users keep behavior)', async () => {
+    // Pre-v1.0.2 meta: has showFocusIcon, no focusIconMode. true must read as "all".
+    const legacyMeta = (showFocusIcon: boolean) => ({
+      schemaVersion: 1,
+      writeId: 1,
+      chunkCount: 1,
+      categories: [{ id: 'general', name: 'General', createdAt: 1 }],
+      settings: {
+        triggerSequence: '//',
+        contentEditableEnabled: true,
+        showFocusIcon,
+        blocklist: [],
+      },
+      updatedAt: 1,
+    });
+
+    sync.__store.set(STORAGE_KEYS.meta, legacyMeta(true));
+    sync.__store.set(`${STORAGE_KEYS.chunkPrefix}0`, { w: 1, i: 0, d: '[]' });
+    expect((await readVault()).data.settings.focusIconMode).toBe('all');
+
+    sync.__store.set(STORAGE_KEYS.meta, legacyMeta(false));
+    expect((await readVault()).data.settings.focusIconMode).toBe('off');
+  });
+
+  it('seeds a fresh vault with allowlist mode and the default allowlist', async () => {
+    // No meta anywhere => first run. Fresh installs default to the allowlist, NOT "all".
+    const { data } = await readVault();
+    expect(data.settings.focusIconMode).toBe('allowlist');
+    expect(data.settings.focusIconAllowlist).toContain('claude.ai');
+    expect(data.settings.focusIconAllowlist.length).toBeGreaterThan(1);
+  });
+
+  it('derives focusIconMode from a legacy LKG snapshot during recovery', async () => {
+    // Write a valid vault, then overwrite the LKG with a pre-field snapshot and tear the
+    // primary so recovery reads the LKG through stripLkg (which must derive the mode).
+    await writeVault(vault([mkPrompt('a', 'x')]));
+    local.__store.set(STORAGE_KEYS.lastKnownGood, {
+      schemaVersion: 1,
+      writeId: 5,
+      savedAt: 1,
+      prompts: [mkPrompt('a', 'x')],
+      categories: [{ id: 'general', name: 'General', createdAt: 1 }],
+      settings: {
+        triggerSequence: '//',
+        contentEditableEnabled: true,
+        showFocusIcon: false,
+        blocklist: [],
+      },
+    });
+    const meta = sync.__store.get(STORAGE_KEYS.meta) as StorageMeta;
+    meta.writeId = 999_999; // tear the primary
+    sync.__store.set(STORAGE_KEYS.meta, meta);
+
+    const read = await readVault();
+    expect(read.warning?.kind).toBe('recovered-from-cache');
+    expect(read.data.settings.focusIconMode).toBe('off');
   });
 
   it('falls back to local storage when the sync quota is exceeded', async () => {

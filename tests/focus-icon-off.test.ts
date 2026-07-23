@@ -2,13 +2,15 @@ import { describe, expect, it, vi } from 'vitest';
 import type { Message } from '../src/shared/messages';
 import type { Settings } from '../src/shared/types';
 
-// showFocusIcon = false → no icon on any field (settings still read once).
+// focusIconMode = "off" → no icon on any field (settings still read once).
 
 const sent: Message[] = [];
 const settings: Settings = {
   triggerSequence: '//',
   contentEditableEnabled: true,
   showFocusIcon: false,
+  focusIconMode: 'off',
+  focusIconAllowlist: [],
   blocklist: [],
   backupHintDismissed: false,
 };

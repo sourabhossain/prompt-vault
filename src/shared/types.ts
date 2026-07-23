@@ -28,14 +28,32 @@ export interface Category {
   createdAt: number;
 }
 
+/**
+ * When the floating focus icon appears:
+ *  - "allowlist": only on hostnames in `focusIconAllowlist` (fresh-install default),
+ *  - "all": on every site (the pre-v1.0.2 behavior for users who had it on),
+ *  - "off": never.
+ * The typed trigger and browse mode are unaffected by this and work on every site.
+ */
+export type FocusIconMode = 'allowlist' | 'all' | 'off';
+
 /** User settings. Synced with prompt metadata. */
 export interface Settings {
   /** Trigger sequence that opens the suggestion popup. Default "//". */
   triggerSequence: string;
   /** Master switch for contenteditable insertion (escape hatch if a site breaks). */
   contentEditableEnabled: boolean;
-  /** Show the floating focus icon on editable fields (discoverability entry point). */
+  /**
+   * Legacy on/off switch for the focus icon. Superseded by `focusIconMode`; retained
+   * only as the migration source: a vault written before `focusIconMode` existed reads
+   * its mode as `true`/absent -> "all", `false` -> "off" (see normalizeSettings). New
+   * writes carry `focusIconMode`; this field is no longer edited by the UI.
+   */
   showFocusIcon: boolean;
+  /** Where the floating focus icon appears. See {@link FocusIconMode}. */
+  focusIconMode: FocusIconMode;
+  /** Hostnames (and their subdomains) where the icon shows in "allowlist" mode. */
+  focusIconAllowlist: string[];
   /** Hostnames where the extension is disabled. */
   blocklist: string[];
   /**

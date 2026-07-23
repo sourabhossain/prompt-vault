@@ -26,6 +26,8 @@ function baseVault(schemaVersion = 1): VaultData {
       triggerSequence: '//',
       contentEditableEnabled: true,
       showFocusIcon: true,
+      focusIconMode: 'all',
+      focusIconAllowlist: [],
       blocklist: [],
       backupHintDismissed: false,
     },

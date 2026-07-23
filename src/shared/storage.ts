@@ -8,6 +8,7 @@ import {
 } from './constants';
 import { splitIntoChunks, toChunkRecords, validateAndAssemble } from './chunking';
 import { mergeImport } from './importExport';
+import { normalizeSettings } from './settingsRules';
 import type {
   Category,
   ChunkRecord,
@@ -106,7 +107,7 @@ function stripLkg(lkg: LkgSnapshot): VaultData {
     schemaVersion: lkg.schemaVersion,
     prompts: normalizePrompts(lkg.prompts),
     categories: lkg.categories,
-    settings: { ...DEFAULT_SETTINGS, ...lkg.settings },
+    settings: normalizeSettings(lkg.settings),
   };
 }
 
@@ -167,7 +168,7 @@ export async function readVault(): Promise<ReadResult> {
       prompts,
       categories: primary.meta.categories,
       // Normalize: settings persisted before a field existed read as its default.
-      settings: { ...DEFAULT_SETTINGS, ...primary.meta.settings },
+      settings: normalizeSettings(primary.meta.settings),
     };
     await maybeRefreshLkg(data, primary.meta.writeId);
     return { data };

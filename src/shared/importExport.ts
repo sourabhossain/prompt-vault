@@ -78,6 +78,21 @@ function checkSettings(s: unknown): string | null {
   if (s.backupHintDismissed !== undefined && typeof s.backupHintDismissed !== 'boolean') {
     return 'settings.backupHintDismissed must be a boolean';
   }
+  if (
+    s.focusIconMode !== undefined &&
+    s.focusIconMode !== 'allowlist' &&
+    s.focusIconMode !== 'all' &&
+    s.focusIconMode !== 'off'
+  ) {
+    return 'settings.focusIconMode must be "allowlist", "all", or "off"';
+  }
+  if (
+    s.focusIconAllowlist !== undefined &&
+    (!Array.isArray(s.focusIconAllowlist) ||
+      s.focusIconAllowlist.some((h) => typeof h !== 'string'))
+  ) {
+    return 'settings.focusIconAllowlist must be an array of strings';
+  }
   if (!Array.isArray(s.blocklist) || s.blocklist.some((h) => typeof h !== 'string')) {
     return 'settings.blocklist must be an array of strings';
   }

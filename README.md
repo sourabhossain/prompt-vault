@@ -7,7 +7,7 @@ A Chrome extension to save reusable prompts and insert them into any text field 
 ## Features
 
 - Slash trigger (`//`) opens an inline, searchable suggestion popup in any editable field.
-- Focus icon appears on editable fields as a discoverable entry point.
+- Focus icon appears on editable fields as a discoverable entry point. It shows on AI chat sites by default, and can be set to all sites, a custom list, or off. The slash trigger works on every site regardless.
 - Browse mode: search your whole library and insert with a click or the keyboard.
 - Template variables: `{{name}}` fill-in form, `{{clipboard}}`, and `{{cursor}}`.
 - Pin favorites to the top of every list.

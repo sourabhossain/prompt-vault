@@ -2,14 +2,17 @@ import { describe, expect, it, vi } from 'vitest';
 import type { Message } from '../src/shared/messages';
 import type { Prompt, Settings } from '../src/shared/types';
 
-// Content-integration test for the focus icon with default settings. One module per file
-// (Vitest isolates files), so lazy-init "before first focus" can be asserted cleanly.
+// Content-integration test for the focus icon when it is enabled for this site (mode
+// "all", so the jsdom hostname qualifies). One module per file (Vitest isolates files),
+// so lazy-init "before first focus" can be asserted cleanly.
 
 const sent: Message[] = [];
 const settings: Settings = {
   triggerSequence: '//',
   contentEditableEnabled: true,
   showFocusIcon: true,
+  focusIconMode: 'all',
+  focusIconAllowlist: [],
   blocklist: [],
   backupHintDismissed: false,
 };
@@ -52,7 +55,7 @@ function field(width: number, height: number, tag: 'textarea' | 'input'): HTMLEl
   return el;
 }
 
-describe('focus icon (default settings)', () => {
+describe('focus icon (enabled for this site)', () => {
   it('does nothing before focus, shows on a qualifying field, hides on a small field', async () => {
     await import('../src/content/index');
     // Lazy: no work before first focus.

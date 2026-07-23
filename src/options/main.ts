@@ -27,11 +27,15 @@ import {
   type StorageWarning,
 } from '../shared/storage';
 import { pinnedFirst, searchPrompts, sortPrompts, type SortMode } from '../shared/search';
-import { MAX_DRAFT_LENGTH, STORAGE_KEYS } from '../shared/constants';
+import { DEFAULT_FOCUS_ICON_ALLOWLIST, MAX_DRAFT_LENGTH, STORAGE_KEYS } from '../shared/constants';
 import { downloadExport, readImportFile } from '../shared/dataTransfer';
-import { normalizeHostname, validateTriggerSequence } from '../shared/settingsRules';
+import {
+  normalizeHostList,
+  normalizeHostname,
+  validateTriggerSequence,
+} from '../shared/settingsRules';
 import { ONBOARDING_PATH } from '../background/onboarding';
-import type { Category, Prompt, Settings } from '../shared/types';
+import type { Category, FocusIconMode, Prompt, Settings } from '../shared/types';
 
 const root = document.getElementById('app');
 if (!root) throw new Error('Prompt Vault: options root #app not found');
@@ -63,6 +67,8 @@ const state: State = {
     triggerSequence: '//',
     contentEditableEnabled: true,
     showFocusIcon: true,
+    focusIconMode: 'allowlist',
+    focusIconAllowlist: [],
     blocklist: [],
     backupHintDismissed: false,
   },
@@ -513,16 +519,74 @@ function buildSettingsSection(): HTMLElement {
     })();
   });
 
-  // Focus-icon toggle
-  const iconToggle = h('input', { attrs: { type: 'checkbox' } });
-  iconToggle.checked = state.settings.showFocusIcon;
-  iconToggle.addEventListener('change', () => {
+  // Focus-icon mode (three-way): allowlist (default) | all sites | off.
+  function setIconMode(mode: FocusIconMode): void {
+    if (mode === state.settings.focusIconMode) return;
     void (async () => {
-      const { warning } = await updateSettings({ showFocusIcon: iconToggle.checked });
+      const { warning } = await updateSettings({ focusIconMode: mode });
       warn(warning);
       await reload();
+      render();
     })();
+  }
+  function modeRadio(mode: FocusIconMode, label: string): HTMLElement {
+    const input = h('input', { attrs: { type: 'radio', name: 'pv-focus-icon-mode' } });
+    input.checked = state.settings.focusIconMode === mode;
+    input.addEventListener('change', () => {
+      if (input.checked) setIconMode(mode);
+    });
+    return h('label', { class: 'toggle' }, input, h('span', { text: label }));
+  }
+
+  // Allowlist editor (only rendered in allowlist mode).
+  const allowInput = h('input', {
+    class: 'grow',
+    attrs: { type: 'text', placeholder: 'chatgpt.com' },
   });
+  function addAllowHost(): void {
+    const host = normalizeHostname(allowInput.value);
+    if (!host) return;
+    if (state.settings.focusIconAllowlist.includes(host)) {
+      allowInput.value = '';
+      return;
+    }
+    void (async () => {
+      const next = [...state.settings.focusIconAllowlist, host];
+      const { warning } = await updateSettings({ focusIconAllowlist: next });
+      warn(warning);
+      await reload();
+      render();
+    })();
+  }
+  const allowRows = state.settings.focusIconAllowlist.map((host) =>
+    h(
+      'div',
+      { class: 'block-row' },
+      h('span', { class: 'host', text: host }),
+      button('Remove', {
+        class: 'btn',
+        onClick: () => {
+          void (async () => {
+            const next = state.settings.focusIconAllowlist.filter((x) => x !== host);
+            const { warning } = await updateSettings({ focusIconAllowlist: next });
+            warn(warning);
+            await reload();
+            render();
+          })();
+        },
+      }),
+    ),
+  );
+  function restoreAllowDefaults(): void {
+    void (async () => {
+      const { warning } = await updateSettings({
+        focusIconAllowlist: normalizeHostList(DEFAULT_FOCUS_ICON_ALLOWLIST),
+      });
+      warn(warning);
+      await reload();
+      render();
+    })();
+  }
 
   // Blocklist
   const blockInput = h('input', {
@@ -581,12 +645,33 @@ function buildSettingsSection(): HTMLElement {
       toggle,
       h('span', { text: 'Enable insertion into rich (contenteditable) editors' }),
     ),
+    h('label', { class: 'field' }, h('span', { text: 'Floating focus icon' })),
     h(
       'div',
-      { class: 'toggle', attrs: { style: 'margin:0 0 14px' } },
-      iconToggle,
-      h('span', { text: 'Show the floating focus icon on editable fields' }),
+      { class: 'muted', attrs: { style: 'margin:0 0 8px' } },
+      'This only controls the floating icon. The slash trigger works on every site.',
     ),
+    modeRadio('allowlist', 'AI chat sites (default)'),
+    modeRadio('all', 'All sites'),
+    modeRadio('off', 'Off'),
+    ...(state.settings.focusIconMode === 'allowlist'
+      ? [
+          h(
+            'div',
+            { class: 'row', attrs: { style: 'margin:10px 0 8px' } },
+            allowInput,
+            button('Add', { class: 'btn', onClick: addAllowHost }),
+          ),
+          ...(allowRows.length > 0
+            ? allowRows
+            : [h('div', { class: 'muted', text: 'No sites in the list.' })]),
+          h(
+            'div',
+            { attrs: { style: 'margin:8px 0 14px' } },
+            button('Restore defaults', { class: 'btn', onClick: restoreAllowDefaults }),
+          ),
+        ]
+      : [h('div', { attrs: { style: 'margin-bottom:14px' } })]),
     h('label', { class: 'field' }, h('span', { text: 'Disabled sites (blocklist)' })),
     h(
       'div',

@@ -17,6 +17,7 @@ import { caretRectCE, editingHostOf, matchTriggerCE } from './trigger/contentEdi
 import { matchTrigger, type TriggerMatch } from './trigger/detector';
 import { qualifiesForFocusIcon } from './ui/iconPlacement';
 import { SuggestionPopup } from './ui/suggestionPopup';
+import { focusIconAllowsHost, normalizeSettings } from '../shared/settingsRules';
 
 const MAX_ITEMS = 8;
 const FILTER_DEBOUNCE_MS = 40;
@@ -52,7 +53,9 @@ let iconBlurTimer: number | undefined;
 async function fetchSettings(): Promise<Settings> {
   try {
     const res = await sendMessage({ type: 'GET_SETTINGS' });
-    return res.type === 'SETTINGS' ? res.settings : DEFAULT_SETTINGS;
+    // Normalize defensively: the worker sends complete settings, but this also backfills
+    // the focus-icon fields (mode/allowlist) for any payload written before they existed.
+    return res.type === 'SETTINGS' ? normalizeSettings(res.settings) : DEFAULT_SETTINGS;
   } catch {
     return DEFAULT_SETTINGS;
   }
@@ -93,6 +96,21 @@ function ensureInitialized(): Promise<boolean> {
 
 function triggerSequence(): string {
   return settings?.triggerSequence || DEFAULT_SETTINGS.triggerSequence;
+}
+
+/**
+ * Whether the floating focus icon may appear on THIS page. Honors the focusIconMode
+ * ("allowlist" | "all" | "off") and, in allowlist mode, matches this frame's hostname
+ * against the allowlist (host-or-subdomain). Independent of the typed trigger/browse,
+ * which work on every site. Blocklist gating happens earlier (disabled === true).
+ */
+function focusIconEnabledHere(): boolean {
+  if (!settings) return false;
+  return focusIconAllowsHost(
+    settings.focusIconMode,
+    settings.focusIconAllowlist,
+    location.hostname,
+  );
 }
 
 /** Cheap pre-filter (no settings needed) — is the event target editable at all? */
@@ -161,7 +179,7 @@ function closePopup(): void {
  */
 function restoreFocusIcon(): void {
   window.clearTimeout(iconBlurTimer);
-  if (!settings?.showFocusIcon) return; // also null on blocklisted sites => no icon
+  if (!focusIconEnabledHere()) return; // off/allowlist-miss/blocklisted site => no icon
   const focused = resolveSurface(document.activeElement); // honors contentEditableEnabled + unsupported
   if (focused) showFieldIcon(focused); // showFieldIcon applies small-field suppression
 }
@@ -491,7 +509,7 @@ async function onFocusIn(ev: FocusEvent): Promise<void> {
   window.clearTimeout(iconBlurTimer); // a re-focus cancels a pending grace-hide
   if (!isEditableTarget(ev.target)) return;
   if (!(await ensureInitialized())) return; // blocklist/disabled => no icon
-  if (!settings?.showFocusIcon) return;
+  if (!focusIconEnabledHere()) return; // off / not on the allowlist for this host
   if (popup?.isOpen) return; // don't show the icon over an open popup/form
   const surface = resolveSurface(ev.target);
   if (!surface) return; // contentEditableEnabled off / unsupported => no icon

@@ -3,13 +3,16 @@ import type { Message } from '../src/shared/messages';
 import type { Settings } from '../src/shared/types';
 
 // Blocklisted host → the frame stays fully inert: one settings read, then no icon.
-// jsdom's default location.hostname is "localhost".
+// jsdom's default location.hostname is "localhost". Mode is "all" here, so the blocklist
+// is the ONLY reason the icon is suppressed (blocklist disables everything, in every mode).
 
 const sent: Message[] = [];
 const settings: Settings = {
   triggerSequence: '//',
   contentEditableEnabled: true,
   showFocusIcon: true,
+  focusIconMode: 'all',
+  focusIconAllowlist: [],
   blocklist: ['localhost'],
   backupHintDismissed: false,
 };

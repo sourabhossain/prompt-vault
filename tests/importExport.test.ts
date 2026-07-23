@@ -22,6 +22,8 @@ const settings: Settings = {
   triggerSequence: '//',
   contentEditableEnabled: true,
   showFocusIcon: true,
+  focusIconMode: 'all',
+  focusIconAllowlist: [],
   blocklist: [],
   backupHintDismissed: false,
 };
@@ -86,6 +88,35 @@ describe('validateImport', () => {
       settings: { ...settings, backupHintDismissed: 'no' },
     });
     expect(r).toEqual({ ok: false, error: 'settings.backupHintDismissed must be a boolean' });
+  });
+
+  it('accepts a valid focusIconMode and rejects an invalid one', () => {
+    expect(
+      validateImport({ ...valid, settings: { ...settings, focusIconMode: 'allowlist' } }).ok,
+    ).toBe(true);
+    const r = validateImport({ ...valid, settings: { ...settings, focusIconMode: 'sometimes' } });
+    expect(r).toEqual({
+      ok: false,
+      error: 'settings.focusIconMode must be "allowlist", "all", or "off"',
+    });
+  });
+
+  it('rejects a non-array focusIconAllowlist', () => {
+    const r = validateImport({
+      ...valid,
+      settings: { ...settings, focusIconAllowlist: 'claude.ai' },
+    });
+    expect(r).toEqual({
+      ok: false,
+      error: 'settings.focusIconAllowlist must be an array of strings',
+    });
+  });
+
+  it('allows settings without the focus-icon fields (older export)', () => {
+    const { focusIconMode: _m, focusIconAllowlist: _l, ...older } = settings;
+    void _m;
+    void _l;
+    expect(validateImport({ ...valid, settings: older }).ok).toBe(true);
   });
 
   it('allows a prompt without lastUsedAt (older export)', () => {
