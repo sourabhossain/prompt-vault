@@ -101,8 +101,14 @@ body[data-surface='sidepanel'] #app {
     width: var(--pv-control-h);
     padding: 0;
   }
+  /* Visually hidden, so the button keeps its spoken name. */
   .new-btn .new-label {
-    display: none;
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 }
 
@@ -165,6 +171,51 @@ body[data-surface='sidepanel'] #app {
   background: var(--pv-accent-tint);
   color: var(--pv-fg);
   font-size: var(--pv-fs-secondary);
+}
+
+/* A reminder, not an alert: no fill, muted text, the same two actions. */
+.card-note.quiet {
+  padding: 2px 2px 2px 12px;
+  background: transparent;
+  border: 1px solid var(--pv-divider);
+  color: var(--pv-fg-muted);
+  font-size: var(--pv-fs-meta);
+}
+
+.card-note.quiet .btn.tiny {
+  min-height: 26px;
+}
+
+/* Side panel: Chrome's own panel header already shows the extension's name and icon, so the
+   app drops its brand row and puts the actions beside the search field instead. */
+body[data-surface='sidepanel'] .header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px 8px;
+}
+
+body[data-surface='sidepanel'] .header > * {
+  grid-column: 1 / -1;
+}
+
+body[data-surface='sidepanel'] .header > .header-row {
+  grid-row: 1;
+  grid-column: 2;
+}
+
+body[data-surface='sidepanel'] .header > .search-wrap {
+  grid-row: 1;
+  grid-column: 1;
+}
+
+/* Visually hidden, not removed: the h1 stays the page heading for screen readers. */
+body[data-surface='sidepanel'] .brand {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 .results-host {

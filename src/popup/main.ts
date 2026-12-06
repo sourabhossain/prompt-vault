@@ -451,7 +451,7 @@ function cards(): HTMLElement[] {
     out.push(
       h(
         'div',
-        { class: 'card-note' },
+        { class: 'card-note quiet' },
         h('span', { class: 'banner-text', text: t('backupHint') }),
         button(t('actionBackUp'), {
           class: 'btn tiny',

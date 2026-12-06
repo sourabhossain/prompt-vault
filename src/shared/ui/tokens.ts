@@ -77,11 +77,11 @@ const INPAGE_TYPE = `
 // Light palette. Every text/background pair below is WCAG AA (4.5:1) or better; muted and
 // subtle text were checked on bg, surface and elevated.
 const LIGHT = `
-  --pv-bg: #f4f6f5;
-  --pv-surface: #ebefed;
-  --pv-surface-hover: #e3e8e5;
+  --pv-bg: #f6f8f7;
+  --pv-surface: #eef2f0;
+  --pv-surface-hover: #e6ebe8;
   --pv-elevated: #ffffff;
-  --pv-border: #dce2df;
+  --pv-border: #dfe5e2;
   --pv-border-strong: #c5cdc9;
   --pv-divider: rgba(20, 32, 25, 0.08);
   --pv-fill-hover: rgba(20, 32, 25, 0.045);
@@ -90,7 +90,7 @@ const LIGHT = `
   --pv-surface-blur: rgba(255, 255, 255, 0.96);
   --pv-fg: #142019;
   --pv-fg-muted: #4f5b55;
-  --pv-fg-subtle: #616c67;
+  --pv-fg-subtle: #59645f;
   --pv-accent: ${BRAND_ACCENT};
   --pv-accent-hover: #005a40;
   --pv-accent-fg: #ffffff;
@@ -104,7 +104,7 @@ const LIGHT = `
   --pv-warn-fg: #6f4a0c;
   --pv-ok-bg: #e3f1eb;
   --pv-ok-fg: #0b5a3e;
-  --pv-info-bg: #ebefed;
+  --pv-info-bg: #eef2f0;
   --pv-info-fg: #4f5b55;
   --pv-builtin-bg: #e8eef7;
   --pv-builtin-line: rgba(46, 88, 140, 0.3);

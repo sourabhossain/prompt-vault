@@ -271,6 +271,28 @@ try {
       await close(pg.targetId);
     }
   }
+
+  // Responsive set (light): narrow and wide side panel, the options library on a small laptop and
+  // below the 900px breakpoint. Each capture also reports horizontal overflow and whether the page
+  // itself scrolls (a second scrollbar next to the list's own).
+  const layout = `(() => { const d = document.documentElement; const clip = Math.max(0, ...[...document.querySelectorAll('.panes > *, #app > *, .header > *')].map((e) => Math.round(e.getBoundingClientRect().right - innerWidth))); return JSON.stringify({ hOverflow: d.scrollWidth - d.clientWidth, clip, pageScroll: d.scrollHeight - d.clientHeight }); })()`;
+  const responsive = [
+    ['sidepanel-320', 'src/sidepanel/index.html', 320, 800],
+    ['sidepanel-560', 'src/sidepanel/index.html', 560, 800],
+    ['options-library-1024', 'src/options/index.html#library', 1024, 700],
+    ['options-library-760', 'src/options/index.html#library', 760, 900],
+  ];
+  for (const [name, url, width, height] of responsive) {
+    const o = await open(ext(url), { width, height });
+    await waitFor(o.sessionId, `document.querySelectorAll('.card').length > 2`);
+    if (name.startsWith('options')) {
+      await evaluate(o.sessionId, `(() => { document.querySelector('.card')?.click(); return true; })()`);
+      await sleep(400);
+    }
+    console.log('layout', name, await evaluate(o.sessionId, layout));
+    await shot(o.sessionId, `responsive-${name}`);
+    await close(o.targetId);
+  }
 } catch (err) {
   console.error('ERR', err.stack ?? err);
   process.exitCode = 1;

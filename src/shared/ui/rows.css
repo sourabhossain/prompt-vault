@@ -148,6 +148,15 @@
   pointer-events: auto;
 }
 
+/* Touch screens have no hover: keep the actions on the selected row reachable. */
+@media (hover: none) {
+  .card.selected .row-actions {
+    opacity: 1;
+    transform: none;
+    pointer-events: auto;
+  }
+}
+
 /* The fade must blend into what the row actually shows when hovered or selected. */
 .card:hover {
   --pv-row-bg: color-mix(in srgb, var(--pv-bg), var(--pv-fg) 4.5%);

@@ -151,30 +151,44 @@
 }
 
 /* --- Library two-pane workspace --------------------------------------------------------- */
+/* Library views are a workspace that fills the window: the page itself never scrolls; the
+   list and the editor each scroll on their own, so there is one scrollbar per pane and no
+   dead space below either of them. */
+
+.content:has(> .library) {
+  height: 100vh;
+  overflow: hidden;
+  padding-top: var(--pv-space-6);
+  padding-bottom: var(--pv-space-5);
+}
 
 .library {
   display: flex;
   flex-direction: column;
   gap: var(--pv-space-4);
+  flex: 1;
+  min-height: 0;
 }
 
 .panes {
+  flex: 1;
+  min-height: 0;
   display: grid;
-  grid-template-columns: minmax(320px, 400px) minmax(0, 1fr);
+  /* The list grows with the window (it used to stop at 400px while the editor took the rest). */
+  grid-template-columns: minmax(280px, 2fr) minmax(0, 3fr);
+  grid-template-rows: minmax(0, 1fr);
   gap: var(--pv-space-5);
-  align-items: start;
+  align-items: stretch;
 }
 
 .panes.single {
-  grid-template-columns: minmax(0, 760px);
+  grid-template-columns: minmax(0, 820px);
 }
 
 .list-pane {
-  position: sticky;
-  top: var(--pv-space-5);
   display: flex;
   flex-direction: column;
-  max-height: calc(100vh - 128px);
+  min-height: 0;
   border: 1px solid var(--pv-border);
   border-radius: var(--pv-radius-card);
   background: var(--pv-elevated);
@@ -190,6 +204,23 @@
   gap: var(--pv-space-2);
   padding: var(--pv-space-3);
   border-bottom: 1px solid var(--pv-divider);
+}
+
+/* Tag filters stay on one line and scroll sideways, instead of pushing the list down. */
+.list-head .chips {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+  mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent);
+  padding-right: 24px;
+}
+
+.list-head .chips::-webkit-scrollbar {
+  display: none;
+}
+
+.list-head .chip {
+  flex: none;
 }
 
 .search-wrap {
@@ -242,6 +273,7 @@
 }
 
 .results-host {
+  flex: 1;
   overflow-y: auto;
   min-height: 0;
   padding: var(--pv-space-2);
@@ -261,20 +293,28 @@
 
 .editor-pane {
   min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
   display: flex;
   flex-direction: column;
   gap: var(--pv-space-3);
-  padding: var(--pv-space-6) var(--pv-space-6) 0;
+  padding: var(--pv-space-5) var(--pv-space-6) 0;
   border: 1px solid var(--pv-border);
   border-radius: var(--pv-radius-card);
   background: var(--pv-elevated);
   box-shadow: var(--pv-shadow-resting);
+  scrollbar-width: thin;
+  scrollbar-color: var(--pv-scrollbar-thumb) transparent;
 }
 
+/* Nothing selected: a short, centred prompt to act, not a tall empty card. */
 .editor-pane.placeholder {
   justify-content: center;
-  min-height: 360px;
-  padding-bottom: var(--pv-space-6);
+  padding-bottom: var(--pv-space-5);
+}
+
+.editor-pane.placeholder .empty {
+  padding: var(--pv-space-6) var(--pv-space-5);
 }
 
 .pane-tools {
@@ -287,13 +327,18 @@
 
 .editor-pane .editor-actions {
   background: var(--pv-elevated);
-  margin: 0 calc(-1 * var(--pv-space-6));
+  margin: auto calc(-1 * var(--pv-space-6)) 0;
   padding: var(--pv-space-3) var(--pv-space-6);
   border-radius: 0 0 var(--pv-radius-card) var(--pv-radius-card);
 }
 
 .editor-pane .body-backdrop {
   background: var(--pv-elevated);
+}
+
+/* The writing area grows with the window (the highlight backdrop follows: it is inset: 0). */
+.editor-pane .body-input {
+  min-height: clamp(270px, 42vh, 560px);
 }
 
 .trash-row {
@@ -550,6 +595,23 @@
   }
 }
 
+/* Small laptops: give the two library panes the room the page gutters would take. */
+@media (max-width: 1180px) {
+  .content {
+    padding-inline: var(--pv-space-6);
+  }
+  .panes {
+    gap: var(--pv-space-4);
+  }
+  .editor-pane {
+    padding-inline: var(--pv-space-5);
+  }
+  .editor-pane .editor-actions {
+    margin-inline: calc(-1 * var(--pv-space-5));
+    padding-inline: var(--pv-space-5);
+  }
+}
+
 @media (max-width: 900px) {
   #app {
     grid-template-columns: 1fr;
@@ -578,12 +640,19 @@
   .content {
     padding: var(--pv-space-5) var(--pv-space-4);
   }
+  .content:has(> .library) {
+    height: auto;
+    overflow: visible;
+  }
   .panes {
     grid-template-columns: 1fr;
+    grid-template-rows: auto;
   }
   .list-pane {
-    position: static;
     max-height: 420px;
+  }
+  .editor-pane {
+    overflow: visible;
   }
   .grid-2 {
     grid-template-columns: 1fr;

@@ -122,6 +122,17 @@ redesigned popup, side panel and options page. English and Bangla UI.
   for.
 - Browse (Alt+Shift+P) shows shortcuts as `//reply`, like the suggestion list and the popup, and
   its key hints fit on one line.
+- **Library workspace:** the options library fills the window. The list and the editor scroll on
+  their own (no second page scrollbar), the list is wider, tag chips stay on one scrollable line,
+  the editor gives the text field most of the height, and **Save** and **Cancel** stay pinned at
+  the bottom. Below 900 px the panes stack.
+- **Side panel:** Chrome already shows the extension name above the panel, so the panel drops its
+  own brand row (still announced to screen readers) and puts search on the first line.
+- **Popup:** a lighter focus halo on search (the green border remains the indicator), and the
+  backup reminder is a quiet one-line note instead of a tinted block.
+- Secondary text is darker (at least 5.3:1 on every light surface, up from 4.7:1), and the light
+  neutrals carry a little more green.
+- On touch screens, the selected row always shows its actions instead of relying on hover.
 
 ### Changed
 

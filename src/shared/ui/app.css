@@ -232,8 +232,9 @@ textarea.input {
 .input:focus,
 .control:focus {
   outline: none;
+  /* The accent border is the indicator (6:1 on the field); the halo only softens it. */
   border-color: var(--pv-accent);
-  box-shadow: 0 0 0 3px var(--pv-accent-line);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--pv-accent) 15%, transparent);
 }
 
 .input[aria-invalid='true'] {
