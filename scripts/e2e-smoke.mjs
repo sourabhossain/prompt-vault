@@ -33,6 +33,16 @@ const page = `<!doctype html><html><head><title>Smoke</title></head><body style=
 <textarea id="ta" style="width:600px;height:120px"></textarea>
 <div id="ce" contenteditable="true" style="width:600px;min-height:60px;border:1px solid #999"></div>
 <input id="pw" type="password">
+<textarea id="chat" style="width:600px;height:60px"></textarea>
+<script>
+  // Mimics chat apps (e.g. ChatGPT) that redirect typing to their composer whenever
+  // document.activeElement is not an input — which is how a closed-shadow UI looks to them.
+  document.addEventListener('keydown', (e) => {
+    const a = document.activeElement;
+    const editable = a && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA' || a.isContentEditable);
+    if (!editable && e.key.length === 1 && !e.ctrlKey && !e.metaKey) document.getElementById('chat').focus();
+  }, true);
+</script>
 </body></html>`;
 const server = createServer((_req, res) => {
   res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
@@ -248,6 +258,27 @@ try {
     ),
   );
 
+  // A second prompt with a fill-in variable.
+  await evaluate(
+    ps,
+    `(() => { [...document.querySelectorAll('button')].find(b => b.textContent.trim() === 'New prompt').click(); return true; })()`,
+  );
+  await waitEval(ps, `!!document.querySelector('.editor-view')`);
+  await evaluate(
+    ps,
+    `(() => {
+      const set = (el, v) => { el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); };
+      set(document.querySelector('.editor-view input.input'), 'Mail reply');
+      set(document.querySelector('.editor-view textarea.body-input'), 'Dear {{name}}, thanks!');
+      [...document.querySelectorAll('button')].find(b => b.textContent.trim() === 'Create prompt').click();
+      return true;
+    })()`,
+  );
+  await waitEval(
+    ps,
+    `[...document.querySelectorAll('.card-title')].some(e => e.textContent === 'Mail reply')`,
+  );
+
   // Open the test page and use the trigger.
   const { targetId: pageTarget } = await send('Target.createTarget', {
     url: `http://127.0.0.1:${pagePort}/`,
@@ -340,7 +371,34 @@ try {
     String(await evaluate(pg, `document.getElementById('ta').value`)),
   );
 
-  // Usage recorded (popup shows "Used 1 time" or more after refresh).
+  // Fill-in form on a page that steals typing ("type to focus composer"), like ChatGPT.
+  await evaluate(
+    pg,
+    `(() => { const c = document.getElementById('chat'); c.value=''; c.focus(); return true; })()`,
+  );
+  await typeText(pg, '//mail');
+  await sleep(400);
+  await key(pg, 'Tab', 'Tab', 9);
+  await sleep(500);
+  await typeText(pg, 'Karim');
+  const stolen = await evaluate(pg, `document.getElementById('chat').value`);
+  check(
+    'form typing is not stolen by a page "type to focus" handler',
+    stolen === '//mail',
+    JSON.stringify(stolen),
+  );
+  await key(pg, 'Enter', 'Enter', 13);
+  const filled = await waitEval(
+    pg,
+    `document.getElementById('chat').value === 'Dear Karim, thanks!'`,
+  );
+  check(
+    'form value inserted on that page',
+    filled === true,
+    String(await evaluate(pg, `document.getElementById('chat').value`)),
+  );
+
+  // Usage recorded (popup shows "used 3 times" for the first prompt after a refresh).
   await evaluate(ps, `location.reload(), true`);
   await sleep(800);
   const used = await waitEval(ps, `/used 3 times/i.test(document.body.innerText)`, 3000);

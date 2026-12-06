@@ -25,6 +25,11 @@ export interface VariableFormOptions {
 export interface VariableForm {
   element: HTMLFormElement;
   focusFirst: () => void;
+  /**
+   * The form's keyboard handler. Also attached to the form itself; exposed so the content
+   * script's event guard can deliver keys that it intercepted before the host page saw them.
+   */
+  handleKeydown: (e: KeyboardEvent, target: Element | null) => void;
 }
 
 type FieldControl = HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement;
@@ -150,8 +155,7 @@ export function buildVariableForm(
     options.onSubmit(collect());
   });
 
-  form.addEventListener('keydown', (e) => {
-    const target = e.target as HTMLElement;
+  function handleKeydown(e: KeyboardEvent, target: Element | null): void {
     if (e.key === 'Escape') {
       e.preventDefault();
       e.stopPropagation();
@@ -181,11 +185,13 @@ export function buildVariableForm(
         first.focus();
       }
     }
-  });
+  }
+  form.addEventListener('keydown', (e) => handleKeydown(e, e.target as Element | null));
   cancel.addEventListener('click', () => options.onCancel());
 
   return {
     element: form,
+    handleKeydown,
     focusFirst: () => {
       const first = controls.values().next().value;
       if (first) {

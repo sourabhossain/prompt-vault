@@ -2,14 +2,14 @@
 
 **What is already automated** (runs in CI on every push):
 
-- `npm test`: 320 unit and integration tests through the real message router and storage
+- `npm test`: 328 unit and integration tests through the real message router and storage
   layer: trigger and keys, expander, variable forms, the focus-icon modes, blocklist and
   managed policy, sensitive fields, Unicode-exact replacement (Bangla, emoji ZWJ, with a
   property test), the Trash, history, device-only prompts, the quota fallback, crypto, share
   codes, import modes, and i18n completeness.
 - `npm run test:e2e`: real Chrome, built extension. Loads unpacked, onboarding opens, a prompt
   is created through the popup UI, then: `//` + Tab in a textarea, **Ctrl+Z undo**, a
-  contenteditable after Bangla text, a password field ignored, the expander, usage recorded,
+  contenteditable after Bangla text, a password field ignored, the expander, a fill-in form on a page that steals typing (ChatGPT-style), usage recorded,
   the side panel, all options views, and the Bangla UI.
 
 **What still needs a human:** real third-party editors (state registration, re-render, send),

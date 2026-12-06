@@ -163,6 +163,12 @@ function restoreFocusIcon(): void {
   if (focused) showFieldIcon(focused);
 }
 
+/** Hand focus back to the page field on purpose (so the focus guard doesn't reclaim it). */
+function restoreAnchor(): void {
+  state.popup?.releaseFocus();
+  state.anchor?.restore();
+}
+
 function dismissKey(text: string, match: TriggerMatch): string {
   const start = text.length - match.removeBefore;
   return `${start}:${text.slice(Math.max(0, start - 32), start)}`;
@@ -353,7 +359,7 @@ async function resolveAndInsert(
         finish(prompt, target, { values, clipboard });
       },
       onCancel: () => {
-        state.anchor?.restore();
+        restoreAnchor();
         closePopup();
       },
     },
@@ -382,7 +388,7 @@ function finish(
 
   const { surface } = target;
   let { match } = target;
-  state.anchor?.restore(); // give focus/caret back after browse or the form
+  restoreAnchor(); // give focus/caret back after browse or the form
   const el = surfaceElement(surface);
   if (!el.isConnected) {
     closePopup();
@@ -600,7 +606,7 @@ async function openBrowse(surface: Surface | null): Promise<void> {
       },
       onPick: (p) => void pick(p, target),
       onClose: (reason) => {
-        if (reason === 'escape') state.anchor?.restore();
+        if (reason === 'escape') restoreAnchor();
         closePopup();
       },
       onTogglePin: (p) => call('SET_PINNED', { id: p.id, pinned: !p.pinned }),
@@ -714,6 +720,65 @@ function onTabMessage(
   return false;
 }
 
+// --- Event guard -------------------------------------------------------------------------------
+// Pages may react to keys or focus changes at the document level (e.g. ChatGPT-style "type
+// anywhere to focus the composer"). Because our UI sits in a closed shadow root, such pages
+// see focus on a plain <div> and redirect the keystroke into their own editor. These window
+// capture listeners — attached at document_start, so they run before any page listener —
+// keep every keyboard/input/focus/clipboard event that starts inside our UI away from the
+// page and deliver it to our own handlers. If a page still pulls focus out of an open form or
+// browse without the user clicking elsewhere, focus is put back.
+
+const GUARDED_EVENTS = [
+  'keydown',
+  'keyup',
+  'keypress',
+  'beforeinput',
+  'input',
+  'compositionstart',
+  'compositionupdate',
+  'compositionend',
+  'focusin',
+  'focusout',
+  'paste',
+  'copy',
+  'cut',
+] as const;
+
+/** When the user last pressed a pointer outside our UI (an intentional focus change). */
+let lastOutsidePointer = -Infinity;
+
+function onGuardedEvent(ev: Event): void {
+  const popup = state.popup;
+  if (!popup) return;
+  if (popup.contains(ev)) {
+    ev.stopImmediatePropagation();
+    popup.deliver(ev);
+    return;
+  }
+  if (ev.type === 'focusin' && popup.holdsFocus && performance.now() - lastOutsidePointer > 600) {
+    popup.reclaimFocus();
+  }
+}
+
+function onPointerGuard(ev: Event): void {
+  if (state.popup && !state.popup.contains(ev)) lastOutsidePointer = performance.now();
+}
+
+function attachGuard(): void {
+  for (const type of GUARDED_EVENTS)
+    window.addEventListener(type, onGuardedEvent, { capture: true });
+  window.addEventListener('pointerdown', onPointerGuard, { capture: true, passive: true });
+  window.addEventListener('mousedown', onPointerGuard, { capture: true, passive: true });
+}
+
+function detachGuard(): void {
+  for (const type of GUARDED_EVENTS)
+    window.removeEventListener(type, onGuardedEvent, { capture: true });
+  window.removeEventListener('pointerdown', onPointerGuard, { capture: true });
+  window.removeEventListener('mousedown', onPointerGuard, { capture: true });
+}
+
 // --- Start ---------------------------------------------------------------------------------------
 
 const onInputListener = (ev: Event): void => void onInput(ev);
@@ -726,6 +791,7 @@ let started = false;
 export function startContentScript(): void {
   if (started) return;
   started = true;
+  attachGuard();
   document.addEventListener('input', onInputListener, { passive: true, capture: true });
   document.addEventListener('focusin', onFocusListener, { passive: true, capture: true });
   document.addEventListener('compositionend', onCompositionListener, {
@@ -745,6 +811,7 @@ export function startContentScript(): void {
 export function stopContentScript(): void {
   if (!started) return;
   started = false;
+  detachGuard();
   document.removeEventListener('input', onInputListener, { capture: true });
   document.removeEventListener('focusin', onFocusListener, { capture: true });
   document.removeEventListener('compositionend', onCompositionListener, { capture: true });
@@ -771,4 +838,5 @@ export function resetContentStateForTests(): void {
   state.iconSurface = null;
   state.dismissed = null;
   state.busy = false;
+  lastOutsidePointer = -Infinity;
 }

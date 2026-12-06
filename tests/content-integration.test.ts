@@ -396,6 +396,121 @@ describe('variables', () => {
   });
 });
 
+describe('isolation from host-page key handlers (ChatGPT-style "type to focus")', () => {
+  /** A page that, like many chat apps, redirects typing to its composer when "nothing" is focused. */
+  function installTypeToFocus(composer: HTMLTextAreaElement): string[] {
+    const seen: string[] = [];
+    document.addEventListener(
+      'keydown',
+      (e) => {
+        seen.push(e.key);
+        const a = document.activeElement;
+        const editable =
+          a instanceof HTMLInputElement ||
+          a instanceof HTMLTextAreaElement ||
+          (a as HTMLElement | null)?.isContentEditable;
+        if (!editable && e.key.length === 1) composer.focus();
+      },
+      { capture: true },
+    );
+    return seen;
+  }
+
+  async function openForm(): Promise<{ composer: HTMLTextAreaElement; input: HTMLInputElement }> {
+    await updateSettings({ focusIconMode: 'off' });
+    await createPrompt({ title: 'Mail', body: 'Dear {{name}}' });
+    startContentScript();
+    const composer = textarea();
+    typeInto(composer, '//mail');
+    await waitFor(() => items().length === 1);
+    key('Tab');
+    await waitFor(() => query('.pv-form').length === 1);
+    const input = query('.pv-field-input')[0] as HTMLInputElement;
+    return { composer, input };
+  }
+
+  it('keys typed into our form never reach page listeners, and focus stays in the form', async () => {
+    const { composer, input } = await openForm();
+    const seen = installTypeToFocus(composer);
+    expect(host()!.shadowRoot!.activeElement).toBe(input);
+    for (const k of ['K', 'a', 'r']) {
+      input.dispatchEvent(
+        new KeyboardEvent('keydown', { key: k, bubbles: true, composed: true, cancelable: true }),
+      );
+    }
+    expect(seen).toEqual([]); // the page never saw the keystrokes
+    expect(host()!.shadowRoot!.activeElement).toBe(input); // focus was not redirected
+    expect(document.activeElement).toBe(host());
+  });
+
+  it('still runs our own key handling for intercepted keys (Enter inserts, Escape cancels)', async () => {
+    const { composer, input } = await openForm();
+    installTypeToFocus(composer);
+    input.value = 'Rahim';
+    input.dispatchEvent(
+      new KeyboardEvent('keydown', {
+        key: 'Enter',
+        bubbles: true,
+        composed: true,
+        cancelable: true,
+      }),
+    );
+    await waitFor(() => composer.value === 'Dear Rahim');
+  });
+
+  it('Escape in the form cancels through the guard', async () => {
+    const { composer, input } = await openForm();
+    input.dispatchEvent(
+      new KeyboardEvent('keydown', {
+        key: 'Escape',
+        bubbles: true,
+        composed: true,
+        cancelable: true,
+      }),
+    );
+    await waitFor(() => !popupVisible());
+    expect(composer.value).toBe('//mail');
+  });
+
+  it('takes focus back when a page script steals it without a user click', async () => {
+    const { composer, input } = await openForm();
+    composer.focus(); // e.g. a timer or blur handler refocusing the chat box
+    expect(host()!.shadowRoot!.activeElement).toBe(input);
+  });
+
+  it('lets the user click away to the page (an intentional focus change)', async () => {
+    const { composer } = await openForm();
+    composer.dispatchEvent(new Event('pointerdown', { bubbles: true, composed: true }));
+    composer.focus();
+    expect(document.activeElement).toBe(composer);
+  });
+
+  it('returns focus to the page field after inserting (no reclaim)', async () => {
+    const { composer, input } = await openForm();
+    input.value = 'Karim';
+    shadow().querySelector<HTMLFormElement>('.pv-form')!.requestSubmit();
+    await waitFor(() => composer.value === 'Dear Karim');
+    expect(document.activeElement).toBe(composer);
+  });
+
+  it('browse search typing is isolated too and still filters', async () => {
+    await seed();
+    startContentScript();
+    const composer = textarea();
+    const seen = installTypeToFocus(composer);
+    expect(await fake.sendToContent({ type: 'OPEN_BROWSE' })).toEqual({ ok: true });
+    await waitFor(() => query('.pv-results .pv-item').length === 2);
+    const search = query('.pv-browse-search')[0] as HTMLInputElement;
+    expect(host()!.shadowRoot!.activeElement).toBe(search);
+    search.value = 'greet';
+    search.dispatchEvent(new KeyboardEvent('keydown', { key: 't', bubbles: true, composed: true }));
+    search.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true }));
+    await waitFor(() => query('.pv-results .pv-item:not(.pv-action)').length === 1);
+    expect(seen).toEqual([]);
+    expect(host()!.shadowRoot!.activeElement).toBe(search);
+  });
+});
+
 describe('focus icon', () => {
   async function focusField(settings: Partial<Settings>): Promise<HTMLTextAreaElement> {
     await seed(settings);

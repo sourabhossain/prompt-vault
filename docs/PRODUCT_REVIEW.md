@@ -644,9 +644,9 @@ Trigger active থাকলে লম্বা textarea-র পুরো value �
 > এই রিভিউয়ের সুপারিশগুলো `feat/world-class-v1.1` ব্রাঞ্চে বাস্তবায়ন করা হয়েছে। নিচে প্রতিটির অবস্থা
 > **সৎভাবে** দেওয়া হলো। ✅ = সম্পূর্ণ, ও automated test দিয়ে যাচাই করা · 🟡 = আংশিক · ⏸️ = ইচ্ছাকৃতভাবে পরের রিলিজে।
 
-**যাচাই:** `npm run typecheck` ✓ · `npm run lint` ✓ · `npm run format:check` ✓ · `npm test` → **321 test পাস** (28 ফাইল) ·
+**যাচাই:** `npm run typecheck` ✓ · `npm run lint` ✓ · `npm run format:check` ✓ · `npm test` → **328 test পাস** (28 ফাইল) ·
 `npm run build` (SW DOM-free ও content-script standalone verifier সহ) ✓ · `npm run package` ✓ (136.6 KB) ·
-`npm run test:e2e` → আসল Chrome-এ **18/18 check পাস** (ইংরেজি ও বাংলা UI)।
+`npm run test:e2e` → আসল Chrome-এ **20/20 check পাস** (ইংরেজি ও বাংলা UI)।
 
 ### বাগ (B1–B21)
 

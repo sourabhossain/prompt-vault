@@ -57,6 +57,12 @@ type Row =
 
 type Mode = 'closed' | 'list' | 'browse' | 'form';
 
+/** A handler our UI registered for an event type, callable by the content script's guard. */
+type Routed = (e: Event, target: Element | null) => void;
+
+/** At most this many focus reclaims per second, so a page that fights back can't loop. */
+const MAX_RECLAIMS_PER_SEC = 4;
+
 let defaultShadowMode: 'open' | 'closed' = 'closed';
 
 /** Test seam: integration tests open the shadow root so the UI can be inspected. */
@@ -101,6 +107,12 @@ export class SuggestionPopup {
   private toastTimer: ReturnType<typeof setTimeout> | undefined;
   private outsideHandler: ((ev: Event) => void) | null = null;
   private listTrigger = '';
+  /** Handlers for keyboard/input events, delivered by `deliver()` (see the content guard). */
+  private routes = new Map<EventTarget, Map<string, Routed[]>>();
+  /** The last element inside our UI that had focus, and whether to defend it. */
+  private lastInner: HTMLElement | null = null;
+  private guardFocus = false;
+  private reclaimTimes: number[] = [];
 
   constructor(shadowMode: 'open' | 'closed' = defaultShadowMode) {
     this.host = document.createElement('div');
@@ -160,6 +172,9 @@ export class SuggestionPopup {
     this.liveEl.setAttribute('role', 'status');
 
     this.root.append(style, this.iconEl, this.popupEl, this.toastEl, this.pulseEl, this.liveEl);
+    this.root.addEventListener('focusin', (e) => {
+      if (e.target instanceof HTMLElement) this.lastInner = e.target;
+    });
     document.documentElement.appendChild(this.host);
   }
 
@@ -182,6 +197,68 @@ export class SuggestionPopup {
   /** True when the event came from inside our UI (used to ignore our own focus moves). */
   contains(ev: Event): boolean {
     return typeof ev.composedPath === 'function' && ev.composedPath().includes(this.host);
+  }
+
+  // --- Event isolation ----------------------------------------------------------------------
+  // Host pages often watch keys at the document level, e.g. "type anywhere to focus the chat
+  // box". Our UI lives in a closed shadow root, so to the page `document.activeElement` is our
+  // host <div> — "nothing editable is focused" — and it would steal the keystroke. The content
+  // script therefore stops every keyboard/input/focus event that originates in our UI in the
+  // window capture phase (before any page listener) and hands it to `deliver()`, which runs
+  // our own handlers directly. Default actions (typing, caret movement) are unaffected.
+
+  /**
+   * Run our handlers for an event intercepted by the content script's guard. Walks from the
+   * focused element inside our shadow root up to the root, like normal bubbling.
+   */
+  deliver(ev: Event): void {
+    const target = this.root.activeElement;
+    // The guard also swallows our own focusin, so remember the focused field here.
+    if (ev.type === 'focusin' && target instanceof HTMLElement) this.lastInner = target;
+    let node: Node | null = target;
+    while (node && node !== this.root) {
+      const fns = this.routes.get(node)?.get(ev.type);
+      if (fns) for (const fn of fns) fn(ev, target);
+      node = node.parentNode;
+    }
+  }
+
+  /** True while a field in browse/form owns the keyboard and should keep it. */
+  get holdsFocus(): boolean {
+    return this.guardFocus && this.mode !== 'closed' && this.mode !== 'list';
+  }
+
+  /** Our code is deliberately handing focus back to the page (insert, cancel, close). */
+  releaseFocus(): void {
+    this.guardFocus = false;
+  }
+
+  /**
+   * The page moved focus away from our field without the user clicking elsewhere (a
+   * focus-stealing script): put it back. Rate-limited so a page that fights back can't loop.
+   */
+  reclaimFocus(): boolean {
+    const el = this.lastInner;
+    if (!this.holdsFocus || !el?.isConnected) return false;
+    const now = performance.now();
+    this.reclaimTimes = this.reclaimTimes.filter((t) => now - t < 1000);
+    if (this.reclaimTimes.length >= MAX_RECLAIMS_PER_SEC) return false;
+    this.reclaimTimes.push(now);
+    el.focus({ preventScroll: true });
+    return true;
+  }
+
+  /** Register a handler both as a DOM listener and for guard delivery. */
+  private listen(el: EventTarget, type: string, fn: Routed): void {
+    this.route(el, type, fn);
+    el.addEventListener(type, (e) => fn(e, e.target instanceof Element ? e.target : null));
+  }
+
+  /** Register a handler for guard delivery only (the element attaches its own listener). */
+  private route(el: EventTarget, type: string, fn: Routed): void {
+    let byType = this.routes.get(el);
+    if (!byType) this.routes.set(el, (byType = new Map()));
+    byType.set(type, [...(byType.get(type) ?? []), fn]);
   }
 
   /** Theme/density attributes consumed by the token CSS (`:host([data-theme=…])`). */
@@ -393,13 +470,15 @@ export class SuggestionPopup {
     };
     this.browseRerender = () => rerender(true);
 
-    search.addEventListener('input', () => rerender());
-    search.addEventListener('keydown', (e) => this.onBrowseKey(e, search));
+    this.listen(search, 'input', () => rerender());
+    this.listen(search, 'keydown', (e) => this.onBrowseKey(e as KeyboardEvent, search));
 
     this.reveal(anchor, true);
     rerender();
     search.focus({ preventScroll: true });
     if (search.value) search.select();
+    this.lastInner = search;
+    this.guardFocus = true;
 
     this.outsideHandler = (ev: Event) => {
       if (!this.contains(ev)) this.browse?.onClose('outside');
@@ -552,9 +631,13 @@ export class SuggestionPopup {
     this.popupEl.classList.remove('pv-wide');
     this.popupEl.style.width = `${LIST_WIDTH}px`;
     const form = buildVariableForm(document, fields, options);
+    this.route(form.element, 'keydown', (e, target) =>
+      form.handleKeydown(e as KeyboardEvent, target),
+    );
     this.popupEl.appendChild(form.element);
     this.reveal(caret, true);
     form.focusFirst();
+    this.guardFocus = true;
   }
 
   // --- Feedback ------------------------------------------------------------------------------
@@ -620,6 +703,7 @@ export class SuggestionPopup {
 
   hide(): void {
     this.setMode('closed');
+    this.lastInner = null;
     this.popupEl.style.display = 'none';
     this.popupEl.classList.remove('pv-wide');
     this.rows = [];
@@ -692,6 +776,8 @@ export class SuggestionPopup {
 
   private setMode(mode: Mode): void {
     this.mode = mode;
+    this.routes.clear();
+    this.guardFocus = false;
     this.host.setAttribute('data-pv-mode', mode);
   }
 

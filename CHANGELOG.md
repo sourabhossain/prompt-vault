@@ -25,7 +25,10 @@ redesigned popup, side panel and options page. English and Bangla UI.
 - Pressing Enter on **Cancel** in the fill-in form cancels instead of inserting.
 - A new selection draft no longer overwrites unsaved editor changes. The popup editor
   autosaves, so closing the popup never loses typing.
-- Keys typed into the in-page search no longer trigger the page's own shortcuts.
+- Keys typed into the in-page search or the fill-in form no longer reach the page. On chat
+  sites with "type anywhere to focus the composer" (such as ChatGPT), what you typed into the
+  form used to land in the chat box. The in-page UI now keeps its keyboard, input and focus
+  events away from page scripts, and takes focus back if a page script pulls it away.
 - The in-page UI renders above modal dialogs and works in editors inside them.
 - Variable names may use Bangla and other scripts (`{{নাম}}`).
 - Search ranks precise matches first and ignores loose noise. Multi-word queries work.
@@ -80,7 +83,7 @@ redesigned popup, side panel and options page. English and Bangla UI.
 ### Developer
 
 - A typed message router with an in-memory cache in the service worker.
-- 321 unit and integration tests through the real router and storage.
+- 328 unit and integration tests through the real router and storage.
 - A zero-dependency real-Chrome E2E smoke test (`npm run test:e2e`, English and Bangla UI).
 - GitHub Actions CI (format, lint, typecheck, test, build, E2E, package) and Dependabot.
 
