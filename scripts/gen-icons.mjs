@@ -45,7 +45,17 @@ function nearSegment(px, py, ax, ay, bx, by, r) {
 
 // A rounded-square background with two parallel forward-slash strokes ("//"), sampled at
 // continuous coordinates inside an artwork box (x0, y0, side) so it can be supersampled.
-function sample(x, y, x0, y0, side) {
+// Optical tuning per size: small toolbar icons get heavier, taller strokes (thin diagonals blur
+// into the tile at 16 px); 48 px and the store icon use the reference geometry.
+//   w: stroke width, top/bottom: vertical extent, x: bottom-left x of the first stroke,
+//   lean: horizontal run of each stroke, dx: offset of the second stroke (all as side ratios).
+const TUNE = {
+  16: { w: 0.155, top: 0.21, bottom: 0.79, x: 0.2675, lean: 0.21, dx: 0.255 },
+  32: { w: 0.13, top: 0.245, bottom: 0.755, x: 0.29, lean: 0.2, dx: 0.22 },
+  ref: { w: 0.115, top: 0.27, bottom: 0.73, x: 0.3, lean: 0.2, dx: 0.2 },
+};
+
+function sample(x, y, x0, y0, side, t) {
   const u = x - x0;
   const v = y - y0;
   if (u < 0 || v < 0 || u > side || v > side) return null; // transparent padding
@@ -54,9 +64,8 @@ function sample(x, y, x0, y0, side) {
   const cy = Math.min(Math.max(v, r), side - r);
   if ((u - cx) ** 2 + (v - cy) ** 2 > r * r) return null; // outside the rounded corners
   // Two equal, parallel slashes with round caps, centred: the product's "//" trigger.
-  const w = side * 0.115;
-  const onSlash = [0, 0.2].some((dx) =>
-    nearSegment(u / side, v / side, 0.3 + dx, 0.73, 0.5 + dx, 0.27, w / side / 2),
+  const onSlash = [0, t.dx].some((dx) =>
+    nearSegment(u / side, v / side, t.x + dx, t.bottom, t.x + t.lean + dx, t.top, t.w / 2),
   );
   return onSlash ? WHITE : GREEN;
 }
@@ -74,7 +83,14 @@ function pixel(x, y, size) {
   let a = 0;
   for (let i = 0; i < SS; i++) {
     for (let j = 0; j < SS; j++) {
-      const c = sample(x + (i + 0.5) / SS, y + (j + 0.5) / SS, pad, pad, side);
+      const c = sample(
+        x + (i + 0.5) / SS,
+        y + (j + 0.5) / SS,
+        pad,
+        pad,
+        side,
+        TUNE[size] ?? TUNE.ref,
+      );
       if (!c) continue;
       r += c[0];
       g += c[1];

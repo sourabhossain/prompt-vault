@@ -44,6 +44,8 @@ export interface BrowseOptions {
   copyMode?: boolean;
   /** Initial query (e.g. what was typed after the trigger). */
   initialQuery?: string;
+  /** Text expander shortcut prefix shown on badges, e.g. "//" (same as the list). */
+  trigger?: string;
 }
 
 export interface ListOptions {
@@ -381,6 +383,7 @@ export class SuggestionPopup {
     this.hideIcon();
     this.browse = options;
     this.onPick = options.onPick;
+    this.listTrigger = options.trigger ?? '';
     this.popupEl.textContent = '';
     this.previewCache.clear();
 
@@ -925,7 +928,7 @@ export class SuggestionPopup {
     if (p.shortcut) {
       const badge = document.createElement('span');
       badge.className = 'pv-badge';
-      const trig = this.mode === 'list' ? this.listTrigger : '';
+      const trig = this.listTrigger;
       if (trig) {
         const mark = document.createElement('span');
         mark.className = 'pv-trig';

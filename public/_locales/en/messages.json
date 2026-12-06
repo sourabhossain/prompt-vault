@@ -63,10 +63,10 @@
     "message": "Tab inserts · ↑↓ choose · Esc close"
   },
   "hintsBrowse": {
-    "message": "↑↓ choose · Enter insert · Alt+Enter pin · Alt+C copy · Esc close"
+    "message": "Enter insert · Alt+Enter pin · Alt+C copy · Esc close"
   },
   "hintsBrowseCopy": {
-    "message": "↑↓ choose · Enter copy · Alt+Enter pin · Esc close"
+    "message": "Enter copy · Alt+Enter pin · Esc close"
   },
   "browseSearchLabel": {
     "message": "Search prompts"

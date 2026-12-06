@@ -150,33 +150,47 @@ network access and no extra permission.)_
 | Asset              | Dimensions                       | Count           | Notes                                                                            |
 | ------------------ | -------------------------------- | --------------- | -------------------------------------------------------------------------------- |
 | Store icon         | 128×128 PNG                      | 1               | `store-icon-128.png`: 96×96 artwork with 16 px transparent padding on each side. |
-| Screenshots        | 1280×800 **or** 640×400 PNG/JPEG | 1–5 (capture 5) | 1280×800, full bleed, square corners.                                            |
-| Small promo tile   | 440×280 PNG/JPEG                 | 1               | Required for search placement. Name and mark only, no tagline.                   |
-| Marquee promo tile | 1400×560                         | optional        | Used only if the listing is featured. Ready to upload.                           |
+| Screenshots        | 1280×800 **or** 640×400 PNG/JPEG | 1–5 (capture 5) | 1280×800, full bleed, square corners. Per language.                              |
+| Small promo tile   | 440×280 PNG/JPEG                 | 1               | Required for search placement. Mark and name only: the store asks for no text.   |
+| Marquee promo tile | 1400×560                         | optional        | Needed to be featured in the homepage carousel. Ready to upload.                 |
+
+Promo images are not locale-specific in the Chrome Web Store, so there is one tile and one
+marquee (in `store-assets/en/`) for every listing language.
 
 ### Screenshots and promo images (generated from the real build)
 
-`npm run build && node scripts/store-assets.mjs --lang=en` (and `--lang=bn`) writes every image
-to `store-assets/<lang>/` at the exact store size, as 24-bit PNG with no alpha. Each product
-surface is the real extension running in Chrome with real seeded prompts: the in-page UI opens
-on a neutral demo composer page, and extension pages are captured, then placed on the deep
-green brand stage with one headline and one supporting line. Nothing in the frames is drawn by
-hand, so rerun the script after any visible UI change. Upload in this order:
+```sh
+npm run build
+node scripts/store-assets.mjs --lang=en      # screenshots, tile, marquee, store icon
+node scripts/store-assets.mjs --lang=bn      # Bangla screenshots
+python3 scripts/store-review.py              # review sheets and the compliance check
+```
 
-1. `1-stop-retyping.png`: typing `//` in a message opens the suggestion list (pinned prompts,
-   `//shortcut` badges, key hints).
-2. `2-fill-in-the-blanks.png`: a prompt's placeholders become a form; the finished text lands
-   in the message.
-3. `3-one-shortcut.png`: Alt+Shift+P opens search over the whole library, with a preview.
-4. `4-toolbar-library.png`: the toolbar popup with pinned prompts and row actions.
-5. `5-private-by-design.png`: the real sync usage panel and the "Keep on this device only"
-   switch, next to the three privacy facts.
+Every product surface is the real extension running in Chrome with real sample prompts. The
+in-page UI opens on a neutral demo composer, extension pages are captured by element at 3x, and
+each capture is placed on a branded frame with one headline and one supporting line. Nothing in
+a frame is drawn by hand, and every usage count or date shown comes from what the capture run
+itself does. Rerun after any visible UI change. Useful flags: `--raw=<dir>` keeps the captures,
+`--frames-only` reuses them to iterate on layout, `--explore` renders the alternative tile,
+marquee and layout compositions to `store-assets/review/explore-<lang>/`.
 
-Plus `promo-small-440x280.png`, `promo-marquee-1400x560.png` and `store-icon-128.png`.
-`review-half-size.png` is not for upload: it shows all five screenshots at 640×400, the size the
-store displays them, for a readability check. Upload the Bangla set for the `bn` listing.
+Upload in this order (the five tell one story: the problem, how it works, the time saved,
+managing the library, and data control):
 
-**Icon change:** the package icon updates with the release, but the dashboard's **Store icon**
+1. `1-stop-retyping.png` (forest green): typing `//` in a message opens the suggestion list.
+2. `2-fill-in-the-blanks.png` (light mint): a prompt's placeholders become a form; the finished
+   text lands in the message.
+3. `3-one-shortcut.png` (deep green): Alt+Shift+P opens search over the whole library, with a
+   preview.
+4. `4-toolbar-library.png` (light mint): the toolbar popup with pinned prompts and row actions.
+5. `5-private-by-design.png` (brand green): the real sync usage panel and the "Keep on this
+   device only" switch, next to three privacy facts.
+
+`store-assets/review/` is never uploaded: WebP sheets of the screenshots at 100, 75, 50 (the
+store's 640×400) and 25 percent, the tile and marquee at store sizes on the store's light gray,
+the icon at 16 to 128 px on light and dark, and a before and after comparison.
+
+**Store icon:** the package icon updates with the release, but the dashboard's **Store icon**
 is a separate upload: replace it with `store-assets/en/store-icon-128.png` (the same file as
 `public/icons/icon-128.png`) so the store page and the toolbar match.
 

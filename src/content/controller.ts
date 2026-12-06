@@ -692,6 +692,7 @@ async function openBrowse(surface: Surface | null): Promise<void> {
           }
         : undefined,
       copyMode: !surface,
+      trigger: trigger(),
     },
     anchorRect,
   );

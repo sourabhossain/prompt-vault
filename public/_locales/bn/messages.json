@@ -63,10 +63,10 @@
     "message": "Tab বসায় · ↑↓ বাছাই · Esc বন্ধ"
   },
   "hintsBrowse": {
-    "message": "↑↓ বাছাই · Enter বসান · Alt+Enter পিন · Alt+C কপি · Esc বন্ধ"
+    "message": "Enter বসান · Alt+Enter পিন · Alt+C কপি · Esc বন্ধ"
   },
   "hintsBrowseCopy": {
-    "message": "↑↓ বাছাই · Enter কপি · Alt+Enter পিন · Esc বন্ধ"
+    "message": "Enter কপি · Alt+Enter পিন · Esc বন্ধ"
   },
   "browseSearchLabel": {
     "message": "প্রম্পট খুঁজুন"

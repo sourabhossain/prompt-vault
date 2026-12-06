@@ -116,9 +116,12 @@ redesigned popup, side panel and options page. English and Bangla UI.
   Onboarding opens with a live composer you can try straight away, and checks off each step.
 - Motion answers what you do (opening, pinning, copying, completing a step) and is turned off
   with reduced motion. Forced-colors mode is supported.
-- A redrawn toolbar and store icon: the `//` trigger as two bold strokes on the green tile,
-  crisp at 16 px. The 128 px store icon keeps the 16 px transparent margin the Chrome Web Store
-  asks for.
+- A redrawn toolbar and store icon: the `//` trigger as two bold strokes on the green tile.
+  The 16 and 32 px icons are drawn heavier and taller so the two strokes stay distinct in the
+  toolbar. The 128 px store icon keeps the 16 px transparent margin the Chrome Web Store asks
+  for.
+- Browse (Alt+Shift+P) shows shortcuts as `//reply`, like the suggestion list and the popup, and
+  its key hints fit on one line.
 
 ### Changed
 
@@ -142,8 +145,8 @@ redesigned popup, side panel and options page. English and Bangla UI.
 - A house-style check (`scripts/check-no-em-dash.mjs`) keeps em dashes out of the UI text, code
   and docs. It runs with `npm run lint` and audits `dist/` after every build.
 - `scripts/store-assets.mjs` rebuilds every store screenshot, promo tile and the store icon
-  from the real extension, in English or Bangla, plus a half-size sheet for a readability check.
-- GitHub Actions CI (format, lint, typecheck, test, build, E2E, package) and Dependabot.
+  from the real extension, in English or Bangla. `scripts/store-review.py` renders review
+  sheets at several sizes and checks each upload file's real format, size and transparency.
 
 ## 1.0.2
 
