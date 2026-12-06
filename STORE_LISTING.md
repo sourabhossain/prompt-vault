@@ -147,27 +147,34 @@ network access and no extra permission.)_
 
 ## Asset requirements
 
-| Asset              | Dimensions                       | Count           | Notes                                          |
-| ------------------ | -------------------------------- | --------------- | ---------------------------------------------- |
-| Store icon         | 128×128 PNG                      | 1               | Already in the package (`icons/icon-128.png`). |
-| Screenshots        | 1280×800 **or** 640×400 PNG/JPEG | 1–5 (capture 5) | Use 1280×800 for crispness.                    |
-| Small promo tile   | 440×280 PNG/JPEG                 | 1               | Required for search placement.                 |
-| Marquee promo tile | 1400×560                         | optional        | Skip for launch.                               |
+| Asset              | Dimensions                       | Count           | Notes                                                           |
+| ------------------ | -------------------------------- | --------------- | --------------------------------------------------------------- |
+| Store icon         | 128×128 PNG                      | 1               | Upload `public/icons/icon-128.png` (separate from the package). |
+| Screenshots        | 1280×800 **or** 640×400 PNG/JPEG | 1–5 (capture 5) | Use 1280×800 for crispness.                                     |
+| Small promo tile   | 440×280 PNG/JPEG                 | 1               | Required for search placement.                                  |
+| Marquee promo tile | 1400×560                         | optional        | Skip for launch.                                                |
 
-### Screenshot shot list (capture from the real build, 5 shots)
+### Screenshots and promo images (generated from the real build)
 
-1. **Inline suggestion popup on claude.ai**: type `//em` in the chat box; show the popup
-   anchored to the caret with 2–3 results (match highlighting, a `//shortcut` badge, one
-   pinned) and the footer key hints. (Dark mode.)
-2. **Browse mode on chatgpt.com**: click the focus icon; show the search field + full list +
-   result count in the footer. (Light mode.)
-3. **Side panel next to a page**: the library with a pinned card, the sync pill and a prompt
-   being clicked to insert into the page. (Light mode.)
-4. **Variable fill-in form**: a prompt with `{{name}}`, `{{tone:formal|casual}}` and
-   `{{clipboard}}`, showing the choice dropdown and the masked clipboard preview. (Dark mode.)
-5. **Options → Library with the Bangla UI**: the two-pane editor with syntax highlighting, the
-   live preview and version history. (Light mode.) Also capture one Bangla screenshot for the
-   bn listing.
+`npm run build && node scripts/store-assets.mjs --lang=en` (and `--lang=bn`) writes every image
+to `store-assets/<lang>/` at the exact store size, as 24-bit PNG with no alpha. Each product
+surface is the real extension running in Chrome: the in-page UI opens on a neutral demo
+composer page, and extension pages are captured, then framed with a headline. Upload in this
+order:
+
+1. `1-suggestions.png`: typing `//` opens the suggestion list (pinned prompts, `//shortcut`
+   badges, key hints).
+2. `2-fill-in-form.png`: a prompt's placeholders become a fill-in form.
+3. `3-browse-shortcut.png`: Alt+Shift+P opens search over the whole library, with a preview.
+4. `4-popup-library.png`: the toolbar popup with pinned prompts and row actions.
+5. `5-editor.png`: the options editor with highlighted placeholders and the token count.
+
+Plus `promo-small-440x280.png` (small promo tile) and `promo-marquee-1400x560.png` (marquee).
+Upload the Bangla set for the `bn` listing. Rerun the script after any visible UI change.
+
+**Icon change:** the package icon updates with the release, but the dashboard's **Store icon**
+is a separate upload: replace it with `public/icons/icon-128.png` so the store page and the
+toolbar match.
 
 ### Demo GIF storyboard (15–20 s, capture on claude.ai)
 
