@@ -70,8 +70,11 @@ export async function runMigrations(): Promise<MigrationOutcome> {
   let outcome: MigrationOutcome = { from: SCHEMA_VERSION, to: SCHEMA_VERSION, ran: [] };
   await withVaultData(async (read) => {
     if (read.writeId === null && !meta) {
-      // First run: persist the seeded empty vault so meta exists.
-      return read.data;
+      // First run: write nothing. readVault already serves the seeded empty vault, and the
+      // first real change creates the record. Writing the empty seed here could race the
+      // user's library still arriving through Chrome Sync on a newly signed-in device and
+      // replace it everywhere.
+      return null;
     }
     const from = meta?.schemaVersion ?? read.data.schemaVersion;
     if (from >= SCHEMA_VERSION) return null;

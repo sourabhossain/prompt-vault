@@ -12,6 +12,7 @@ import {
   duplicatePrompt,
   emptyTrash,
   isActive,
+  isRestorable,
   purgePrompt,
   readDraft,
   restorePrompt,
@@ -67,7 +68,7 @@ function categoryName(ctx: OptionsContext, id: string): string {
 
 function filtered(ctx: OptionsContext): Array<{ prompt: Prompt; titleMatches?: number[] }> {
   const { state } = ctx;
-  let list = state.all.filter((p) => (state.view === 'trash' ? !isActive(p) : isActive(p)));
+  let list = state.all.filter((p) => (state.view === 'trash' ? isRestorable(p) : isActive(p)));
   if (state.view === 'pinned') list = list.filter((p) => p.pinned);
   if (state.view === 'unused') list = list.filter((p) => p.usageCount === 0);
   if (state.categoryFilter !== 'all')
@@ -342,10 +343,12 @@ function trashRow(ctx: OptionsContext, p: Prompt, now: number): HTMLElement {
       actionButton(t('actionRestore'), {
         class: 'btn tiny',
         run: async () => {
-          ctx.note((await restorePrompt(p.id)).warning);
+          const res = await restorePrompt(p.id);
+          ctx.note(res.warning);
           await ctx.reload();
           ctx.render();
-          toast(t('toastRestored'), { tone: 'ok' });
+          if (res.shortcutDropped) toast(t('toastRestoredShortcutDropped', res.shortcutDropped));
+          else toast(t('toastRestored'), { tone: 'ok' });
         },
       }),
       actionButton(t('actionDeleteForever'), {
@@ -520,7 +523,7 @@ export function buildLibrary(ctx: OptionsContext): HTMLElement {
   };
   const headerActions = h('div', { class: 'row gap' });
   if (state.view === 'trash') {
-    const trashed = state.all.filter((p) => !isActive(p)).length;
+    const trashed = state.all.filter((p) => isRestorable(p)).length;
     if (trashed > 0) {
       headerActions.append(
         actionButton(t('actionEmptyTrash'), {

@@ -26,14 +26,14 @@ export function warningTone(warning: StorageWarning): 'warn' | 'ok' | 'info' | '
 }
 
 export function syncLabel(status: SyncStatus): string {
-  if (status.mode === 'sync') return t('syncOn');
+  if (status.mode === 'sync') return status.pending ? t('syncPending') : t('syncOn');
   if (status.mode === 'managed-local') return t('syncManaged');
   return t('syncLocal');
 }
 
 /** Compact pill: "Synced" / "This device only". */
 export function syncPill(status: SyncStatus, onClick?: () => void): HTMLElement {
-  const tone = status.mode === 'sync' ? 'ok' : 'warn';
+  const tone = status.mode === 'sync' && !status.pending ? 'ok' : 'warn';
   const label = syncLabel(status);
   const el = h(
     onClick ? 'button' : 'span',

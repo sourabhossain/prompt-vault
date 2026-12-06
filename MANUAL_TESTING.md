@@ -2,7 +2,7 @@
 
 **What is already automated** (runs in CI on every push):
 
-- `npm test`: 337 unit and integration tests through the real message router and storage
+- `npm test`: 377 unit and integration tests through the real message router and storage
   layer: trigger and keys, expander, variable forms, the focus-icon modes, blocklist and
   managed policy, sensitive fields, Unicode-exact replacement (Bangla, emoji ZWJ, with a
   property test), the Trash, history, device-only prompts, the quota fallback, crypto, share
@@ -16,6 +16,10 @@
   shortcut blocked in the editor, a 20,000-character prompt, a custom trigger applied to an
   open tab, the blocklist on and off, the dark theme, the Bangla UI, keystrokes forged by a page script being ignored, and an
   install or update reaching tabs that were already open (37 checks).
+- `node scripts/e2e-audit.mjs dist`: a deeper real-Chrome audit across three profiles (edge-case
+  import, plain and encrypted export, restore into a new profile, browser restart, service
+  worker termination, a 1,000-prompt library, `srcdoc` and `about:blank` frames, timings and a
+  DOM-node check against a control). Results land in `node_modules/.cache/audit/`.
 
 **What still needs a human:** real third-party editors (state registration, re-render, send),
 caret geometry and visual polish, clipboard permission prompts, OS-level behaviour (macOS

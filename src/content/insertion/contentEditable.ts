@@ -7,10 +7,27 @@ import { countGraphemes } from '../../shared/variables';
 // DOM-mutating tier ever runs, so a framework's async reconciliation can never cause a
 // double-insert. Tier order (for an uncanceled beforeinput): execCommand, then manual.
 
-/** Cheap synchronous change signal (length + head/tail avoids copying a huge document). */
+/**
+ * Synchronous change signal: the whole text. A length + head/tail shortcut missed a
+ * same-length replacement in the middle of a long document (`//abcd` -> `Thanks`), which made
+ * a successful execCommand look like a failure and the manual tier insert a second copy.
+ */
 export function signature(el: HTMLElement): string {
-  const text = el.textContent ?? '';
-  return `${text.length}:${text.slice(0, 32)}:${text.slice(-32)}`;
+  return el.textContent ?? '';
+}
+
+/** execCommand with a record of whether the editor reported an input (covers a no-op diff). */
+function execCommandChanged(el: HTMLElement, text: string, before: string): boolean {
+  let inputSeen = false;
+  const onInput = (): void => {
+    inputSeen = true;
+  };
+  el.addEventListener('input', onInput, true);
+  try {
+    return tryExecCommand(el, text) && (inputSeen || signature(el) !== before);
+  } finally {
+    el.removeEventListener('input', onInput, true);
+  }
 }
 
 /** Dispatch a cancelable insertText beforeinput. Returns false if the framework canceled it. */
@@ -94,7 +111,7 @@ export function insertIntoContentEditable(
 
   // Tier 2: execCommand (native input pipeline + undo integration).
   trySelection(el, range);
-  if (tryExecCommand(el, text) && signature(el) !== before) {
+  if (execCommandChanged(el, text, before)) {
     return { ok: true, tier: 2, verified: true };
   }
 

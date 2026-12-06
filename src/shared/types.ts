@@ -124,6 +124,12 @@ export interface StorageMeta {
   writeId: number;
   /** Number of chunk items (pv:chunk:0 .. pv:chunk:chunkCount-1). Always >= 1. */
   chunkCount: number;
+  /**
+   * FNV-1a hash of the joined chunk payloads. writeId is a per-library counter, so two devices
+   * writing from the same base both produce writeId N+1 and Chrome Sync can mix their chunks;
+   * the hash detects that mix. Optional: records written before it existed have none.
+   */
+  hash?: string;
   categories: Category[];
   settings: Settings;
   updatedAt: number;
@@ -189,6 +195,12 @@ export interface PromptSummary {
 /** Sync storage health, shown as a status pill and a usage meter. */
 export interface SyncStatus {
   mode: 'sync' | 'local' | 'managed-local';
+  /**
+   * Sync mode only: the last write to Chrome Sync failed (for example it was rate limited) or
+   * the synced copy was unreadable and had to be restored from this device's last good copy.
+   * The UI must not claim sync is fine while this is true.
+   */
+  pending?: boolean;
   /** Approximate bytes the library occupies in chrome.storage.sync. */
   bytes: number;
   quota: number;

@@ -43,6 +43,15 @@ export function makeArea(name: string, listeners: Set<ChangeListener> | null = n
         failNext = null;
         throw err;
       }
+      if (name === 'sync') {
+        // Like Chrome: each item is measured as key length + the JSON of its value (Chromium's
+        // JSON writer also escapes `<`), and an item over QUOTA_BYTES_PER_ITEM fails the call.
+        for (const [k, v] of Object.entries(obj)) {
+          const json = JSON.stringify(v).replace(/</g, '\\u003C');
+          if (k.length + new TextEncoder().encode(json).length > 8192)
+            throw new Error(`QUOTA_BYTES_PER_ITEM quota exceeded (${k})`);
+        }
+      }
       const changes: Record<string, { oldValue?: unknown; newValue?: unknown }> = {};
       for (const [k, v] of Object.entries(obj)) {
         changes[k] = { oldValue: store.get(k), newValue: v };

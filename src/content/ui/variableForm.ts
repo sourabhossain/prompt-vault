@@ -85,7 +85,11 @@ export function buildVariableForm(
       row.appendChild(hint);
     }
 
-    const initial = options.initialValues?.[field.name] ?? field.default;
+    // Own keys only: a field named like an Object.prototype member ({{constructor}}) must not
+    // be prefilled with that member.
+    const saved = options.initialValues;
+    const initial =
+      (saved && Object.hasOwn(saved, field.name) ? saved[field.name] : undefined) ?? field.default;
     let control: FieldControl;
     if (field.kind === 'choice') {
       const select = doc.createElement('select');
@@ -146,7 +150,8 @@ export function buildVariableForm(
   form.appendChild(actions);
 
   function collect(): Record<string, string> {
-    const values: Record<string, string> = {};
+    // Null prototype: assigning values['__proto__'] must store the typed text, not be dropped.
+    const values: Record<string, string> = Object.create(null) as Record<string, string>;
     for (const [name, control] of controls) values[name] = control.value;
     return values;
   }

@@ -9,7 +9,9 @@ export type ImportMode = 'merge' | 'update' | 'replace';
 /** Hard limits that keep a hostile or accidental file from bloating storage. */
 export const IMPORT_LIMITS = {
   FILE_BYTES: 5 * 1024 * 1024,
-  PROMPTS: 5_000,
+  // Above what a library can hold (chrome.storage.local is 10 MB including the last-good copy),
+  // so a backup the app made always restores; FILE_BYTES still bounds a hostile file.
+  PROMPTS: 20_000,
   TITLE_CHARS: 500,
   BODY_CHARS: 100_000,
   TAGS: 50,
@@ -66,6 +68,9 @@ function checkPrompt(p: unknown, i: number): string | null {
   }
   if ((p.id as string).trim() === '') return `prompts[${i}].id must not be empty`;
   if ((p.id as string).length > IMPORT_LIMITS.ID_CHARS) return `prompts[${i}].id is too long`;
+  // Ids key plain-object maps (usage stats, history, remembered values).
+  if (p.id === '__proto__' || (p.id as string) in Object.prototype)
+    return `prompts[${i}].id is not allowed`;
   if ((p.title as string).length > IMPORT_LIMITS.TITLE_CHARS) {
     return `prompts[${i}].title is longer than ${IMPORT_LIMITS.TITLE_CHARS} characters`;
   }
@@ -278,6 +283,19 @@ export function mergeImport(
       continue;
     }
     const current = prompts[at]!;
+    if (current.deletedAt !== undefined) {
+      // Same id waiting in the Trash: importing it again means "I want this back" (a starter
+      // pack reinstalled, a backup restored). Counting it as skipped made Install do nothing.
+      prompts[at] = {
+        ...next,
+        usageCount: Math.max(next.usageCount, current.usageCount),
+        lastUsedAt: Math.max(next.lastUsedAt, current.lastUsedAt),
+      };
+      if (current.localOnly || next.localOnly) prompts[at].localOnly = true;
+      touched.add(next.id);
+      imported += 1;
+      continue;
+    }
     const newer = next.updatedAt > current.updatedAt;
     if (mode === 'replace' || (mode === 'update' && newer)) {
       prompts[at] = {
@@ -285,6 +303,9 @@ export function mergeImport(
         usageCount: Math.max(next.usageCount, current.usageCount),
         lastUsedAt: Math.max(next.lastUsedAt, current.lastUsedAt),
       };
+      // Device-only is a privacy choice made on this device: an older backup (or one from a
+      // device where the prompt still synced) must never push the prompt back into Chrome Sync.
+      if (current.localOnly || next.localOnly) prompts[at].localOnly = true;
       touched.add(next.id);
       updated += 1;
     } else {
@@ -332,7 +353,9 @@ export function mergeVaultPrompts(local: Prompt[], remote: Prompt[]): Prompt[] {
   for (const p of remote) byId.set(p.id, p);
   for (const p of local) {
     const other = byId.get(p.id);
-    if (!other || p.updatedAt >= other.updatedAt) byId.set(p.id, p);
+    // A prompt made device-only here always keeps the local copy: a newer remote edit from
+    // another device must not turn it back into a synced prompt.
+    if (!other || p.localOnly || p.updatedAt >= other.updatedAt) byId.set(p.id, p);
   }
   return [...byId.values()];
 }

@@ -72,7 +72,15 @@ export function detectSecrets(text: string): SecretFinding[] {
     for (const match of text.matchAll(re)) {
       // Skip template placeholders such as password={{password}}.
       if (/\{\{/.test(match[0])) continue;
-      add(kind, kind === 'private-key' ? '-----BEGIN … PRIVATE KEY-----' : maskTail(match[0]));
+      add(
+        kind,
+        kind === 'private-key'
+          ? '-----BEGIN … PRIVATE KEY-----'
+          : kind === 'password'
+            ? // A password-like value is short: even its last 4 characters give too much away.
+              `${match[0].split(/\s*[:=]/)[0]}=••••`
+            : maskTail(match[0]),
+      );
     }
   }
   return findings;

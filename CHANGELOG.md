@@ -65,6 +65,37 @@ redesigned popup, side panel and options page. English and Bangla UI.
 - Screen readers hear an error toast once (it was announced twice). Each category name field
   and the import mode picker have their own label. Dialog ids are unique.
 - A duplicated prompt's title says "(copy)" in the interface language.
+- **Sync quota:** a library with many quotes, backslashes or `<` characters could exceed
+  Chrome's per-item limit and drop to local storage. Chunks are now measured exactly as Chrome
+  counts them.
+- **First run:** installing writes nothing to Chrome Sync until you change something, so a new
+  device can no longer race the library arriving from your other devices.
+- **Sync status:** after a failed sync write the status reads **Sync pending** instead of
+  **Sync on**, until the next write succeeds.
+- **Sync integrity:** each synced write carries a content check, so chunks mixed from two
+  writes are detected and the last good copy is used.
+- **Device-only prompts:** importing a backup or merging an edit from another device can no
+  longer turn a device-only prompt into a synced one.
+- **Trash:** prompts older than 30 days are no longer listed or restorable and are purged on
+  startup. Restoring a prompt whose shortcut another prompt now uses keeps the other prompt's
+  shortcut and says so. Importing a prompt that is in the Trash restores it.
+- **Insertion:** typing faster than the list updates (`//a`, then `b` + Enter or Tab) inserts
+  the prompt for what you typed, never the stale highlight, and a second Enter while the list
+  refreshes is not sent to the page.
+- **Insertion:** a same-length edit in a long rich-text field could insert twice. Text longer
+  than a field's `maxlength` is copied to the clipboard instead of being cut off. Line breaks
+  become spaces in single-line inputs, and Windows line endings are normalized.
+- **Compatibility:** editors inside `srcdoc` and `about:blank` frames are supported. A window a
+  blocked site opens with `about:blank` stays blocked.
+- **Sensitive fields:** more password, PIN and verification-code fields are recognized, while
+  chat composers whose label merely mentions such words keep working.
+- **Variables:** placeholders named like built-in object properties (`{{constructor}}`) insert
+  what you typed. Imports refuse such ids.
+- **Blocked sites:** entries are stored exactly as the browser reports hostnames (`*.` prefix,
+  IPv6, Unicode domains).
+- The editor refuses a body longer than a backup can restore, and says so when a paste hits
+  the limit.
+- The secret warning for a password shows none of its characters.
 
 ### Added
 
@@ -141,17 +172,22 @@ redesigned popup, side panel and options page. English and Bangla UI.
 - Content scripts receive lightweight summaries, and a prompt's full text is fetched only when
   you pick it.
 - The extension is now inactive in password, one-time-code and payment fields.
-- Stricter Content Security Policy for extension pages. The minimum Chrome version is 116.
+- Stricter Content Security Policy for extension pages (no network connections, frames or form
+  submissions). The minimum Chrome version is 116.
 - New `scripting` permission, used only to add the in-page UI to tabs that were already open
   when the extension is installed or updated. No `tabs` or `activeTab` permission is requested.
 
 ### Developer
 
 - A typed message router with an in-memory cache in the service worker.
-- 353 unit and integration tests through the real router and storage.
+- 377 unit and integration tests through the real router and storage, including regression
+  tests for every defect fixed in the pre-release audit (`tests/audit-regressions.test.ts`).
 - A zero-dependency real-Chrome E2E test (`npm run test:e2e`, 37 checks, English and Bangla
   UI) that drives full user flows: browse, fill-in forms, pin, delete and Undo, Trash restore,
   duplicate shortcuts, a 20,000-character prompt, a custom trigger, the blocklist and themes.
+- `scripts/e2e-audit.mjs`: a deeper real-Chrome audit of the built extension across three
+  profiles: edge-case import, plain and encrypted export, restore into a new profile, browser
+  restart, service worker termination, a 1,000-prompt library, timings and a DOM-node check.
 - `scripts/ui-snapshots.mjs` captures every surface in light and dark for visual review.
 - A house-style check (`scripts/check-no-em-dash.mjs`) keeps em dashes out of the UI text, code
   and docs. It runs with `npm run lint` and audits `dist/` after every build.

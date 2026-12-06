@@ -16,6 +16,8 @@ to us, and contains no analytics or third-party code.**
 | Usage counts, per-site ranking, weekly insert totals                                          | `chrome.storage.local`                                            | No.                                                                                                                              |
 | Earlier versions of edited prompts (history)                                                  | `chrome.storage.local`                                            | No.                                                                                                                              |
 | Last values typed into a prompt's fill-in form (if **Remember values** is on)                 | `chrome.storage.local`                                            | No. You can turn this off and clear it in Settings.                                                                              |
+| A last-good copy of the whole library, used to repair an interrupted sync write               | `chrome.storage.local`                                            | No. Replaced on every save.                                                                                                      |
+| Selected text you chose to save as a new prompt (draft)                                       | `chrome.storage.local`                                            | No. Removed once you open it in the editor.                                                                                      |
 | Unsaved editor draft, a small error log (event names only, never prompt text or page content) | `chrome.storage.session`                                          | No. Cleared when the browser closes.                                                                                             |
 | Trash                                                                                         | Same place as the prompt                                          | Same as the prompt. Items in the Trash are permanently deleted after 30 days, or immediately when you choose **Delete forever**. |
 
@@ -23,16 +25,19 @@ to us, and contains no analytics or third-party code.**
 
 - **No servers, no network requests.** Prompt Vault has no backend and works fully offline.
 - **No analytics, tracking or advertising.** No telemetry and no third-party code. The
-  production build enforces a strict Content Security Policy (`script-src 'self'`), so no remote
-  code can run.
+  production build enforces a strict Content Security Policy (`script-src 'self'`,
+  `connect-src 'self'`), so no remote code can run and the extension's pages cannot contact any
+  server.
 - **No accounts.** There is nothing to sign up for.
 - **No selling or sharing of data.** We never receive your data, so there is nothing to sell
   or share.
 - **No reading of pages.** The content script reads only the few characters right before your
   cursor in the field you are typing in, to detect the trigger (for example `//`), and writes
   only the prompt text you choose. It does not collect or transmit page content.
-- **No activity in sensitive fields.** The extension stays inactive in password fields,
-  one-time-code fields, payment-card fields and similar fields.
+- **No activity in sensitive fields.** The extension stays inactive in fields it recognizes as
+  password, one-time-code, PIN or payment-card fields, by their type, `autocomplete` value or
+  common names and labels. This is a heuristic: a field that carries none of these hints cannot
+  be recognized, so never keep card numbers or passwords in prompts.
 
 ## Protecting sensitive content
 
@@ -45,7 +50,9 @@ to us, and contains no analytics or third-party code.**
   `{{clipboard}}` placeholder, at that moment, as part of your action. The preview in the
   fill-in form is **masked** until you choose **Show**. The clipboard is written only when you
   choose **Copy**, or as a fallback when a page does not accept inserted text. The extension
-  never watches the clipboard in the background.
+  never watches the clipboard in the background. Because the read happens in the page you are
+  typing in, Chrome may ask whether _that site_ can see copied text; if you block it, the
+  placeholder stays empty.
 - **Selected text.** **Save selection to Prompt Vault** (right-click menu or keyboard shortcut)
   stores the selected text locally as a draft for a new prompt, only when you choose it.
 

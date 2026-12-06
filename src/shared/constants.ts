@@ -18,6 +18,8 @@ export const STORAGE_KEYS = {
   chunkPrefix: `${NS}:chunk:`,
   /** local: `true` when prompt data has fallen back to local due to sync quota. */
   fallbackFlag: `${NS}:fallback`,
+  /** local: set when the last write to chrome.storage.sync failed (cleared by the next success). */
+  syncError: `${NS}:sync-error`,
   /** local: last-known-good snapshot for torn-write recovery. */
   lastKnownGood: `${NS}:lkg`,
   /** local: the writeId of the LKG snapshot (lets reads skip loading the whole snapshot). */
@@ -85,8 +87,9 @@ export const SYNC_LIMITS = {
 export const SYNC_RETURN_THRESHOLD = 0.8;
 
 /**
- * Max UTF-8 bytes allowed per chunk *value*. Kept well under QUOTA_BYTES_PER_ITEM
- * (8192) to leave headroom for the item key and the {w,i,d} JSON wrapper.
+ * Max stored bytes per chunk *value*, measured as Chrome measures it (the JSON of the value,
+ * escapes included; see jsonStringByteLength). Kept well under QUOTA_BYTES_PER_ITEM (8192) to
+ * leave headroom for the item key and the {w,i,d} JSON wrapper.
  */
 export const SAFE_CHUNK_BYTES = 7_000;
 

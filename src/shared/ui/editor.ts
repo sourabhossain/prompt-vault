@@ -1,4 +1,5 @@
 import { aiAvailable, parseTags, runAi, type AiTask } from '../ai';
+import { IMPORT_LIMITS } from '../importExport';
 import { formatRelativeTime } from '../relativeTime';
 import { formatNumber, t } from '../i18n';
 import { isValidShortcut, shortcutKey } from '../shortcut';
@@ -126,6 +127,8 @@ export function renderEditor(props: EditorProps): EditorHandle {
     class: 'input body-input',
     attrs: {
       rows: props.compact ? '7' : '12',
+      // The same limits a restore enforces, so every saved prompt survives export + import.
+      maxlength: String(IMPORT_LIMITS.BODY_CHARS),
       placeholder: t('editorBodyPlaceholder'),
       spellcheck: 'true',
       'aria-describedby': 'pv-body-stats',
@@ -327,10 +330,10 @@ export function renderEditor(props: EditorProps): EditorHandle {
       ...new Set(
         tagsInput.value
           .split(',')
-          .map((s) => s.trim())
+          .map((s) => s.trim().slice(0, IMPORT_LIMITS.TAG_CHARS))
           .filter((s) => s !== ''),
       ),
-    ].slice(0, 50);
+    ].slice(0, IMPORT_LIMITS.TAGS);
   }
 
   function renderBackdrop(): void {
@@ -361,7 +364,12 @@ export function renderEditor(props: EditorProps): EditorHandle {
   function renderStats(): void {
     const chars = [...bodyInput.value].length;
     const tokens = Math.ceil(bodyInput.value.length / 4);
-    stats.textContent = t('editorStats', formatNumber(chars), formatNumber(tokens));
+    // maxlength stops a paste at the limit without telling anyone; say so where the user looks.
+    const full = bodyInput.value.length >= IMPORT_LIMITS.BODY_CHARS;
+    stats.textContent = full
+      ? t('editorBodyFull', formatNumber(IMPORT_LIMITS.BODY_CHARS))
+      : t('editorStats', formatNumber(chars), formatNumber(tokens));
+    stats.classList.toggle('warn-text', full);
   }
 
   let secretTimer: ReturnType<typeof setTimeout> | undefined;

@@ -827,6 +827,11 @@ button.chip[aria-pressed='true'] {
   font-variant-numeric: tabular-nums;
 }
 
+.body-stats.warn-text {
+  color: var(--pv-warn-fg);
+  font-weight: 600;
+}
+
 .insert-var {
   min-height: 30px;
   padding: 2px 28px 2px 10px;

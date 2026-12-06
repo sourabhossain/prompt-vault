@@ -1,4 +1,5 @@
 import type { TextField } from './insertion/textField';
+import { frameHostname } from './frameHost';
 import { isUnsupportedEditor } from './insertion/unsupportedEditors';
 import { asTextField, caretRect, textBeforeCaret } from './trigger/caret';
 import {
@@ -37,21 +38,37 @@ export function deepActiveElement(doc: Document = document): Element | null {
 
 // Fields where inserting saved text is never appropriate and where we do not even want to
 // read the value: payment card data, one-time codes and passwords. Matched on the standard
-// autocomplete tokens first, then on common name/id conventions as a fallback.
+// autocomplete tokens first, then on common name/id conventions as a fallback. This is a
+// heuristic: it cannot recognize every such field, and it errs toward leaving chat composers
+// usable (a Slack channel called #otp-support must not disable the extension).
 const SENSITIVE_AUTOCOMPLETE =
   /(^|\s)(cc-[a-z-]+|one-time-code|current-password|new-password)(\s|$)/i;
 const SENSITIVE_NAME =
-  /(^|[^a-z])(cc-?num(ber)?|card-?num(ber)?|cardnumber|cvv|cvc|csc|card-?code|otp|one-?time|pin-?code|iban|security-?code)([^a-z]|$)/i;
+  /(^|[^a-z])(cc[-_]?num(ber)?|card[-_]?num(ber)?|cardnumber|card[-_]?holder|cvv|cvc|csc|card[-_]?code|otp|totp|one[-_]?time|pin[-_]?code|pin[-_]?number|passcode|password|passwd|pwd|ssn|iban|security[-_]?code|verification[-_]?code|2fa|mfa)([^a-z]|$)/i;
+/** "pin" alone is too common a word (pin a note, Pin AI); it counts only as the whole value. */
+const SENSITIVE_PIN = /^\s*(enter\s+(your\s+)?)?(user[-_ ]?)?pin\s*$/i;
+/** Prose labels longer than this are composer prompts, not the label of a secret field. */
+const MAX_LABEL_CHARS = 40;
 
 /** True for a payment, OTP or password-like field that Prompt Vault must ignore entirely. */
 export function isSensitiveField(el: Element): boolean {
   if (el instanceof HTMLInputElement && el.type === 'password') return true;
   const autocomplete = el.getAttribute('autocomplete') ?? '';
   if (SENSITIVE_AUTOCOMPLETE.test(autocomplete)) return true;
-  const hints = [el.getAttribute('name'), el.id, el.getAttribute('aria-label')]
-    .filter((v): v is string => typeof v === 'string' && v !== '')
-    .join(' ');
-  return hints !== '' && SENSITIVE_NAME.test(hints);
+  const ids = [el.getAttribute('name'), el.id].filter(
+    (v): v is string => typeof v === 'string' && v !== '',
+  );
+  // Prose labels only for single-line inputs: a "show password" toggle turns type=password
+  // into type=text, and many such fields are labelled only by their placeholder. Textareas and
+  // rich editors are composers whose labels are free text ("Message #otp-support").
+  const labels =
+    el instanceof HTMLInputElement
+      ? [el.getAttribute('aria-label'), el.getAttribute('placeholder')].filter(
+          (v): v is string => typeof v === 'string' && v !== '' && v.length <= MAX_LABEL_CHARS,
+        )
+      : [];
+  const hints = [...ids, ...labels];
+  return hints.some((v) => SENSITIVE_NAME.test(v) || SENSITIVE_PIN.test(v));
 }
 
 /** Cheap pre-filter (no settings needed): is the target editable at all? */
@@ -159,6 +176,11 @@ export function currentSelectionText(): string {
   }
   const sel = active ? selectionFor(active) : window.getSelection();
   return sel?.toString() ?? '';
+}
+
+/** The hostname this frame acts for (see frameHostname); empty when nothing identifies it. */
+export function pageHostname(): string {
+  return frameHostname(window);
 }
 
 /** The top-level page's hostname when this frame is embedded (Chrome's ancestorOrigins). */

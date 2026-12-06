@@ -286,7 +286,10 @@ try {
     const o = await open(ext(url), { width, height });
     await waitFor(o.sessionId, `document.querySelectorAll('.card').length > 2`);
     if (name.startsWith('options')) {
-      await evaluate(o.sessionId, `(() => { document.querySelector('.card')?.click(); return true; })()`);
+      await evaluate(
+        o.sessionId,
+        `(() => { document.querySelector('.card')?.click(); return true; })()`,
+      );
       await sleep(400);
     }
     console.log('layout', name, await evaluate(o.sessionId, layout));

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  jsonStringByteLength,
   splitIntoChunks,
   toChunkRecords,
   utf8ByteLength,
@@ -34,7 +35,7 @@ describe('utf8ByteLength', () => {
 
 describe('splitIntoChunks', () => {
   it('rejects a byte budget too small to hold a single code point', () => {
-    expect(() => splitIntoChunks('x', 3)).toThrow(/maxBytes must be >= 4/);
+    expect(() => splitIntoChunks('x', 5)).toThrow(/maxBytes must be >= 6/);
   });
 
   it('keeps every chunk within the byte budget', () => {
@@ -55,7 +56,7 @@ describe('splitIntoChunks', () => {
   // several different offsets, and assert byte-for-byte reassembly with no lone halves.
   it('never splits a surrogate pair across a chunk boundary (round-trip safe)', () => {
     const original = 'ab😀cd🎉ef€gh𝕏ij😀kl'; // mix of 3- and 4-byte chars
-    for (let maxBytes = 4; maxBytes <= 16; maxBytes++) {
+    for (let maxBytes = 6; maxBytes <= 16; maxBytes++) {
       const chunks = splitIntoChunks(original, maxBytes);
       // 1. Byte budget respected.
       for (const chunk of chunks) {
@@ -71,11 +72,39 @@ describe('splitIntoChunks', () => {
   });
 
   it('places a 4-byte char at the exact boundary into the next chunk, intact', () => {
-    // "aaaa" = 4 bytes fills a 4-byte chunk; the emoji (4 bytes) must start a new chunk.
-    const chunks = splitIntoChunks('aaaa😀', 4);
-    expect(chunks).toEqual(['aaaa', '😀']);
+    // "aaaaaa" = 6 bytes fills a 6-byte chunk; the emoji (4 bytes) must start a new chunk.
+    const chunks = splitIntoChunks('aaaaaa😀', 6);
+    expect(chunks).toEqual(['aaaaaa', '😀']);
     expect(chunks[1]).toBe('😀');
     expect(hasLoneSurrogate(chunks[1]!)).toBe(false);
+  });
+});
+
+describe('chunk size as chrome.storage.sync measures it', () => {
+  it('counts the escapes Chrome adds when it serializes a stored string', () => {
+    expect(jsonStringByteLength('a')).toBe(1);
+    expect(jsonStringByteLength('"')).toBe(2); // \"
+    expect(jsonStringByteLength('\\')).toBe(2); // \\
+    expect(jsonStringByteLength('\n')).toBe(2);
+    expect(jsonStringByteLength('<')).toBe(6); // \u003C in Chromium
+    expect(jsonStringByteLength('\u0001')).toBe(6);
+    expect(jsonStringByteLength('ক')).toBe(3);
+  });
+
+  // Regression: chunks were sized by raw UTF-8 bytes, so JSON-heavy prompts (whose serialized
+  // form is full of \" escapes) produced items over the 8,192-byte per-item quota.
+  it('keeps every stored item under QUOTA_BYTES_PER_ITEM for quote-heavy content', () => {
+    const prompts = Array.from({ length: 12 }, (_v, i) => ({
+      id: `p${i}`,
+      body: `{"key":"value","list":["a","b"],"html":"<b>x</b>","path":"C:\\\\dir"}\n`.repeat(40),
+    }));
+    const slices = splitIntoChunks(JSON.stringify(prompts), 7000);
+    expect(slices.length).toBeGreaterThan(1);
+    for (const [i, d] of toChunkRecords(slices, 123456).entries()) {
+      const json = JSON.stringify(d).replace(/</g, '\\u003C');
+      expect(`pv:chunk:${i}`.length + new TextEncoder().encode(json).length).toBeLessThan(8192);
+    }
+    expect(slices.join('')).toBe(JSON.stringify(prompts));
   });
 });
 

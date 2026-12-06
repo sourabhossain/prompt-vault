@@ -162,6 +162,24 @@ describe('typed trigger', () => {
     await waitFor(() => el.value === 'Hello there!');
   });
 
+  it('a second Enter while a stale list refreshes never inserts the stale highlight', async () => {
+    // Audit PV-021: the list shows "//greet" results, the user types fast to "//sum" and presses
+    // Enter twice before the fresh search returns.
+    await seed();
+    startContentScript();
+    const el = textarea();
+    typeInto(el, '//greet');
+    await waitFor(() => items().length === 1);
+    typeInto(el, '//sum');
+    const first = key('Enter');
+    const second = key('Enter');
+    expect(first.defaultPrevented).toBe(true);
+    expect(second.defaultPrevented).toBe(true); // never reaches the page as "send"
+    await waitFor(() => el.value === 'Summarize this text.');
+    await tick(80);
+    expect(el.value).toBe('Summarize this text.');
+  });
+
   it('lets Enter through to the page on an empty query (nothing highlighted)', async () => {
     await seed();
     startContentScript();

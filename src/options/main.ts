@@ -7,6 +7,7 @@ import { applyDocumentLocale, t } from '../shared/i18n';
 import {
   getSyncStatus,
   isActive,
+  isRestorable,
   readManagedPolicy,
   readVault,
   type StorageWarning,
@@ -134,8 +135,8 @@ function navItem(view: View, icon: SVGSVGElement, label: string, count?: number)
 }
 
 function sidebar(): HTMLElement {
-  const active = state.all.filter((p) => p.deletedAt === undefined);
-  const trashed = state.all.length - active.length;
+  const active = state.all.filter((p) => isActive(p));
+  const trashed = state.all.filter((p) => isRestorable(p)).length;
   return h(
     'nav',
     { class: 'sidebar', attrs: { 'aria-label': t('navLabel') } },

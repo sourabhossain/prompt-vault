@@ -341,12 +341,19 @@ function header(): HTMLElement {
     );
   }
   if (surface === 'popup' && chrome.sidePanel?.open) {
+    // sidePanel.open must run inside the click's user gesture; awaiting another call first can
+    // lose it. Look the window up ahead of time so the click opens the panel synchronously.
+    let windowId: number | undefined;
+    void chrome.windows.getCurrent().then(
+      (w) => (windowId = w.id),
+      () => undefined,
+    );
     const panelBtn = button(panelIcon(document), {
       class: 'btn ghost icon',
       title: t('actionOpenSidePanelTitle'),
       onClick: guarded(async () => {
-        const win = await chrome.windows.getCurrent();
-        if (win.id !== undefined) await chrome.sidePanel.open({ windowId: win.id });
+        const id = windowId ?? (await chrome.windows.getCurrent()).id;
+        if (id !== undefined) await chrome.sidePanel.open({ windowId: id });
         window.close();
       }),
     });
@@ -434,16 +441,16 @@ function cards(): HTMLElement[] {
             void chrome.tabs.create({
               url: `https://chromewebstore.google.com/detail/${chrome.runtime.id}/reviews`,
             });
-            void updateSettings({ ratePromptDismissed: true });
+            void updateSettings({ ratePromptDismissed: true }).catch(() => undefined);
           },
         }),
         button(t('actionNotNow'), {
           class: 'btn tiny ghost',
-          onClick: () =>
-            void updateSettings({ ratePromptDismissed: true }).then(async () => {
-              await reload();
-              render();
-            }),
+          onClick: guarded(async () => {
+            await updateSettings({ ratePromptDismissed: true });
+            await reload();
+            render();
+          }),
         }),
       ),
     );
@@ -461,11 +468,11 @@ function cards(): HTMLElement[] {
         }),
         button(t('actionDismiss'), {
           class: 'btn tiny ghost',
-          onClick: () =>
-            void updateSettings({ backupHintDismissed: true }).then(async () => {
-              await reload();
-              render();
-            }),
+          onClick: guarded(async () => {
+            await updateSettings({ backupHintDismissed: true });
+            await reload();
+            render();
+          }),
         }),
       ),
     );

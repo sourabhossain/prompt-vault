@@ -32,7 +32,7 @@ type Token =
   | { kind: 'builtin'; name: Builtin; format?: string }
   | { kind: 'field'; field: VariableField };
 
-const TOKEN_SOURCE = '\\{\\{([^{}]{1,200})\\}\\}';
+const TOKEN_SOURCE = '\\{\\{([^{}]{1,1000})\\}\\}';
 const NAME_RE = /^[\p{L}\p{M}\p{N}_\- ]+$/u;
 
 /** Parse the inside of one {{…}}; null when it is not a valid token (left verbatim). */
@@ -241,7 +241,8 @@ export function fillVariables(body: string, input: FillInput = {}): FillResult {
       out += resolveBuiltin(token.name, token.format, context);
     } else {
       const name = token.field.name;
-      out += values[name] ?? fields.get(name)?.default ?? '';
+      const own = Object.hasOwn(values, name) ? values[name] : undefined;
+      out += own ?? fields.get(name)?.default ?? '';
     }
     lastIndex = match.index + match[0].length;
   }

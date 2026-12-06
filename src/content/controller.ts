@@ -18,6 +18,7 @@ import {
   resolveSurface,
   surfaceElement,
   textBefore,
+  pageHostname,
   topHostname,
   type Anchor,
   type Surface,
@@ -66,6 +67,8 @@ interface State {
   dismissed: { el: HTMLElement; key: string; start: number } | null;
   /** True while a pick is being resolved (prevents double-inserts on key repeat). */
   busy: boolean;
+  /** True while Enter/Tab waits for a fresh list (see acceptAfterRefresh). */
+  refreshing: boolean;
 }
 
 const state: State = {
@@ -86,6 +89,7 @@ const state: State = {
   filterTimer: undefined,
   dismissed: null,
   busy: false,
+  refreshing: false,
 };
 
 // --- Settings ----------------------------------------------------------------------------
@@ -109,7 +113,11 @@ async function loadSettings(): Promise<boolean> {
   const settings = normalizeSettings(res.settings);
   state.clipboardDisabled = res.clipboardDisabled;
   state.settings = settings;
-  state.disabled = isHostBlocked(settings.blocklist, location.hostname, topHostname());
+  const host = pageHostname();
+  // A frame nothing identifies (an opaque about:blank window) could belong to a blocked site.
+  state.disabled =
+    (host === '' && settings.blocklist.length > 0) ||
+    isHostBlocked(settings.blocklist, host, topHostname());
   if (state.disabled) teardownUi();
   return !state.disabled;
 }
@@ -138,7 +146,7 @@ function ceEnabled(): boolean {
 
 function focusIconEnabledHere(): boolean {
   const s = state.settings;
-  return !!s && focusIconAllowsHost(s.focusIconMode, s.focusIconAllowlist, location.hostname);
+  return !!s && focusIconAllowsHost(s.focusIconMode, s.focusIconAllowlist, pageHostname());
 }
 
 // --- Popup lifecycle -----------------------------------------------------------------------
@@ -191,14 +199,15 @@ function dismissKey(text: string, match: TriggerMatch): string {
 
 // --- Typed trigger -------------------------------------------------------------------------
 
-async function update(surface: Surface): Promise<void> {
+/** Returns true only when it rendered a list for the text in the field right now. */
+async function update(surface: Surface): Promise<boolean> {
   // The typed trigger owns only the inline list. Browse and the fill-in form were opened on
   // purpose; a late debounced update (or a page script touching the field) must not close them.
-  if (state.popup?.isOpen && !state.popup.isListMode) return;
+  if (state.popup?.isOpen && !state.popup.isListMode) return false;
   const text = textBefore(surface);
   if (text === null) {
     closePopup();
-    return;
+    return false;
   }
   const el = surfaceElement(surface);
   const settings = state.settings ?? DEFAULT_SETTINGS;
@@ -206,10 +215,15 @@ async function update(surface: Surface): Promise<void> {
   // Text expander: "<trigger><shortcut><space>" expands immediately.
   if (settings.expanderEnabled) {
     const spaced = matchTrigger(text, trigger(), { allowSpaces: true });
-    if (spaced && /^\S+ $/.test(spaced.query)) {
+    // Escape on this trigger also cancels the expander (the user said "not now").
+    const dismissedHere =
+      !!spaced &&
+      state.dismissed?.el === el &&
+      state.dismissed.start === text.length - spaced.removeBefore;
+    if (spaced && !dismissedHere && /^\S+ $/.test(spaced.query)) {
       const keyword = shortcutKey(spaced.query.slice(0, -1));
       if (state.shortcuts === null || state.shortcuts.has(keyword)) {
-        if (await tryExpand(surface, spaced, keyword)) return;
+        if (await tryExpand(surface, spaced, keyword)) return false;
       }
     }
   }
@@ -222,14 +236,14 @@ async function update(surface: Surface): Promise<void> {
   if (!match) {
     state.dismissed = null;
     closePopup();
-    return;
+    return false;
   }
   if (
     state.dismissed &&
     state.dismissed.el === el &&
     state.dismissed.key === dismissKey(text, match)
   ) {
-    return; // the user pressed Escape on this trigger; stay closed until it changes
+    return false; // the user pressed Escape on this trigger; stay closed until it changes
   }
   state.dismissed = null;
   state.activeSurface = surface;
@@ -240,22 +254,22 @@ async function update(surface: Surface): Promise<void> {
   const res = await call('SEARCH', {
     query: match.query,
     limit: MAX_ITEMS,
-    host: location.hostname,
+    host: pageHostname(),
   });
-  if (seq !== state.searchSeq || state.activeMatch !== match) return; // superseded
+  if (seq !== state.searchSeq || state.activeMatch !== match) return false; // superseded
   if (!res) {
     closePopup();
-    return;
+    return false;
   }
   state.shortcuts = new Set(res.shortcuts);
   const rect = currentRect(surface);
   if (!rect) {
     closePopup();
-    return;
+    return false;
   }
   if (res.results.length === 0 && match.query.includes(' ')) {
     closePopup(); // multi-word prose with no match: get out of the way
-    return;
+    return false;
   }
   state.listHasResults = res.results.length > 0;
   const emptyMessage = res.libraryEmpty ? t('emptyLibraryList') : t('emptyNoMatch', match.query);
@@ -277,6 +291,7 @@ async function update(surface: Surface): Promise<void> {
       trigger: trigger(),
     },
   );
+  return true;
 }
 
 async function tryExpand(surface: Surface, match: TriggerMatch, keyword: string): Promise<boolean> {
@@ -430,16 +445,24 @@ function finish(
   target: Target,
   fill: { values?: Record<string, string>; clipboard?: string },
 ): void {
-  const { text, cursorOffset } = fillVariables(prompt.body, {
+  const filled = fillVariables(prompt.body, {
     ...fill,
     context: { url: location.href, title: document.title, locale: uiLocale() },
   });
+  let { text, cursorOffset } = filled;
+  // Fields store "\n"; a "\r" (Windows line endings from an import) would add stray characters
+  // in rich editors and throw off the {{cursor}} position, which is counted in the raw text.
+  if (text.includes('\r')) {
+    const lf = (v: string): string => v.replace(/\r\n?/g, '\n');
+    if (cursorOffset !== undefined) cursorOffset = lf(text.slice(0, cursorOffset)).length;
+    text = lf(text);
+  }
 
   if (target.kind === 'copy') {
     closePopup();
     void copyText(text).then((ok) => {
       state.popup?.toast(ok ? t('toastCopiedPaste') : t('toastCopyFailed'), ok ? 'ok' : 'error');
-      if (ok) send('RECORD_USAGE', { id: prompt.id, host: location.hostname, chars: text.length });
+      if (ok) send('RECORD_USAGE', { id: prompt.id, host: pageHostname(), chars: text.length });
     });
     return;
   }
@@ -463,6 +486,20 @@ function finish(
     }
   }
 
+  // A single-line input drops line breaks (words would run together): use spaces, 1:1 so the
+  // {{cursor}} offset still holds.
+  if (el instanceof HTMLInputElement) text = text.replace(/\n/g, ' ');
+  // A maxlength field would silently cut the prompt short: insert nothing, copy it whole.
+  if (
+    (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) &&
+    el.maxLength > 0 &&
+    el.value.length - match.removeBefore + text.length > el.maxLength
+  ) {
+    closePopup();
+    void fallbackCopy(text, el, 'maxlength');
+    return;
+  }
+
   const result = insertText(el, match.removeBefore, text, match.consumed);
   closePopup();
 
@@ -475,7 +512,7 @@ function finish(
   const succeed = (): void => {
     state.popup?.pulse(el.getBoundingClientRect());
     state.popup?.announce(t('srInserted'));
-    send('RECORD_USAGE', { id: prompt.id, host: location.hostname, chars: text.length });
+    send('RECORD_USAGE', { id: prompt.id, host: pageHostname(), chars: text.length });
   };
 
   if (result.frameworkCanceledNoChange && result.signatureBefore !== undefined) {
@@ -532,6 +569,42 @@ function applyCursorOffset(surface: Surface, text: string, cursorOffset: number)
 
 // --- Keyboard + page listeners (attached once, on first popup) -------------------------------
 
+/**
+ * The list on screen was built for an earlier query: the user typed faster than the debounced
+ * search (`//a`, then `b` + Enter within ~40 ms). Accepting it would insert the wrong prompt and
+ * leave `//ab` behind.
+ */
+function isStale(surface: Surface, match: TriggerMatch): boolean {
+  const text = textBefore(surface);
+  return text === null || !text.endsWith(match.consumed);
+}
+
+/**
+ * Run the pending search now, then accept from the fresh list (the key was already consumed).
+ * If that search is superseded (the user kept typing) or the text changed again meanwhile, the
+ * key is dropped rather than accepting a list built for other text.
+ */
+async function acceptAfterRefresh(surface: Surface, key: 'Enter' | 'Tab'): Promise<void> {
+  window.clearTimeout(state.filterTimer);
+  state.refreshing = true;
+  try {
+    const rendered = await update(surface);
+    const popup = state.popup;
+    const match = state.activeMatch;
+    if (!rendered || !popup?.isListMode || !match || state.activeSurface !== surface) return;
+    if (isStale(surface, match)) return;
+    const chosen =
+      key === 'Enter'
+        ? popup.hasSelection
+          ? popup.selected()
+          : undefined
+        : (popup.selected() ?? popup.first());
+    if (chosen) void pick(chosen, { kind: 'field', surface, match });
+  } finally {
+    state.refreshing = false;
+  }
+}
+
 function onKeyDown(ev: KeyboardEvent): void {
   const popup = state.popup;
   if (!popup?.isListMode) return; // browse and form handle their own keys
@@ -545,6 +618,20 @@ function onKeyDown(ev: KeyboardEvent): void {
     ev.stopPropagation();
     ev.stopImmediatePropagation();
   };
+  if ((ev.key === 'Enter' || ev.key === 'Tab') && surface && match) {
+    // The page removed or replaced the field (chat composer re-rendered, SPA navigation): the
+    // list is orphaned. Close it and let the key do its normal job.
+    if (!surfaceElement(surface).isConnected) {
+      closePopup();
+      return;
+    }
+  }
+  if ((ev.key === 'Enter' || ev.key === 'Tab') && state.refreshing) {
+    // A second Enter/Tab while the fresh list loads: never let it reach the page (it would send
+    // the half-typed trigger) and never accept twice.
+    if (!(ev.shiftKey || ev.ctrlKey || ev.metaKey || ev.altKey)) consume();
+    return;
+  }
   switch (ev.key) {
     case 'ArrowDown':
       if (!state.listHasResults) return;
@@ -564,7 +651,8 @@ function onKeyDown(ev: KeyboardEvent): void {
       const chosen = popup.hasSelection ? popup.selected() : undefined;
       if (!chosen || !surface || !match) return;
       consume();
-      void pick(chosen, { kind: 'field', surface, match });
+      if (isStale(surface, match)) void acceptAfterRefresh(surface, 'Enter');
+      else void pick(chosen, { kind: 'field', surface, match });
       break;
     }
     case 'Tab': {
@@ -572,7 +660,8 @@ function onKeyDown(ev: KeyboardEvent): void {
       const chosen = popup.selected() ?? popup.first();
       if (!chosen || !surface || !match) return;
       consume();
-      void pick(chosen, { kind: 'field', surface, match });
+      if (isStale(surface, match)) void acceptAfterRefresh(surface, 'Tab');
+      else void pick(chosen, { kind: 'field', surface, match });
       break;
     }
     case 'Escape': {
@@ -658,7 +747,7 @@ async function openBrowse(surface: Surface | null): Promise<void> {
   state.activeMatch = surface ? match : null;
   state.anchor = surface ? buildAnchor(surface) : null;
   const anchorRect = field ? field.getBoundingClientRect() : null;
-  const host = location.hostname;
+  const host = pageHostname();
 
   ensurePopup(field).showBrowse(
     {
@@ -906,5 +995,6 @@ export function resetContentStateForTests(): void {
   state.iconSurface = null;
   state.dismissed = null;
   state.busy = false;
+  state.refreshing = false;
   lastOutsidePointer = -Infinity;
 }

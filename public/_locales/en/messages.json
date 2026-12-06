@@ -374,6 +374,9 @@
   "toastRestored": {
     "message": "Restored"
   },
+  "toastRestoredShortcutDropped": {
+    "message": "Restored without its shortcut “{0}”, which another prompt now uses"
+  },
   "toastSettingsSaved": {
     "message": "Saved"
   },
@@ -429,7 +432,7 @@
     "message": "not set"
   },
   "syncOn": {
-    "message": "Synced"
+    "message": "Sync on"
   },
   "syncLocal": {
     "message": "This device only"
@@ -496,6 +499,9 @@
   },
   "editorVariables": {
     "message": "Fill-ins:"
+  },
+  "editorBodyFull": {
+    "message": "At the {0}-character limit: anything longer was cut off"
   },
   "editorStats": {
     "message": "{0} characters, about {1} tokens"
@@ -750,7 +756,7 @@
     "message": "Insert with"
   },
   "settingsAcceptKeysHelp": {
-    "message": "Enter only inserts after you highlight a prompt with the arrow keys, so it never steals Enter from a chat box."
+    "message": "Enter inserts the highlighted prompt. Right after the trigger, before you type a name, nothing is highlighted, so Enter still sends or adds a new line."
   },
   "acceptEnterTab": {
     "message": "Tab, or Enter after choosing"
@@ -865,9 +871,6 @@
   },
   "categoryNewPlaceholder": {
     "message": "New category name"
-  },
-  "categoryRename": {
-    "message": "Category name"
   },
   "categoryRenameNamed": {
     "message": "Name of category “{0}”"
@@ -1204,5 +1207,9 @@
   },
   "onbPrivacyBody": {
     "message": "No servers, no tracking. Prompts sync through your own Chrome account, and you can keep any prompt on this device only."
+  },
+  "syncPending": {
+    "message": "Sync pending",
+    "description": "Status pill: the last write to Chrome Sync failed or was repaired; changes will sync on the next successful save."
   }
 }

@@ -38,11 +38,19 @@ async function apply(
   patch: Partial<Settings>,
   message = t('toastSettingsSaved'),
 ): Promise<void> {
-  const { warning } = await updateSettings(patch);
-  ctx.note(warning);
-  await ctx.reload();
-  ctx.render();
-  toast(message, { tone: 'ok', duration: 1800 });
+  try {
+    const { warning } = await updateSettings(patch);
+    ctx.note(warning);
+    await ctx.reload();
+    ctx.render();
+    toast(message, { tone: 'ok', duration: 1800 });
+  } catch {
+    // Not saved (for example Chrome Sync rate-limited the write). Say so, and re-render from
+    // storage so no control keeps showing a value that was never stored.
+    toast(t('toastActionFailed'), { tone: 'error' });
+    await ctx.reload().catch(() => undefined);
+    ctx.render();
+  }
 }
 
 function hostList(

@@ -25,7 +25,7 @@ A unit test enforces the 132-character limit for both locales.
 
 ## Detailed description: English
 
-Prompt Vault keeps your best prompts one keystroke away, in any text box, on any site.
+Prompt Vault keeps your best prompts one keystroke away, in almost any text box, on any site.
 
 **Insert anywhere**
 
@@ -54,14 +54,14 @@ Prompt Vault keeps your best prompts one keystroke away, in any text box, on any
 **Private by design**
 
 No account, no servers, no analytics, no remote code. Your prompts sync only through your own
-Chrome account, and the extension never runs in password or payment fields.
+Chrome account, and the extension stays out of the password and payment fields it recognizes.
 
 _ChatGPT, Claude, Gemini, Gmail, Notion and LinkedIn are trademarks of their respective owners.
 Prompt Vault is an independent product and is not affiliated with or endorsed by them._
 
 ## Detailed description: Bangla (বাংলা)
 
-Prompt Vault আপনার প্রিয় প্রম্পটগুলোকে যেকোনো সাইটের যেকোনো টেক্সট বক্সে এক কীস্ট্রোক দূরে রাখে।
+Prompt Vault আপনার প্রিয় প্রম্পটগুলোকে প্রায় যেকোনো সাইটের প্রায় সব টেক্সট বক্সে এক কীস্ট্রোক দূরে রাখে।
 
 **যেকোনো জায়গায় বসান**
 
@@ -88,7 +88,7 @@ Prompt Vault আপনার প্রিয় প্রম্পটগুল�
 **গোপনীয়তা সবার আগে**
 
 কোনো অ্যাকাউন্ট, সার্ভার, অ্যানালিটিক্স বা রিমোট কোড নেই। আপনার প্রম্পট শুধু আপনার নিজের
-Chrome অ্যাকাউন্টে সিঙ্ক হয়, আর পাসওয়ার্ড বা পেমেন্টের ঘরে এক্সটেনশন কখনো চলে না।
+Chrome অ্যাকাউন্টে সিঙ্ক হয়, আর যেসব পাসওয়ার্ড বা পেমেন্টের ঘর এক্সটেনশন চিনতে পারে, সেখানে এটি চলে না।
 
 _ChatGPT, Claude, Gemini, Gmail, Notion ও LinkedIn তাদের নিজ নিজ মালিকের ট্রেডমার্ক। Prompt Vault একটি
 স্বাধীন প্রোডাক্ট, এদের কারও সঙ্গে যুক্ত বা অনুমোদিত নয়।_

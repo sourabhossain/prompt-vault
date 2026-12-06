@@ -27,7 +27,7 @@
     "message": "Prompt Vault: লাইব্রেরি ও সেটিংস"
   },
   "onbDocTitle": {
-    "message": "Prompt\u00a0Vault-\u2060এ স্বাগতম"
+    "message": "Prompt Vault-⁠এ স্বাগতম"
   },
   "untitled": {
     "message": "(শিরোনামহীন)"
@@ -374,6 +374,9 @@
   "toastRestored": {
     "message": "ফিরিয়ে আনা হয়েছে"
   },
+  "toastRestoredShortcutDropped": {
+    "message": "ফিরিয়ে আনা হয়েছে, তবে শর্টকাট “{0}” ছাড়া, কারণ সেটি এখন অন্য প্রম্পট ব্যবহার করছে"
+  },
   "toastSettingsSaved": {
     "message": "সংরক্ষিত হয়েছে"
   },
@@ -496,6 +499,9 @@
   },
   "editorVariables": {
     "message": "পূরণের ঘর:"
+  },
+  "editorBodyFull": {
+    "message": "{0} অক্ষরের সীমায় পৌঁছেছে: এর বেশি অংশ কেটে গেছে"
   },
   "editorStats": {
     "message": "{0} অক্ষর, প্রায় {1} টোকেন"
@@ -750,7 +756,7 @@
     "message": "যেভাবে বসাবেন"
   },
   "settingsAcceptKeysHelp": {
-    "message": "তীর-চিহ্ন দিয়ে প্রম্পট বাছাই করার পরেই শুধু Enter বসায়, তাই চ্যাট বক্সের Enter কখনো আটকায় না।"
+    "message": "Enter হাইলাইট করা প্রম্পটটি বসায়। ট্রিগার লেখার পর নাম লেখা শুরু না করা পর্যন্ত কিছুই হাইলাইট থাকে না, তাই তখন Enter আগের মতোই পাঠায় বা নতুন লাইন যোগ করে।"
   },
   "acceptEnterTab": {
     "message": "Tab, অথবা বাছাইয়ের পর Enter"
@@ -865,9 +871,6 @@
   },
   "categoryNewPlaceholder": {
     "message": "নতুন ক্যাটাগরির নাম"
-  },
-  "categoryRename": {
-    "message": "ক্যাটাগরির নাম"
   },
   "categoryRenameNamed": {
     "message": "“{0}” ক্যাটাগরির নাম"
@@ -1128,7 +1131,7 @@
     "message": "কোনো সমস্যা হলে বাগ রিপোর্টের সাথে দিতে একটি ডায়াগনস্টিক রিপোর্ট কপি করুন। এতে শুধু প্রযুক্তিগত ঘটনা থাকে, কখনো আপনার প্রম্পটের লেখা বা ভিজিট করা সাইট নয়।"
   },
   "onbTitle": {
-    "message": "Prompt\u00a0Vault-\u2060এ স্বাগতম"
+    "message": "Prompt Vault-⁠এ স্বাগতম"
   },
   "onbLead": {
     "message": "আপনার সেরা প্রম্পট ও উত্তরগুলো, যেকোনো টেক্সট বক্সে মাত্র এক কিস্ট্রোক দূরে।"
@@ -1204,5 +1207,9 @@
   },
   "onbPrivacyBody": {
     "message": "কোনো সার্ভার নেই, কোনো ট্র্যাকিং নেই। প্রম্পট আপনার নিজের Chrome অ্যাকাউন্টের মাধ্যমে সিঙ্ক হয়, আর যেকোনো প্রম্পট শুধু এই ডিভাইসে রাখতে পারেন।"
+  },
+  "syncPending": {
+    "message": "সিঙ্ক বাকি",
+    "description": "Status pill: the last write to Chrome Sync failed or was repaired; changes will sync on the next successful save."
   }
 }

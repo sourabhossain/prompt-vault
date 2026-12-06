@@ -2,7 +2,7 @@ import { BRAND_ACCENT, UNINSTALL_SURVEY_URL } from '../shared/constants';
 import { t } from '../shared/i18n';
 import { clearWhatsNew, setWhatsNew } from '../shared/localData';
 import type { Message, TabMessage, TabResponse } from '../shared/messages';
-import { saveDraft } from '../shared/storage';
+import { purgeExpiredTrashNow, saveDraft } from '../shared/storage';
 import { runMigrations } from './migrations';
 import { ONBOARDING_PATH, shouldOpenOnboarding, shouldAnnounceUpdate } from './onboarding';
 import { injectIntoOpenTabs, shouldInjectIntoOpenTabs } from './injectOpenTabs';
@@ -30,7 +30,9 @@ function registerContextMenu(): void {
 }
 
 chrome.runtime.onInstalled.addListener((details) => {
-  void runMigrations().catch(() => undefined);
+  void runMigrations()
+    .then(() => purgeExpiredTrashNow())
+    .catch(() => undefined);
   registerContextMenu();
 
   if (shouldInjectIntoOpenTabs(details.reason)) void injectIntoOpenTabs();
@@ -54,7 +56,11 @@ chrome.runtime.onInstalled.addListener((details) => {
 });
 
 // The SW is ephemeral; re-register the menu on each startup (removeAll makes it safe).
-chrome.runtime.onStartup.addListener(registerContextMenu);
+chrome.runtime.onStartup.addListener(() => {
+  registerContextMenu();
+  // "Deleted for good after 30 days" must hold even if nothing else writes for a while.
+  void purgeExpiredTrashNow().catch(() => undefined);
+});
 
 chrome.contextMenus.onClicked.addListener((info) => {
   if (info.menuItemId !== SAVE_SELECTION_ID) return;

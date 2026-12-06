@@ -9,9 +9,17 @@ import {
   SYNC_RETURN_THRESHOLD,
   TRASH_RETENTION_DAYS,
 } from './constants';
-import { splitIntoChunks, toChunkRecords, utf8ByteLength, validateAndAssemble } from './chunking';
+import {
+  contentHash,
+  jsonStringByteLength,
+  splitIntoChunks,
+  toChunkRecords,
+  utf8ByteLength,
+  validateAndAssemble,
+} from './chunking';
 import { mergeImport, mergeVaultPrompts, type ImportMode } from './importExport';
 import { normalizeSettings } from './settingsRules';
+import { shortcutKey } from './shortcut';
 import {
   applyUsageStats,
   forgetPromptLocalData,
@@ -304,15 +312,20 @@ async function readFromArea(area: Area): Promise<AreaRead> {
 
   const assembled = validateAndAssemble(chunks, meta.writeId, meta.chunkCount);
   if (!assembled.ok) return { ok: false, reason: 'torn' };
+  // Chunks from two devices' writes that share a writeId: same count and ids, mixed content.
+  if (meta.hash !== undefined && contentHash(assembled.serialized) !== meta.hash)
+    return { ok: false, reason: 'torn' };
   return { ok: true, meta, serialized: assembled.serialized };
 }
 
 /** Merge the device-local layers (local-only prompts, usage stats) over the synced library. */
 async function withLocalLayers(data: VaultData): Promise<VaultData> {
   const [localOnly, stats] = await Promise.all([readLocalOnlyPrompts(), readUsageStats()]);
-  const synced = data.prompts.filter((p) => !p.localOnly);
-  const ids = new Set(synced.map((p) => p.id));
-  const prompts = [...synced, ...localOnly.filter((p) => !ids.has(p.id))];
+  // Device-only wins an id collision: a stale synced copy (left in sync while sync was off,
+  // or edited on another device) must not shadow the prompt the user made device-only.
+  const localIds = new Set(localOnly.map((p) => p.id));
+  const synced = data.prompts.filter((p) => !p.localOnly && !localIds.has(p.id));
+  const prompts = [...synced, ...localOnly];
   return { ...data, prompts: applyUsageStats(prompts, stats) };
 }
 
@@ -448,6 +461,7 @@ async function commitToArea(
     schemaVersion: data.schemaVersion,
     writeId,
     chunkCount: records.length,
+    hash: contentHash(slices.join('')),
     categories: data.categories,
     settings: data.settings,
     updatedAt: Date.now(),
@@ -504,8 +518,14 @@ function serializeSynced(data: VaultData): {
   const metaBytes = utf8ByteLength(
     JSON.stringify({ categories: data.categories, settings: data.settings }),
   );
-  const bytes = utf8ByteLength(serialized) + slices.length * 48 + metaBytes + 128;
+  const bytes = jsonStringByteLength(serialized) + slices.length * 48 + metaBytes + 128;
   return { synced, localOnly, slices, bytes };
+}
+
+async function clearSyncError(): Promise<void> {
+  const res = await chrome.storage.local.get(STORAGE_KEYS.syncError);
+  if (res[STORAGE_KEYS.syncError] !== undefined)
+    await chrome.storage.local.remove(STORAGE_KEYS.syncError);
 }
 
 /** Remove the library records from the local area (after moving back to sync). */
@@ -552,7 +572,16 @@ async function commitVault(data: VaultData, options: CommitOptions = {}): Promis
           }
         }
       }
-      const writeId = await commitToArea('sync', toWrite, syncSlices, flag ? {} : options);
+      let writeId: number;
+      try {
+        writeId = await commitToArea('sync', toWrite, syncSlices, flag ? {} : options);
+      } catch (err) {
+        // Remembered so the status shows "Sync pending" instead of claiming all is well.
+        if (!(err instanceof WriteConflictError) && !isSizeQuotaError(err))
+          await chrome.storage.local.set({ [STORAGE_KEYS.syncError]: Date.now() });
+        throw err;
+      }
+      await clearSyncError();
       await writeLocalOnlyPrompts(localOnly);
       if (flag) {
         await chrome.storage.local.remove(STORAGE_KEYS.fallbackFlag);
@@ -637,14 +666,19 @@ export async function getMeta(): Promise<StorageMeta | undefined> {
 
 /** Status pill + usage meter data. */
 export async function getSyncStatus(): Promise<SyncStatus> {
-  const [flag, policy, read] = await Promise.all([
+  const [flag, policy, read, err] = await Promise.all([
     isFallbackFlagSet(),
     readManagedPolicy(),
     readVault(),
+    chrome.storage.local.get(STORAGE_KEYS.syncError),
   ]);
   const { bytes } = serializeSynced(read.data);
   const mode: SyncStatus['mode'] = policy.disableSync ? 'managed-local' : flag ? 'local' : 'sync';
-  return { mode, bytes, quota: SYNC_LIMITS.QUOTA_BYTES };
+  const pending =
+    mode === 'sync' && (read.recovered === true || err[STORAGE_KEYS.syncError] !== undefined);
+  return pending
+    ? { mode, bytes, quota: SYNC_LIMITS.QUOTA_BYTES, pending }
+    : { mode, bytes, quota: SYNC_LIMITS.QUOTA_BYTES };
 }
 
 /** "Try sync again": rewrite the library, letting commitVault attempt the return to sync. */
@@ -731,6 +765,31 @@ export function isActive(p: Prompt): boolean {
   return p.deletedAt === undefined;
 }
 
+/**
+ * In the trash but past the retention window: no longer listed or restorable, even before a
+ * write (or the startup purge) removes it from storage.
+ */
+export function isExpiredTrash(p: Prompt, now = Date.now()): boolean {
+  return p.deletedAt !== undefined && p.deletedAt < retentionCutoff(now);
+}
+
+/** Trash that can still be restored. */
+export function isRestorable(p: Prompt, now = Date.now()): boolean {
+  return p.deletedAt !== undefined && !isExpiredTrash(p, now);
+}
+
+/**
+ * Remove trash past the retention window now (service worker startup), so "deleted after
+ * 30 days" holds even when nothing else is written. Writes only when something expired.
+ */
+export async function purgeExpiredTrashNow(now = Date.now()): Promise<number> {
+  const { value } = await mutate((data) => {
+    const n = data.prompts.filter((p) => isExpiredTrash(p, now)).length;
+    return n > 0 ? { value: n } : { value: 0, write: false };
+  });
+  return value;
+}
+
 function cleanShortcut(s: string | undefined): string | undefined {
   const v = (s ?? '').trim().replace(/\s+/g, '');
   return v === '' ? undefined : v.slice(0, 32);
@@ -743,7 +802,7 @@ export async function listPrompts(): Promise<Prompt[]> {
 
 export async function listTrash(): Promise<Prompt[]> {
   return (await readVault()).data.prompts
-    .filter((p) => !isActive(p))
+    .filter((p) => isRestorable(p))
     .sort((a, b) => (b.deletedAt ?? 0) - (a.deletedAt ?? 0));
 }
 
@@ -825,16 +884,30 @@ export async function deletePrompt(
 /** Restore a trashed prompt. */
 export async function restorePrompt(
   id: string,
-): Promise<{ restored: boolean; warning?: StorageWarning }> {
+): Promise<{ restored: boolean; shortcutDropped?: string; warning?: StorageWarning }> {
   const { value, warning } = await mutate((data) => {
-    const prompt = data.prompts.find((p) => p.id === id && !isActive(p));
-    if (!prompt) return { value: false, write: false };
+    const prompt = data.prompts.find((p) => p.id === id && isRestorable(p));
+    if (!prompt) return { value: { restored: false }, write: false };
     delete prompt.deletedAt;
+    // Another active prompt may have taken this shortcut while it was in the Trash; two prompts
+    // with one shortcut would silently shadow each other, so the restored one gives it up and
+    // the caller tells the user which shortcut it lost.
+    let shortcutDropped: string | undefined;
+    const key = prompt.shortcut ? shortcutKey(prompt.shortcut) : '';
+    if (
+      key &&
+      data.prompts.some(
+        (p) => p !== prompt && isActive(p) && !!p.shortcut && shortcutKey(p.shortcut) === key,
+      )
+    ) {
+      shortcutDropped = prompt.shortcut;
+      delete prompt.shortcut;
+    }
     if (!data.categories.some((c) => c.id === prompt.category))
       prompt.category = DEFAULT_CATEGORY.id;
-    return { value: true };
+    return { value: shortcutDropped ? { restored: true, shortcutDropped } : { restored: true } };
   });
-  return warning ? { restored: value, warning } : { restored: value };
+  return warning ? { ...value, warning } : value;
 }
 
 /** Permanently delete one prompt (from anywhere) and its device-local data. */

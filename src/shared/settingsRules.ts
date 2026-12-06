@@ -42,8 +42,16 @@ export function normalizeHostname(input: string): string | null {
   value = value.split('/')[0] ?? value; // path
   value = value.split('?')[0] ?? value; // query
   value = value.split('#')[0] ?? value; // hash
-  value = value.split(':')[0] ?? value; // port
-  return value === '' ? null : value;
+  value = value.replace(/^(\*\.|\.)+/, ''); // "*.example.com" means the domain and subdomains
+  if (value === '') return null;
+  // Let the URL parser do the rest, so the entry has exactly the shape of location.hostname:
+  // port dropped, IPv6 kept in brackets, Unicode domains in punycode. Unparseable: rejected.
+  try {
+    const host = new URL(`https://${value}`).hostname;
+    return host === '' ? null : host;
+  } catch {
+    return null;
+  }
 }
 
 /**

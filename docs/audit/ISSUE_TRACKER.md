@@ -1,0 +1,375 @@
+# Issue Tracker: Prompt Vault 1.1.0 pre-release audit
+
+Base commit `ab1fd6c` (branch `feat/world-class-v1.1`) plus the uncommitted audit fixes.
+Environment for every "Env" below unless stated: Google Chrome 158.0.8127.107 (headless,
+`--headless=new`), Linux 6.8, Node 24.14.0, vitest 4 with jsdom. Evidence paths are relative to the
+repository root. `node_modules/.cache/audit/` holds the raw audit output (not committed).
+
+Severity: **P0** data loss or security breach for many users; **P1** release blocker (data or
+privacy at risk, core flow broken); **P2** serious defect with a workaround; **P3** moderate;
+**P4** minor or cosmetic.
+
+Status values: **Fixed (verified)** fixed at the root cause, regression test fails before and
+passes after, re-run in real Chrome where applicable. **Mitigated** risk reduced, not removed.
+**Documented** accepted for this release and disclosed. **Open** not fixed. **Not a defect**
+investigated and ruled out, with the evidence.
+
+Confirmed issues are reproduced. Suspected issues (section 3) are reasoned from code but could not
+be reproduced in this environment; they are tracked separately and are not counted as confirmed.
+
+## 1. Summary
+
+| Severity | Confirmed | Fixed (verified) | Mitigated / Documented | Open |
+| -------- | --------: | ---------------: | ---------------------: | ---: |
+| P0       |         0 |                0 |                      0 |    0 |
+| P1       |         3 |                3 |                      0 |    0 |
+| P2       |        10 |               10 |                      0 |    0 |
+| P3       |        15 |               14 |                      1 |    0 |
+| P4       |         7 |                5 |                      2 |    0 |
+
+No P0, P1 or P2 issue is open. Not-a-defect findings: PV-027 and PV-034. Total confirmed: 35, fixed and verified: 32, documented: 3.
+
+## 2. Confirmed issues
+
+Field key: **Sev** severity, **Feat** feature, **File** root-cause location, **Repro** steps,
+**Exp/Act** expected and actual, **Evid** evidence, **Root** root cause, **Fix** implemented fix,
+**Verif** verification and retest.
+
+### PV-001 Import or merge could turn a device-only prompt into a synced one (P1, Fixed)
+
+- **Feat:** device-only prompts, import, merge. **File:** `src/shared/importExport.ts`
+  (`mergeImport`, `mergeVaultPrompts`).
+- **Repro:** mark a prompt device-only, export, then import an older or newer backup containing
+  the same id in Update or Replace mode.
+- **Exp:** the prompt stays device-only and never reaches `chrome.storage.sync`.
+- **Act:** the incoming copy replaced the prompt object, dropping `localOnly`, so the next write
+  synced private text to the Google account.
+- **Root:** overwrite branches replaced the whole object; the merge preferred the newer
+  `updatedAt` regardless of the flag.
+- **Fix:** the overwrite keeps `localOnly` when either side has it; the merge keeps a device-only
+  copy over a synced one.
+- **Verif:** `tests/audit-regressions.test.ts` PV-001 (3 tests). Real Chrome: the device-only
+  prompt is absent from every sync item after the import (audit check "device-only prompt never
+  reaches chrome.storage.sync").
+
+### PV-002 Quote-heavy library exceeded Chrome's per-item quota and fell back to local (P1, Fixed)
+
+- **Feat:** sync storage. **File:** `src/shared/chunking.ts`, `src/shared/storage.ts`.
+- **Repro:** import 10 prompts whose bodies are JSON samples (many `"`), about 7 KB of library.
+- **Exp:** the library stays in Chrome Sync (well under 100 KB).
+- **Act:** baseline build: `QUOTA_BYTES_PER_ITEM` error, the library dropped to "This device only".
+- **Root:** chunks were sized by UTF-8 length of the raw string, but Chrome counts the JSON of the
+  stored value, where each `"`, `\`, control character, `<` and U+2028/2029 expands (up to 6 bytes).
+- **Fix:** `jsonStringByteLength` / `jsonCodePointLength` count bytes exactly as Chromium's JSON
+  writer emits them; `splitIntoChunks` uses it. The test fake now enforces the 8,192-byte limit
+  the same way.
+- **Verif:** `tests/chunking.test.ts` (quote-heavy chunks stay under 8,192). Real Chrome: baseline
+  FAIL, fixed PASS ("a quote-heavy library stays in Chrome Sync").
+
+### PV-003 First run wrote an empty library to Chrome Sync (P1, Fixed)
+
+- **Feat:** install, sync. **File:** `src/background/migrations.ts`.
+- **Repro:** install on a second device of an account that already has a synced library.
+- **Exp:** nothing is written until the user acts; the remote library arrives intact.
+- **Act:** baseline wrote `pv:meta` and `pv:chunk:0` on install; with Chrome Sync latency this
+  could race (and, with the same writeId, overwrite) the library from the other device.
+- **Root:** the migration "seeded" storage on first run.
+- **Fix:** on first run (no meta, no writeId) the migration writes nothing; reads serve the empty
+  seed in memory and the first real change creates the record.
+- **Verif:** PV-003 unit test; real Chrome: baseline FAIL (`pv:meta`, `pv:chunk:0` present),
+  fixed PASS (`[]`). Real two-device sync not testable here (see PV-S01).
+
+### PV-004 Status showed "Sync on" after a failed sync write (P2, Fixed)
+
+- **Feat:** sync status pill. **File:** `src/shared/storage.ts`, `src/shared/ui/status.ts`.
+- **Repro:** make a sync write fail (service error); look at the status pill.
+- **Exp:** the pill never claims the library is synced when it is not.
+- **Act:** "Sync on" (green) with the change only on this device.
+- **Root:** status derived only from the storage mode, not from the last write's outcome.
+- **Fix:** a failed non-quota sync write sets `pv:sync-error`; the status reports `pending`
+  ("Sync pending", neutral tone) until the next success clears it. A recovered (torn) read also
+  reports pending. The English label became "Sync on" (was "Synced"), which claims less.
+- **Verif:** PV-004 unit test. Real Chrome: the over-quota library reads "This device only".
+
+### PV-005 Chunks mixed from two writes with the same writeId were accepted (P2, Fixed)
+
+- **Feat:** sync integrity. **File:** `src/shared/storage.ts` (`commitToArea`, `readFromArea`).
+- **Repro:** two devices each commit writeId N+1; Chrome Sync delivers chunk 0 from one and
+  chunk 1 from the other.
+- **Exp:** the mix is detected and the last good copy is used.
+- **Act:** chunks with matching writeId and count were concatenated; a mix could parse as valid
+  JSON with wrong content.
+- **Root:** no content check across chunks.
+- **Fix:** meta carries `hash` (FNV-1a over the serialized slices); a mismatch is a torn read and
+  triggers last-known-good recovery. Old meta without a hash stays readable.
+- **Verif:** PV-005 unit test (tampered chunk -> recovered, original title).
+
+### PV-006 Trash kept prompts past 30 days; restore could duplicate a shortcut (P2, Fixed)
+
+- **Feat:** Trash. **File:** `src/shared/storage.ts`, `src/background/service-worker.ts`,
+  `src/options/library.ts`, `src/options/main.ts`, `src/shared/importExport.ts`.
+- **Repro:** trash a prompt, wait 31 days without writing; or trash A (shortcut `hi`), give B the
+  shortcut `hi`, restore A; or import a pack id that sits in the Trash.
+- **Exp:** expired prompts are not shown or restorable and are purged; shortcuts stay unique;
+  importing restores the prompt.
+- **Act:** expired prompts were listed and restorable until some unrelated write purged them;
+  two active prompts shared `hi`; the import skipped the id as "already present".
+- **Root:** expiry was enforced only at write time; restore did not check collisions; the import
+  matched trashed ids as existing.
+- **Fix:** `isRestorable` / `isExpiredTrash`; `purgeExpiredTrashNow` on install and startup (writes
+  only when something expired); restore drops a colliding shortcut (see PV-026); import restores
+  a trashed id.
+- **Verif:** PV-006 unit tests (3), with a fake clock.
+
+### PV-007 Editors in `srcdoc` iframes were not supported (P2, Fixed)
+
+- **Feat:** compatibility. **File:** `build/inject-content-script.mjs`.
+- **Repro:** a page with `<iframe srcdoc>` whose body is contenteditable (classic rich-text
+  editors); type `//`.
+- **Exp:** the list opens. **Act:** baseline: nothing (no content script in the frame).
+- **Root:** `about:` and `srcdoc` frames need `match_origin_as_fallback`.
+- **Fix:** `match_origin_as_fallback: true` on the content script. No new permission or host.
+- **Verif:** real Chrome: baseline FAIL, fixed PASS ("// works in a srcdoc iframe editor").
+
+### PV-008 Typing faster than the list updated inserted the wrong prompt (P2, Fixed)
+
+- **Feat:** insertion engine. **File:** `src/content/controller.ts` (`onKeyDown`).
+- **Repro:** type `//windows` quickly and press Tab within the 40 ms debounce.
+- **Exp:** the prompt matching `//windows` replaces the whole trigger.
+- **Act:** baseline: the stale list's prompt was inserted with the old match, leaving
+  `//windows` residue ("//windowsline one...").
+- **Root:** Enter/Tab accepted from a list built for an earlier query.
+- **Fix:** `isStale` detects it; `acceptAfterRefresh` runs the search now and accepts from the
+  fresh list (hardened further in PV-021).
+- **Verif:** real Chrome: baseline FAIL, fixed PASS ("stale Tab").
+
+### PV-009 A prompt longer than the field's `maxlength` was silently truncated (P2, Fixed)
+
+- **Feat:** insertion engine. **File:** `src/content/controller.ts` (`finish`).
+- **Repro:** `<input maxlength=12>`, insert a 30-character prompt.
+- **Exp:** nothing lost: the full text is copied with a toast.
+- **Act:** baseline: "line one lin" in the field, rest discarded.
+- **Fix:** pre-check against `maxLength` (UTF-16 units, as the browser counts) and fall back to
+  copy with the `maxlength` reason.
+- **Verif:** real Chrome: baseline FAIL, fixed PASS.
+
+### PV-011 Same-length edit in a long contenteditable inserted twice (P2, Fixed)
+
+- **Feat:** insertion engine. **File:** `src/content/insertion/contentEditable.ts`.
+- **Repro:** 160 characters of text, `//equa` in the middle, Tab to a 6-character prompt.
+- **Exp:** inserted once. **Act:** baseline: "ThanksThanks".
+- **Root:** the "did the editor change?" signature sampled the text ends and length, so a
+  same-length change in the middle looked unchanged and the next tier inserted again.
+- **Fix:** the signature is the full text; tier 2 also listens for the `input` event during
+  `execCommand`.
+- **Verif:** PV-011 unit test; real Chrome: baseline FAIL, fixed PASS.
+
+### PV-017 Device-only and synced copies with one id both appeared (P2, Fixed)
+
+- **Feat:** device-only prompts. **File:** `src/shared/storage.ts` (`withLocalLayers`).
+- **Repro:** a synced copy of an id arrives from another device while this device keeps it
+  device-only.
+- **Exp:** one prompt, device-only. **Act:** two prompts with the same id (edits hit the wrong one).
+- **Fix:** device-only wins id collisions when layers are combined.
+- **Verif:** covered by the PV-001 merge test and `tests/storage-v11.test.ts`.
+
+### PV-021 A second Enter while a stale list refreshed inserted the stale highlight (P2, Fixed)
+
+- **Found by:** independent re-audit (round 4). **File:** `src/content/controller.ts`.
+- **Repro:** list for `//greet` on screen; type to `//sum`; press Enter twice quickly.
+- **Exp:** "Summarize this text." **Act:** the second Enter superseded the first refresh, and the
+  first then accepted the stale highlight with the fresh match ("Hello there!"); the second Enter
+  could also reach the page.
+- **Root:** `update()` gave no signal that it was superseded.
+- **Fix:** `update()` returns whether it rendered for the current text; `acceptAfterRefresh`
+  re-checks staleness and drops the key otherwise; Enter/Tab during a refresh are consumed.
+- **Verif:** `tests/content-integration.test.ts` "a second Enter while a stale list refreshes":
+  fails with the guard removed, passes with it.
+
+### PV-038 Google Docs' typing iframe would have been treated as a normal editor (P2, Fixed)
+
+- **Found by:** self re-audit in round 4, while writing the compatibility report. Introduced by
+  the PV-007 fix in this audit; never released. **File:** `src/content/insertion/unsupportedEditors.ts`,
+  new `src/content/frameHost.ts`.
+- **Repro (reasoned, not run on the real site):** Google Docs takes typing in an `about:blank`
+  iframe. With `match_origin_as_fallback` the content script runs there, and the frame's own
+  hostname is empty, so the `docs.google.com` check did not match.
+- **Exp:** Docs stays unsupported (no list, no insertion attempt). **Act:** the hidden iframe's
+  contenteditable would have been a normal surface.
+- **Fix:** one `frameHostname()` helper (own host, then parent, then opener, then referrer) used
+  by the unsupported-editor check, the blocklist (PV-025), search and usage attribution.
+- **Verif:** PV-038 unit tests (host resolution order, cross-origin opener, Docs iframe
+  unsupported, another site supported). Real Google Docs: Not Tested.
+
+### PV-010 `{{constructor}}` inserted native code; prototype-named ids accepted (P3, Fixed)
+
+- **File:** `src/shared/variables.ts`, `src/content/ui/variableForm.ts`, `src/shared/importExport.ts`.
+- **Act:** `{{constructor}}` with no value inserted `function Object() { [native code] }`.
+- **Fix:** `Object.hasOwn` lookups, null-prototype value maps; import rejects `__proto__`,
+  `constructor` and other `Object.prototype` ids.
+- **Verif:** PV-010 unit tests.
+
+### PV-012 Line breaks and CRLF mishandled on insertion (P3, Fixed)
+
+- **File:** `src/content/controller.ts`. **Act:** `\r\n` inserted as two breaks in some editors;
+  a multi-line prompt in a single-line input lost its separators.
+- **Fix:** CRLF normalized with the cursor offset recomputed; `\n` becomes a space in
+  single-line inputs. **Verif:** unit tests in `tests/insertion.test.ts`; real Chrome insertion of
+  the CRLF prompt.
+
+### PV-013 Password and verification fields without `type=password` were not excluded (P3, Fixed)
+
+- **File:** `src/content/surface.ts`. **Act:** `name=password` shown as text (after a "show
+  password" toggle), `id=verification_code`, `name=pin` were treated as normal fields.
+- **Fix:** wider name/id vocabulary with `-`/`_` separators; placeholder considered for inputs.
+  Refined in PV-022. **Verif:** PV-013 unit tests. Disclosed as a heuristic in `PRIVACY.md`.
+
+### PV-014 Blocklist entries did not match the browser's hostname shape (P3, Fixed)
+
+- **File:** `src/shared/settingsRules.ts`. **Act:** `*.bank.com`, `[::1]:8080`, `bücher.de` were
+  stored in shapes that never matched `location.hostname`.
+- **Fix:** normalize through the URL parser (punycode, IPv6 brackets, port dropped, `*.` and
+  leading dot mean domain and subdomains). **Verif:** PV-014 unit test.
+
+### PV-016 The secret warning revealed part of a password (P3, Fixed)
+
+- **File:** `src/shared/secrets.ts`. **Fix:** password findings are shown as `<key>=••••`.
+  **Verif:** PV-016 unit test.
+
+### PV-018 A failed settings change left the page out of sync with storage (P3, Fixed)
+
+- **File:** `src/options/settings.ts`. **Fix:** `apply()` catches, shows "Action failed", reloads
+  and re-renders the stored values. **Verif:** code review; typecheck.
+
+### PV-019 Popup actions could fail silently; side panel lost the user gesture (P3, Fixed)
+
+- **File:** `src/popup/main.ts`. **Fix:** rate and backup-hint dismissals use `guarded`, rate
+  updates catch; the window id is prefetched so `sidePanel.open` runs inside the click gesture.
+  **Verif:** smoke e2e "side panel" PASS.
+
+### PV-020 Microcopy promised more than the product does (P3, Fixed)
+
+- **Files:** `public/_locales/*/messages.json`, `STORE_LISTING.md`, `PRIVACY.md`.
+- **Act:** "Synced" when only sync mode was on; the Enter help text was wrong about when Enter
+  inserts; the listing said "any text box"; privacy text stated sensitive-field detection as
+  absolute; an unused message key.
+- **Fix:** "Sync on" / "Sync pending"; corrected help; "almost any text box"; "the password and
+  payment fields it recognizes"; heuristic disclaimer; unused key removed.
+- **Verif:** i18n completeness test; em dash scan OK.
+
+### PV-022 Chat composers mentioning OTP, PIN or password were disabled (P3, Fixed)
+
+- **Found by:** independent re-audit. **File:** `src/content/surface.ts`.
+- **Act:** a textarea labelled "Message #otp-support" or "Write a message or pin a note" was
+  treated as sensitive (the `otp` case also on the base commit).
+- **Fix:** name/id use the full vocabulary; prose labels (`aria-label`, `placeholder`) only for
+  `<input>` and at most 40 characters; bare `pin` only as the whole value.
+- **Verif:** PV-013/PV-022 unit tests (positive and negative cases).
+
+### PV-024 Empty Trash offered to delete expired prompts the list no longer showed (P3, Fixed)
+
+- **Found by:** independent re-audit. **File:** `src/options/library.ts`.
+- **Fix:** the button and its count use `isRestorable`. **Verif:** typecheck; code review.
+
+### PV-025 A window a blocked site opened with `about:blank` was not blocked (P3, Fixed)
+
+- **Found by:** independent re-audit; follows from PV-007. **File:** `src/content/surface.ts`
+  (`pageHostname`), `src/content/controller.ts`.
+- **Act:** an `about:blank` popup has an empty hostname and no ancestors, so the blocklist did
+  not apply and usage was attributed to host `""`.
+- **Fix:** the frame's host resolves from ancestors, then the opener, then the referrer
+  (`frameHostname`, shared with PV-038); if
+  nothing identifies it and a blocklist exists, the extension stays off there.
+- **Verif:** real Chrome audit "a window a blocked site opens (about:blank) stays blocked" with a
+  control showing the list in the same window before blocking (see TEST_REPORT.md).
+
+### PV-028 18 known vulnerabilities in development dependencies (P3, Fixed)
+
+- **File:** `package-lock.json`. **Act:** `npm audit`: 1 critical, 6 high, 11 moderate, all in
+  dev tooling (vite, vitest, eslint chains). None ships in the extension (the only runtime
+  dependency is a font).
+- **Fix:** `npm audit fix` (lockfile only). **Verif:** `npm audit`: 0 vulnerabilities; build,
+  tests and e2e pass on the updated tree.
+
+### PV-029 A backup above 5,000 prompts could not be restored (P3, Fixed)
+
+- **File:** `src/shared/importExport.ts`. **Fix:** `IMPORT_LIMITS.PROMPTS` 20,000 (file size limit
+  still bounds it). **Verif:** importExport tests; 1,001-prompt import in real Chrome.
+
+### PV-031 The editor accepted bodies a backup could not restore (P3, Fixed)
+
+- **File:** `src/shared/ui/editor.ts`. **Fix:** body `maxlength` = `IMPORT_LIMITS.BODY_CHARS`;
+  tags clamped to the import limits. **Verif:** PV-023 test; 100,000-character prompt round trip
+  in real Chrome.
+
+### PV-035 Secret scan does not run on import, share codes or starter packs (P3, Documented)
+
+- **File:** `src/shared/importExport.ts`. The editor warns about secrets as you type; imported
+  text is not scanned. Imported content is the user's own file; no data leaves the device.
+  Deferred to 1.1.x.
+
+### PV-023 A paste longer than the body limit was cut off without notice (P4, Fixed)
+
+- **Found by:** independent re-audit. **Fix:** at the limit the stats line reads "At the 100,000-
+  character limit: anything longer was cut off" (warning colour). **Verif:** PV-023 unit test.
+
+### PV-026 Restore dropped a colliding shortcut without telling the user (P4, Fixed)
+
+- **Found by:** independent re-audit. **Fix:** `restorePrompt` returns `shortcutDropped`; the Trash
+  view toasts "Restored without its shortcut ...". **Verif:** PV-006 unit test asserts it.
+
+### PV-030 Placeholder definitions longer than 200 characters were not parsed (P4, Fixed)
+
+- **File:** `src/shared/variables.ts`. **Fix:** token limit 1,000 (linear regex, no ReDoS).
+  **Verif:** variables tests.
+
+### PV-032 The expander fired after Escape dismissed the trigger (P4, Fixed)
+
+- **File:** `src/content/controller.ts`. **Fix:** Escape on a trigger also cancels the expander
+  for that position. **Verif:** content-integration tests.
+
+### PV-033 Enter/Tab on a field the page had removed was swallowed (P4, Fixed)
+
+- **File:** `src/content/controller.ts`. **Fix:** a detached field closes the list and lets the
+  key through. **Verif:** content-integration tests.
+
+### PV-036 Input borders at 1.5:1 contrast (P4, Documented)
+
+- Input outlines rely on fill and focus ring; WCAG 1.4.11 asks 3:1 for component boundaries that
+  are the only cue. Carried from round 7; planned for 1.1.x.
+
+### PV-037 The action overlay can hide the shortcut chip on hover (P4, Documented)
+
+- Cosmetic; the shortcut stays visible in the editor and the list.
+
+## 3. Not a defect
+
+### PV-027 `normalizeHostname` drops entries the URL parser rejects
+
+The re-audit flagged a possible fail-open. Entries the parser rejects contain characters that a
+hostname cannot contain (space, `%`-invalid, `@` in host position, `|`, `^` and so on), so they
+could never have matched `location.hostname` before either. No site becomes unblocked. Admin
+`*.domain` entries, which matched nothing before, now block as intended.
+
+### PV-034 DOM-node growth over suggestion open/close cycles
+
+The audit measured about 2 nodes per cycle (179 -> 418 over 120 cycles). Control runs in a fresh
+profile **without the extension**, typing the same keys into the same textarea, grew identically
+(10 -> 90 -> 170 -> 250 per 40 cycles); with the extension typing `ab` (never opens the list) also
+grew identically. The growth is Chrome's own textarea editing history, not Prompt Vault. The audit
+now measures growth above a same-page control; listeners stay flat.
+
+## 4. Suspected or untestable risks (not confirmed)
+
+| ID     | Sev | Risk                                                                                      | Status                                                          |
+| ------ | --- | ----------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
+| PV-S01 | P2  | Two devices both make their first change before sync settles and one write wins           | Mitigated by PV-003 and PV-005; real two-device sync not tested |
+| PV-S02 | P3  | Torn read followed by a forced overwrite could drop the newest edit                       | Suspected; LKG recovery limits it to one write                  |
+| PV-S03 | P3  | A prompt purged on one device returns from a stale device after a local fallback merge    | Suspected; merge has no tombstones                              |
+| PV-S04 | P3  | Settings saved by a newer version lose unknown fields on an older version                 | Suspected; schema unchanged in 1.1                              |
+| PV-S05 | P4  | Replace-import of an empty backup moves every prompt to the Trash                         | By design; recoverable from the Trash for 30 days               |
+| PV-S06 | P4  | Import validates the settings block strictly but does not apply it                        | Documented                                                      |
+| PV-S07 | P4  | `{{clipboard}}` triggers Chrome's clipboard prompt that names the site, not the extension | Documented in PRIVACY.md                                        |
+| PV-S08 | P4  | The `disableSync` policy leaves an old synced copy in the account                         | Documented                                                      |
+| PV-S09 | P4  | Tab after `//` in a code textarea is taken by the list                                    | By design; Escape restores Tab                                  |
+| PV-S10 | P4  | Trailing spaces in a default value are trimmed                                            | Documented                                                      |

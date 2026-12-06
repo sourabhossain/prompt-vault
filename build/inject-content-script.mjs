@@ -23,6 +23,9 @@ manifest.content_scripts = [
     js: ['content-script.js'],
     run_at: 'document_start',
     all_frames: true,
+    // Also about:blank, about:srcdoc and blob: frames, where classic rich-text editors keep
+    // their editable body. Not a permission: those frames inherit an origin <all_urls> covers.
+    match_origin_as_fallback: true,
   },
 ];
 writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
