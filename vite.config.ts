@@ -5,7 +5,7 @@ import manifest from './manifest.config';
 // Build pipeline for the MV3 extension. @crxjs/vite-plugin reads the typed manifest and
 // wires up the service worker / popup / options / onboarding entry points. The content
 // script is built separately as a self-contained IIFE (vite.content.config.ts) and is not
-// managed by crxjs — so there are no web_accessible_resources at all.
+// managed by crxjs, so there are no web_accessible_resources at all.
 export default defineConfig({
   plugins: [crx({ manifest })],
   build: {

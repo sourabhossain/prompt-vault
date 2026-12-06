@@ -49,7 +49,7 @@ describe('extractTextBeforeCaret', () => {
   });
 
   it('joins across split text nodes and nested inline elements', () => {
-    // "say " + <b>//</b> + "gr"  — trigger spans a nested inline after a re-render.
+    // "say " + <b>//</b> + "gr": the trigger spans a nested inline after a re-render.
     const host = ce('say <b>//</b>gr');
     const last = host.lastChild!; // "gr" text node
     expect(extractTextBeforeCaret(host, last, 2)).toBe('say //gr');

@@ -3,7 +3,7 @@
 //
 // Usage: npm run build && node scripts/ui-snapshots.mjs [outDir] [--lang=bn]
 // Writes PNGs for: popup (empty, list, editor), side panel, every options view, onboarding,
-// and the in-page UI (list, browse, form, toast) on light and dark pages — each in light and
+// and the in-page UI (list, browse, form, toast) on light and dark pages, each in light and
 // dark color schemes.
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:http';

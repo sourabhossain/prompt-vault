@@ -1,7 +1,7 @@
 import { DEFAULT_CATEGORY, SCHEMA_VERSION } from './constants';
 import type { Category, Prompt, Settings } from './types';
 
-// Pure export/import logic — no DOM, no chrome. Strict validation before any write.
+// Pure export/import logic: no DOM, no chrome. Strict validation before any write.
 
 export type ImportMode = 'merge' | 'update' | 'replace';
 

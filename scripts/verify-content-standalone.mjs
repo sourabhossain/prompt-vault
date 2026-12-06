@@ -1,5 +1,5 @@
 // Build gate replacing the old WAR/use_dynamic_url check. Guards the CSP fix: the content
-// script must be a directly-injected, self-contained IIFE — no runtime import(), no
+// script must be a directly-injected, self-contained IIFE with no runtime import(), no
 // chrome.runtime.getURL chunk loading, and NO web_accessible_resources anywhere (which
 // also means zero fingerprinting surface). A regression back to the crxjs ESM loader
 // (which strict-site CSP / use_dynamic_url gating can block) fails the build here.
@@ -23,7 +23,7 @@ const fail = (msg) => {
 };
 
 if (manifest.web_accessible_resources && manifest.web_accessible_resources.length > 0) {
-  fail('web_accessible_resources present — content script must not need any.');
+  fail('web_accessible_resources present: the content script must not need any.');
 }
 
 const cs = manifest.content_scripts;

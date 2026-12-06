@@ -31,8 +31,8 @@ import type {
 } from './types';
 import { uuid } from './uuid';
 
-// The ONLY module that touches the prompt library in chrome.storage (device-local extras —
-// usage stats, history, remembered values, insights, diagnostics — live in localData.ts).
+// The ONLY module that touches the prompt library in chrome.storage (device-local extras such as
+// usage stats, history, remembered values, insights and diagnostics live in localData.ts).
 // This repository owns:
 //   • chunked serialization + the writeId torn-write seal,
 //   • the last-known-good (LKG) recovery cache,
@@ -273,7 +273,7 @@ async function saveLkg(data: VaultData, writeId: number): Promise<void> {
   }
 }
 
-/** Refresh the snapshot only when it is older — reading just the tiny writeId key. */
+/** Refresh the snapshot only when it is older, reading just the tiny writeId key. */
 async function maybeRefreshLkg(data: VaultData, writeId: number): Promise<void> {
   const res = await chrome.storage.local.get(STORAGE_KEYS.lkgWriteId);
   let known = res[STORAGE_KEYS.lkgWriteId];
@@ -420,7 +420,7 @@ interface CommitOptions {
 /**
  * Commit vault data to a storage area. Order matters for crash safety:
  *  1. write all chunks stamped with the NEW writeId,
- *  2. commit meta LAST (its writeId is the seal — until it matches the chunks a
+ *  2. commit meta LAST (its writeId is the seal: until it matches the chunks a
  *     reader treats the write as torn and recovers from the LKG cache),
  *  3. delete any stale chunks left over from a previously longer write.
  * Returns the writeId used, so the caller can refresh the LKG snapshot.
@@ -525,7 +525,7 @@ async function clearLocalPrimary(): Promise<void> {
 }
 
 /**
- * Persist the library. Not locked — callers hold the vault lock (see mutate / writeVault).
+ * Persist the library. Not locked: callers hold the vault lock (see mutate / writeVault).
  */
 async function commitVault(data: VaultData, options: CommitOptions = {}): Promise<WriteResult> {
   const purged = purgeExpiredTrash(data);

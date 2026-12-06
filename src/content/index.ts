@@ -1,7 +1,7 @@
 import { startContentScript, stopContentScript } from './controller';
 
 // Content-script entry (built as a self-contained IIFE by vite.content.config.ts and injected
-// into every frame). A frame can end up with two copies — e.g. an orphaned script from before
+// into every frame). A frame can end up with two copies, e.g. an orphaned script from before
 // an extension update next to a freshly injected one. The newest copy wins: it stops the
 // previous one (removing its listeners and DOM) before starting, so exactly one is active.
 

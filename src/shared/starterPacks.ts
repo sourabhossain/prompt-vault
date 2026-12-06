@@ -2,7 +2,7 @@ import type { Category, Prompt } from './types';
 
 // Curated starter prompts, installable from onboarding and the options page. Ids are STABLE,
 // so installing a pack twice never duplicates anything (merge-import skips existing ids), and
-// the content is generic — no personal names, no sample secrets.
+// the content is generic: no personal names, no sample secrets.
 
 export interface StarterPack {
   id: 'essentials-en' | 'essentials-bn';

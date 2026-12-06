@@ -1,5 +1,5 @@
-// Generates the extension icon set (16/32/48/128) with no external dependencies — the
-// product signature: a stylized double-slash "//" mark in white on a deep green rounded
+// Generates the extension icon set (16/32/48/128) with no external dependencies. The
+// product signature is a stylized double-slash "//" mark in white on a deep green rounded
 // square (the brand accent). Uses only Node built-ins (zlib for IDAT, a hand-rolled CRC32).
 import { deflateSync } from 'node:zlib';
 import { mkdirSync, writeFileSync } from 'node:fs';

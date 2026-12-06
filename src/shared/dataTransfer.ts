@@ -1,5 +1,5 @@
 // DOM/file glue for import & export, shared by the options page and the toolbar popup.
-// The pure logic — versioning, strict validation, merge modes — lives in importExport.ts and
+// The pure logic (versioning, strict validation, merge modes) lives in importExport.ts and
 // the storage repository; this module only builds the download blob and parses a picked file,
 // so every surface triggers import/export identically (no duplication).
 

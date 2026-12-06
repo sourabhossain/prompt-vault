@@ -2,7 +2,7 @@
 // Run AFTER `npm run build` (the `package` npm script chains them). No new dependencies:
 // uses the system `zip`/`unzip` (Info-ZIP), which ship on macOS and Linux. On Windows use
 // WSL or Git Bash. The script fails loudly if the zip is missing files, contains sourcemaps,
-// or contains OS junk — the store rejects surprises, so we catch them here.
+// or contains OS junk; the store rejects surprises, so we catch them here.
 
 import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
@@ -23,7 +23,7 @@ function fail(msg) {
   process.exit(1);
 }
 
-if (!existsSync(dist)) fail('dist/ not found — run `npm run build` first.');
+if (!existsSync(dist)) fail('dist/ not found. Run `npm run build` first.');
 
 // 1. Enumerate the RUNTIME files dist should ship: everything except sourcemaps (the page
 //    build emits .map files for local debugging; they are non-runtime and must not ship) and
@@ -83,4 +83,4 @@ if (listed.some((f) => SOURCEMAP.test(f) || JUNK.test(f)))
   fail('zip contains a sourcemap or OS junk file.');
 
 const kb = (statSync(zipPath).size / 1024).toFixed(1);
-console.log(`[package] OK: ${zipName} — ${listed.length} files, ${kb} KB, manifest.json at root.`);
+console.log(`[package] OK: ${zipName}: ${listed.length} files, ${kb} KB, manifest.json at root.`);

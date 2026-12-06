@@ -3,7 +3,7 @@ import type { Settings } from './types';
 /**
  * Current storage schema version. Bump this AND register a migration in
  * src/background/migrations.ts whenever the persisted shape changes. (Fields added in
- * v1.1 — deletedAt, localOnly, shortcut and the new settings — are optional/normalized on
+ * v1.1 (deletedAt, localOnly, shortcut and the new settings) are optional/normalized on
  * read, so they do not require a schema bump.)
  */
 export const SCHEMA_VERSION = 1;
@@ -24,7 +24,7 @@ export const STORAGE_KEYS = {
   lkgWriteId: `${NS}:lkg:w`,
   /** local: pending "save selection as prompt" draft (context menu / browse → options). */
   draft: `${NS}:draft`,
-  /** local: prompts flagged "local only" — never written to sync. */
+  /** local: prompts flagged "local only", never written to sync. */
   localPrompts: `${NS}:local`,
   /** local: per-device usage stats, Record<promptId, UsageStat>. */
   stats: `${NS}:stats`,

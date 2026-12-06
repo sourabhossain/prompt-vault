@@ -1,5 +1,5 @@
 // A single polite live region for transient screen-reader announcements (e.g. "Copied").
-// Lazily created and visually hidden; reused across calls. Pages only — the content script
+// Lazily created and visually hidden; reused across calls. Pages only; the content script
 // gives its own visual feedback inside the shadow root instead of touching the host page.
 
 export function announce(message: string, doc: Document = document): void {

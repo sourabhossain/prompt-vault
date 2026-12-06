@@ -1,4 +1,4 @@
-# Prompt Vault — পূর্ণাঙ্গ প্রোডাক্ট, টেকনিক্যাল ও UX রিভিউ
+# Prompt Vault: পূর্ণাঙ্গ প্রোডাক্ট, টেকনিক্যাল ও UX রিভিউ
 
 > **আপডেট (২০২৬-১২-০৬):** এখানকার সুপারিশগুলোর বাস্তবায়নের অবস্থা [§১৫](#১৫-বাস্তবায়নের-অবস্থা-v110-২০২৬-১২-০৬)-এ দেওয়া আছে।
 
@@ -56,7 +56,7 @@
    - `<all_urls>` permission-এর ভীতিকর warning install conversion কমায়।
 
 **কৌশলগত পজিশনিং (সুপারিশ):**
-**"The privacy-first, keyboard-first prompt library for AI power users — works in every text box, never leaves your device."**
+**"The privacy-first, keyboard-first prompt library for AI power users. Works in every text box, never leaves your device."**
 
 প্রতিযোগীরা প্রায় সবাই account বা cloud-নির্ভর। আপনার "no server" স্থাপত্য একটি আসল differentiator। এটা ধরে রেখেই premium ফিচার যোগ করা উচিত, যেমন on-device AI এবং ইউজারের নিজের Google Drive-এ encrypted sync।
 
@@ -77,7 +77,7 @@
 
 ---
 
-## ৩. Existing Features — বাগ, সীমাবদ্ধতা ও সমাধান
+## ৩. Existing Features: বাগ, সীমাবদ্ধতা ও সমাধান
 
 ### 🔴 B1. বাংলা বা ইমোজি কোয়েরি দিয়ে insert করলে ইউজারের আগের লেখা মুছে যায় ✅
 
@@ -216,7 +216,7 @@
 ### 🟠 B11. Options-এ edit চলার সময় নতুন selection এলে অসংরক্ষিত কাজ মুছে যায় ✅
 
 - **কোথায়:** [options/main.ts:830-832](../src/options/main.ts#L830-L832) → `loadDraftIfAny()` → `state.view = edit(null)` → `render()`
-- **সমাধান:** Editor dirty থাকলে view বদলাবেন না। শুধু "New selection captured — Open" banner দেখান।
+- **সমাধান:** Editor dirty থাকলে view বদলাবেন না। শুধু "New selection captured. Open" banner দেখান।
 
 ### 🟠 B12. Popup-এ লিখতে লিখতে বাইরে ক্লিক করলে পুরো লেখা হারিয়ে যায় ✅ (প্ল্যাটফর্মের আচরণ)
 
@@ -278,7 +278,7 @@
   - Monaco, CodeMirror বা Google Docs-এ popup একেবারেই আসে না, এবং ইউজার জানতেও পারেন না কেন।
 - **সমাধান:**
   - Microtask বা `requestAnimationFrame`-এর পর আবার যাচাই করুন।
-  - ব্যর্থ হলে **text clipboard-এ কপি করে** একটি toast দেখান: "Couldn't insert here — copied to clipboard, press Ctrl+V"।
+  - ব্যর্থ হলে **text clipboard-এ কপি করে** একটি toast দেখান: "Couldn't insert here. Copied to clipboard, press Ctrl+V"।
   - Unsupported editor-এ browse mode-এর Copy action দিন।
 
 ### 🟡 B20. Page-এর নিজস্ব Shadow DOM-এর ভেতরের input-এ trigger কাজ করে না ⚠️
@@ -296,7 +296,7 @@
 
 ---
 
-## ৪. UI/UX Design — Premium করার পরিকল্পনা
+## ৪. UI/UX Design: Premium করার পরিকল্পনা
 
 ### বর্তমান অবস্থা (সৎ মূল্যায়ন)
 
@@ -327,12 +327,12 @@ Token সিস্টেম, warm-graphite neutral রং ও একটিমা
 
 ### ব্র্যান্ড
 
-- "Prompt Vault" নামটি জেনেরিক। Store-এ একই বা কাছাকাছি নামের এক্সটেনশন থাকার সম্ভাবনা বেশি ⚠️, যা SEO-তে প্রতিযোগিতা বাড়ায়। নামের সঙ্গে একটি স্বতন্ত্র descriptor রাখুন (যেমন "Prompt Vault — Slash Prompts Anywhere"), যা manifest আর listing-এ **হুবহু এক** হবে (C2 দেখুন)।
+- "Prompt Vault" নামটি জেনেরিক। Store-এ একই বা কাছাকাছি নামের এক্সটেনশন থাকার সম্ভাবনা বেশি ⚠️, যা SEO-তে প্রতিযোগিতা বাড়ায়। নামের সঙ্গে একটি স্বতন্ত্র descriptor রাখুন (যেমন "Prompt Vault: Slash Prompts Anywhere"), যা manifest আর listing-এ **হুবহু এক** হবে (C2 দেখুন)।
 - `//` চিহ্নটি দারুণ signature। Icon, onboarding আর store tile-এ এটাকে আরও সাহসীভাবে ব্যবহার করুন।
 
 ---
 
-## ৫. New Features — আধুনিক, ইউনিক ও কার্যকর
+## ৫. New Features: আধুনিক, ইউনিক ও কার্যকর
 
 > অগ্রাধিকার: **H** = High, **M** = Medium, **F** = Future।
 
@@ -443,8 +443,8 @@ Trigger active থাকলে লম্বা textarea-র পুরো value �
 | S4 ✅ | `{{clipboard}}` preview পেজের ওপর clipboard-এর লেখা দেখায়। কপি করা পাসওয়ার্ড বা কার্ড নম্বর screen-share-এ দেখা যেতে পারে                                                                                                                | কম                              | ডিফল্টে mask করুন (`••••` + "Show")। সংবেদনশীল প্যাটার্ন পেলে preview বন্ধ রাখুন                                                                                                                                                                                                                                                                                                 |
 | S5 ✅ | Export JSON plaintext, এবং তাতে blocklist-ও থাকে (ব্রাউজিং অভ্যাস প্রকাশ পায়)                                                                                                                                                             | কম                              | Export করার সময় নোট দেখান। ঐচ্ছিক passphrase-encrypted export                                                                                                                                                                                                                                                                                                                   |
 | S6 💡 | `onMessage`-এ sender যাচাই করা হয় না                                                                                                                                                                                                      | কম (externally_connectable নেই) | `SAVE_SELECTION`-এ `sender.tab` আবশ্যক করুন। Defense-in-depth হিসেবে rate-limit দিন                                                                                                                                                                                                                                                                                              |
-| S7 ✅ | Supply chain: runtime dependency শূন্য, lockfile আছে (চমৎকার)                                                                                                                                                                              | —                               | CI-তে `npm audit --omit=dev`। Dependabot। Actions SHA দিয়ে pin                                                                                                                                                                                                                                                                                                                  |
-| S8 💡 | Extension page-এর CSP MV3-এর default                                                                                                                                                                                                       | —                               | স্পষ্টভাবে `script-src 'self'; object-src 'none'; base-uri 'none'` ঘোষণা করে hardening                                                                                                                                                                                                                                                                                           |
+| S7 ✅ | Supply chain: runtime dependency শূন্য, lockfile আছে (চমৎকার)                                                                                                                                                                              | নেই                             | CI-তে `npm audit --omit=dev`। Dependabot। Actions SHA দিয়ে pin                                                                                                                                                                                                                                                                                                                  |
+| S8 💡 | Extension page-এর CSP MV3-এর default                                                                                                                                                                                                       | নেই                             | স্পষ্টভাবে `script-src 'self'; object-src 'none'; base-uri 'none'` ঘোষণা করে hardening                                                                                                                                                                                                                                                                                           |
 
 **নিশ্চিত হওয়া ইতিবাচক দিক:** কোথাও `innerHTML` বা `eval` নেই, remote code নেই, network request নেই। Import validation কঠোর। `__proto__`-এর ঝুঁকি নেই, কারণ JSON.parse আর spread এটাকে own property হিসেবে রাখে।
 
@@ -476,7 +476,7 @@ Trigger active থাকলে লম্বা textarea-র পুরো value �
 | **TextExpander / Magical**               | Cross-app ও cross-browser, team, AI rewrite                                 | পেইড, account, ডেটা cloud-এ                                    | Cross-browser, AI                      | Edge বা Firefox (F20) + on-device AI (F14)            |
 | **Sider / Monica / Merlin** (AI sidebar) | Sidebar-এ AI ও prompt                                                       | ভারী, account, server-এ ডেটা যায়                              | Side panel                             | হালকা privacy-first side panel (F4)                   |
 | **ChatGPT-specific toolbox**             | Folder, prompt chain, export                                                | এক সাইটের সঙ্গে আটকানো, DOM বদলালে ভেঙে যায়                   | Chain, folder                          | F8 + F16, সব সাইটে                                    |
-| **Espanso** (desktop)                    | OS-wide, open source                                                        | ইনস্টল ও কনফিগার করা জটিল                                      | —                                      | Zero-config ব্রাউজার অভিজ্ঞতা                         |
+| **Espanso** (desktop)                    | OS-wide, open source                                                        | ইনস্টল ও কনফিগার করা জটিল                                      | নেই                                    | Zero-config ব্রাউজার অভিজ্ঞতা                         |
 
 **আমাদের অনন্য সুবিধা (marketing-এ জোর দিন):**
 
@@ -552,7 +552,7 @@ Trigger active থাকলে লম্বা textarea-র পুরো value �
 
 > Effort: **S** ≤ ১ দিন · **M** ২–৫ দিন · **L** ১–৩ সপ্তাহ · **XL** > ৩ সপ্তাহ
 
-### 🔴 Critical — জরুরি সমস্যা (Hotfix v1.0.3, ~১ সপ্তাহ)
+### 🔴 Critical: জরুরি সমস্যা (Hotfix v1.0.3, ~১ সপ্তাহ)
 
 | ID  | কাজ                                                                                    | Effort |
 | --- | -------------------------------------------------------------------------------------- | ------ |
@@ -564,7 +564,7 @@ Trigger active থাকলে লম্বা textarea-র পুরো value �
 | B10 | Variable form-এ Cancel-এ Enter চাপলে submit হওয়া                                      | S      |
 | B11 | Draft এলে অসংরক্ষিত editor মুছে যাওয়া                                                 | S      |
 
-### 🟠 High Priority — গুরুত্বপূর্ণ উন্নতি (v1.1, ৩–৪ সপ্তাহ)
+### 🟠 High Priority: গুরুত্বপূর্ণ উন্নতি (v1.1, ৩–৪ সপ্তাহ)
 
 | ID            | কাজ                                                                                                                             | Effort |
 | ------------- | ------------------------------------------------------------------------------------------------------------------------------- | ------ |
@@ -580,41 +580,41 @@ Trigger active থাকলে লম্বা textarea-র পুরো value �
 | F5            | বাংলা localization (`_locales/bn`) + বাংলা font ও line-height                                                                   | M      |
 | S1, S3        | সংবেদনশীল ফিল্ড এড়ানো + secret scanner + "Local only" flag                                                                     | M      |
 | C2–C6         | নাম এক করা, privacy policy host ও আপডেট, নতুন screenshot (ব্যক্তিগত তথ্য ছাড়া), trademark disclaimer, `minimum_chrome_version` | S–M    |
-| —             | Interactive onboarding playground + starter prompts                                                                             | M      |
+| নতুন          | Interactive onboarding playground + starter prompts                                                                             | M      |
 | F2 (ধাপ ১)    | Variable default, choice ও textarea                                                                                             | M      |
 
-### 🟡 Medium Priority — অতিরিক্ত উন্নতি (v1.2–1.3, ১–২ মাস)
+### 🟡 Medium Priority: অতিরিক্ত উন্নতি (v1.2–1.3, ১–২ মাস)
 
 | ID               | কাজ                                                                               | Effort      |
 | ---------------- | --------------------------------------------------------------------------------- | ----------- |
 | A4               | **Storage v2**: local-first + per-prompt sync + LWW merge (B6-এর স্থায়ী সমাধান)  | L           |
-| —                | Options redesign: sidebar + two-pane library + bulk action                        | L           |
+| নতুন             | Options redesign: sidebar + two-pane library + bulk action                        | L           |
 | A1, A2           | Duplicate কোড একীকরণ + page-এ Preact/Lit                                          | M–L         |
 | F4               | Side Panel library                                                                | M           |
 | C1               | Optional host permission (hybrid) + dynamic content script                        | L           |
 | P4               | Content script bootstrap split (< 5 KB)                                           | M           |
-| —                | Editor: syntax highlight, live preview, token count                               | M           |
-| —                | In-page: site-theme detection, match highlight, preview pane, "Create prompt" row | M           |
+| নতুন             | Editor: syntax highlight, live preview, token count                               | M           |
+| নতুন             | In-page: site-theme detection, match highlight, preview pane, "Create prompt" row | M           |
 | F6, F7, F8       | Text-expander mode · version history · folders/tags/smart views                   | M প্রতিটি   |
 | F9, F10, F11     | Popup quick insert · prompt sharing (URL/file) · starter packs                    | S–M প্রতিটি |
 | B14, B20, X1, X4 | Top-layer popover · shadow-DOM input · live region · popup keyboard nav           | S–M প্রতিটি |
 | B16, B19         | Space-সহ কোয়েরি · insert ব্যর্থ হলে clipboard fallback                           | S–M         |
 | F20              | Edge Add-ons প্রকাশ                                                               | S           |
-| —                | Review prompt, uninstall survey, "What's new" badge                               | S           |
+| নতুন             | Review prompt, uninstall survey, "What's new" badge                               | S           |
 
-### 🟢 Low Priority — ঐচ্ছিক উন্নতি
+### 🟢 Low Priority: ঐচ্ছিক উন্নতি
 
 | ID          | কাজ                                                                          | Effort |
 | ----------- | ---------------------------------------------------------------------------- | ------ |
 | F12         | সাইট অনুযায়ী contextual ranking                                             | M      |
-| —           | Local usage insights ("শব্দ বাঁচানো", অব্যবহৃত prompt cleanup)               | S      |
+| নতুন        | Local usage insights ("শব্দ বাঁচানো", অব্যবহৃত prompt cleanup)               | S      |
 | X3, X5      | Focus icon contrast · density বা text-size সেটিং · manual theme সেটিং        | S      |
 | S4, S5, S8  | Clipboard preview mask · encrypted export · স্পষ্ট CSP                       | S      |
 | A7, A9, A10 | Local diagnostics · DEFAULT_SETTINGS পুনর্ব্যবহার · typed RPC map            | S      |
 | B21         | Off-by-one, scroll position ধরে রাখা, import mode (replace/update) + preview | S–M    |
-| —           | Micro-interaction (FLIP, insert pulse)                                       | S      |
+| নতুন        | Micro-interaction (FLIP, insert pulse)                                       | S      |
 
-### 🚀 Future Innovation — ভবিষ্যতের উদ্ভাবনী ফিচার
+### 🚀 Future Innovation: ভবিষ্যতের উদ্ভাবনী ফিচার
 
 | ID   | কাজ                                                                                                                                  | Effort |
 | ---- | ------------------------------------------------------------------------------------------------------------------------------------ | ------ |
@@ -625,7 +625,7 @@ Trigger active থাকলে লম্বা textarea-র পুরো value �
 | F18  | Team libraries + Pro/Team monetization (hosted checkout)                                                                             | XL     |
 | F19  | Enterprise managed policy (`storage.managed`): IT admin sync বন্ধ ও blocklist বাধ্য করতে পারবে, যা PCI-DSS পরিবেশে গ্রহণযোগ্যতা দেয় | M      |
 | F20+ | Firefox ও Safari port                                                                                                                | L      |
-| —    | Community prompt marketplace (moderated, opt-in)                                                                                     | XL     |
+| নতুন | Community prompt marketplace (moderated, opt-in)                                                                                     | XL     |
 
 ---
 

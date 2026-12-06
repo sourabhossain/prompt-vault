@@ -7,8 +7,8 @@ import { runMigrations } from './migrations';
 import { ONBOARDING_PATH, shouldOpenOnboarding, shouldAnnounceUpdate } from './onboarding';
 import { handleMessage, invalidateVaultCache } from './router';
 
-// Background service worker. MV3 workers are ephemeral — they spin up for an event and are
-// torn down when idle — so all work here is minimal and idempotent; the only in-memory state
+// Background service worker. MV3 workers are ephemeral (they spin up for an event and are
+// torn down when idle), so all work here is minimal and idempotent; the only in-memory state
 // is the router's read cache, which is invalidated on every storage change.
 //
 // Entry filename note: this file is intentionally NOT named index.ts. Two entries that
@@ -71,7 +71,7 @@ async function sendToActiveTab(message: TabMessage): Promise<boolean> {
     const res = (await chrome.tabs.sendMessage(tab.id, message)) as TabResponse | undefined;
     return res?.ok === true;
   } catch {
-    return false; // restricted page (chrome://, Web Store, PDF viewer) — no content script
+    return false; // restricted page (chrome://, Web Store, PDF viewer): no content script
   }
 }
 

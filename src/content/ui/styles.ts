@@ -1,7 +1,7 @@
 import { tokensCss } from '../../shared/ui/tokens';
 
 // Content-UI styles, injected into the CLOSED Shadow DOM. Tokens are mirrored in from the
-// single source (tokensCss) onto :host, then every rule consumes --pv-* — no hardcoded
+// single source (tokensCss) onto :host, then every rule consumes --pv-*, with no hardcoded
 // values. Encapsulation means host-page CSS can neither leak in nor be affected.
 //
 // The in-page UI floats over someone else's page, so it is crisp and quiet: a white (or
@@ -86,7 +86,7 @@ ${tokensCss(':host')}
   scrollbar-color: var(--pv-scrollbar-thumb) transparent;
 }
 
-/* Overlay-style thin scrollbar, scoped to the shadow root — never touches the host page. */
+/* Overlay-style thin scrollbar, scoped to the shadow root; it never touches the host page. */
 .pv-list::-webkit-scrollbar, .pv-results::-webkit-scrollbar { width: 6px; }
 .pv-list::-webkit-scrollbar-track, .pv-results::-webkit-scrollbar-track { background: transparent; }
 .pv-list::-webkit-scrollbar-thumb, .pv-results::-webkit-scrollbar-thumb {
@@ -326,7 +326,7 @@ ${tokensCss(':host')}
 }
 .pv-empty .pv-mark svg { width: 20px; height: 20px; stroke-width: 2; }
 
-/* Command-palette style: the input is the popup's top edge — flush, no box, transparent,
+/* Command-palette style: the input is the popup's top edge: flush, no box, transparent,
    separated from the list only by a hairline divider. */
 .pv-browse-search {
   all: initial;
@@ -344,7 +344,7 @@ ${tokensCss(':host')}
 }
 
 .pv-browse-search::placeholder { color: var(--pv-fg-subtle); }
-/* No focus ring — the popup is the focus context. Keep a forced-colors fallback only. */
+/* No focus ring: the popup is the focus context. Keep a forced-colors fallback only. */
 .pv-browse-search:focus { outline: none; }
 @media (forced-colors: active) {
   .pv-browse-search:focus { outline: 1px solid Highlight; outline-offset: -1px; }

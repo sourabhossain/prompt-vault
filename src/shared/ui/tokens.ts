@@ -1,6 +1,6 @@
 // Single source of truth for the design system. Consumed by the extension pages
 // (injected into <head> via injectTokens) and mirrored into the content UI's closed
-// Shadow DOM (prepended to POPUP_STYLES). No component hardcodes colors/sizes/durations —
+// Shadow DOM (prepended to POPUP_STYLES). No component hardcodes colors/sizes/durations;
 // everything references a --pv-* custom property defined here.
 //
 // Identity, "Ink & Jamdani green":
@@ -116,7 +116,7 @@ const LIGHT = `
   --pv-backdrop: rgba(14, 24, 19, 0.36);
 `;
 
-// Dark palette — designed independently (not an inversion): green-black graphite with a
+// Dark palette, designed independently (not an inversion): green-black graphite with a
 // lighter jade that carries contrast on dark. AA verified.
 const DARK = `
   --pv-bg: #0f1513;

@@ -1,7 +1,7 @@
 // Categories carry no color in the schema (frozen), but a quiet 6px dot reads far better
 // than a loud pill. We derive a STABLE, LOW-saturation hue from the category id so each
 // category gets a calm, consistent dot without any storage change. Saturation is kept low
-// on purpose — the palette stays neutral-dominant; the dot is a locator, not decoration.
+// on purpose: the palette stays neutral-dominant; the dot is a locator, not decoration.
 
 function hash(id: string): number {
   let h = 0;

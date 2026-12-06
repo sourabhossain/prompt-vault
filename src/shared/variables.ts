@@ -1,4 +1,4 @@
-// Pure template engine — no DOM, no chrome.
+// Pure template engine: no DOM, no chrome.
 //
 // Grammar (inside double braces; whitespace around the parts is ignored):
 //   {{name}}                  a text field the user fills in
@@ -11,7 +11,7 @@
 //   {{@time}} {{@time:FMT}}   the current time (FMT tokens: HH H hh h mm ss A)
 //   {{@url}}  {{@title}}      the current page's address / title
 // Names may use any letters (Bangla included), digits, spaces, "_" and "-". Anything that does
-// not parse — e.g. {{10:30}} — is left in the text verbatim, exactly as before.
+// not parse (e.g. {{10:30}}) is left in the text verbatim, exactly as before.
 
 export type FieldKind = 'text' | 'long' | 'choice';
 
@@ -87,7 +87,7 @@ export function parseToken(inner: string): Token | null {
 }
 
 export interface ParsedVariables {
-  /** User-input field names — unique, first-seen order. */
+  /** User-input field names: unique, first-seen order. */
   names: string[];
   /** Full field descriptions in the same order (first occurrence defines the field). */
   fields: VariableField[];

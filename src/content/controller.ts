@@ -468,7 +468,7 @@ async function copyText(text: string): Promise<boolean> {
   }
 }
 
-/** Insertion failed or was rejected: never lose the user's text — put it on the clipboard. */
+/** Insertion failed or was rejected: never lose the user's text; put it on the clipboard. */
 async function fallbackCopy(text: string, el: HTMLElement | null, reason: string): Promise<void> {
   send('LOG', { event: 'insert-fallback-copy', detail: reason });
   const ok = await copyText(text);
@@ -522,7 +522,7 @@ function onKeyDown(ev: KeyboardEvent): void {
       break;
     case 'Enter': {
       // Enter belongs to the page (send message, new line) unless the user explicitly
-      // highlighted a prompt — and never when the user chose "Tab only".
+      // highlighted a prompt, and never when the user chose "Tab only".
       if (ev.shiftKey || ev.ctrlKey || ev.metaKey || ev.altKey) return;
       if (settings.acceptKeys === 'tab') return;
       const chosen = popup.hasSelection ? popup.selected() : undefined;
@@ -751,7 +751,7 @@ function onTabMessage(
 // Pages may react to keys or focus changes at the document level (e.g. ChatGPT-style "type
 // anywhere to focus the composer"). Because our UI sits in a closed shadow root, such pages
 // see focus on a plain <div> and redirect the keystroke into their own editor. These window
-// capture listeners — attached at document_start, so they run before any page listener —
+// capture listeners (attached at document_start, so they run before any page listener)
 // keep every keyboard/input/focus/clipboard event that starts inside our UI away from the
 // page and deliver it to our own handlers. If a page still pulls focus out of an open form or
 // browse without the user clicking elsewhere, focus is put back.

@@ -2,7 +2,7 @@
 
 All notable changes to Prompt Vault. Versions follow [Semantic Versioning](https://semver.org).
 
-## 1.1.0 — 2026-12-06
+## 1.1.0 (2026-12-06)
 
 A major quality release: safer typing in every language, a faster and more private core, and a
 redesigned popup, side panel and options page. English and Bangla UI.
@@ -112,6 +112,8 @@ redesigned popup, side panel and options page. English and Bangla UI.
   UI) that drives full user flows: browse, fill-in forms, pin, delete and Undo, Trash restore,
   duplicate shortcuts, a 20,000-character prompt, a custom trigger, the blocklist and themes.
 - `scripts/ui-snapshots.mjs` captures every surface in light and dark for visual review.
+- A house-style check (`scripts/check-no-em-dash.mjs`) keeps em dashes out of the UI text, code
+  and docs. It runs with `npm run lint` and audits `dist/` after every build.
 - GitHub Actions CI (format, lint, typecheck, test, build, E2E, package) and Dependabot.
 
 ## 1.0.2

@@ -21,8 +21,8 @@ export function utf8ByteLength(str: string): number {
 /**
  * Split a serialized string into chunks whose UTF-8 encoding never exceeds `maxBytes`.
  *
- * Splitting happens on Unicode code-point boundaries — never between the high and low
- * halves of a surrogate pair — so every chunk is a valid standalone string and simple
+ * Splitting happens on Unicode code-point boundaries (never between the high and low
+ * halves of a surrogate pair), so every chunk is a valid standalone string and simple
  * concatenation reproduces the input exactly. This is what lets astral-plane characters
  * (emoji, etc.) that straddle a chunk boundary survive a round-trip intact.
  *
@@ -67,9 +67,9 @@ export type AssembleResult =
  * writeId consistency check + reassembly.
  *
  * Validates a set of chunk records against the expected writeId and count, then
- * concatenates them back into the serialized string. Any inconsistency — a leftover
+ * concatenates them back into the serialized string. Any inconsistency (a leftover
  * chunk from a previous generation (wrong writeId), a missing chunk from an
- * interrupted write, or a wrong count — fails the check so the caller can fall back
+ * interrupted write, or a wrong count) fails the check so the caller can fall back
  * to the last-known-good cache instead of returning corrupt data.
  */
 export function validateAndAssemble(

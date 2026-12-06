@@ -2,7 +2,7 @@ import type enMessages from '../../public/_locales/en/messages.json';
 
 // Localization. Strings live in public/_locales/<locale>/messages.json (English is the source
 // of truth and the fallback; Bangla ships alongside). Chrome picks the locale from the browser
-// UI language. Substitutions use {0}…{8} tokens replaced here — no messages.json placeholder
+// UI language. Substitutions use {0}…{8} tokens replaced here, with no messages.json placeholder
 // declarations needed, and no "$" may appear in messages.
 
 export type MessageKey = keyof typeof enMessages;

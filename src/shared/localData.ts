@@ -244,7 +244,7 @@ export async function clearEditorDraft(): Promise<void> {
   await sessionArea().remove(STORAGE_KEYS.editorDraft);
 }
 
-// --- Diagnostics (session ring buffer; event names and codes only — never prompt content) -----
+// --- Diagnostics (session ring buffer; event names and codes only, never prompt content) -----
 
 export interface DiagnosticEntry {
   t: number;

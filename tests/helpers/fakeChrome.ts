@@ -3,7 +3,7 @@ import type { Message, TabMessage } from '../../src/shared/messages';
 
 // A faithful-enough chrome.* fake for integration tests: in-memory storage areas with the
 // get/set/remove surface the storage layer uses (plus onChanged), and runtime.sendMessage
-// routed through the REAL service-worker router — so content-script tests exercise the whole
+// routed through the REAL service-worker router, so content-script tests exercise the whole
 // stack (content → router → storage) exactly as in the browser.
 
 export interface FakeArea {

@@ -191,7 +191,7 @@ describe('storage repository', () => {
       createdAt: 555,
       updatedAt: 555,
       usageCount: 0,
-      // NOTE: no lastUsedAt — this is the pre-field shape.
+      // NOTE: no lastUsedAt; this is the pre-field shape.
     };
     sync.__store.set(STORAGE_KEYS.meta, {
       schemaVersion: 1,

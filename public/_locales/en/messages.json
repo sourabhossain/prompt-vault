@@ -24,7 +24,7 @@
     "message": "NEW"
   },
   "optionsTitle": {
-    "message": "Prompt Vault — Library & settings"
+    "message": "Prompt Vault: Library & settings"
   },
   "onbDocTitle": {
     "message": "Welcome to Prompt Vault"
@@ -84,7 +84,7 @@
     "message": "Create “{0}” as a new prompt"
   },
   "emptyLibraryList": {
-    "message": "No prompts yet — open Prompt Vault from the toolbar to add one."
+    "message": "No prompts yet. Open Prompt Vault from the toolbar to add one."
   },
   "emptyLibraryBrowse": {
     "message": "Your library is empty. Add prompts from the toolbar popup."
@@ -117,13 +117,13 @@
     "message": "Copied"
   },
   "toastCopiedPaste": {
-    "message": "Copied — paste it anywhere"
+    "message": "Copied. Paste it anywhere."
   },
   "toastCopyFailed": {
     "message": "Couldn't copy to the clipboard"
   },
   "toastInsertFailedCopied": {
-    "message": "This editor didn't accept the text, so it's on your clipboard — press Ctrl+V (⌘V) to paste."
+    "message": "This editor didn't accept the text, so it's on your clipboard. Press Ctrl+V (⌘V) to paste."
   },
   "toastInsertFailed": {
     "message": "This editor didn't accept the text."
@@ -330,7 +330,7 @@
     "message": "This device"
   },
   "localOnlyHelp": {
-    "message": "Kept on this device only — never synced to your Google account."
+    "message": "Kept on this device only and never synced to your Google account."
   },
   "emptyLibraryTitle": {
     "message": "Your library is empty"
@@ -354,7 +354,7 @@
     "message": "Sent to the page"
   },
   "toastNoFieldCopied": {
-    "message": "No text box is focused on the page, so the prompt was copied — paste it anywhere."
+    "message": "No text box is focused on the page, so the prompt was copied. Paste it anywhere."
   },
   "toastBlockedCopied": {
     "message": "Prompt Vault is turned off on this site, so the prompt was copied instead."
@@ -390,19 +390,19 @@
     "message": "Sync is back on"
   },
   "toastSyncStillFull": {
-    "message": "Still too large for Chrome Sync — your library stays on this device."
+    "message": "Still too large for Chrome Sync, so your library stays on this device."
   },
   "toastRememberedCleared": {
     "message": "Remembered values cleared"
   },
   "toastDiagnosticsCopied": {
-    "message": "Diagnostics copied — no prompt text is included"
+    "message": "Diagnostics copied. No prompt text is included."
   },
   "draftResume": {
     "message": "Unsaved prompt: “{0}”"
   },
   "whatsNewCard": {
-    "message": "Prompt Vault {0} is here — faster, safer and in Bangla."
+    "message": "Prompt Vault {0} is here: faster, safer and in Bangla."
   },
   "rateCard": {
     "message": "Enjoying Prompt Vault? A quick rating helps others find it."
@@ -462,7 +462,7 @@
     "message": "Your library is too large for Chrome Sync, so it's now saved on this device only. Nothing was lost."
   },
   "warnSyncRestored": {
-    "message": "Sync is back on — your changes from this device were merged."
+    "message": "Sync is back on, and your changes from this device were merged."
   },
   "warnRecovered": {
     "message": "A sync conflict was repaired using your last good copy."
@@ -600,7 +600,7 @@
     "message": "a password"
   },
   "secretWarnSync": {
-    "message": "This looks like it contains {0}. Prompts sync through your Google account — remove it, or turn on “Keep on this device only”."
+    "message": "This looks like it contains {0}. Prompts sync through your Google account, so remove it or turn on “Keep on this device only”."
   },
   "secretWarnLocal": {
     "message": "This looks like it contains {0}. It stays on this device, but anyone using this browser profile can see it."
@@ -891,7 +891,7 @@
     "message": "Encrypt your backup"
   },
   "exportEncryptedMessage": {
-    "message": "Choose a passphrase (at least 8 characters). You'll need it to import this file — it can't be recovered if forgotten."
+    "message": "Choose a passphrase (at least 8 characters). You'll need it to import this file, and it can't be recovered if forgotten."
   },
   "dataImport": {
     "message": "Import"
@@ -1041,7 +1041,7 @@
     "message": "What's new"
   },
   "whatsNew1": {
-    "message": "Bangla and emoji now insert perfectly — no more deleted characters."
+    "message": "Bangla and emoji now insert perfectly, with no more deleted characters."
   },
   "whatsNew2": {
     "message": "Enter belongs to your chat box again: it only inserts after you choose a prompt."
@@ -1062,7 +1062,7 @@
     "message": "Safer by design: payment and password fields are ignored, and secrets are flagged before you save."
   },
   "whatsNew8": {
-    "message": "A fully redesigned, accessible interface — now in English and বাংলা."
+    "message": "A fully redesigned, accessible interface, now in English and বাংলা."
   },
   "aboutKeyboard": {
     "message": "Keyboard"
@@ -1110,7 +1110,7 @@
     "message": "Diagnostics"
   },
   "aboutDiagnosticsText": {
-    "message": "If something goes wrong, copy a diagnostic report to include in a bug report. It contains technical events only — never your prompt text or the sites you visit."
+    "message": "If something goes wrong, copy a diagnostic report to include in a bug report. It contains technical events only, never your prompt text or the sites you visit."
   },
   "onbTitle": {
     "message": "Welcome to Prompt Vault"
@@ -1143,7 +1143,7 @@
     "message": "Insert your first prompt"
   },
   "onbStepTryBody": {
-    "message": "Type {0} in any text box — Gmail, ChatGPT, LinkedIn, anywhere."
+    "message": "Type {0} in any text box: in Gmail, ChatGPT, LinkedIn or anywhere else."
   },
   "onbStepPin": {
     "message": "Pin Prompt Vault to the toolbar"

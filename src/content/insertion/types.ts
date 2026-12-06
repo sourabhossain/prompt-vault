@@ -1,5 +1,5 @@
 // One interface for all per-surface insertion strategies. A detector picks the strategy
-// for a given element; unsupported surfaces yield a typed failure — insertion never
+// for a given element; unsupported surfaces yield a typed failure, and insertion never
 // throws into the host page.
 
 export type InsertionResult =
@@ -13,7 +13,7 @@ export type InsertionResult =
        * Tier 1 only: the framework canceled beforeinput but no synchronous change was
        * observed. Cancellation can mean "handled" OR "rejected" (read-only, filters), and
        * async-flushing editors may apply the change a microtask later, so this is a
-       * conservative signal — not a definite failure.
+       * conservative signal, not a definite failure.
        */
       frameworkCanceledNoChange?: boolean;
       /** Content signature taken before the insert, for a deferred (next-frame) re-check. */

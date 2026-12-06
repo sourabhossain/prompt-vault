@@ -32,7 +32,7 @@ export function setNativeValue(el: TextField, value: string): void {
   else el.value = value;
 }
 
-/** Text from the start of the field up to the caret — used for trigger detection. */
+/** Text from the start of the field up to the caret, used for trigger detection. */
 export function textBeforeCaret(el: TextField): string {
   const end = el.selectionEnd ?? el.value.length;
   return el.value.slice(0, end);

@@ -71,7 +71,7 @@ async function typeQuery(q: string): Promise<void> {
   await tick(5);
 }
 
-describe('SuggestionPopup — focus icon', () => {
+describe('SuggestionPopup: focus icon', () => {
   it('toggles the icon and reflects it on the host', () => {
     const popup = new SuggestionPopup('open');
     expect(popup.iconVisible).toBe(false);
@@ -89,7 +89,7 @@ describe('SuggestionPopup — focus icon', () => {
   });
 });
 
-describe('SuggestionPopup — list mode', () => {
+describe('SuggestionPopup: list mode', () => {
   it('preselects only when asked and reports selection state', () => {
     const popup = new SuggestionPopup('open');
     popup.showList(all, () => undefined, new DOMRect(0, 0, 0, 16), 'empty', {
@@ -139,7 +139,7 @@ describe('SuggestionPopup — list mode', () => {
   });
 });
 
-describe('SuggestionPopup — browse mode', () => {
+describe('SuggestionPopup: browse mode', () => {
   it('opens with the full list, filters asynchronously and picks on click', async () => {
     const picked: string[] = [];
     await openBrowse({ onPick: (p) => picked.push(p.id) });

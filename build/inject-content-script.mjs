@@ -1,5 +1,5 @@
 // After the standalone content-script IIFE build, wire it into the emitted manifest.
-// The content script is a directly-injected classic script — no web_accessible_resources.
+// The content script is a directly-injected classic script, with no web_accessible_resources.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
@@ -12,7 +12,7 @@ if (!existsSync(manifestPath)) {
   process.exit(1);
 }
 if (!existsSync(scriptPath)) {
-  console.error(`[inject-content-script] missing ${scriptPath} — did the content build run?`);
+  console.error(`[inject-content-script] missing ${scriptPath}. Did the content build run?`);
   process.exit(1);
 }
 

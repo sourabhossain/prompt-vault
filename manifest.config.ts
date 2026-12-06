@@ -26,14 +26,14 @@ export default defineManifest((env) => ({
   //  - "commands" needs no permission entry; the keyboard shortcuts are declared below.
   permissions: ['storage', 'contextMenus', 'sidePanel'],
 
-  // host_permissions <all_urls>: the slash trigger must work on every site the user types into —
+  // host_permissions <all_urls>: the slash trigger must work on every site the user types into:
   // ChatGPT, Gmail, LinkedIn and arbitrary intranet apps alike. "activeTab" is insufficient
   // because insertion is keystroke-triggered and must work without first clicking the icon.
   // No remote code is ever fetched or executed, and no page content is ever transmitted.
   host_permissions: ['<all_urls>'],
 
   background: {
-    // Deliberately NOT src/background/index.ts — a basename collision with
+    // Deliberately NOT src/background/index.ts: a basename collision with
     // src/content/index.ts wires the SW to the wrong chunk (see scripts/verify-sw-dom.mjs).
     service_worker: 'src/background/service-worker.ts',
     type: 'module',
@@ -83,7 +83,7 @@ export default defineManifest((env) => ({
 
   // NOTE: content_scripts are intentionally NOT declared here. crxjs would ESM-wrap the
   // content script and load its real chunk via a runtime import() of a web-accessible
-  // resource — which strict-site CSP and use_dynamic_url gating can block. Instead the
+  // resource, which strict-site CSP and use_dynamic_url gating can block. Instead the
   // content script is built as a self-contained classic IIFE (vite.content.config.ts) and
   // injected into the manifest by build/inject-content-script.mjs. No web_accessible_resources,
   // no runtime import, no CSP exposure.

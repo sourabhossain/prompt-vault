@@ -1,7 +1,7 @@
 import type { Prompt, PromptSummary, Settings, SyncStatus } from './types';
 
 // Typed request/response contract between extension surfaces and the background service
-// worker. Each request type maps to exactly one response shape — no `any` crosses the boundary.
+// worker. Each request type maps to exactly one response shape, so no `any` crosses the boundary.
 //
 // IMPORTANT (architecture): content scripts never touch chrome.storage for data. They read via
 // these messages and the worker answers from an in-memory cache. Content scripts receive only

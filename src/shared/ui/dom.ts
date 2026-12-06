@@ -1,5 +1,5 @@
 // Minimal typed DOM helpers for the vanilla-TS extension pages. Text is always set via
-// textContent / createTextNode — never innerHTML — so user prompt data can never be
+// textContent / createTextNode (never innerHTML), so user prompt data can never be
 // interpreted as markup.
 
 export type Child = Node | string | null | undefined | false;

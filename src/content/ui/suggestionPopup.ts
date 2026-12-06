@@ -206,7 +206,7 @@ export class SuggestionPopup {
   // --- Event isolation ----------------------------------------------------------------------
   // Host pages often watch keys at the document level, e.g. "type anywhere to focus the chat
   // box". Our UI lives in a closed shadow root, so to the page `document.activeElement` is our
-  // host <div> — "nothing editable is focused" — and it would steal the keystroke. The content
+  // host <div> ("nothing editable is focused"), and it would steal the keystroke. The content
   // script therefore stops every keyboard/input/focus event that originates in our UI in the
   // window capture phase (before any page listener) and hands it to `deliver()`, which runs
   // our own handlers directly. Default actions (typing, caret movement) are unaffected.
@@ -540,7 +540,7 @@ export class SuggestionPopup {
           break;
         }
         if (e.altKey) {
-          // Alt+Enter toggles pin — a modifier combo with no browser-shortcut collision.
+          // Alt+Enter toggles pin: a modifier combo with no browser-shortcut collision.
           if (opts.onTogglePin) {
             // Optimistic: flip the row now, re-rank only after the write is stored, so the
             // refreshed results can never show the stale pin state.
@@ -724,7 +724,7 @@ export class SuggestionPopup {
     this.maybeDemote();
   }
 
-  /** Follow the caret on scroll — no re-render, no re-animate. */
+  /** Follow the caret on scroll, with no re-render, no re-animate. */
   reposition(caret: DOMRect): void {
     if (this.mode === 'closed') return;
     this.positionAt(caret);

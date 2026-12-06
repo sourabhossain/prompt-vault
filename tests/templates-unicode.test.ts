@@ -52,8 +52,8 @@ describe('template v2 grammar', () => {
   it('resolves built-ins from the page context and formats dates predictably', () => {
     const now = new Date(2026, 11, 6, 9, 5, 7);
     const ctx = { now, url: 'https://example.com/a', title: 'Page', locale: 'en-US' };
-    expect(fillVariables('{{@url}} — {{@title}}', { context: ctx }).text).toBe(
-      'https://example.com/a — Page',
+    expect(fillVariables('{{@url}} | {{@title}}', { context: ctx }).text).toBe(
+      'https://example.com/a | Page',
     );
     expect(fillVariables('{{@date:YYYY-MM-DD}} {{@time:HH:mm:ss}}', { context: ctx }).text).toBe(
       '2026-12-06 09:05:07',

@@ -6,7 +6,7 @@ afterEach(() => {
   document.getElementById('pv-tokens')?.remove();
 });
 
-describe('design tokens — single source consumed everywhere', () => {
+describe('design tokens: single source consumed everywhere', () => {
   it('defines the accent, spacing scale, radii, and a first-class dark palette', () => {
     const css = tokensCss(':root');
     expect(css).toContain('--pv-accent');

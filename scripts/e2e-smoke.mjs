@@ -2,7 +2,7 @@
 // drives a local Chrome over the DevTools protocol with Node's global WebSocket, loads the
 // extension unpacked (Extensions.loadUnpacked), creates a prompt through the real popup UI and
 // exercises the content script on a local page (textarea, contenteditable, password field,
-// expander, undo), then checks the side panel and options pages — once in English and once
+// expander, undo), then checks the side panel and options pages, once in English and once
 // with a Bangla browser UI.
 //
 // Usage: npm run build && npm run test:e2e        (CHROME_PATH=/path/to/chrome to override)
@@ -25,7 +25,7 @@ const profile = mkdtempSync(join(tmpdir(), 'pv-smoke-'));
 const results = [];
 const check = (name, ok, detail = '') => {
   results.push({ name, ok, detail });
-  console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? `  — ${detail}` : ''}`);
+  console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? `  (${detail})` : ''}`);
 };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -36,7 +36,7 @@ const page = `<!doctype html><html><head><title>Smoke</title></head><body style=
 <textarea id="chat" style="width:600px;height:60px"></textarea>
 <script>
   // Mimics chat apps (e.g. ChatGPT) that redirect typing to their composer whenever
-  // document.activeElement is not an input — which is how a closed-shadow UI looks to them.
+  // document.activeElement is not an input, which is how a closed-shadow UI looks to them.
   document.addEventListener('keydown', (e) => {
     const a = document.activeElement;
     const editable = a && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA' || a.isContentEditable);
@@ -415,7 +415,7 @@ async function flows({ extId, ps, pg, op }) {
   await key(pg, 'Tab', 'Tab', 9);
   const newTrigger = await waitEval(
     pg,
-    `document.getElementById('ta').value === 'Hello from Prompt Vault — নমস্কার 👋'`,
+    `document.getElementById('ta').value === 'Hello from Prompt Vault, নমস্কার 👋'`,
   );
   check(
     'settings: a new trigger applies to open pages immediately',
@@ -529,7 +529,7 @@ try {
     `(() => {
       const set = (el, v) => { el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); };
       set(document.querySelector('.editor-view input.input'), 'Smoke greeting');
-      set(document.querySelector('.editor-view textarea.body-input'), 'Hello from Prompt Vault — নমস্কার 👋');
+      set(document.querySelector('.editor-view textarea.body-input'), 'Hello from Prompt Vault, নমস্কার 👋');
       set(document.getElementById('pv-shortcut'), 'smk');
       [...document.querySelectorAll('button')].find(b => b.textContent.trim() === 'Create prompt').click();
       return true;
@@ -587,7 +587,7 @@ try {
   await key(pg, 'Tab', 'Tab', 9);
   const inserted = await waitEval(
     pg,
-    `document.getElementById('ta').value === 'Note: Hello from Prompt Vault — নমস্কার 👋'`,
+    `document.getElementById('ta').value === 'Note: Hello from Prompt Vault, নমস্কার 👋'`,
   );
   check(
     'Tab inserts the prompt into a textarea',
@@ -620,7 +620,7 @@ try {
   await key(pg, 'Tab', 'Tab', 9);
   const ceOk = await waitEval(
     pg,
-    `document.getElementById('ce').textContent.replace(/\\u00a0/g,' ') === 'আমি Hello from Prompt Vault — নমস্কার 👋'`,
+    `document.getElementById('ce').textContent.replace(/\\u00a0/g,' ') === 'আমি Hello from Prompt Vault, নমস্কার 👋'`,
   );
   check(
     'Tab inserts into contenteditable after Bangla text',
@@ -647,7 +647,7 @@ try {
   await typeText(pg, '//smk ');
   const expanded = await waitEval(
     pg,
-    `document.getElementById('ta').value === 'Hello from Prompt Vault — নমস্কার 👋'`,
+    `document.getElementById('ta').value === 'Hello from Prompt Vault, নমস্কার 👋'`,
     3000,
   );
   check(

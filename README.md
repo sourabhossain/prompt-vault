@@ -117,6 +117,11 @@ CI ([.github/workflows/ci.yml](.github/workflows/ci.yml)) runs the format check,
 typecheck, tests, build, the real-Chrome E2E test and packaging on every push and pull request.
 Manual release checks are in [MANUAL_TESTING.md](MANUAL_TESTING.md).
 
+House style: the repository contains no em dashes, in UI text (both languages), code, comments
+or docs. Use a colon, comma, full stop, semicolon or parentheses, whichever fits the sentence.
+`scripts/check-no-em-dash.mjs` runs in `npm run lint` and audits `dist/` after every build, so one
+slipping in fails CI.
+
 ## Localization
 
 Strings live in `public/_locales/<lang>/messages.json`. Use `{0}`, `{1}`… for substitutions

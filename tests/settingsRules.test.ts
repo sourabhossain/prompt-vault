@@ -67,13 +67,13 @@ describe('hostnameMatchesEntry (allowlist matching rule)', () => {
     expect(hostnameMatchesEntry('gemini.google.com', 'gemini.google.com')).toBe(true);
   });
 
-  // REQUIRED CASE 1 — subdomain match.
+  // REQUIRED CASE 1: subdomain match.
   it('matches a subdomain of the entry (app.claude.ai vs claude.ai)', () => {
     expect(hostnameMatchesEntry('app.claude.ai', 'claude.ai')).toBe(true);
     expect(hostnameMatchesEntry('a.b.claude.ai', 'claude.ai')).toBe(true);
   });
 
-  // REQUIRED CASE 2 — parent-domain non-match.
+  // REQUIRED CASE 2: parent-domain non-match.
   it('does NOT match a parent or sibling domain (gemini.google.com must not enable mail/docs/google)', () => {
     expect(hostnameMatchesEntry('mail.google.com', 'gemini.google.com')).toBe(false);
     expect(hostnameMatchesEntry('docs.google.com', 'gemini.google.com')).toBe(false);

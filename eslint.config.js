@@ -27,7 +27,7 @@ export default tseslint.config(
       ],
     },
   },
-  // Type-checked rules, scoped to src/shared/ — the pure, framework-agnostic logic. The
+  // Type-checked rules, scoped to src/shared/, the pure, framework-agnostic logic. The
   // two chrome-API-heavy files (storage.ts, messages.ts) are excluded because @types/chrome's
   // `any`-typed surfaces make type-checked linting noisy without added safety.
   {

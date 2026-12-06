@@ -1,4 +1,4 @@
-// Pure geometry rules for the focus icon — no DOM, unit-testable.
+// Pure geometry rules for the focus icon: no DOM, unit-testable.
 
 export const ICON_MIN_HEIGHT = 24;
 export const ICON_MIN_WIDTH = 80;

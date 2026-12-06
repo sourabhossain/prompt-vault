@@ -25,7 +25,7 @@ export const MAX_QUERY_LENGTH = 64;
  *
  * A trigger is active when the trigger sequence appears, is at the start of the field or
  * preceded by whitespace (so `http://…` and `a//b` do NOT false-trigger), and the text
- * between the trigger and the caret is a single token — or, with `allowSpaces`, words
+ * between the trigger and the caret is a single token. With `allowSpaces`, it may also be words
  * separated by single spaces (no leading space, no double space, no line break).
  */
 export function matchTrigger(

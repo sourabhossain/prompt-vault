@@ -1,4 +1,4 @@
-// Pure validation/normalization for settings inputs. No DOM, no chrome — unit-testable.
+// Pure validation/normalization for settings inputs. No DOM, no chrome, so it is unit-testable.
 
 import { DEFAULT_FOCUS_ICON_ALLOWLIST, DEFAULT_SETTINGS } from './constants';
 import type { FocusIconMode, ManagedPolicy, Settings } from './types';
@@ -116,7 +116,7 @@ export function focusIconAllowsHost(
  * before they existed read as their default, on every read path (primary read AND LKG
  * recovery). The one non-static default is `focusIconMode`: when absent (a pre-v1.0.2
  * vault) it is DERIVED from the legacy `showFocusIcon` boolean so existing users keep their
- * exact behavior — `false` -> "off", `true`/absent -> "all". Fresh installs are seeded with
+ * exact behavior: `false` -> "off", `true`/absent -> "all". Fresh installs are seeded with
  * `focusIconMode: "allowlist"` in DEFAULT_SETTINGS, so the field is present and the derive
  * never runs for them.
  */

@@ -1,6 +1,6 @@
 // Optional on-device writing help via Chrome's built-in Prompt API (Gemini Nano). Everything
 // runs locally on the user's machine: prompt text is never sent to any server by Prompt Vault.
-// Feature-detected at runtime — when the API or model is unavailable the UI simply hides the
+// Feature-detected at runtime: when the API or model is unavailable the UI simply hides the
 // buttons. Model download (if needed) is started only from an explicit user click.
 
 type Availability = 'unavailable' | 'downloadable' | 'downloading' | 'available';
