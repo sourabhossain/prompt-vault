@@ -119,7 +119,12 @@ when text is selected. It stores the selected text as a local draft for a new pr
 insert a prompt into the page with one click. The panel opens only when the user opens it,
 from the popup's side-panel button or Chrome's side-panel menu.
 
-**Commands (no permission).** `Alt+Shift+P` (changeable at `chrome://extensions/shortcuts`)
+**scripting.** Used only when the extension is installed or updated: it runs the extension's own
+packaged content script (the same file declared in `content_scripts`) in tabs that are already
+open, so the trigger works there immediately instead of after a manual reload. No remote or
+dynamically built code is ever executed.
+
+**Commands (no permission). `Alt+Shift+P` (changeable at `chrome://extensions/shortcuts`)
 opens search on the current page. A second, unbound command saves the selected text.
 
 _(Clipboard copy and the `{{clipboard}}` variable use `navigator.clipboard` during a user

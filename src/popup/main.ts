@@ -42,7 +42,9 @@ import {
 } from '../shared/ui/promptRow';
 import { syncPill, warningText, warningTone } from '../shared/ui/status';
 import { toast } from '../shared/ui/toast';
+import { guarded } from '../shared/ui/actions';
 import { applyAppearance, injectTokens } from '../shared/ui/tokens';
+import { shortcutKey } from '../shared/shortcut';
 
 // The toolbar popup AND the side panel (same app; the side panel sets data-surface on <body>).
 // One read of the vault per render cycle; every write goes through the shared storage layer.
@@ -97,6 +99,12 @@ async function reload(): Promise<void> {
   state.settings = read.data.settings;
   if (read.warning) state.warning = read.warning;
   applyAppearance(document.documentElement, state.settings.theme, state.settings.density);
+  // A deleted category must not leave the list filtered to nothing.
+  if (
+    state.categoryFilter !== 'all' &&
+    !state.categories.some((c) => c.id === state.categoryFilter)
+  )
+    state.categoryFilter = 'all';
 }
 
 function noteWarning(warning?: StorageWarning): void {
@@ -156,14 +164,23 @@ async function insertIntoPage(p: Prompt): Promise<void> {
 
 // --- Row actions ---------------------------------------------------------------------------
 
+/**
+ * Row actions finish asynchronously (and Undo runs seconds later). If the user has opened the
+ * editor in the meantime, re-rendering would replace it and lose what they typed; the list is
+ * rebuilt anyway when they return to it.
+ */
+function renderIfListing(): void {
+  if (state.view.mode === 'list') render();
+}
+
 const rowHandlers: RowHandlers = {
   onOpen: (p) => void insertIntoPage(p),
   onEdit: (p) => openEditor(p),
   onDuplicate: async (p) => {
-    const { warning } = await duplicatePrompt(p.id);
+    const { warning } = await duplicatePrompt(p.id, (title) => t('duplicateTitle', title));
     noteWarning(warning);
     await reload();
-    render();
+    renderIfListing();
     toast(t('toastDuplicated'), { tone: 'ok' });
   },
   onTogglePin: async (p) => {
@@ -176,16 +193,15 @@ const rowHandlers: RowHandlers = {
     const { warning } = await deletePrompt(p.id);
     noteWarning(warning);
     await reload();
-    render();
+    renderIfListing();
     toast(t('toastMovedToTrash', p.title || t('untitled')), {
       action: {
         label: t('actionUndo'),
-        run: () =>
-          void (async () => {
-            await restorePrompt(p.id);
-            await reload();
-            render();
-          })(),
+        run: guarded(async () => {
+          await restorePrompt(p.id);
+          await reload();
+          renderIfListing();
+        }),
       },
     });
   },
@@ -271,7 +287,7 @@ function buildEditorView(
   const taken = new Set(
     state.prompts
       .filter((p) => p.id !== prompt?.id && p.shortcut)
-      .map((p) => p.shortcut!.toLowerCase()),
+      .map((p) => shortcutKey(p.shortcut!)),
   );
   editor = renderEditor({
     prompt,
@@ -328,12 +344,11 @@ function header(): HTMLElement {
     const panelBtn = button(panelIcon(document), {
       class: 'btn ghost icon',
       title: t('actionOpenSidePanelTitle'),
-      onClick: () =>
-        void (async () => {
-          const win = await chrome.windows.getCurrent();
-          if (win.id !== undefined) await chrome.sidePanel.open({ windowId: win.id });
-          window.close();
-        })(),
+      onClick: guarded(async () => {
+        const win = await chrome.windows.getCurrent();
+        if (win.id !== undefined) await chrome.sidePanel.open({ windowId: win.id });
+        window.close();
+      }),
     });
     panelBtn.setAttribute('aria-label', t('actionOpenSidePanel'));
     actions.append(panelBtn);

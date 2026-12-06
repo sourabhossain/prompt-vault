@@ -224,47 +224,6 @@
   outline-offset: 1px;
 }
 
-/* Inline two-step delete confirm replaces the cluster. */
-.row-confirm {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex: none;
-}
-
-.confirm-text {
-  font-size: var(--pv-fs-secondary);
-  color: var(--pv-fg-muted);
-}
-
-.confirm-btn {
-  font: inherit;
-  font-size: var(--pv-fs-secondary);
-  font-weight: 560;
-  height: 26px;
-  padding: 0 10px;
-  border: 1px solid var(--pv-border);
-  background: var(--pv-elevated);
-  color: var(--pv-fg);
-  border-radius: 7px;
-  cursor: pointer;
-}
-
-.confirm-btn:hover {
-  border-color: var(--pv-border-strong);
-}
-
-.confirm-btn.danger {
-  background: var(--pv-danger);
-  color: var(--pv-danger-fg);
-  border-color: transparent;
-}
-
-.confirm-btn:focus-visible {
-  outline: 2px solid var(--pv-focus-ring);
-  outline-offset: 1px;
-}
-
 @media (prefers-reduced-motion: reduce) {
   .icon-btn.copied svg {
     animation: none;

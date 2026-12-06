@@ -43,6 +43,28 @@ redesigned popup, side panel and options page. English and Bangla UI.
   could close it mid-typing. Only typing the trigger can close the list now.
 - The in-page timers are cleared when the content script stops, so a stale update can no
   longer close a freshly opened search.
+- **Security:** keystrokes and input events that a web page fabricates in script are ignored.
+  Only real typing can open the list, insert a prompt or read anything back.
+- **Security:** the service worker checks every request's shape and size before acting on it,
+  and remembers fill-in values only for prompts that exist.
+- **Import and share codes:** category lists, names and ids are size-checked, an oversized share
+  code is refused before it is decoded, and an imported shortcut that collides with one of
+  yours is dropped (yours is kept).
+- **Bangla shortcuts:** shortcuts with vowel signs or hasanta (`উত্তর`, `ধন্যবাদ`) were rejected.
+  They now work, and `য়` matches whether it was typed as one character or two.
+- **After an update:** tabs that were already open get the in-page UI right away (no reload),
+  and the copy left from the old version removes itself instead of running twice.
+- A failed save, import, restore or delete now says so in a toast instead of failing silently,
+  and the editor keeps your text when a save fails. Double-clicking Import, Add from code or a
+  starter pack runs it once.
+- Renaming a category to a name another category already uses is refused.
+- The options page no longer re-renders under you while you type, and keeps focus in place
+  when a change arrives from another window.
+- Leaving the editor with unsaved changes asks with the in-page dialog instead of the
+  browser's plain `confirm` box.
+- Screen readers hear an error toast once (it was announced twice). Each category name field
+  and the import mode picker have their own label. Dialog ids are unique.
+- A duplicated prompt's title says "(copy)" in the interface language.
 
 ### Added
 
@@ -103,12 +125,14 @@ redesigned popup, side panel and options page. English and Bangla UI.
   you pick it.
 - The extension is now inactive in password, one-time-code and payment fields.
 - Stricter Content Security Policy for extension pages. The minimum Chrome version is 116.
+- New `scripting` permission, used only to add the in-page UI to tabs that were already open
+  when the extension is installed or updated. No `tabs` or `activeTab` permission is requested.
 
 ### Developer
 
 - A typed message router with an in-memory cache in the service worker.
-- 337 unit and integration tests through the real router and storage.
-- A zero-dependency real-Chrome E2E test (`npm run test:e2e`, 33 checks, English and Bangla
+- 353 unit and integration tests through the real router and storage.
+- A zero-dependency real-Chrome E2E test (`npm run test:e2e`, 37 checks, English and Bangla
   UI) that drives full user flows: browse, fill-in forms, pin, delete and Undo, Trash restore,
   duplicate shortcuts, a 20,000-character prompt, a custom trigger, the blocklist and themes.
 - `scripts/ui-snapshots.mjs` captures every surface in light and dark for visual review.

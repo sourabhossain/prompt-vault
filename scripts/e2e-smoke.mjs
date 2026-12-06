@@ -167,7 +167,23 @@ async function runBangla() {
     ws = new WebSocket(v.webSocketDebuggerUrl);
     await new Promise((r) => ws.addEventListener('open', r, { once: true }));
     ws.addEventListener('message', onMessage);
+    // A tab that is already open when the extension is installed.
+    const { targetId: openTab } = await send('Target.createTarget', {
+      url: `http://127.0.0.1:${pagePort}/`,
+    });
+    const pre = await attach(openTab);
+    await waitEval(pre, `!!document.getElementById('ta')`);
     const { id } = await send('Extensions.loadUnpacked', { path: dist });
+    await sleep(2000);
+    await send('Page.bringToFront', {}, pre);
+    await evaluate(pre, `(document.getElementById('ta').focus(), true)`);
+    await typeText(pre, '//');
+    const live = await waitEval(
+      pre,
+      `!!document.querySelector('[data-prompt-vault-host]') && document.querySelector('[data-prompt-vault-host]').dataset.pvMode !== 'closed'`,
+      4000,
+    );
+    check('lifecycle: right after install the trigger works in an already open tab', live === true);
     const { targetId } = await send('Target.createTarget', {
       url: `chrome-extension://${id}/src/popup/index.html`,
     });
@@ -476,6 +492,87 @@ async function flows({ extId, ps, pg, op }) {
     `document.documentElement.dataset.theme === 'dark' && getComputedStyle(document.body).backgroundColor !== 'rgb(244, 246, 245)'`,
   );
   check('settings: dark theme applies to the popup', dark === true);
+
+  // 11. Security: a page script cannot drive the content script with synthetic events. If it
+  // could, any site could type "//", press Tab and read prompt bodies out of its own field.
+  await send('Page.bringToFront', {}, pg);
+  const forged = await evaluate(
+    pg,
+    `(async () => {
+      const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+      const t = document.getElementById('ta');
+      t.focus(); t.value = '//smo'; t.setSelectionRange(5, 5);
+      t.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: 'o' }));
+      await wait(500);
+      const opened = document.querySelector('[data-prompt-vault-host]')?.dataset.pvMode === 'list';
+      t.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', code: 'Tab', bubbles: true, cancelable: true }));
+      await wait(500);
+      return JSON.stringify({ opened, value: t.value });
+    })()`,
+  );
+  const forgedResult = JSON.parse(forged);
+  check(
+    'security: synthetic input and Tab from a page do nothing',
+    !forgedResult.opened && forgedResult.value === '//smo',
+    forged,
+  );
+
+  // While browse is open, events the page dispatches at our host must not reach it either.
+  await resetField(pg);
+  await openBrowse(ps, pg);
+  await waitEval(
+    pg,
+    `document.querySelector('[data-prompt-vault-host]')?.dataset.pvMode === 'browse'`,
+  );
+  const hostForge = await evaluate(
+    pg,
+    `(async () => {
+      const host = document.querySelector('[data-prompt-vault-host]');
+      for (const key of ['Enter', 'Escape', 'Escape'])
+        host.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, composed: true, cancelable: true }));
+      await new Promise((r) => setTimeout(r, 500));
+      return JSON.stringify({ mode: host.dataset.pvMode, value: document.getElementById('ta').value });
+    })()`,
+  );
+  const hf = JSON.parse(hostForge);
+  check(
+    'security: keys a page dispatches at the in-page UI are ignored',
+    hf.mode === 'browse' && hf.value === '',
+    hostForge,
+  );
+  await key(pg, 'Escape', 'Escape', 27);
+  await key(pg, 'Escape', 'Escape', 27);
+
+  // 12. Lifecycle: after an update, the trigger works in a tab that was already open, without
+  // reloading it, and only one copy is active. Loading the same unpacked path again is how
+  // Chrome applies an update to a developer extension (same id, onInstalled "update").
+  const { id: reloadedId } = await send('Extensions.loadUnpacked', { path: dist });
+  await sleep(2500);
+  const { targetInfos: afterReload } = await send('Target.getTargets');
+  const swBack = afterReload.some((t) => t.type === 'service_worker' && t.url.includes(extId));
+  await send('Page.bringToFront', {}, pg);
+  await resetField(pg);
+  await typeText(pg, '//smo');
+  const afterUpdate = await waitEval(
+    pg,
+    `document.querySelector('[data-prompt-vault-host]')?.dataset.pvMode === 'list'`,
+    4000,
+  );
+  await key(pg, 'Tab', 'Tab', 9);
+  const insertedAfterUpdate = await waitEval(
+    pg,
+    `document.getElementById('ta').value === 'Hello from Prompt Vault, নমস্কার 👋'`,
+  );
+  const hosts = await evaluate(pg, `document.querySelectorAll('[data-prompt-vault-host]').length`);
+  check(
+    'lifecycle: after an update the trigger works in an already open tab',
+    reloadedId === extId &&
+      swBack &&
+      afterUpdate === true &&
+      insertedAfterUpdate === true &&
+      hosts === 1,
+    `same id ${reloadedId === extId}, worker ${swBack}, mode ${await mode(pg)}, hosts ${hosts}`,
+  );
   void extId;
 }
 

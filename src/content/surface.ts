@@ -7,7 +7,6 @@ import {
   extractTextBeforeCaret,
   selectionFor,
 } from './trigger/contentEditable';
-import { matchTrigger, type TriggerMatch, type TriggerOptions } from './trigger/detector';
 
 // Everything about "the field the user is typing in": resolving it through shadow DOM,
 // excluding fields we must never touch (payment/OTP/password), reading the caret, detecting
@@ -106,15 +105,6 @@ export function textBefore(surface: Surface): string | null {
   return range
     ? extractTextBeforeCaret(surface.host, range.startContainer, range.startOffset)
     : null;
-}
-
-export function detectTrigger(
-  surface: Surface,
-  trigger: string,
-  options: TriggerOptions = {},
-): TriggerMatch | null {
-  const text = textBefore(surface);
-  return text === null ? null : matchTrigger(text, trigger, options);
 }
 
 export interface Anchor {

@@ -95,11 +95,6 @@ const tunables = {
   conflictRetries: 3,
 };
 
-/** Test hook: shorten delays. Not used in production code paths. */
-export function configureStorage(overrides: Partial<typeof tunables>): void {
-  Object.assign(tunables, overrides);
-}
-
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
@@ -872,6 +867,8 @@ export async function emptyTrash(): Promise<{ purged: number; warning?: StorageW
 
 export async function duplicatePrompt(
   id: string,
+  /** Title for the copy, in the interface language (pages pass t('duplicateTitle', title)). */
+  copyTitle: (title: string) => string = (title) => `${title} (copy)`,
 ): Promise<{ prompt: Prompt | null; warning?: StorageWarning }> {
   const { value, warning } = await mutate((data) => {
     const original = data.prompts.find((p) => p.id === id && isActive(p));
@@ -880,7 +877,7 @@ export async function duplicatePrompt(
     const copy: Prompt = {
       ...original,
       id: uuid(),
-      title: `${original.title} (copy)`,
+      title: copyTitle(original.title),
       tags: [...original.tags],
       pinned: false,
       createdAt: now,
@@ -929,14 +926,23 @@ export async function createCategory(
 export async function renameCategory(
   id: string,
   name: string,
-): Promise<{ category: Category | null; warning?: StorageWarning }> {
+): Promise<{ category: Category | null; duplicate?: boolean; warning?: StorageWarning }> {
+  const trimmed = name.trim();
+  let duplicate = false;
   const { value, warning } = await mutate((data) => {
     const category = data.categories.find((c) => c.id === id);
-    if (!category) return { value: null, write: false };
-    category.name = name.trim();
+    if (!category || !trimmed) return { value: null, write: false };
+    // Two categories with one name would be indistinguishable in every picker.
+    const key = trimmed.toLowerCase();
+    if (data.categories.some((c) => c.id !== id && c.name.toLowerCase() === key)) {
+      duplicate = true;
+      return { value: null, write: false };
+    }
+    category.name = trimmed;
     return { value: category };
   });
-  return warning ? { category: value, warning } : { category: value };
+  const res = duplicate ? { category: value, duplicate } : { category: value };
+  return warning ? { ...res, warning } : res;
 }
 
 /**

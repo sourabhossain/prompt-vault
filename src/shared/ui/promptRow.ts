@@ -13,6 +13,7 @@ import { formatRelativeTime } from '../relativeTime';
 import { copyPromptBody } from '../clipboard';
 import { plural, t } from '../i18n';
 import { announce } from './live';
+import { toast } from './toast';
 import type { Prompt } from '../types';
 
 // Shared prompt-list row for the toolbar popup, the side panel and the options page.
@@ -23,13 +24,22 @@ import type { Prompt } from '../types';
 // The row itself is focusable: Enter runs the primary action (insert in the popup, open in
 // the options page). Deleting moves the prompt to the trash immediately; the caller offers Undo.
 
+type RowAction = (p: Prompt) => void | Promise<void>;
+
 export interface RowHandlers {
   /** Primary action (row click / Enter). */
-  onOpen: (p: Prompt) => void;
-  onEdit: (p: Prompt) => void;
-  onDuplicate: (p: Prompt) => void;
-  onTogglePin: (p: Prompt) => void;
-  onDelete: (p: Prompt) => void;
+  onOpen: RowAction;
+  onEdit: RowAction;
+  onDuplicate: RowAction;
+  onTogglePin: RowAction;
+  onDelete: RowAction;
+}
+
+/** Run a row action so a failed write (quota, sync throttling) shows a toast, never vanishes. */
+function runAction(action: RowAction, p: Prompt): void {
+  Promise.resolve()
+    .then(() => action(p))
+    .catch(() => toast(t('toastActionFailed'), { tone: 'error' }));
 }
 
 export interface RowOptions {
@@ -203,12 +213,16 @@ export function renderPromptRow(p: Prompt, hnd: RowHandlers, opts: RowOptions): 
     iconButton(
       pinIcon(document, p.pinned),
       p.pinned ? t('actionUnpin') : t('actionPin'),
-      () => hnd.onTogglePin(p),
+      () => runAction(hnd.onTogglePin, p),
       { pressed: p.pinned },
     ),
-    opts.hideEdit ? null : iconButton(pencilIcon(document), t('actionEdit'), () => hnd.onEdit(p)),
-    iconButton(duplicateIcon(document), t('actionDuplicate'), () => hnd.onDuplicate(p)),
-    iconButton(trashIcon(document), t('actionDelete'), () => hnd.onDelete(p), { danger: true }),
+    opts.hideEdit
+      ? null
+      : iconButton(pencilIcon(document), t('actionEdit'), () => runAction(hnd.onEdit, p)),
+    iconButton(duplicateIcon(document), t('actionDuplicate'), () => runAction(hnd.onDuplicate, p)),
+    iconButton(trashIcon(document), t('actionDelete'), () => runAction(hnd.onDelete, p), {
+      danger: true,
+    }),
   );
 
   const head = h(
@@ -237,19 +251,19 @@ export function renderPromptRow(p: Prompt, hnd: RowHandlers, opts: RowOptions): 
 
   card.addEventListener('click', (e) => {
     if ((e.target as HTMLElement).closest('button')) return;
-    hnd.onOpen(p);
+    runAction(hnd.onOpen, p);
   });
   card.addEventListener('keydown', (e) => {
     if (e.target !== card) return;
     if (e.key === 'Enter') {
       e.preventDefault();
-      hnd.onOpen(p);
+      runAction(hnd.onOpen, p);
     } else if (e.key === 'Delete') {
       e.preventDefault();
-      hnd.onDelete(p);
+      runAction(hnd.onDelete, p);
     } else if (e.key.toLowerCase() === 'e' && !opts.hideEdit && !e.ctrlKey && !e.metaKey) {
       e.preventDefault();
-      hnd.onEdit(p);
+      runAction(hnd.onEdit, p);
     }
   });
   return card;

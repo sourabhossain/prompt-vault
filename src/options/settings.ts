@@ -18,6 +18,7 @@ import type { FocusIconMode, Settings } from '../shared/types';
 import { confirmDialog } from '../shared/ui/dialog';
 import { button, field, h, section, selectEl, toggle } from '../shared/ui/dom';
 import { toast } from '../shared/ui/toast';
+import { actionButton, guarded } from '../shared/ui/actions';
 import type { OptionsContext } from './context';
 
 // Settings and Categories views.
@@ -125,7 +126,9 @@ export function buildSettings(ctx: OptionsContext): HTMLElement {
     class: 'input trigger-input',
     attrs: {
       type: 'text',
-      maxlength: '3',
+      // maxlength counts UTF-16 units, so 3 would block a 2-character emoji trigger; the
+      // 1 to 3 character rule (in code points) is enforced by validateTriggerSequence.
+      maxlength: '12',
       autocomplete: 'off',
       spellcheck: 'false',
       'aria-label': t('settingsTrigger'),
@@ -355,14 +358,20 @@ export function buildCategories(ctx: OptionsContext): HTMLElement {
       'aria-label': t('categoryNewPlaceholder'),
     },
   });
+  let adding = false;
   const add = (): void => {
     const name = input.value.trim();
-    if (!name) return;
-    void (async () => {
-      ctx.note((await createCategory(name)).warning);
-      await ctx.reload();
-      ctx.render();
-      toast(t('toastCategoryAdded'), { tone: 'ok' });
+    if (!name || adding) return;
+    adding = true;
+    guarded(async () => {
+      try {
+        ctx.note((await createCategory(name)).warning);
+        await ctx.reload();
+        ctx.render();
+        toast(t('toastCategoryAdded'), { tone: 'ok' });
+      } finally {
+        adding = false;
+      }
     })();
   };
   input.addEventListener('keydown', (e) => {
@@ -372,7 +381,8 @@ export function buildCategories(ctx: OptionsContext): HTMLElement {
   const rows = state.categories.map((c) => {
     const name = h('input', {
       class: 'input',
-      attrs: { type: 'text', maxlength: '60', 'aria-label': t('categoryRename') },
+      // Each field names its own category, so a screen reader can tell the rows apart.
+      attrs: { type: 'text', maxlength: '60', 'aria-label': t('categoryRenameNamed', c.name) },
     });
     name.value = c.name;
     const commit = (): void => {
@@ -381,8 +391,14 @@ export function buildCategories(ctx: OptionsContext): HTMLElement {
         name.value = c.name;
         return;
       }
-      void (async () => {
-        ctx.note((await renameCategory(c.id, next)).warning);
+      guarded(async () => {
+        const res = await renameCategory(c.id, next);
+        if (res.duplicate) {
+          name.value = c.name;
+          toast(t('categoryNameTaken', next), { tone: 'error' });
+          return;
+        }
+        ctx.note(res.warning);
         await ctx.reload();
         ctx.render();
       })();
@@ -403,21 +419,20 @@ export function buildCategories(ctx: OptionsContext): HTMLElement {
       h('span', { class: 'subtle nowrap', text: plural('categoryCount', counts.get(c.id) ?? 0) }),
       isDefault
         ? h('span', { class: 'badge', text: t('categoryDefault') })
-        : button(t('actionDelete'), {
+        : actionButton(t('actionDelete'), {
             class: 'btn tiny danger-outline',
-            onClick: () =>
-              void (async () => {
-                const ok = await confirmDialog({
-                  title: t('categoryDeleteTitle'),
-                  message: t('categoryDeleteMessage', c.name),
-                  confirmLabel: t('actionDelete'),
-                  danger: true,
-                });
-                if (!ok) return;
-                ctx.note((await deleteCategory(c.id)).warning);
-                await ctx.reload();
-                ctx.render();
-              })(),
+            run: async () => {
+              const ok = await confirmDialog({
+                title: t('categoryDeleteTitle'),
+                message: t('categoryDeleteMessage', c.name),
+                confirmLabel: t('actionDelete'),
+                danger: true,
+              });
+              if (!ok) return;
+              ctx.note((await deleteCategory(c.id)).warning);
+              await ctx.reload();
+              ctx.render();
+            },
           }),
     );
   });

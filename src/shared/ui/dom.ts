@@ -49,17 +49,6 @@ export function button(
   return el;
 }
 
-/** A button with an icon and a visible label. */
-export function iconLabelButton(
-  icon: SVGElement,
-  label: string,
-  opts: { class?: string; onClick: () => void; title?: string },
-): HTMLButtonElement {
-  const el = button(icon, opts);
-  el.append(h('span', { text: label }));
-  return el;
-}
-
 export function clear(node: Node): void {
   while (node.firstChild) node.removeChild(node.firstChild);
 }

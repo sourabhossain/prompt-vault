@@ -19,6 +19,7 @@ import {
   type ReadResult,
 } from '../shared/storage';
 import type { Prompt, PromptSummary } from '../shared/types';
+import { shortcutKey } from '../shared/shortcut';
 
 // The service worker's request handler, kept free of chrome.runtime wiring and DOM so it can
 // be unit-tested and reused by the content-script integration tests.
@@ -118,7 +119,7 @@ const handlers: { [K in MessageType]: Handler<K> } = {
       results: rows.slice(0, limit),
       total: rows.length,
       libraryEmpty: active.length === 0,
-      shortcuts: active.flatMap((p) => (p.shortcut ? [p.shortcut.toLowerCase()] : [])),
+      shortcuts: active.flatMap((p) => (p.shortcut ? [shortcutKey(p.shortcut)] : [])),
     };
   },
 
@@ -132,9 +133,10 @@ const handlers: { [K in MessageType]: Handler<K> } = {
 
   GET_BY_SHORTCUT: async (message) => {
     const [{ data }, policy] = await Promise.all([vault(), readManagedPolicy()]);
-    const wanted = message.shortcut.toLowerCase();
+    const wanted = shortcutKey(message.shortcut);
     const prompt =
-      data.prompts.find((p) => isActive(p) && p.shortcut?.toLowerCase() === wanted) ?? null;
+      data.prompts.find((p) => isActive(p) && !!p.shortcut && shortcutKey(p.shortcut) === wanted) ??
+      null;
     const remember = effectiveSettings(data.settings, policy).rememberValues;
     const lastValues = prompt && remember ? await readLastValues(prompt.id) : {};
     return { prompt, lastValues };
@@ -160,7 +162,9 @@ const handlers: { [K in MessageType]: Handler<K> } = {
 
   SAVE_VALUES: async (message) => {
     const [{ data }, policy] = await Promise.all([vault(), readManagedPolicy()]);
-    if (effectiveSettings(data.settings, policy).rememberValues) {
+    // Only for a prompt that exists, so stray ids can never accumulate in local storage.
+    const exists = data.prompts.some((p) => p.id === message.id && isActive(p));
+    if (exists && effectiveSettings(data.settings, policy).rememberValues) {
       await saveLastValues(message.id, message.values);
     }
     return {};
@@ -187,6 +191,69 @@ const handlers: { [K in MessageType]: Handler<K> } = {
   GET_SYNC_STATUS: async () => ({ status: await getSyncStatus() }),
 };
 
+// --- Runtime validation -------------------------------------------------------------------------
+// TypeScript only describes what well-behaved callers send. Every request is checked at runtime
+// too, so a malformed message (or one from a compromised renderer) can never reach storage with
+// the wrong shape or an unbounded size.
+
+/** Upper bounds for request fields. Prompt bodies themselves are bounded by IMPORT_LIMITS. */
+export const REQUEST_LIMITS = {
+  ID_CHARS: 128,
+  QUERY_CHARS: 500,
+  HOST_CHARS: 253,
+  SHORTCUT_CHARS: 32,
+  TITLE_CHARS: 500,
+  /** Remembered fill-in values: how many fields, and how long each name and value may be. */
+  VALUE_FIELDS: 50,
+  VALUE_NAME_CHARS: 200,
+  VALUE_CHARS: 20_000,
+  SELECTION_CHARS: 100_000,
+} as const;
+
+const isStr = (v: unknown, max: number): v is string => typeof v === 'string' && v.length <= max;
+const isCount = (v: unknown): v is number =>
+  typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 10_000_000;
+
+function isValueMap(v: unknown): v is Record<string, string> {
+  if (typeof v !== 'object' || v === null || Array.isArray(v)) return false;
+  const entries = Object.entries(v);
+  return (
+    entries.length <= REQUEST_LIMITS.VALUE_FIELDS &&
+    entries.every(
+      ([k, val]) =>
+        k.length <= REQUEST_LIMITS.VALUE_NAME_CHARS && isStr(val, REQUEST_LIMITS.VALUE_CHARS),
+    )
+  );
+}
+
+const L = REQUEST_LIMITS;
+const validators: { [K in MessageType]: (m: Record<string, unknown>) => boolean } = {
+  PING: () => true,
+  GET_SCHEMA_VERSION: () => true,
+  GET_SETTINGS: () => true,
+  SEARCH: (m) => isStr(m.query, L.QUERY_CHARS) && isCount(m.limit) && isStr(m.host, L.HOST_CHARS),
+  GET_PROMPT: (m) => isStr(m.id, L.ID_CHARS),
+  GET_BY_SHORTCUT: (m) => isStr(m.shortcut, L.SHORTCUT_CHARS),
+  RECORD_USAGE: (m) => isStr(m.id, L.ID_CHARS) && isStr(m.host, L.HOST_CHARS) && isCount(m.chars),
+  SET_PINNED: (m) => isStr(m.id, L.ID_CHARS) && typeof m.pinned === 'boolean',
+  SAVE_VALUES: (m) => isStr(m.id, L.ID_CHARS) && isValueMap(m.values),
+  SAVE_SELECTION: (m) => isStr(m.text, L.SELECTION_CHARS),
+  CREATE_FROM_QUERY: (m) => isStr(m.title, L.TITLE_CHARS),
+  LOG: (m) =>
+    typeof m.event === 'string' && (m.detail === undefined || typeof m.detail === 'string'),
+  GET_SYNC_STATUS: () => true,
+};
+
+/** True when the message has a known type and every field has the right type and size. */
+export function isValidMessage(message: unknown): message is Message {
+  if (typeof message !== 'object' || message === null) return false;
+  const m = message as Record<string, unknown>;
+  const validate = (
+    validators as Record<string, ((m: Record<string, unknown>) => boolean) | undefined>
+  )[typeof m.type === 'string' ? m.type : ''];
+  return !!validate && validate(m);
+}
+
 function errorText(err: unknown): string {
   // Never include prompt contents; only the error's own message.
   return err instanceof Error ? err.message : 'unknown error';
@@ -199,6 +266,7 @@ export async function handleMessage(
 ): Promise<Envelope<MessageType>> {
   const handler = (handlers as Record<string, Handler<MessageType> | undefined>)[message?.type];
   if (!handler) return { ok: false, error: `unknown message type` };
+  if (!isValidMessage(message)) return { ok: false, error: 'invalid message' };
   try {
     const res = await handler(message as never, env);
     return { ok: true, ...res } as Envelope<MessageType>;

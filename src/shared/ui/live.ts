@@ -1,14 +1,19 @@
-// A single polite live region for transient screen-reader announcements (e.g. "Copied").
-// Lazily created and visually hidden; reused across calls. Pages only; the content script
+// Two persistent live regions for transient screen-reader announcements: a polite one (e.g.
+// "Copied") and an assertive one for failures. Lazily created, visually hidden and reused. Pages only; the content script
 // gives its own visual feedback inside the shadow root instead of touching the host page.
 
-export function announce(message: string, doc: Document = document): void {
-  let live = doc.getElementById('pv-live');
+export function announce(
+  message: string,
+  doc: Document = document,
+  urgency: 'polite' | 'assertive' = 'polite',
+): void {
+  const id = urgency === 'assertive' ? 'pv-live-alert' : 'pv-live';
+  let live = doc.getElementById(id);
   if (!live) {
     live = doc.createElement('div');
-    live.id = 'pv-live';
-    live.setAttribute('aria-live', 'polite');
-    live.setAttribute('role', 'status');
+    live.id = id;
+    live.setAttribute('aria-live', urgency);
+    live.setAttribute('role', urgency === 'assertive' ? 'alert' : 'status');
     Object.assign(live.style, {
       position: 'absolute',
       width: '1px',

@@ -484,6 +484,10 @@ export class SuggestionPopup {
     this.lastInner = search;
     this.guardFocus = true;
 
+    // Browse can reopen without a close in between; never stack a second document listener.
+    if (this.outsideHandler) {
+      document.removeEventListener('pointerdown', this.outsideHandler, { capture: true });
+    }
     this.outsideHandler = (ev: Event) => {
       if (!this.contains(ev)) this.browse?.onClose('outside');
     };

@@ -2,7 +2,7 @@ import { HOMEPAGE_URL } from '../shared/constants';
 import { t, uiLocale } from '../shared/i18n';
 import { readDiagnostics } from '../shared/localData';
 import { ONBOARDING_PATH } from '../background/onboarding';
-import { button, h, section } from '../shared/ui/dom';
+import { button, h, kbd, section } from '../shared/ui/dom';
 import { toast } from '../shared/ui/toast';
 import type { OptionsContext } from './context';
 
@@ -19,8 +19,9 @@ const WHATS_NEW_KEYS = [
   'whatsNew8',
 ] as const;
 
-function kbd(keys: string, label: string): HTMLElement {
-  return h('div', { class: 'kbd-row' }, h('kbd', { text: keys }), h('span', { text: label }));
+/** One row of the keyboard reference: the shared keycap plus what it does. */
+function keyRow(keys: string, label: string): HTMLElement {
+  return h('div', { class: 'kbd-row' }, kbd(keys), h('span', { text: label }));
 }
 
 export function buildAbout(ctx: OptionsContext): HTMLElement {
@@ -46,15 +47,15 @@ export function buildAbout(ctx: OptionsContext): HTMLElement {
       h(
         'div',
         { class: 'kbd-list' },
-        kbd(`${trigger}…`, t('kbdTrigger')),
-        kbd(`${trigger}kw␣`, t('kbdExpander')),
-        kbd('↑ ↓', t('kbdNavigate')),
-        kbd('Tab', t('kbdTab')),
-        kbd('Enter', t('kbdEnter')),
-        kbd('Esc', t('kbdEsc')),
-        kbd('Alt+Enter', t('kbdPin')),
-        kbd('Alt+C', t('kbdCopy')),
-        kbd('Ctrl/⌘+Enter', t('kbdFormSubmit')),
+        keyRow(`${trigger}…`, t('kbdTrigger')),
+        keyRow(`${trigger}kw␣`, t('kbdExpander')),
+        keyRow('↑ ↓', t('kbdNavigate')),
+        keyRow('Tab', t('kbdTab')),
+        keyRow('Enter', t('kbdEnter')),
+        keyRow('Esc', t('kbdEsc')),
+        keyRow('Alt+Enter', t('kbdPin')),
+        keyRow('Alt+C', t('kbdCopy')),
+        keyRow('Ctrl/⌘+Enter', t('kbdFormSubmit')),
       ),
     ),
     section(

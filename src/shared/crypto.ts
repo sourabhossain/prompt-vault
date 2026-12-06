@@ -56,11 +56,16 @@ export function isEncryptedEnvelope(raw: unknown): raw is EncryptedEnvelope {
   );
 }
 
+/** Minimum passphrase length, in characters, for an encrypted backup. */
+export const MIN_PASSPHRASE_CHARS = 8;
+
 export async function encryptJson(
   value: unknown,
   passphrase: string,
   iterations = ITERATIONS,
 ): Promise<EncryptedEnvelope> {
+  // The export dialog enforces this too; checked here so no caller can produce a weak file.
+  if ([...passphrase].length < MIN_PASSPHRASE_CHARS) throw new Error('passphrase-too-short');
   const salt = crypto.getRandomValues(new Uint8Array(new ArrayBuffer(16)));
   const iv = crypto.getRandomValues(new Uint8Array(new ArrayBuffer(12)));
   const key = await deriveKey(passphrase, salt, iterations);

@@ -19,12 +19,14 @@ export default defineManifest((env) => ({
   //  - "storage": the vault (sync, with local fallback) and device-local data.
   //  - "contextMenus": the "Save selection to Prompt Vault" right-click item.
   //  - "sidePanel": the optional side panel (a persistent library next to the page).
+  //  - "scripting": on install and update only, inject the content script into tabs that are
+  //    already open, so the trigger works there without a reload. No install warning of its own.
   // Notably absent:
-  //  - "tabs"/"scripting"/"activeTab": not needed; content scripts are declared statically and
-  //    tab ids come from chrome.tabs.query without the "tabs" permission.
+  //  - "tabs"/"activeTab": not needed; tab ids and URLs come from chrome.tabs.query, which
+  //    returns URLs for hosts covered by host_permissions.
   //  - "clipboardRead": {{clipboard}} uses navigator.clipboard behind a user gesture.
   //  - "commands" needs no permission entry; the keyboard shortcuts are declared below.
-  permissions: ['storage', 'contextMenus', 'sidePanel'],
+  permissions: ['storage', 'contextMenus', 'sidePanel', 'scripting'],
 
   // host_permissions <all_urls>: the slash trigger must work on every site the user types into:
   // ChatGPT, Gmail, LinkedIn and arbitrary intranet apps alike. "activeTab" is insufficient

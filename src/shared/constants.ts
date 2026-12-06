@@ -135,3 +135,6 @@ export const DEFAULT_SETTINGS: Settings = {
   backupHintDismissed: false,
   ratePromptDismissed: false,
 };
+
+/** Brand green: the light theme's accent and the toolbar badge (the worker has no CSS). */
+export const BRAND_ACCENT = '#00684a';

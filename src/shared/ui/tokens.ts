@@ -12,6 +12,8 @@
 //     mixed-script text shares one voice. The in-page UI uses the system stack (fonts cannot
 //     be declared inside a closed shadow root without touching the host page).
 
+import { BRAND_ACCENT } from '../constants';
+
 /** Bundled family for extension pages (declared in fonts.css). */
 const PAGE_FONT = `'PV Anek', system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans Bengali',
     'Nirmala UI', 'Vrinda', sans-serif`;
@@ -89,7 +91,7 @@ const LIGHT = `
   --pv-fg: #142019;
   --pv-fg-muted: #4f5b55;
   --pv-fg-subtle: #616c67;
-  --pv-accent: #00684a;
+  --pv-accent: ${BRAND_ACCENT};
   --pv-accent-hover: #005a40;
   --pv-accent-fg: #ffffff;
   --pv-accent-tint: #e3f1eb;
@@ -106,7 +108,7 @@ const LIGHT = `
   --pv-info-fg: #4f5b55;
   --pv-builtin-bg: #e8eef7;
   --pv-builtin-line: rgba(46, 88, 140, 0.3);
-  --pv-focus-ring: #00684a;
+  --pv-focus-ring: ${BRAND_ACCENT};
   --pv-key-bg: #ffffff;
   --pv-key-edge: #c5cdc9;
   --pv-shadow-resting: 0 1px 2px rgba(16, 32, 25, 0.06), 0 0 0 1px rgba(16, 32, 25, 0.02);

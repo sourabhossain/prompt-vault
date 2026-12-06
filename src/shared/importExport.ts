@@ -1,4 +1,5 @@
 import { DEFAULT_CATEGORY, SCHEMA_VERSION } from './constants';
+import { normalizeShortcut, shortcutKey } from './shortcut';
 import type { Category, Prompt, Settings } from './types';
 
 // Pure export/import logic: no DOM, no chrome. Strict validation before any write.
@@ -14,6 +15,9 @@ export const IMPORT_LIMITS = {
   TAGS: 50,
   TAG_CHARS: 64,
   SHORTCUT_CHARS: 32,
+  ID_CHARS: 128,
+  CATEGORIES: 500,
+  CATEGORY_NAME_CHARS: 60,
 } as const;
 
 export interface ExportFile {
@@ -61,6 +65,7 @@ function checkPrompt(p: unknown, i: number): string | null {
     if (typeof p[key] !== type) return `prompts[${i}].${key} must be a ${type}`;
   }
   if ((p.id as string).trim() === '') return `prompts[${i}].id must not be empty`;
+  if ((p.id as string).length > IMPORT_LIMITS.ID_CHARS) return `prompts[${i}].id is too long`;
   if ((p.title as string).length > IMPORT_LIMITS.TITLE_CHARS) {
     return `prompts[${i}].title is longer than ${IMPORT_LIMITS.TITLE_CHARS} characters`;
   }
@@ -102,6 +107,10 @@ function checkCategory(c: unknown, i: number): string | null {
   if (typeof c.id !== 'string') return `categories[${i}].id must be a string`;
   if (typeof c.name !== 'string') return `categories[${i}].name must be a string`;
   if (typeof c.createdAt !== 'number') return `categories[${i}].createdAt must be a number`;
+  if (c.id.trim() === '' || c.id.length > IMPORT_LIMITS.ID_CHARS)
+    return `categories[${i}].id must be 1 to ${IMPORT_LIMITS.ID_CHARS} characters`;
+  if (c.name.trim() === '' || c.name.length > IMPORT_LIMITS.CATEGORY_NAME_CHARS)
+    return `categories[${i}].name must be 1 to ${IMPORT_LIMITS.CATEGORY_NAME_CHARS} characters`;
   return null;
 }
 
@@ -162,6 +171,9 @@ export function validateImport(raw: unknown): ValidationResult {
     return { ok: false, error: `the file has more than ${IMPORT_LIMITS.PROMPTS} prompts` };
   }
   if (!Array.isArray(raw.categories)) return { ok: false, error: 'categories must be an array' };
+  if (raw.categories.length > IMPORT_LIMITS.CATEGORIES) {
+    return { ok: false, error: `the file has more than ${IMPORT_LIMITS.CATEGORIES} categories` };
+  }
 
   for (let i = 0; i < raw.prompts.length; i++) {
     const err = checkPrompt(raw.prompts[i], i);
@@ -209,7 +221,9 @@ function sanitizeIncoming(p: Prompt): Prompt {
     usageCount: p.usageCount,
   };
   if (p.localOnly) out.localOnly = true;
-  if (p.shortcut && p.shortcut.trim()) out.shortcut = p.shortcut.trim();
+  // A shortcut the editor would reject is dropped (the prompt itself still imports).
+  const shortcut = normalizeShortcut(p.shortcut);
+  if (shortcut) out.shortcut = shortcut;
   return out; // deletedAt intentionally dropped: imports arrive active
 }
 
@@ -246,6 +260,7 @@ export function mergeImport(
   let skipped = 0;
   let trashed = 0;
 
+  const touched = new Set<string>(); // ids added or overwritten by this import
   for (const raw of incoming.prompts) {
     if (incomingIds.has(raw.id)) {
       skipped += 1; // duplicate id inside the file
@@ -258,6 +273,7 @@ export function mergeImport(
     if (at === undefined) {
       prompts.push(next);
       index.set(next.id, prompts.length - 1);
+      touched.add(next.id);
       imported += 1;
       continue;
     }
@@ -269,6 +285,7 @@ export function mergeImport(
         usageCount: Math.max(next.usageCount, current.usageCount),
         lastUsedAt: Math.max(next.lastUsedAt, current.lastUsedAt),
       };
+      touched.add(next.id);
       updated += 1;
     } else {
       skipped += 1;
@@ -284,7 +301,26 @@ export function mergeImport(
     }
   }
 
+  dropCollidingShortcuts(prompts, touched);
   return { prompts, categories, imported, updated, skipped, trashed, categoriesAdded };
+}
+
+/**
+ * Shortcuts must be unique among active prompts (the expander could not tell two apart). Your
+ * existing prompts keep theirs; an imported prompt whose shortcut is already taken keeps
+ * everything except the shortcut.
+ */
+function dropCollidingShortcuts(prompts: Prompt[], touched: Set<string>): void {
+  const active = prompts.filter((p) => p.deletedAt === undefined && p.shortcut);
+  const taken = new Set(
+    active.filter((p) => !touched.has(p.id)).map((p) => shortcutKey(p.shortcut!)),
+  );
+  for (const p of active) {
+    if (!touched.has(p.id)) continue;
+    const key = shortcutKey(p.shortcut!);
+    if (taken.has(key)) delete p.shortcut;
+    else taken.add(key);
+  }
 }
 
 /**
@@ -306,6 +342,8 @@ export function mergeVaultPrompts(local: Prompt[], remote: Prompt[]): Prompt[] {
 // Importing a share code always creates NEW prompts (fresh ids), so nothing is overwritten.
 
 const SHARE_PREFIX = 'PV1.';
+/** A share code can never be larger than a backup file (base64 grows data by 4/3). */
+const SHARE_MAX_CHARS = Math.ceil((IMPORT_LIMITS.FILE_BYTES * 4) / 3) + SHARE_PREFIX.length;
 
 export interface SharedPrompt {
   title: string;
@@ -346,7 +384,10 @@ export function encodeShareCode(
 export type ShareDecode = { ok: true; prompts: SharedPrompt[] } | { ok: false; error: string };
 
 export function decodeShareCode(code: string): ShareDecode {
+  // Checked before any work, so pasting something enormous cannot freeze the page.
+  if (code.length > SHARE_MAX_CHARS * 2) return { ok: false, error: 'the code is too long' };
   const trimmed = code.trim().replace(/\s+/g, '');
+  if (trimmed.length > SHARE_MAX_CHARS) return { ok: false, error: 'the code is too long' };
   if (!trimmed.startsWith(SHARE_PREFIX))
     return { ok: false, error: 'not a Prompt Vault share code' };
   let raw: unknown;
@@ -371,8 +412,8 @@ export function decodeShareCode(code: string): ShareDecode {
       body: item.body.slice(0, IMPORT_LIMITS.BODY_CHARS),
       tags: tags.map((t) => t.slice(0, IMPORT_LIMITS.TAG_CHARS)),
     };
-    if (typeof item.shortcut === 'string' && item.shortcut.trim()) {
-      shared.shortcut = item.shortcut.trim().slice(0, IMPORT_LIMITS.SHORTCUT_CHARS);
+    if (typeof item.shortcut === 'string' && normalizeShortcut(item.shortcut)) {
+      shared.shortcut = normalizeShortcut(item.shortcut);
     }
     prompts.push(shared);
   }

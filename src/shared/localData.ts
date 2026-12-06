@@ -179,7 +179,8 @@ export async function saveLastValues(id: string, entry: Record<string, string>):
 }
 
 export async function clearLastValues(): Promise<void> {
-  await chrome.storage.local.remove(STORAGE_KEYS.lastValues);
+  // Under the same lock as saveLastValues, so a save in flight cannot resurrect cleared values.
+  await withLocalLock(() => chrome.storage.local.remove(STORAGE_KEYS.lastValues));
 }
 
 /** Drop every device-local trace of permanently deleted prompts. */

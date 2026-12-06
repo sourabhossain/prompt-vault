@@ -1,10 +1,11 @@
-import { UNINSTALL_SURVEY_URL } from '../shared/constants';
+import { BRAND_ACCENT, UNINSTALL_SURVEY_URL } from '../shared/constants';
 import { t } from '../shared/i18n';
 import { clearWhatsNew, setWhatsNew } from '../shared/localData';
 import type { Message, TabMessage, TabResponse } from '../shared/messages';
 import { saveDraft } from '../shared/storage';
 import { runMigrations } from './migrations';
 import { ONBOARDING_PATH, shouldOpenOnboarding, shouldAnnounceUpdate } from './onboarding';
+import { injectIntoOpenTabs, shouldInjectIntoOpenTabs } from './injectOpenTabs';
 import { handleMessage, invalidateVaultCache } from './router';
 
 // Background service worker. MV3 workers are ephemeral (they spin up for an event and are
@@ -32,6 +33,8 @@ chrome.runtime.onInstalled.addListener((details) => {
   void runMigrations().catch(() => undefined);
   registerContextMenu();
 
+  if (shouldInjectIntoOpenTabs(details.reason)) void injectIntoOpenTabs();
+
   if (shouldOpenOnboarding(details.reason)) {
     // chrome.tabs.create needs no permission.
     void chrome.tabs.create({ url: chrome.runtime.getURL(ONBOARDING_PATH) });
@@ -41,7 +44,7 @@ chrome.runtime.onInstalled.addListener((details) => {
   if (shouldAnnounceUpdate(details.reason, details.previousVersion, version)) {
     // A quiet badge instead of a tab: the popup shows "What's new" and clears it.
     void setWhatsNew(version);
-    void chrome.action.setBadgeBackgroundColor({ color: '#00684a' });
+    void chrome.action.setBadgeBackgroundColor({ color: BRAND_ACCENT });
     void chrome.action.setBadgeText({ text: t('badgeNew') });
   } else if (details.reason === 'install') {
     void clearWhatsNew();

@@ -14,7 +14,8 @@
   views, the trigger reopening after Esc and a page-cleared field, the keyboard shortcut and
   browse (search, fill-in, Esc, Alt+Enter pin), delete with Undo, Trash restore, a duplicate
   shortcut blocked in the editor, a 20,000-character prompt, a custom trigger applied to an
-  open tab, the blocklist on and off, the dark theme, and the Bangla UI (33 checks).
+  open tab, the blocklist on and off, the dark theme, the Bangla UI, keystrokes forged by a page script being ignored, and an
+  install or update reaching tabs that were already open (37 checks).
 
 **What still needs a human:** real third-party editors (state registration, re-render, send),
 caret geometry and visual polish, clipboard permission prompts, OS-level behaviour (macOS

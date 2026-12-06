@@ -1,8 +1,16 @@
 import { t } from '../i18n';
+import { MIN_PASSPHRASE_CHARS } from '../crypto';
 import { h } from './dom';
 
 // Accessible modal dialogs built on the native <dialog> element (focus trapping, Escape and
 // the top layer come for free). Each helper resolves when the dialog closes.
+
+// Ids are per dialog, so two dialogs (or a dialog over a page using the same words) never
+// share an id that aria-labelledby or a label's "for" points at.
+let dialogSeq = 0;
+function nextId(part: string): string {
+  return `pv-dialog-${++dialogSeq}-${part}`;
+}
 
 function open(dialog: HTMLDialogElement): void {
   document.body.append(dialog);
@@ -18,6 +26,7 @@ export function confirmDialog(options: {
   danger?: boolean;
 }): Promise<boolean> {
   return new Promise((resolve) => {
+    const titleId = nextId('title');
     const confirm = h('button', {
       class: options.danger ? 'btn danger' : 'btn primary',
       text: options.confirmLabel,
@@ -31,15 +40,11 @@ export function confirmDialog(options: {
     const form = h(
       'form',
       { attrs: { method: 'dialog' } },
-      h('h2', { class: 'dialog-title', text: options.title, attrs: { id: 'pv-dialog-title' } }),
+      h('h2', { class: 'dialog-title', text: options.title, attrs: { id: titleId } }),
       h('p', { class: 'dialog-text', text: options.message }),
       h('div', { class: 'dialog-actions' }, cancel, confirm),
     );
-    const dialog = h(
-      'dialog',
-      { class: 'dialog', attrs: { 'aria-labelledby': 'pv-dialog-title' } },
-      form,
-    );
+    const dialog = h('dialog', { class: 'dialog', attrs: { 'aria-labelledby': titleId } }, form);
     dialog.addEventListener('close', () => resolve(dialog.returnValue === 'confirm'));
     open(dialog);
     cancel.focus(); // the safe choice has initial focus for destructive actions
@@ -58,19 +63,22 @@ export function passphraseDialog(options: {
   error?: string;
 }): Promise<string | null> {
   return new Promise((resolve) => {
+    const titleId = nextId('title');
+    const passId = nextId('pass');
+    const againId = nextId('pass2');
     const pass = h('input', {
       class: 'input',
       attrs: {
         type: 'password',
-        autocomplete: 'new-password',
+        autocomplete: options.confirm ? 'new-password' : 'current-password',
         required: '',
-        minlength: '8',
-        id: 'pv-pass',
+        id: passId,
       },
     });
+    if (options.confirm) pass.minLength = MIN_PASSPHRASE_CHARS;
     const again = h('input', {
       class: 'input',
-      attrs: { type: 'password', autocomplete: 'new-password', required: '', id: 'pv-pass2' },
+      attrs: { type: 'password', autocomplete: 'new-password', required: '', id: againId },
     });
     const error = h('div', { class: 'inline-error', attrs: { role: 'alert' } });
     if (options.error) error.textContent = options.error;
@@ -87,30 +95,27 @@ export function passphraseDialog(options: {
     const form = h(
       'form',
       {},
-      h('h2', { class: 'dialog-title', text: options.title, attrs: { id: 'pv-dialog-title' } }),
+      h('h2', { class: 'dialog-title', text: options.title, attrs: { id: titleId } }),
       h('p', { class: 'dialog-text', text: options.message }),
-      h('label', { class: 'field-label', text: t('passphraseLabel'), attrs: { for: 'pv-pass' } }),
+      h('label', { class: 'field-label', text: t('passphraseLabel'), attrs: { for: passId } }),
       pass,
       options.confirm
         ? h('label', {
             class: 'field-label',
             text: t('passphraseConfirmLabel'),
-            attrs: { for: 'pv-pass2' },
+            attrs: { for: againId },
           })
         : null,
       options.confirm ? again : null,
       error,
       h('div', { class: 'dialog-actions' }, cancel, submit),
     );
-    const dialog = h(
-      'dialog',
-      { class: 'dialog', attrs: { 'aria-labelledby': 'pv-dialog-title' } },
-      form,
-    );
+    const dialog = h('dialog', { class: 'dialog', attrs: { 'aria-labelledby': titleId } }, form);
     let result: string | null = null;
     form.addEventListener('submit', (e) => {
       e.preventDefault();
-      if (pass.value.length < 8) {
+      // Only a new passphrase has a minimum: an older backup must always stay openable.
+      if (options.confirm && [...pass.value].length < MIN_PASSPHRASE_CHARS) {
         error.textContent = t('passphraseTooShort');
         pass.focus();
         return;

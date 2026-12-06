@@ -23,10 +23,8 @@ export function dismissToast(): void {
 
 export function toast(message: string, options: ToastOptions = {}, doc: Document = document): void {
   dismissToast();
-  const el = h('div', {
-    class: `toast toast-${options.tone ?? 'info'}`,
-    attrs: { role: options.tone === 'error' ? 'alert' : 'status' },
-  });
+  // Not a live region itself: the persistent regions in live.ts speak the message exactly once.
+  const el = h('div', { class: `toast toast-${options.tone ?? 'info'}` });
   el.append(h('span', { class: 'toast-text', text: message }));
   if (options.action) {
     const { label, run } = options.action;
@@ -45,7 +43,7 @@ export function toast(message: string, options: ToastOptions = {}, doc: Document
   close.addEventListener('click', dismissToast);
   el.append(close);
   (doc.body ?? doc.documentElement).append(el);
-  announce(message, doc);
+  announce(message, doc, options.tone === 'error' ? 'assertive' : 'polite');
   const duration = options.duration ?? (options.action ? 7000 : 3200);
   current = { el, timer: setTimeout(dismissToast, duration) };
 }

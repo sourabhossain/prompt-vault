@@ -13,12 +13,16 @@ const orphanListeners: Array<() => void> = [];
 
 export function isOrphaned(): boolean {
   if (orphaned) return true;
+  let gone: boolean;
   try {
     // chrome.runtime.id becomes undefined once the context is invalidated.
-    if (!chrome.runtime?.id) orphaned = true;
+    gone = !chrome.runtime?.id;
   } catch {
-    orphaned = true;
+    gone = true;
   }
+  // However it is noticed, an orphaned copy must remove its listeners and DOM, or it lingers
+  // next to the fresh copy injected after an update (each lives in its own isolated world).
+  if (gone) markOrphaned();
   return orphaned;
 }
 

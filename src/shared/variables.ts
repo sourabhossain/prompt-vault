@@ -123,16 +123,6 @@ export function parseVariables(body: string): ParsedVariables {
   };
 }
 
-/** True when inserting this body needs any resolution at all. */
-export function needsResolution(parsed: ParsedVariables): boolean {
-  return (
-    parsed.fields.length > 0 ||
-    parsed.hasClipboard ||
-    parsed.hasCursor ||
-    parsed.builtins.length > 0
-  );
-}
-
 export interface FillContext {
   now?: Date;
   url?: string;

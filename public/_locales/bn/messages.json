@@ -626,6 +626,15 @@
   "aiDiscard": {
     "message": "বাদ দিন"
   },
+  "editorSaveFailed": {
+    "message": "সংরক্ষণ করা যায়নি। আপনার লেখা এখানেই আছে, একটু পরে আবার চেষ্টা করুন।"
+  },
+  "duplicateTitle": {
+    "message": "{0} (কপি)"
+  },
+  "toastActionFailed": {
+    "message": "কাজটি হয়নি। একটু পরে আবার চেষ্টা করুন।"
+  },
   "aiFailed": {
     "message": "ডিভাইসের মডেল এখন সাহায্য করতে পারছে না।"
   },
@@ -859,6 +868,12 @@
   },
   "categoryRename": {
     "message": "ক্যাটাগরির নাম"
+  },
+  "categoryRenameNamed": {
+    "message": "“{0}” ক্যাটাগরির নাম"
+  },
+  "categoryNameTaken": {
+    "message": "“{0}” নামে একটি ক্যাটাগরি আগেই আছে। অন্য নাম দিন।"
   },
   "categoryDefault": {
     "message": "ডিফল্ট"

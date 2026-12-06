@@ -1,5 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { resetContentStateForTests, startContentScript } from '../src/content/controller';
+import {
+  acceptSyntheticEventsForTests,
+  resetContentStateForTests,
+  startContentScript,
+} from '../src/content/controller';
 import { setDefaultShadowModeForTests } from '../src/content/ui/suggestionPopup';
 import { STORAGE_KEYS } from '../src/shared/constants';
 import { createPrompt, updateSettings } from '../src/shared/storage';
@@ -68,6 +72,7 @@ async function seed(settings: Partial<Settings> = {}): Promise<void> {
 
 beforeEach(() => {
   resetContentStateForTests();
+  acceptSyntheticEventsForTests(true);
   document.body.innerHTML = '';
   document.querySelectorAll('[data-prompt-vault-host]').forEach((n) => n.remove());
   fake = installFakeChrome();
@@ -125,6 +130,23 @@ describe('typed trigger', () => {
     );
     await waitFor(() => types().includes('RECORD_USAGE'));
     expect(popupVisible()).toBe(false);
+  });
+
+  it('ignores synthetic events a page script dispatches (no list, no insert, no read-back)', async () => {
+    await seed();
+    acceptSyntheticEventsForTests(false); // behave like real Chrome: only trusted input counts
+    startContentScript();
+    const el = textarea();
+    typeInto(el, 'Note: //');
+    await tick(120);
+    expect(popupVisible()).toBe(false);
+    expect(types()).not.toContain('SEARCH');
+
+    const ev = key('Tab');
+    expect(ev.defaultPrevented).toBe(false);
+    await tick(120);
+    expect(el.value).toBe('Note: //');
+    expect(types()).not.toContain('GET_PROMPT');
   });
 
   it('filters by query and inserts the highlighted match with Enter', async () => {

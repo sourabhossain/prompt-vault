@@ -21,6 +21,7 @@ import {
 import type { Prompt, PromptVersion } from '../shared/types';
 import { confirmDialog } from '../shared/ui/dialog';
 import { button, h, selectEl } from '../shared/ui/dom';
+import { actionButton, guarded } from '../shared/ui/actions';
 import { renderEditor, type EditorSaveData } from '../shared/ui/editor';
 import { plusIcon, searchIcon } from '../shared/ui/icons';
 import {
@@ -31,6 +32,7 @@ import {
 } from '../shared/ui/promptRow';
 import { toast } from '../shared/ui/toast';
 import type { OptionsContext } from './context';
+import { shortcutKey } from '../shared/shortcut';
 
 // Library: a two-pane workspace (list on the left, editor on the right). The same module
 // renders the Pinned / Unused filters and the Trash.
@@ -98,14 +100,20 @@ async function guardDirty(ctx: OptionsContext): Promise<boolean> {
   });
 }
 
+let selectSeq = 0;
+
 async function select(ctx: OptionsContext, p: Prompt | null): Promise<void> {
   if (!(await guardDirty(ctx))) return;
+  // Two quick clicks: only the latest selection may land, never an older one's late history.
+  const seq = ++selectSeq;
+  const versions = p ? await readHistory(p.id) : null;
+  if (seq !== selectSeq) return;
   const { state } = ctx;
   state.selectedId = p?.id ?? null;
   state.creating = p === null;
   state.initial = null;
   state.editorDirty = () => false;
-  history = p ? { id: p.id, versions: await readHistory(p.id) } : null;
+  history = p && versions ? { id: p.id, versions } : null;
   ctx.render();
   document.querySelector<HTMLElement>('.editor input, .editor textarea')?.focus();
 }
@@ -115,7 +123,9 @@ function rowHandlers(ctx: OptionsContext): RowHandlers {
     onOpen: (p) => void select(ctx, p),
     onEdit: (p) => void select(ctx, p),
     onDuplicate: async (p) => {
-      const { prompt, warning } = await duplicatePrompt(p.id);
+      const { prompt, warning } = await duplicatePrompt(p.id, (title) =>
+        t('duplicateTitle', title),
+      );
       ctx.note(warning);
       await ctx.reload();
       if (prompt && !ctx.state.editorDirty()) {
@@ -143,12 +153,11 @@ function rowHandlers(ctx: OptionsContext): RowHandlers {
       toast(t('toastMovedToTrash', p.title || t('untitled')), {
         action: {
           label: t('actionUndo'),
-          run: () =>
-            void (async () => {
-              await restorePrompt(p.id);
-              await ctx.reload();
-              ctx.render();
-            })(),
+          run: guarded(async () => {
+            await restorePrompt(p.id);
+            await ctx.reload();
+            ctx.render();
+          }),
         },
       });
     },
@@ -165,6 +174,10 @@ function tagChips(ctx: OptionsContext): HTMLElement | null {
   const top = [...counts.entries()]
     .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
     .slice(0, 10);
+  // The active tag always has a chip, even outside the top 10, so it can be switched off.
+  const active = ctx.state.tagFilter;
+  if (active && counts.has(active) && !top.some(([tag]) => tag === active))
+    top.push([active, counts.get(active) ?? 0]);
   const wrap = h('div', {
     class: 'chips',
     attrs: { role: 'group', 'aria-label': t('tagsFilterLabel') },
@@ -326,31 +339,29 @@ function trashRow(ctx: OptionsContext, p: Prompt, now: number): HTMLElement {
         h('div', { class: 'card-title', text: p.title || t('untitled') }),
       ),
       h('span', { class: 'row-spacer' }),
-      button(t('actionRestore'), {
+      actionButton(t('actionRestore'), {
         class: 'btn tiny',
-        onClick: () =>
-          void (async () => {
-            ctx.note((await restorePrompt(p.id)).warning);
-            await ctx.reload();
-            ctx.render();
-            toast(t('toastRestored'), { tone: 'ok' });
-          })(),
+        run: async () => {
+          ctx.note((await restorePrompt(p.id)).warning);
+          await ctx.reload();
+          ctx.render();
+          toast(t('toastRestored'), { tone: 'ok' });
+        },
       }),
-      button(t('actionDeleteForever'), {
+      actionButton(t('actionDeleteForever'), {
         class: 'btn tiny danger-outline',
-        onClick: () =>
-          void (async () => {
-            const ok = await confirmDialog({
-              title: t('purgeTitle'),
-              message: t('purgeMessage', p.title || t('untitled')),
-              confirmLabel: t('actionDeleteForever'),
-              danger: true,
-            });
-            if (!ok) return;
-            ctx.note((await purgePrompt(p.id)).warning);
-            await ctx.reload();
-            ctx.render();
-          })(),
+        run: async () => {
+          const ok = await confirmDialog({
+            title: t('purgeTitle'),
+            message: t('purgeMessage', p.title || t('untitled')),
+            confirmLabel: t('actionDeleteForever'),
+            danger: true,
+          });
+          if (!ok) return;
+          ctx.note((await purgePrompt(p.id)).warning);
+          await ctx.reload();
+          ctx.render();
+        },
       }),
     ),
     h('div', {
@@ -397,11 +408,31 @@ async function save(
   toast(prompt ? t('toastSaved') : t('toastCreated'), { tone: 'ok' });
 }
 
+/**
+ * The open editor, kept across re-renders while it has unsaved changes. Any re-render (a pin,
+ * an Undo, a change from another tab) rebuilds the page; reusing the same editor DOM keeps the
+ * user's typing, caret and undo stack instead of resetting them.
+ */
+let liveEditor: { key: string; pane: HTMLElement; dirty: () => boolean } | null = null;
+
 function editorPane(ctx: OptionsContext): HTMLElement {
   const { state } = ctx;
   const prompt = state.selectedId
     ? (state.all.find((p) => p.id === state.selectedId && isActive(p)) ?? null)
     : null;
+  const key = prompt ? prompt.id : state.creating ? 'new' : '';
+  if (key !== '' && liveEditor?.key === key && liveEditor.dirty()) return liveEditor.pane;
+  liveEditor = null;
+  const pane = buildEditorPane(ctx, prompt);
+  // Save, cancel and switching prompts replace state.editorDirty; from then on this editor
+  // no longer counts as holding unsaved work, so the next render builds a fresh one.
+  const own = state.editorDirty;
+  if (key !== '') liveEditor = { key, pane, dirty: () => state.editorDirty === own && own() };
+  return pane;
+}
+
+function buildEditorPane(ctx: OptionsContext, prompt: Prompt | null): HTMLElement {
+  const { state } = ctx;
   if (!prompt && !state.creating) {
     return h(
       'section',
@@ -419,7 +450,7 @@ function editorPane(ctx: OptionsContext): HTMLElement {
   const taken = new Set(
     state.all
       .filter((p) => isActive(p) && p.id !== prompt?.id && p.shortcut)
-      .map((p) => p.shortcut!.toLowerCase()),
+      .map((p) => shortcutKey(p.shortcut!)),
   );
   const handle = renderEditor({
     prompt,
@@ -492,21 +523,20 @@ export function buildLibrary(ctx: OptionsContext): HTMLElement {
     const trashed = state.all.filter((p) => !isActive(p)).length;
     if (trashed > 0) {
       headerActions.append(
-        button(t('actionEmptyTrash'), {
+        actionButton(t('actionEmptyTrash'), {
           class: 'btn danger-outline',
-          onClick: () =>
-            void (async () => {
-              const ok = await confirmDialog({
-                title: t('emptyTrashTitle'),
-                message: plural('emptyTrashMessage', trashed),
-                confirmLabel: t('actionEmptyTrash'),
-                danger: true,
-              });
-              if (!ok) return;
-              ctx.note((await emptyTrash()).warning);
-              await ctx.reload();
-              ctx.render();
-            })(),
+          run: async () => {
+            const ok = await confirmDialog({
+              title: t('emptyTrashTitle'),
+              message: plural('emptyTrashMessage', trashed),
+              confirmLabel: t('actionEmptyTrash'),
+              danger: true,
+            });
+            if (!ok) return;
+            ctx.note((await emptyTrash()).warning);
+            await ctx.reload();
+            ctx.render();
+          },
         }),
       );
     }
@@ -525,20 +555,20 @@ export function buildLibrary(ctx: OptionsContext): HTMLElement {
         'div',
         { class: 'banner info' },
         h('span', { class: 'banner-text', text: t('draftWaiting') }),
-        button(t('actionOpen'), {
+        actionButton(t('actionOpen'), {
           class: 'btn tiny',
-          onClick: () =>
-            void (async () => {
-              if (!(await guardDirty(ctx))) return;
-              const draft = state.draftNotice!;
-              state.draftNotice = null;
-              await clearDraft();
-              state.selectedId = null;
-              state.creating = true;
-              state.initial = { title: draft.title, body: draft.body, truncated: draft.truncated };
-              state.editorDirty = () => false;
-              ctx.render();
-            })(),
+          run: async () => {
+            if (!(await guardDirty(ctx))) return;
+            const draft = state.draftNotice;
+            if (!draft) return;
+            state.draftNotice = null;
+            await clearDraft();
+            state.selectedId = null;
+            state.creating = true;
+            state.initial = { title: draft.title, body: draft.body, truncated: draft.truncated };
+            state.editorDirty = () => false;
+            ctx.render();
+          },
         }),
       )
     : null;

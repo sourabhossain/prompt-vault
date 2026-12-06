@@ -27,6 +27,7 @@ import { matchTrigger, type TriggerMatch } from './trigger/detector';
 import { qualifiesForFocusIcon } from './ui/iconPlacement';
 import { SuggestionPopup } from './ui/suggestionPopup';
 import { resolvePageTheme } from './ui/theme';
+import { shortcutKey } from '../shared/shortcut';
 
 // The content-script brain. Injected into every frame (all_frames), it stays fully lazy:
 //   - load: three passive listeners (input, focusin, compositionend) + a message listener.
@@ -89,10 +90,24 @@ const state: State = {
 
 // --- Settings ----------------------------------------------------------------------------
 
+/** How long to wait before asking a worker that missed a request (it may be starting up). */
+const SETTINGS_RETRY_MS = 150;
+
 async function loadSettings(): Promise<boolean> {
-  const res = await call('GET_SETTINGS', {});
-  const settings = res ? normalizeSettings(res.settings) : DEFAULT_SETTINGS;
-  state.clipboardDisabled = res?.clipboardDisabled ?? false;
+  let res = await call('GET_SETTINGS', {});
+  // A worker that is starting (or restarting after an update) can miss the first request.
+  if (!res && !isOrphaned()) {
+    await new Promise((r) => setTimeout(r, SETTINGS_RETRY_MS));
+    res = await call('GET_SETTINGS', {});
+  }
+  if (!res) {
+    // Fail closed and ask again on the next keystroke. Falling back to defaults would ignore
+    // the user's trigger and their blocked sites, including sites an administrator blocks.
+    state.initPromise = null;
+    return false;
+  }
+  const settings = normalizeSettings(res.settings);
+  state.clipboardDisabled = res.clipboardDisabled;
   state.settings = settings;
   state.disabled = isHostBlocked(settings.blocklist, location.hostname, topHostname());
   if (state.disabled) teardownUi();
@@ -192,7 +207,7 @@ async function update(surface: Surface): Promise<void> {
   if (settings.expanderEnabled) {
     const spaced = matchTrigger(text, trigger(), { allowSpaces: true });
     if (spaced && /^\S+ $/.test(spaced.query)) {
-      const keyword = spaced.query.slice(0, -1).toLowerCase();
+      const keyword = shortcutKey(spaced.query.slice(0, -1));
       if (state.shortcuts === null || state.shortcuts.has(keyword)) {
         if (await tryExpand(surface, spaced, keyword)) return;
       }
@@ -280,7 +295,26 @@ function scheduleUpdate(surface: Surface): void {
   state.filterTimer = window.setTimeout(() => void update(surface), FILTER_DEBOUNCE_MS);
 }
 
+// --- Real user input only ----------------------------------------------------------------------
+// Page scripts can dispatch synthetic input/keydown events (isTrusted === false) at their own
+// fields, or at our shadow host while browse or the form is open. If those counted, any page
+// could type "//", press Tab and read prompt bodies back out of its own field, or submit the
+// fill-in form on the user's behalf. Only events the browser generated from real input may open,
+// navigate or accept. jsdom (unit tests) can only dispatch synthetic events, so tests opt in.
+
+let acceptSyntheticEvents = false;
+
+/** Unit tests only: let jsdom's synthetic events drive the controller. */
+export function acceptSyntheticEventsForTests(accept: boolean): void {
+  acceptSyntheticEvents = accept;
+}
+
+function isUserEvent(ev: Event): boolean {
+  return ev.isTrusted || acceptSyntheticEvents;
+}
+
 async function onInput(ev: Event): Promise<void> {
+  if (!isUserEvent(ev)) return;
   if ((ev as InputEvent).isComposing) return; // IME composition: wait for compositionend
   const target = eventTarget(ev);
   if (!isEditableTarget(target)) return;
@@ -311,6 +345,7 @@ function forgetDismissedIfGone(surface: Surface): void {
 }
 
 async function onCompositionEnd(ev: Event): Promise<void> {
+  if (!isUserEvent(ev)) return;
   const target = eventTarget(ev);
   if (!isEditableTarget(target) || state.popup?.contains(ev)) return;
   if (!(await ensureInitialized())) return;
@@ -500,6 +535,7 @@ function applyCursorOffset(surface: Surface, text: string, cursorOffset: number)
 function onKeyDown(ev: KeyboardEvent): void {
   const popup = state.popup;
   if (!popup?.isListMode) return; // browse and form handle their own keys
+  if (!isUserEvent(ev)) return;
   if (ev.isComposing || ev.keyCode === 229) return; // keys belong to the IME
   const settings = state.settings ?? DEFAULT_SETTINGS;
   const surface = state.activeSurface;
@@ -780,7 +816,8 @@ function onGuardedEvent(ev: Event): void {
   if (!popup) return;
   if (popup.contains(ev)) {
     ev.stopImmediatePropagation();
-    popup.deliver(ev);
+    // A page can dispatch events at our host element; only real input reaches our handlers.
+    if (isUserEvent(ev)) popup.deliver(ev);
     return;
   }
   if (ev.type === 'focusin' && popup.holdsFocus && performance.now() - lastOutsidePointer > 600) {

@@ -626,6 +626,15 @@
   "aiDiscard": {
     "message": "Discard"
   },
+  "editorSaveFailed": {
+    "message": "Couldn't save. Your text is still here, so try again in a moment."
+  },
+  "duplicateTitle": {
+    "message": "{0} (copy)"
+  },
+  "toastActionFailed": {
+    "message": "That didn't work. Try again in a moment."
+  },
   "aiFailed": {
     "message": "The on-device model couldn't help right now."
   },
@@ -859,6 +868,12 @@
   },
   "categoryRename": {
     "message": "Category name"
+  },
+  "categoryRenameNamed": {
+    "message": "Name of category “{0}”"
+  },
+  "categoryNameTaken": {
+    "message": "There is already a category called “{0}”. Choose another name."
   },
   "categoryDefault": {
     "message": "Default"

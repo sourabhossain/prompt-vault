@@ -15,6 +15,7 @@ import { syncLabel, syncMeter } from '../shared/ui/status';
 import { toast } from '../shared/ui/toast';
 import { uuid } from '../shared/uuid';
 import type { OptionsContext } from './context';
+import { actionButton } from '../shared/ui/actions';
 
 // Data & sync: sync status, backups (plain or passphrase-encrypted), import with a preview of
 // exactly what will change, share codes and starter packs.
@@ -98,7 +99,8 @@ function importPreview(ctx: OptionsContext): HTMLElement | null {
     },
     'input',
   );
-  modeSelect.setAttribute('aria-label', t('importModeLabel'));
+  // A real <label for>: clicking the caption focuses the select, and it names it.
+  modeSelect.id = 'pv-import-mode';
   const summary = h(
     'ul',
     { class: 'import-summary' },
@@ -124,7 +126,11 @@ function importPreview(ctx: OptionsContext): HTMLElement | null {
     h(
       'div',
       { class: 'form-row' },
-      h('label', { class: 'field-label', text: t('importModeLabel') }),
+      h('label', {
+        class: 'field-label',
+        text: t('importModeLabel'),
+        attrs: { for: modeSelect.id },
+      }),
       modeSelect,
       h('div', { class: 'field-help', text: t(`importModeHelp_${mode}`) }),
     ),
@@ -132,21 +138,21 @@ function importPreview(ctx: OptionsContext): HTMLElement | null {
     h(
       'div',
       { class: 'row gap' },
-      button(t('actionImport'), {
+      actionButton(t('actionImport'), {
         class: mode === 'replace' ? 'btn danger' : 'btn primary',
-        onClick: () =>
-          void (async () => {
-            const data = pending!.data;
-            pending = null;
-            const res = await importData(data, mode);
-            ctx.note(res.warning);
-            await ctx.reload();
-            ctx.render();
-            toast(t('importDone', res.imported, res.updated, res.skipped), {
-              tone: 'ok',
-              duration: 5000,
-            });
-          })(),
+        run: async () => {
+          if (!pending) return;
+          const res = await importData(pending.data, mode);
+          // Cleared only after the write: a failed import keeps the preview so it can be retried.
+          pending = null;
+          ctx.note(res.warning);
+          await ctx.reload();
+          ctx.render();
+          toast(t('importDone', res.imported, res.updated, res.skipped), {
+            tone: 'ok',
+            duration: 5000,
+          });
+        },
       }),
       button(t('actionCancel'), {
         class: 'btn',
@@ -175,54 +181,50 @@ function shareImport(ctx: OptionsContext): HTMLElement {
     { class: 'stack share-import' },
     area,
     error,
-    button(t('actionAddFromCode'), {
+    actionButton(t('actionAddFromCode'), {
       class: 'btn',
-      onClick: () =>
-        void (async () => {
-          const decoded = decodeShareCode(area.value);
-          if (!decoded.ok) {
-            error.textContent = t('shareCodeInvalid');
-            area.focus();
-            return;
-          }
-          const now = Date.now();
-          const prompts: Prompt[] = decoded.prompts.map((p) => {
-            const prompt: Prompt = {
-              id: uuid(),
-              title: p.title,
-              body: p.body,
-              category: 'general',
-              tags: p.tags,
-              pinned: false,
-              createdAt: now,
-              updatedAt: now,
-              lastUsedAt: now,
-              usageCount: 0,
-            };
-            // A shared shortcut is dropped if it would collide with one of yours.
-            const taken = new Set(
-              ctx.state.all
-                .filter(isActive)
-                .flatMap((x) => (x.shortcut ? [x.shortcut.toLowerCase()] : [])),
-            );
-            if (p.shortcut && !taken.has(p.shortcut.toLowerCase())) prompt.shortcut = p.shortcut;
-            return prompt;
-          });
-          const res = await importData({ prompts, categories: [] }, 'merge');
-          ctx.note(res.warning);
-          area.value = '';
-          error.textContent = '';
-          await ctx.reload();
-          ctx.render();
-          toast(plural('shareAdded', res.imported), { tone: 'ok' });
-        })(),
+      run: async () => {
+        const decoded = decodeShareCode(area.value);
+        if (!decoded.ok) {
+          error.textContent = t('shareCodeInvalid');
+          area.focus();
+          return;
+        }
+        const now = Date.now();
+        const prompts: Prompt[] = decoded.prompts.map((p) => {
+          const prompt: Prompt = {
+            id: uuid(),
+            title: p.title,
+            body: p.body,
+            category: 'general',
+            tags: p.tags,
+            pinned: false,
+            createdAt: now,
+            updatedAt: now,
+            lastUsedAt: now,
+            usageCount: 0,
+          };
+          // importData drops a shared shortcut that would collide with one of yours.
+          if (p.shortcut) prompt.shortcut = p.shortcut;
+          return prompt;
+        });
+        const res = await importData({ prompts, categories: [] }, 'merge');
+        ctx.note(res.warning);
+        area.value = '';
+        error.textContent = '';
+        await ctx.reload();
+        ctx.render();
+        toast(plural('shareAdded', res.imported), { tone: 'ok' });
+      },
     }),
   );
 }
 
 function starterPacks(ctx: OptionsContext): HTMLElement {
   const ids = new Set(ctx.state.all.filter(isActive).map((p) => p.id));
-  const packs = [...STARTER_PACKS].sort((a) => (isBangla() === (a.lang === 'bn') ? -1 : 1));
+  // Packs in the interface language first; a stable sort keeps the rest in their given order.
+  const ownLanguage = (lang: string) => (isBangla() === (lang === 'bn') ? 0 : 1);
+  const packs = [...STARTER_PACKS].sort((a, b) => ownLanguage(a.lang) - ownLanguage(b.lang));
   return h(
     'div',
     { class: 'packs' },
@@ -237,17 +239,16 @@ function starterPacks(ctx: OptionsContext): HTMLElement {
           h('div', { class: 'pack-name', text: t(pack.nameKey) }),
           h('div', { class: 'subtle', text: plural('packCount', pack.prompts.length) }),
         ),
-        button(installed ? t('packInstalled') : t('actionInstall'), {
+        actionButton(installed ? t('packInstalled') : t('actionInstall'), {
           class: installed ? 'btn tiny' : 'btn tiny primary',
           disabled: installed,
-          onClick: () =>
-            void (async () => {
-              const res = await importData(packToImport(pack), 'merge');
-              ctx.note(res.warning);
-              await ctx.reload();
-              ctx.render();
-              toast(plural('packAdded', res.imported), { tone: 'ok' });
-            })(),
+          run: async () => {
+            const res = await importData(packToImport(pack), 'merge');
+            ctx.note(res.warning);
+            await ctx.reload();
+            ctx.render();
+            toast(plural('packAdded', res.imported), { tone: 'ok' });
+          },
         }),
       );
     }),
@@ -277,18 +278,17 @@ export function buildData(ctx: OptionsContext): HTMLElement {
     sync ? h('div', { class: 'row gap' }, h('strong', { text: syncLabel(sync) })) : null,
     sync && sync.mode !== 'managed-local' ? syncMeter(sync) : null,
     sync?.mode === 'local'
-      ? button(t('actionTrySync'), {
+      ? actionButton(t('actionTrySync'), {
           class: 'btn',
-          onClick: () =>
-            void (async () => {
-              const res = await retrySync();
-              ctx.note(res.warning);
-              await ctx.reload();
-              ctx.render();
-              toast(res.status.mode === 'sync' ? t('toastSyncBack') : t('toastSyncStillFull'), {
-                tone: res.status.mode === 'sync' ? 'ok' : 'info',
-              });
-            })(),
+          run: async () => {
+            const res = await retrySync();
+            ctx.note(res.warning);
+            await ctx.reload();
+            ctx.render();
+            toast(res.status.mode === 'sync' ? t('toastSyncBack') : t('toastSyncStillFull'), {
+              tone: res.status.mode === 'sync' ? 'ok' : 'info',
+            });
+          },
         })
       : null,
     h('p', { class: 'subtle', text: t('localOnlyExplainer') }),
@@ -306,20 +306,19 @@ export function buildData(ctx: OptionsContext): HTMLElement {
         'div',
         { class: 'row gap wrap' },
         button(t('actionExport'), { class: 'btn', onClick: () => downloadExport(exportData(ctx)) }),
-        button(t('actionExportEncrypted'), {
+        actionButton(t('actionExportEncrypted'), {
           class: 'btn',
-          onClick: () =>
-            void (async () => {
-              const pass = await passphraseDialog({
-                title: t('exportEncryptedTitle'),
-                message: t('exportEncryptedMessage'),
-                submitLabel: t('actionExport'),
-                confirm: true,
-              });
-              if (pass === null) return;
-              await downloadEncryptedExport(exportData(ctx), pass);
-              toast(t('toastExported'), { tone: 'ok' });
-            })(),
+          run: async () => {
+            const pass = await passphraseDialog({
+              title: t('exportEncryptedTitle'),
+              message: t('exportEncryptedMessage'),
+              submitLabel: t('actionExport'),
+              confirm: true,
+            });
+            if (pass === null) return;
+            await downloadEncryptedExport(exportData(ctx), pass);
+            toast(t('toastExported'), { tone: 'ok' });
+          },
         }),
       ),
       h('p', { class: 'subtle', text: t('dataBackupPrivacy') }),

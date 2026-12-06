@@ -76,6 +76,9 @@ for the extension and only ever **reduce** what it does.
   storage.
 - **contextMenus**: to add the single **Save selection to Prompt Vault** right-click item.
 - **sidePanel**: to offer your library in Chrome's side panel, which you open yourself.
+- **scripting**: right after you install or update Prompt Vault, to start it in the tabs you
+  already have open, so you don't need to reload them. It runs the extension's own bundled
+  script, never code from the internet.
 - **Host access to all sites (`<all_urls>`)**: so the trigger works in whatever text box you
   are already using, on any website. You can turn the extension off for any site in
   **Settings → Blocked sites**.

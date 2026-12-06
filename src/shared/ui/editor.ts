@@ -1,6 +1,7 @@
 import { aiAvailable, parseTags, runAi, type AiTask } from '../ai';
 import { formatRelativeTime } from '../relativeTime';
 import { formatNumber, t } from '../i18n';
+import { isValidShortcut, shortcutKey } from '../shortcut';
 import { detectSecrets, type SecretKind } from '../secrets';
 import type { Category, Prompt, PromptVersion } from '../types';
 import { fillVariables, parseVariables, tokenizeTemplate } from '../variables';
@@ -62,7 +63,6 @@ export interface EditorHandle {
 }
 
 const NEW_CATEGORY = '__new__';
-const SHORTCUT_RE = /^[\p{L}\p{N}_\-.]{1,32}$/u;
 
 const INSERTABLE: Array<{ token: string; label: () => string }> = [
   { token: '{{name}}', label: () => t('varText') },
@@ -248,11 +248,12 @@ export function renderEditor(props: EditorProps): EditorHandle {
       return;
     }
     aiAbort?.abort();
-    aiAbort = new AbortController();
+    const ctrl = new AbortController();
+    aiAbort = ctrl;
     aiResult.classList.remove('hidden');
     aiResult.replaceChildren(h('div', { class: 'muted', text: t('aiWorking') }));
     try {
-      const out = await runAi(task, { title: titleInput.value, body }, aiAbort.signal);
+      const out = await runAi(task, { title: titleInput.value, body }, ctrl.signal);
       if (task === 'title') {
         titleInput.value = out.replace(/^["'“”]+|["'“”]+$/g, '').slice(0, 120);
         aiResult.classList.add('hidden');
@@ -281,6 +282,8 @@ export function renderEditor(props: EditorProps): EditorHandle {
         );
       }
     } catch {
+      // A newer request (or closing the editor) aborted this one; its status is not ours.
+      if (ctrl.signal.aborted) return;
       aiResult.replaceChildren(h('div', { class: 'inline-error', text: t('aiFailed') }));
     }
   }
@@ -437,12 +440,24 @@ export function renderEditor(props: EditorProps): EditorHandle {
   function validateShortcut(): boolean {
     const v = shortcutInput.value.trim();
     let message = '';
-    if (v !== '' && !SHORTCUT_RE.test(v)) message = t('shortcutInvalid');
-    else if (v !== '' && props.takenShortcuts.has(v.toLowerCase())) message = t('shortcutTaken');
+    if (v !== '' && !isValidShortcut(v)) message = t('shortcutInvalid');
+    else if (v !== '' && props.takenShortcuts.has(shortcutKey(v))) message = t('shortcutTaken');
     shortcutError.textContent = message;
     shortcutError.classList.toggle('hidden', message === '');
     shortcutInput.setAttribute('aria-invalid', String(message !== ''));
     return message === '';
+  }
+
+  /** Leaving the editor: nothing scheduled may run afterwards (a late autosave would bring a
+   * saved or cancelled draft back as "Resume draft"). */
+  function stopPendingWork(): void {
+    clearTimeout(draftTimer);
+    aiAbort?.abort();
+  }
+
+  function cancel(): void {
+    stopPendingWork();
+    props.onCancel();
   }
 
   let saving = false;
@@ -463,8 +478,13 @@ export function renderEditor(props: EditorProps): EditorHandle {
     }
     saving = true;
     saveBtn.disabled = true;
+    stopPendingWork();
     try {
       await props.onSave(data);
+    } catch {
+      // Storage refused the write (quota, sync throttling). The text stays in the editor.
+      fail(t('editorSaveFailed')); // role=alert announces it
+      props.onDraft?.(collect()); // keep the autosave that stopPendingWork() cancelled
     } finally {
       saving = false;
       saveBtn.disabled = false;
@@ -488,7 +508,7 @@ export function renderEditor(props: EditorProps): EditorHandle {
     class: 'btn primary',
     onClick: () => void submit(),
   });
-  const cancelBtn = button(t('actionCancel'), { class: 'btn', onClick: props.onCancel });
+  const cancelBtn = button(t('actionCancel'), { class: 'btn', onClick: cancel });
 
   const element = h(
     'form',
@@ -565,7 +585,7 @@ export function renderEditor(props: EditorProps): EditorHandle {
       void submit();
     } else if (e.key === 'Escape' && !(e.target instanceof HTMLSelectElement)) {
       e.preventDefault();
-      props.onCancel();
+      cancel();
     }
   });
 
