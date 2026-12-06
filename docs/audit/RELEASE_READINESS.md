@@ -16,7 +16,7 @@ The extension was **not** published or uploaded. Publishing needs the owner's ap
 | No open P0 or P1                                             | Met (3 P1 found, 3 fixed and verified)                                                               |
 | No open P2                                                   | Met (10 found, 10 fixed and verified)                                                                |
 | Typecheck, build, lint, formatting                           | Met                                                                                                  |
-| Unit and integration tests                                   | Met: 377 / 377                                                                                       |
+| Unit and integration tests                                   | Met: 378 / 378                                                                                       |
 | Real-Chrome smoke E2E on `dist/` and on the package          | Met: 37 / 37 each                                                                                    |
 | Real-Chrome deep audit on `dist/` and on the package         | Met: 30 / 30 each, 0 Failed, 0 Blocked                                                               |
 | No console errors or uncaught exceptions                     | Met                                                                                                  |
@@ -46,7 +46,7 @@ The extension was **not** published or uploaded. Publishing needs the owner's ap
 | Accessibility (WCAG 2.2 AA) |     7.0 | Keyboard flows and ARIA reviewed; input borders 1.5:1 (PV-036); no screen reader. Partially Verified                |
 | UI and microcopy            |     8.0 | Copy corrected, two languages complete; no user testing                                                             |
 | Compatibility               |     6.0 | Editor types pass locally; 0 real sites tested. Not Verified on real sites                                          |
-| Code quality and tests      |     9.0 | 377 tests, regression test per fix, independent review, clean lint                                                  |
+| Code quality and tests      |     9.0 | 378 tests, regression test per fix, independent review, clean lint                                                  |
 | Store and docs accuracy     |     8.5 | Claims narrowed to what is verified; assets regenerated                                                             |
 | **Overall**                 | **8.2** | Weighted by user risk; capped by untested real sites                                                                |
 
@@ -69,5 +69,5 @@ No category is 10: each has an untested dimension listed above.
 3. Two signed-in profiles: create on one, confirm it arrives on the other with "Sync on".
 4. Upload `prompt-vault-1.1.0.zip` (SHA-256 below) and the regenerated `store-assets/`.
 
-Package: `prompt-vault-1.1.0.zip`, 364,540 bytes, SHA-256
-`b6eb605faf8f387d212905c7364ba83c20ec77db53c5a82636370127c72cafba`.
+Package: `prompt-vault-1.1.0.zip`, 364,549 bytes, SHA-256
+`f9d03338dff988d4418cc28fc8e07a42be6b25b267e0ac9cf018d3c01f9a2101`.

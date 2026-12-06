@@ -14,7 +14,7 @@ Status values: **Passed**, **Failed**, **Blocked** (could not run here), **Not R
 | ------------------------------ | ------------------------------------------ | -------------------------------------------- |
 | Typecheck                      | `npx tsc --noEmit`                         | Passed                                       |
 | Production build               | `npm run build` (includes 3 bundle checks) | Passed                                       |
-| Unit and integration tests     | `npx vitest run`                           | Passed: 377 / 377 in 31 files                |
+| Unit and integration tests     | `npx vitest run`                           | Passed: 378 / 378 in 31 files                |
 | Lint and em dash scan          | `npm run lint`                             | Passed (0 errors; 142 text files, no U+2014) |
 | Formatting                     | `npx prettier --check .`                   | Passed                                       |
 | Smoke E2E, real Chrome         | `npm run test:e2e`                         | Passed: 37 / 37                              |
@@ -93,6 +93,7 @@ without the extension.
 | SW termination and restart                            | audit                                                                                              | Passed                |
 | Browser restart persistence                           | audit (re-load from the same path, same id)                                                        | Passed                |
 | i18n completeness                                     | unit test, smoke E2E Bangla UI                                                                     | Passed                |
+| On-device AI (Improve, title, tags)                   | PV-039 unit test with a stubbed `LanguageModel`; headless Chrome has no model                      | Partially (simulated) |
 | Keyboard shortcut Alt+Shift+P                         | headless Chrome reports the command as "not set"; browse is opened via the command message instead | Blocked               |
 | Real third-party sites                                | see COMPATIBILITY_REPORT.md                                                                        | Not Run               |
 | macOS, Windows                                        | no machine available                                                                               | Not Run               |
@@ -117,7 +118,7 @@ flat at 87.
 
 ## 5. Regression tests added in this audit
 
-`tests/audit-regressions.test.ts` (21 tests), plus new cases in `tests/chunking.test.ts` and
+`tests/audit-regressions.test.ts` (22 tests), plus new cases in `tests/chunking.test.ts` and
 `tests/content-integration.test.ts`. Each covers an ISSUE_TRACKER id. Evidence that they detect
 the defect: PV-021 fails with its guard removed; PV-002, 003, 007, 008, 009 and 011 failed in real
 Chrome on the base build (section 2). The remaining unit regressions were written against the
@@ -125,9 +126,12 @@ reproduced defect but were not each re-run against the base commit.
 
 ## 6. Final production build verification (round 6)
 
-`npm run package` produced `prompt-vault-1.1.0.zip` (364,540 bytes, SHA-256
-`b6eb605faf8f387d212905c7364ba83c20ec77db53c5a82636370127c72cafba`). Unzipped into a scratch
+`npm run package` produced `prompt-vault-1.1.0.zip` (364,549 bytes, SHA-256
+`f9d03338dff988d4418cc28fc8e07a42be6b25b267e0ac9cf018d3c01f9a2101`). Unzipped into a scratch
 folder and loaded into a fresh profile: smoke E2E 37 / 37 Passed. The deep audit on the same
 unzipped package: 30 / 30 Passed, 0 Failed, 0 Blocked (`node_modules/.cache/audit/e2e-package/`).
+
+The deep audit ran on the previous package; the final package differs only by the PV-039 change in
+`src/shared/ai.ts` (on-device AI, not exercised by the audit) and passed smoke E2E 37 / 37 again.
 
 The package was not uploaded or published.

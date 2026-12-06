@@ -42,7 +42,7 @@
 | Content script, DOM nodes added at load |            0 |            0 | UI is built only on first trigger                |
 | Content script, `ScriptDuration`        |         0 ms |         0 ms | below this metric's resolution; Not Verified     |
 | Unpacked `dist/` size                   |  1,373,393 B |  1,406,087 B | +2.4 %; 21,278 B of the 32,694 B are source maps |
-| Store package                           |          n/a |    364,540 B | 32 files, no source maps                         |
+| Store package                           |          n/a |    364,549 B | 32 files, no source maps                         |
 
 The final build runs the content script in one more frame on the test page (the `srcdoc`
 iframe, PV-007), which is why page-level heap (611 -> 1,083 KB) and listeners (0 -> 36) are higher

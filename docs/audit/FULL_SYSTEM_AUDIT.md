@@ -11,7 +11,7 @@ typing a trigger (`//`). The audit ran six rounds: baseline, deep testing, root-
 independent re-audit, full regression, and final verification of the packaged build in a clean
 profile.
 
-- **35 confirmed defects:** 3 P1, 10 P2, 15 P3, 7 P4. 32 are fixed and verified. 3 low-severity
+- **36 confirmed defects:** 3 P1, 10 P2, 15 P3, 8 P4. 33 are fixed and verified. 3 low-severity
   items are documented for 1.1.x. None is open at P0, P1 or P2.
 - **The P1s** were privacy and data-integrity defects in sync and import: a device-only prompt
   could reach the Google account; a quote-heavy library broke Chrome's per-item quota; a first

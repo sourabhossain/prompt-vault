@@ -25,9 +25,9 @@ be reproduced in this environment; they are tracked separately and are not count
 | P1       |         3 |                3 |                      0 |    0 |
 | P2       |        10 |               10 |                      0 |    0 |
 | P3       |        15 |               14 |                      1 |    0 |
-| P4       |         7 |                5 |                      2 |    0 |
+| P4       |         8 |                6 |                      2 |    0 |
 
-No P0, P1 or P2 issue is open. Not-a-defect findings: PV-027 and PV-034. Total confirmed: 35, fixed and verified: 32, documented: 3.
+No P0, P1 or P2 issue is open. Not-a-defect findings: PV-027 and PV-034. Total confirmed: 36, fixed and verified: 33, documented: 3.
 
 ## 2. Confirmed issues
 
@@ -332,6 +332,19 @@ Field key: **Sev** severity, **Feat** feature, **File** root-cause location, **R
 
 - **File:** `src/content/controller.ts`. **Fix:** a detached field closes the list and lets the
   key through. **Verif:** content-integration tests.
+
+### PV-039 Chrome logged a warning on every on-device AI request (P4, Fixed)
+
+- **Found by:** the owner, in `chrome://extensions` > Errors (context `src/popup/index.html`), after
+  the audit. Not caught by the audit: headless Chrome has no on-device model, so the AI path never
+  ran. **File:** `src/shared/ai.ts`.
+- **Repro:** Chrome with the built-in model; editor > Improve, Suggest title or Suggest tags.
+- **Exp:** no warning. **Act:** "No output language was specified in a LanguageModel API
+  request..." on each session.
+- **Root:** `availability()` received `expectedInputs`/`expectedOutputs`, but `create()` did not.
+  Chrome's documentation asks for the same options in both.
+- **Fix:** `create()` receives the same language options. **Verif:** PV-039 unit test (fails on
+  the old code, passes now). Real model run: Not Tested here.
 
 ### PV-036 Input borders at 1.5:1 contrast (P4, Documented)
 

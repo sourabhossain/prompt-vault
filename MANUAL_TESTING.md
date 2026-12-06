@@ -2,7 +2,7 @@
 
 **What is already automated** (runs in CI on every push):
 
-- `npm test`: 377 unit and integration tests through the real message router and storage
+- `npm test`: 378 unit and integration tests through the real message router and storage
   layer: trigger and keys, expander, variable forms, the focus-icon modes, blocklist and
   managed policy, sensitive fields, Unicode-exact replacement (Bangla, emoji ZWJ, with a
   property test), the Trash, history, device-only prompts, the quota fallback, crypto, share

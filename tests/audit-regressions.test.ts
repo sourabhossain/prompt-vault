@@ -333,3 +333,28 @@ describe('PV-038 frames without a hostname act for the page that made them', () 
     expect(isUnsupportedEditor(other)).toBe(false);
   });
 });
+
+describe('PV-039 on-device AI declares its languages when it creates a session', () => {
+  it('passes the same expected input and output languages to availability() and create()', async () => {
+    const { aiAvailable, runAi } = await import('../src/shared/ai');
+    const calls: { availability?: unknown; create?: Record<string, unknown> } = {};
+    const g = globalThis as { LanguageModel?: unknown };
+    g.LanguageModel = {
+      availability: async (o: unknown) => ((calls.availability = o), 'available'),
+      create: async (o: Record<string, unknown>) => {
+        calls.create = o;
+        return { prompt: async () => ' Short title ', destroy: () => {} };
+      },
+    };
+    try {
+      expect(await aiAvailable()).toBe(true);
+      expect(await runAi('title', { title: '', body: 'b' })).toBe('Short title');
+      expect(calls.create?.expectedOutputs).toEqual([{ type: 'text', languages: ['en'] }]);
+      expect(calls.create?.expectedInputs).toEqual(
+        (calls.availability as Record<string, unknown>).expectedInputs,
+      );
+    } finally {
+      delete g.LanguageModel;
+    }
+  });
+});

@@ -12,13 +12,22 @@ interface LanguageModelSession {
 
 interface LanguageModelApi {
   availability(options?: unknown): Promise<Availability>;
-  create(options?: {
-    signal?: AbortSignal;
-    initialPrompts?: Array<{ role: string; content: string }>;
-  }): Promise<LanguageModelSession>;
+  create(
+    options?: LanguageOptions & {
+      signal?: AbortSignal;
+      initialPrompts?: Array<{ role: string; content: string }>;
+    },
+  ): Promise<LanguageModelSession>;
 }
 
-const LANGUAGE_OPTIONS = {
+interface LanguageOptions {
+  expectedInputs: Array<{ type: 'text'; languages: string[] }>;
+  expectedOutputs: Array<{ type: 'text'; languages: string[] }>;
+}
+
+// Chrome asks for the same options in availability() and create(); without an output language
+// create() logs "No output language was specified in a LanguageModel API request".
+const LANGUAGE_OPTIONS: LanguageOptions = {
   expectedInputs: [{ type: 'text', languages: ['en'] }],
   expectedOutputs: [{ type: 'text', languages: ['en'] }],
 };
@@ -65,6 +74,7 @@ export async function runAi(
   const lm = api();
   if (!lm) throw new Error('unavailable');
   const session = await lm.create({
+    ...LANGUAGE_OPTIONS,
     signal,
     initialPrompts: [{ role: 'system', content: SYSTEM }],
   });

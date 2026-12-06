@@ -96,6 +96,8 @@ redesigned popup, side panel and options page. English and Bangla UI.
 - The editor refuses a body longer than a backup can restore, and says so when a paste hits
   the limit.
 - The secret warning for a password shows none of its characters.
+- On-device AI (Improve, Suggest title, Suggest tags) no longer makes Chrome log a missing
+  output-language warning.
 
 ### Added
 
@@ -180,7 +182,7 @@ redesigned popup, side panel and options page. English and Bangla UI.
 ### Developer
 
 - A typed message router with an in-memory cache in the service worker.
-- 377 unit and integration tests through the real router and storage, including regression
+- 378 unit and integration tests through the real router and storage, including regression
   tests for every defect fixed in the pre-release audit (`tests/audit-regressions.test.ts`).
 - A zero-dependency real-Chrome E2E test (`npm run test:e2e`, 37 checks, English and Bangla
   UI) that drives full user flows: browse, fill-in forms, pin, delete and Undo, Trash restore,
