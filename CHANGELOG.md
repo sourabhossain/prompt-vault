@@ -36,6 +36,13 @@ redesigned popup, side panel and options page. English and Bangla UI.
 - When a page refuses inserted text, it is copied to the clipboard with a toast. Nothing is
   silently lost.
 - Inputs inside a page's own (open) Shadow DOM are supported.
+- After **Esc** closed the suggestions, a page that cleared the field itself (as chat apps do
+  after sending) could leave the trigger silent: typing `//` at the same spot never reopened
+  the list. A fresh trigger now always reopens it.
+- A page script writing into the field while the in-page search or the fill-in form was open
+  could close it mid-typing. Only typing the trigger can close the list now.
+- The in-page timers are cleared when the content script stops, so a stale update can no
+  longer close a freshly opened search.
 
 ### Added
 
@@ -71,6 +78,23 @@ redesigned popup, side panel and options page. English and Bangla UI.
   remembered values or the clipboard variable.
 - Settings for theme (auto, light, dark) and density (compact, comfortable).
 
+### Design
+
+- A new visual identity: a deep green accent on cool, quiet neutrals, in light and dark.
+  Buttons, inputs, switches, chips and keycaps share one set of tokens for spacing, radius,
+  elevation and motion.
+- **Anek Bangla** is bundled as the interface typeface for extension pages, so English and
+  Bangla share one voice and Bangla never falls back to a mismatched system font. The in-page
+  UI keeps the system font so it stays light on every site.
+- Shortcuts show as keycaps everywhere (`//reply`, `Tab`, `Esc`), with the trigger in green.
+  The trigger field in Settings shows it the same way.
+- Rows are calmer: usage and recency appear only once a prompt has been used, actions fade in
+  on hover or focus, and the selected prompt is clear without heavy borders.
+- Options pages use a label-and-control layout with one heading and description per section.
+  Onboarding opens with a live composer you can try straight away, and checks off each step.
+- Motion answers what you do (opening, pinning, copying, completing a step) and is turned off
+  with reduced motion. Forced-colors mode is supported.
+
 ### Changed
 
 - Usage counts, history and remembered values are stored on the device, so inserting no longer
@@ -83,8 +107,11 @@ redesigned popup, side panel and options page. English and Bangla UI.
 ### Developer
 
 - A typed message router with an in-memory cache in the service worker.
-- 328 unit and integration tests through the real router and storage.
-- A zero-dependency real-Chrome E2E smoke test (`npm run test:e2e`, English and Bangla UI).
+- 337 unit and integration tests through the real router and storage.
+- A zero-dependency real-Chrome E2E test (`npm run test:e2e`, 33 checks, English and Bangla
+  UI) that drives full user flows: browse, fill-in forms, pin, delete and Undo, Trash restore,
+  duplicate shortcuts, a 20,000-character prompt, a custom trigger, the blocklist and themes.
+- `scripts/ui-snapshots.mjs` captures every surface in light and dark for visual review.
 - GitHub Actions CI (format, lint, typecheck, test, build, E2E, package) and Dependabot.
 
 ## 1.0.2

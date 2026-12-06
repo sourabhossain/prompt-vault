@@ -2,7 +2,7 @@ import { HOMEPAGE_URL } from '../shared/constants';
 import { t, uiLocale } from '../shared/i18n';
 import { readDiagnostics } from '../shared/localData';
 import { ONBOARDING_PATH } from '../background/onboarding';
-import { button, h } from '../shared/ui/dom';
+import { button, h, section } from '../shared/ui/dom';
 import { toast } from '../shared/ui/toast';
 import type { OptionsContext } from './context';
 
@@ -18,10 +18,6 @@ const WHATS_NEW_KEYS = [
   'whatsNew7',
   'whatsNew8',
 ] as const;
-
-function section(title: string, ...children: Array<HTMLElement | null>): HTMLElement {
-  return h('section', { class: 'panel' }, h('h2', { text: title }), ...children);
-}
 
 function kbd(keys: string, label: string): HTMLElement {
   return h('div', { class: 'kbd-row' }, h('kbd', { text: keys }), h('span', { text: label }));
@@ -41,10 +37,12 @@ export function buildAbout(ctx: OptionsContext): HTMLElement {
     ),
     section(
       t('aboutWhatsNew'),
+      null,
       h('ul', { class: 'bullets' }, ...WHATS_NEW_KEYS.map((k) => h('li', { text: t(k) }))),
     ),
     section(
       t('aboutKeyboard'),
+      null,
       h(
         'div',
         { class: 'kbd-list' },
@@ -61,7 +59,7 @@ export function buildAbout(ctx: OptionsContext): HTMLElement {
     ),
     section(
       t('aboutPrivacy'),
-      h('p', { class: 'panel-desc', text: t('aboutPrivacyText') }),
+      t('aboutPrivacyText'),
       h('a', {
         text: t('aboutPrivacyLink'),
         attrs: { href: `${HOMEPAGE_URL}/blob/main/PRIVACY.md`, target: '_blank', rel: 'noopener' },
@@ -69,6 +67,7 @@ export function buildAbout(ctx: OptionsContext): HTMLElement {
     ),
     section(
       t('aboutHelp'),
+      null,
       h(
         'div',
         { class: 'row gap wrap' },
@@ -91,7 +90,7 @@ export function buildAbout(ctx: OptionsContext): HTMLElement {
     ),
     section(
       t('aboutDiagnostics'),
-      h('p', { class: 'panel-desc', text: t('aboutDiagnosticsText') }),
+      t('aboutDiagnosticsText'),
       button(t('actionCopyDiagnostics'), {
         class: 'btn',
         onClick: () =>

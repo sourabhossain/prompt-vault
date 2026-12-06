@@ -44,7 +44,7 @@ export function syncPill(status: SyncStatus, onClick?: () => void): HTMLElement 
         : { title: t('syncPillTitle') },
     },
     h('span', { class: 'pill-dot', attrs: { 'aria-hidden': 'true' } }),
-    h('span', { text: label }),
+    h('span', { class: 'pill-label', text: label }),
   );
   if (onClick) el.addEventListener('click', onClick);
   return el;

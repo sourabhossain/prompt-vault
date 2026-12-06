@@ -11,6 +11,17 @@ import {
   type StorageWarning,
 } from '../shared/storage';
 import { button, clear, h } from '../shared/ui/dom';
+import {
+  dashedCircleIcon,
+  infoIcon,
+  layersIcon,
+  pinIcon,
+  settingsIcon,
+  slashMark,
+  syncIcon,
+  tagIcon,
+  trashIcon,
+} from '../shared/ui/icons';
 import { syncPill, warningText, warningTone } from '../shared/ui/status';
 import { applyAppearance, injectTokens } from '../shared/ui/tokens';
 import { buildAbout } from './about';
@@ -92,14 +103,15 @@ const ctx: OptionsContext = {
   },
 };
 
-function navItem(view: View, label: string, count?: number): HTMLElement {
+function navItem(view: View, icon: SVGSVGElement, label: string, count?: number): HTMLElement {
   const a = h(
     'a',
     {
       class: state.view === view ? 'nav-item active' : 'nav-item',
       attrs: { href: `#${view}` },
     },
-    h('span', { text: label }),
+    h('span', { class: 'nav-icon', attrs: { 'aria-hidden': 'true' } }, icon),
+    h('span', { class: 'nav-label', text: label }),
     count !== undefined ? h('span', { class: 'nav-count num', text: String(count) }) : null,
   );
   if (state.view === view) a.setAttribute('aria-current', 'page');
@@ -112,22 +124,32 @@ function sidebar(): HTMLElement {
   return h(
     'nav',
     { class: 'sidebar', attrs: { 'aria-label': t('navLabel') } },
-    h('div', { class: 'brand' }, h('span', { class: 'brand-name', text: t('extName') })),
     h(
       'div',
-      { class: 'nav-group' },
-      navItem('library', t('navLibrary'), active.length),
-      navItem('pinned', t('navPinned'), active.filter((p) => p.pinned).length),
-      navItem('unused', t('navUnused'), active.filter((p) => p.usageCount === 0).length),
-      navItem('trash', t('navTrash'), trashed),
+      { class: 'brand' },
+      h('span', { class: 'brand-mark', attrs: { 'aria-hidden': 'true' } }, slashMark(document)),
+      h('span', { class: 'brand-name', text: t('extName') }),
     ),
     h(
       'div',
       { class: 'nav-group' },
-      navItem('categories', t('navCategories')),
-      navItem('settings', t('navSettings')),
-      navItem('data', t('navData')),
-      navItem('about', t('navAbout')),
+      navItem('library', layersIcon(document), t('navLibrary'), active.length),
+      navItem('pinned', pinIcon(document), t('navPinned'), active.filter((p) => p.pinned).length),
+      navItem(
+        'unused',
+        dashedCircleIcon(document),
+        t('navUnused'),
+        active.filter((p) => p.usageCount === 0).length,
+      ),
+      navItem('trash', trashIcon(document), t('navTrash'), trashed),
+    ),
+    h(
+      'div',
+      { class: 'nav-group' },
+      navItem('categories', tagIcon(document), t('navCategories')),
+      navItem('settings', settingsIcon(document), t('navSettings')),
+      navItem('data', syncIcon(document), t('navData')),
+      navItem('about', infoIcon(document), t('navAbout')),
     ),
     state.sync
       ? h(

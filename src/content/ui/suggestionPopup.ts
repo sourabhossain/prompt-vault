@@ -15,6 +15,10 @@ const WIDE_VIEWPORT = 820;
 const PREVIEW_DELAY_MS = 90;
 const TOAST_MS = 2600;
 
+/** Key names that appear in footer hints (kept in English in every locale). */
+const HINT_KEYS = /(↑↓|Alt\+Enter|Alt\+C|Enter|Tab|Esc)/;
+const HINT_KEY_EXACT = /^(↑↓|Alt\+Enter|Alt\+C|Enter|Tab|Esc)$/;
+
 export interface BrowseResult {
   results: PromptSummary[];
   total: number;
@@ -814,10 +818,28 @@ export class SuggestionPopup {
     return el;
   }
 
+  /**
+   * Footer key hints. The localized string lists hints separated by " · " (e.g. "↑↓ choose ·
+   * Esc close"); each becomes its own group, and key names inside it become keycaps, so the
+   * footer reads as keys and verbs instead of a dotted string.
+   */
   private hintSpan(text: string): HTMLElement {
     const span = document.createElement('span');
     span.className = 'pv-hints';
-    span.textContent = text;
+    for (const part of text.split(' · ')) {
+      const group = document.createElement('span');
+      group.className = 'pv-hint';
+      for (const piece of part.split(HINT_KEYS)) {
+        if (piece === '') continue;
+        if (HINT_KEY_EXACT.test(piece)) {
+          const key = document.createElement('kbd');
+          key.className = 'pv-key';
+          key.textContent = piece;
+          group.appendChild(key);
+        } else group.appendChild(document.createTextNode(piece));
+      }
+      span.appendChild(group);
+    }
     return span;
   }
 
@@ -899,7 +921,14 @@ export class SuggestionPopup {
     if (p.shortcut) {
       const badge = document.createElement('span');
       badge.className = 'pv-badge';
-      badge.textContent = `${this.mode === 'list' ? this.listTrigger : ''}${p.shortcut}`;
+      const trig = this.mode === 'list' ? this.listTrigger : '';
+      if (trig) {
+        const mark = document.createElement('span');
+        mark.className = 'pv-trig';
+        mark.textContent = trig;
+        badge.appendChild(mark);
+      }
+      badge.appendChild(document.createTextNode(p.shortcut));
       badge.title = t('shortcutBadgeTitle');
       item.appendChild(badge);
     }

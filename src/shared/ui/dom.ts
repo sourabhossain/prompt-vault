@@ -129,3 +129,56 @@ export function selectEl(
   if (onChange) select.addEventListener('change', () => onChange(select.value));
   return select;
 }
+
+/**
+ * Render a localized sentence whose substitutions are elements (keycaps, links). Pass the
+ * message through `t()` with `slot(i)` markers as the substitutions, then hand the result
+ * here with the nodes to put in their place:
+ *   withSlots(t('shortcutHint', slot(0), slot(1)), [kbd('Alt+Shift+P'), kbd('//')])
+ */
+export function slot(i: number): string {
+  return String.fromCharCode(0xe000 + i);
+}
+
+export function withSlots(text: string, nodes: Node[]): DocumentFragment {
+  const frag = document.createDocumentFragment();
+  let run = '';
+  for (const ch of text) {
+    const code = ch.charCodeAt(0);
+    const node = code >= 0xe000 && code < 0xe000 + nodes.length ? nodes[code - 0xe000] : null;
+    if (node) {
+      if (run) frag.append(run);
+      run = '';
+      frag.append(node);
+    } else run += ch;
+  }
+  if (run) frag.append(run);
+  return frag;
+}
+
+/** A keycap. */
+export function kbd(keys: string): HTMLElement {
+  return h('kbd', { text: keys });
+}
+
+/**
+ * A settings-style section: title and description on the left, controls on the right (one
+ * column on narrow widths). Sections are separated by hairlines, not boxed into cards.
+ */
+export function section(
+  title: string,
+  description: string | null,
+  ...children: Array<Node | null>
+): HTMLElement {
+  return h(
+    'section',
+    { class: 'panel' },
+    h(
+      'div',
+      { class: 'panel-head' },
+      h('h2', { text: title }),
+      description ? h('p', { class: 'panel-desc', text: description }) : null,
+    ),
+    h('div', { class: 'panel-body' }, ...children),
+  );
+}

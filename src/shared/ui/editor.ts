@@ -51,6 +51,8 @@ export interface EditorProps {
   compact?: boolean;
   /** Notice shown above the form, e.g. "Captured text was shortened". */
   notice?: string | null;
+  /** The user's trigger, shown as a fixed prefix in the shortcut field. Defaults to "//". */
+  trigger?: string;
 }
 
 export interface EditorHandle {
@@ -200,7 +202,7 @@ export function renderEditor(props: EditorProps): EditorHandle {
   tagsInput.value = init.tags.join(', ');
 
   const shortcutInput = h('input', {
-    class: 'input mono',
+    class: 'input prefixed-input',
     attrs: {
       type: 'text',
       maxlength: '32',
@@ -350,7 +352,7 @@ export function renderEditor(props: EditorProps): EditorHandle {
     ];
     if (items.length === 0) return;
     chips.append(h('span', { class: 'chips-label', text: t('editorVariables') }));
-    for (const item of items) chips.append(h('span', { class: 'chip mono', text: item }));
+    for (const item of items) chips.append(h('span', { class: 'chip var-chip', text: item }));
   }
 
   function renderStats(): void {
@@ -530,7 +532,16 @@ export function renderEditor(props: EditorProps): EditorHandle {
         text: t('editorShortcut'),
         attrs: { for: 'pv-shortcut' },
       }),
-      shortcutInput,
+      h(
+        'div',
+        { class: 'prefixed' },
+        h('span', {
+          class: 'prefix',
+          text: props.trigger ?? '//',
+          attrs: { 'aria-hidden': 'true' },
+        }),
+        shortcutInput,
+      ),
       h('div', { class: 'field-help', text: t('editorShortcutHelp') }),
       shortcutError,
     ),

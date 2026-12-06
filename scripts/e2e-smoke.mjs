@@ -193,6 +193,292 @@ async function runBangla() {
   }
 }
 
+const mode = (sid) =>
+  evaluate(sid, `document.querySelector('[data-prompt-vault-host]')?.dataset.pvMode ?? 'none'`);
+const clickButton = (sid, label, scope = 'document') =>
+  evaluate(
+    sid,
+    `(() => { const b = [...${scope}.querySelectorAll('button')].find(b => b.textContent.trim() === ${JSON.stringify(label)} || b.getAttribute('aria-label') === ${JSON.stringify(label)}); if (!b) return false; b.click(); return true; })()`,
+  );
+const resetField = (sid, id = 'ta') =>
+  evaluate(
+    sid,
+    `(() => { const t = document.getElementById('${id}'); t.value=''; t.focus(); return true; })()`,
+  );
+/** Send a tab message the way the keyboard command does (commands can't be pressed headless). */
+const openBrowse = (fromSid, pageSid) =>
+  send('Page.bringToFront', {}, pageSid).then(() =>
+    evaluate(
+      fromSid,
+      `(async () => { const tabs = await chrome.tabs.query({}); const tab = tabs.find(t => (t.url || '').startsWith('http://127.0.0.1:${pagePort}')); return (await chrome.tabs.sendMessage(tab.id, { type: 'OPEN_BROWSE' }))?.ok === true; })()`,
+    ),
+  );
+async function flows({ extId, ps, pg, op }) {
+  // 1. After Escape, a page that clears the field (chat send) and a quick "//" must reopen.
+  await send('Page.bringToFront', {}, pg);
+  await resetField(pg);
+  await typeText(pg, '//');
+  await waitEval(
+    pg,
+    `document.querySelector('[data-prompt-vault-host]')?.dataset.pvMode === 'list'`,
+  );
+  await key(pg, 'Escape', 'Escape', 27);
+  await evaluate(pg, `document.getElementById('ta').value = '', true`);
+  await send('Input.dispatchKeyEvent', { type: 'keyDown', text: '/', key: '/' }, pg);
+  await send('Input.dispatchKeyEvent', { type: 'keyDown', text: '/', key: '/' }, pg);
+  const reopened = await waitEval(
+    pg,
+    `document.querySelector('[data-prompt-vault-host]')?.dataset.pvMode === 'list'`,
+    3000,
+  );
+  check(
+    'trigger reopens after Escape and a page-cleared field',
+    reopened === true,
+    String(await mode(pg)),
+  );
+  await key(pg, 'Escape', 'Escape', 27);
+
+  // 2. Browse (keyboard-shortcut surface): search, pick a template, fill the form, insert.
+  await resetField(pg);
+  const delivered = await openBrowse(ps, pg);
+  const inBrowse = await waitEval(
+    pg,
+    `document.querySelector('[data-prompt-vault-host]')?.dataset.pvMode === 'browse'`,
+  );
+  check('shortcut command opens browse on the page', delivered === true && inBrowse === true);
+  await typeText(pg, 'mail');
+  await sleep(300);
+  await key(pg, 'Enter', 'Enter', 13);
+  const formOpen = await waitEval(
+    pg,
+    `document.querySelector('[data-prompt-vault-host]')?.dataset.pvMode === 'form'`,
+  );
+  await typeText(pg, 'Rahim');
+  await key(pg, 'Enter', 'Enter', 13);
+  const browseInserted = await waitEval(
+    pg,
+    `document.getElementById('ta').value === 'Dear Rahim, thanks!'`,
+  );
+  check(
+    'browse: search, fill-in form and insert',
+    formOpen === true && browseInserted === true,
+    String(await evaluate(pg, `document.getElementById('ta').value`)),
+  );
+
+  // 3. Browse: Alt+Enter pins the highlighted prompt (persists through the service worker).
+  await resetField(pg);
+  await openBrowse(ps, pg);
+  await waitEval(
+    pg,
+    `document.querySelector('[data-prompt-vault-host]')?.dataset.pvMode === 'browse'`,
+  );
+  await typeText(pg, 'smoke');
+  await sleep(300);
+  await send(
+    'Input.dispatchKeyEvent',
+    { type: 'rawKeyDown', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, modifiers: 1 },
+    pg,
+  );
+  await send(
+    'Input.dispatchKeyEvent',
+    { type: 'keyUp', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, modifiers: 1 },
+    pg,
+  );
+  await sleep(500);
+  // First Escape clears the query, the second closes browse.
+  await key(pg, 'Escape', 'Escape', 27);
+  const stillOpen = (await mode(pg)) === 'browse';
+  await key(pg, 'Escape', 'Escape', 27);
+  const closed = await waitEval(
+    pg,
+    `document.querySelector('[data-prompt-vault-host]')?.dataset.pvMode === 'closed'`,
+  );
+  check('browse: Escape clears the query, then closes', stillOpen && closed === true);
+  await evaluate(ps, `location.reload(), true`);
+  const pinned = await waitEval(
+    ps,
+    `[...document.querySelectorAll('.card')].some(c => c.querySelector('.card-title')?.textContent === 'Smoke greeting' && c.querySelector('.pin-indicator'))`,
+  );
+  check('browse: Alt+Enter pins the prompt', pinned === true);
+
+  // 4. Popup: delete moves to the Trash with Undo; Undo restores.
+  const delClicked = await evaluate(
+    ps,
+    `(() => { const c = [...document.querySelectorAll('.card')].find(c => c.querySelector('.card-title')?.textContent === 'Mail reply'); const b = c?.querySelector('button[aria-label="Delete"]'); if (!b) return false; b.click(); return true; })()`,
+  );
+  const gone = await waitEval(
+    ps,
+    `![...document.querySelectorAll('.card-title')].some(e => e.textContent === 'Mail reply') && !!document.querySelector('.toast')`,
+  );
+  await evaluate(
+    ps,
+    `(() => { const b = document.querySelector('.toast .toast-action'); b && b.click(); return true; })()`,
+  );
+  const back = await waitEval(
+    ps,
+    `[...document.querySelectorAll('.card-title')].some(e => e.textContent === 'Mail reply')`,
+  );
+  check(
+    'popup: delete shows Undo, and Undo restores',
+    delClicked === true && gone === true && back === true,
+  );
+
+  // 5. Delete again, then restore from Options → Trash.
+  await evaluate(
+    ps,
+    `(() => { const c = [...document.querySelectorAll('.card')].find(c => c.querySelector('.card-title')?.textContent === 'Mail reply'); c.querySelector('button[aria-label="Delete"]').click(); return true; })()`,
+  );
+  await sleep(600);
+  await evaluate(op, `location.hash = '#trash', true`);
+  const inTrash = await waitEval(
+    op,
+    `[...document.querySelectorAll('.card-title')].some(e => e.textContent === 'Mail reply')`,
+  );
+  await clickButton(op, 'Restore');
+  await sleep(500);
+  await evaluate(op, `location.hash = '#library', true`);
+  const restored = await waitEval(
+    op,
+    `[...document.querySelectorAll('.card-title')].some(e => e.textContent === 'Mail reply')`,
+  );
+  check(
+    'options: Trash lists the prompt and Restore brings it back',
+    inTrash === true && restored === true,
+  );
+
+  // 6. Popup editor: a duplicate shortcut is flagged inline and nothing is saved.
+  await clickButton(ps, 'New prompt');
+  await waitEval(ps, `!!document.getElementById('pv-shortcut')`);
+  await evaluate(
+    ps,
+    `(() => {
+      const set = (el, v) => { el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); };
+      set(document.querySelector('.editor-view input.input'), 'Dup');
+      set(document.querySelector('.editor-view textarea.body-input'), 'dup body');
+      set(document.getElementById('pv-shortcut'), 'smk');
+      [...document.querySelectorAll('button')].find(b => b.textContent.trim() === 'Create prompt').click();
+      return true;
+    })()`,
+  );
+  const dupFlagged = await waitEval(
+    ps,
+    `document.getElementById('pv-shortcut').getAttribute('aria-invalid') === 'true' && !!document.querySelector('.editor-view')`,
+  );
+  check('editor: duplicate shortcut is flagged and blocks saving', dupFlagged === true);
+  await clickButton(ps, 'Cancel');
+  await sleep(300);
+
+  // 7. Long content (20,000 characters) inserts intact.
+  await clickButton(ps, 'New prompt');
+  await waitEval(ps, `!!document.getElementById('pv-shortcut')`);
+  await evaluate(
+    ps,
+    `(() => {
+      const set = (el, v) => { el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); };
+      set(document.querySelector('.editor-view input.input'), 'Long one');
+      set(document.querySelector('.editor-view textarea.body-input'), 'x'.repeat(19990) + ' end-mark');
+      [...document.querySelectorAll('button')].find(b => b.textContent.trim() === 'Create prompt').click();
+      return true;
+    })()`,
+  );
+  await waitEval(
+    ps,
+    `[...document.querySelectorAll('.card-title')].some(e => e.textContent === 'Long one')`,
+  );
+  await send('Page.bringToFront', {}, pg);
+  await resetField(pg);
+  await typeText(pg, '//long');
+  await sleep(500);
+  await key(pg, 'Tab', 'Tab', 9);
+  const longOk = await waitEval(
+    pg,
+    `document.getElementById('ta').value.length === 19999 && document.getElementById('ta').value.endsWith(' end-mark')`,
+  );
+  check(
+    'long prompt (20k chars) inserts intact',
+    longOk === true,
+    `${await evaluate(pg, `document.getElementById('ta').value.length`)} chars, ${await mode(pg)}`,
+  );
+
+  // 8. Settings: a new trigger works on an open page without reloading it.
+  await evaluate(op, `location.hash = '#settings', true`);
+  await waitEval(op, `!!document.querySelector('.trigger-input')`);
+  await evaluate(
+    op,
+    `(() => { const i = document.querySelector('.trigger-input'); i.value = ';;'; i.dispatchEvent(new Event('input', { bubbles: true })); i.closest('.row').querySelector('button').click(); return true; })()`,
+  );
+  await sleep(800);
+  await send('Page.bringToFront', {}, pg);
+  await resetField(pg);
+  await typeText(pg, ';;smo');
+  await sleep(400);
+  await key(pg, 'Tab', 'Tab', 9);
+  const newTrigger = await waitEval(
+    pg,
+    `document.getElementById('ta').value === 'Hello from Prompt Vault — নমস্কার 👋'`,
+  );
+  check(
+    'settings: a new trigger applies to open pages immediately',
+    newTrigger === true,
+    String(await evaluate(pg, `document.getElementById('ta').value`)),
+  );
+  await evaluate(
+    op,
+    `(() => { const i = document.querySelector('.trigger-input'); i.value = '//'; i.dispatchEvent(new Event('input', { bubbles: true })); i.closest('.row').querySelector('button').click(); return true; })()`,
+  );
+  await sleep(800);
+
+  // 9. Blocklist: the site goes quiet immediately; removing it brings the trigger back.
+  const addBlock = await evaluate(
+    op,
+    `(() => { const sec = [...document.querySelectorAll('section.panel')].find(s => /Turned off on these sites/.test(s.querySelector('h2')?.textContent ?? '')); const i = sec.querySelector('input'); i.value = 'http://127.0.0.1:${pagePort}/x'; i.dispatchEvent(new Event('input', { bubbles: true })); [...sec.querySelectorAll('button')].find(b => b.textContent.trim() === 'Add').click(); return true; })()`,
+  );
+  await sleep(900);
+  await send('Page.bringToFront', {}, pg);
+  await resetField(pg);
+  await typeText(pg, '//smo');
+  await sleep(600);
+  const quiet = (await mode(pg)) !== 'list';
+  check(
+    'blocklist: a blocked site ignores the trigger',
+    addBlock === true && quiet,
+    String(await mode(pg)),
+  );
+  await evaluate(
+    op,
+    `(() => { const sec = [...document.querySelectorAll('section.panel')].find(s => /Turned off on these sites/.test(s.querySelector('h2')?.textContent ?? '')); const b = [...sec.querySelectorAll('.host-row button')].find(b => b.textContent.trim() === 'Remove'); b && b.click(); return !!b; })()`,
+  );
+  await sleep(900);
+  await send('Page.bringToFront', {}, pg);
+  await resetField(pg);
+  await typeText(pg, '//smo');
+  const unblocked = await waitEval(
+    pg,
+    `document.querySelector('[data-prompt-vault-host]')?.dataset.pvMode === 'list'`,
+    3000,
+  );
+  check(
+    'blocklist: removing the site restores the trigger',
+    unblocked === true,
+    String(await mode(pg)),
+  );
+  await key(pg, 'Escape', 'Escape', 27);
+
+  // 10. Appearance: forcing the dark theme applies to the popup.
+  await evaluate(
+    op,
+    `(() => { const sec = [...document.querySelectorAll('section.panel')].find(s => /Appearance/.test(s.querySelector('h2')?.textContent ?? '')); const sel = sec.querySelector('select'); sel.value = 'dark'; sel.dispatchEvent(new Event('change', { bubbles: true })); return true; })()`,
+  );
+  await sleep(600);
+  await evaluate(ps, `location.reload(), true`);
+  const dark = await waitEval(
+    ps,
+    `document.documentElement.dataset.theme === 'dark' && getComputedStyle(document.body).backgroundColor !== 'rgb(244, 246, 245)'`,
+  );
+  check('settings: dark theme applies to the popup', dark === true);
+  void extId;
+}
+
 function onMessage(ev) {
   const msg = JSON.parse(ev.data);
   if (msg.id && pending.has(msg.id)) {
@@ -244,8 +530,7 @@ try {
       const set = (el, v) => { el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); };
       set(document.querySelector('.editor-view input.input'), 'Smoke greeting');
       set(document.querySelector('.editor-view textarea.body-input'), 'Hello from Prompt Vault — নমস্কার 👋');
-      const sc = [...document.querySelectorAll('.editor-view input')].find(i => /shortcut/i.test(i.closest('.form-row, label, div')?.textContent ?? '') && i !== document.querySelector('.editor-view input.input'));
-      if (sc) set(sc, 'smk');
+      set(document.getElementById('pv-shortcut'), 'smk');
       [...document.querySelectorAll('button')].find(b => b.textContent.trim() === 'Create prompt').click();
       return true;
     })()`,
@@ -435,6 +720,8 @@ try {
     if (!ok) errors.push(v);
   }
   check('options: all views render cleanly', errors.length === 0, errors.join(','));
+
+  await flows({ extId, ps, pg, op });
 
   // Bangla UI: chrome.i18n follows the browser UI language, so load the extension into a
   // second browser started with a Bangla UI and check the pages render the bn catalogue.

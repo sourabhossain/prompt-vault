@@ -16,7 +16,7 @@ import {
 } from '../shared/storage';
 import type { FocusIconMode, Settings } from '../shared/types';
 import { confirmDialog } from '../shared/ui/dialog';
-import { button, field, h, selectEl, toggle } from '../shared/ui/dom';
+import { button, field, h, section, selectEl, toggle } from '../shared/ui/dom';
 import { toast } from '../shared/ui/toast';
 import type { OptionsContext } from './context';
 
@@ -42,20 +42,6 @@ async function apply(
   await ctx.reload();
   ctx.render();
   toast(message, { tone: 'ok', duration: 1800 });
-}
-
-function section(
-  title: string,
-  description: string | null,
-  ...children: Array<HTMLElement | null>
-): HTMLElement {
-  return h(
-    'section',
-    { class: 'panel' },
-    h('h2', { text: title }),
-    description ? h('p', { class: 'panel-desc', text: description }) : null,
-    ...children,
-  );
 }
 
 function hostList(
@@ -100,7 +86,7 @@ function hostList(
       h(
         'li',
         { class: 'host-row' },
-        h('span', { class: 'mono grow', text: host }),
+        h('span', { class: 'host-name grow', text: host }),
         h('span', { class: 'badge', text: t('managedBadge') }),
       ),
     ),
@@ -110,7 +96,7 @@ function hostList(
         h(
           'li',
           { class: 'host-row' },
-          h('span', { class: 'mono grow', text: host }),
+          h('span', { class: 'host-name grow', text: host }),
           button(t('actionRemove'), {
             class: 'btn tiny',
             onClick: () => void onChange(hosts.filter((x) => x !== host)),
@@ -136,7 +122,7 @@ export function buildSettings(ctx: OptionsContext): HTMLElement {
 
   // Trigger sequence.
   const trigger = h('input', {
-    class: 'input mono trigger-input',
+    class: 'input trigger-input',
     attrs: {
       type: 'text',
       maxlength: '3',
@@ -214,15 +200,24 @@ export function buildSettings(ctx: OptionsContext): HTMLElement {
     class: 'btn',
     onClick: () => void chrome.tabs.create({ url: 'chrome://extensions/shortcuts' }),
   });
-  const shortcutText = h('span', { class: 'subtle' });
+  const shortcutText = h('div', { class: 'kbd-list' });
   void chrome.commands?.getAll?.().then((cmds) => {
-    const parts = cmds
-      .filter((c) => c.name === 'open-browse' || c.name === 'save-selection')
-      .map(
-        (c) =>
-          `${c.name === 'open-browse' ? t('cmdOpenBrowse') : t('cmdSaveSelection')}: ${c.shortcut || t('shortcutUnset')}`,
-      );
-    shortcutText.textContent = parts.join(' · ');
+    shortcutText.replaceChildren(
+      ...cmds
+        .filter((c) => c.name === 'open-browse' || c.name === 'save-selection')
+        .map((c) =>
+          h(
+            'div',
+            { class: 'kbd-row' },
+            c.shortcut
+              ? h('kbd', { text: c.shortcut })
+              : h('span', { class: 'key key-unset', text: t('shortcutUnset') }),
+            h('span', {
+              text: c.name === 'open-browse' ? t('cmdOpenBrowse') : t('cmdSaveSelection'),
+            }),
+          ),
+        ),
+    );
   });
 
   return h(
@@ -269,11 +264,7 @@ export function buildSettings(ctx: OptionsContext): HTMLElement {
         }),
       ),
     ),
-    section(
-      t('settingsShortcuts'),
-      t('settingsShortcutsHelp'),
-      h('div', { class: 'row gap wrap' }, shortcutLink, shortcutText),
-    ),
+    section(t('settingsShortcuts'), t('settingsShortcutsHelp'), shortcutText, shortcutLink),
     section(
       t('settingsIcon'),
       t('settingsIconHelp'),

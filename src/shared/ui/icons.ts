@@ -153,3 +153,85 @@ export function trashIcon(doc: Document = document): SVGSVGElement {
   );
   return svg;
 }
+
+/** Side panel (Lucide "panel-right"): open the library in Chrome's side panel. */
+export function panelIcon(doc: Document = document): SVGSVGElement {
+  const svg = frame(doc);
+  svg.append(rect(doc, 3, 3, 18, 18, 2), line(doc, 15, 3, 15, 21));
+  return svg;
+}
+
+/** Sliders (Lucide "settings-2"): open settings and the full library. */
+export function settingsIcon(doc: Document = document): SVGSVGElement {
+  const svg = frame(doc);
+  svg.append(
+    path(doc, 'M20 7h-9'),
+    path(doc, 'M14 17H5'),
+    circle(doc, 17, 17, 3),
+    circle(doc, 7, 7, 3),
+  );
+  return svg;
+}
+
+/** Stacked layers (Lucide "layers"): the whole library. */
+export function layersIcon(doc: Document = document): SVGSVGElement {
+  const svg = frame(doc);
+  svg.append(
+    path(
+      doc,
+      'm12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z',
+    ),
+    path(doc, 'm22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65'),
+    path(doc, 'm22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65'),
+  );
+  return svg;
+}
+
+/** Dashed circle (Lucide "circle-dashed"): prompts never used yet. */
+export function dashedCircleIcon(doc: Document = document): SVGSVGElement {
+  const svg = frame(doc);
+  for (const d of [
+    'M10.1 2.182a10 10 0 0 1 3.8 0',
+    'M13.9 21.818a10 10 0 0 1-3.8 0',
+    'M17.609 3.721a10 10 0 0 1 2.69 2.7',
+    'M2.182 13.9a10 10 0 0 1 0-3.8',
+    'M20.279 17.609a10 10 0 0 1-2.7 2.69',
+    'M21.818 10.1a10 10 0 0 1 0 3.8',
+    'M3.721 6.391a10 10 0 0 1 2.7-2.69',
+    'M6.391 20.279a10 10 0 0 1-2.69-2.7',
+  ])
+    svg.append(path(doc, d));
+  return svg;
+}
+
+/** Tag (Lucide "tag"): categories. */
+export function tagIcon(doc: Document = document): SVGSVGElement {
+  const svg = frame(doc);
+  svg.append(
+    path(
+      doc,
+      'M12.586 2.586A2 2 0 0 0 11.172 2H4a2 2 0 0 0-2 2v7.172a2 2 0 0 0 .586 1.414l8.704 8.704a2.426 2.426 0 0 0 3.42 0l6.58-6.58a2.426 2.426 0 0 0 0-3.42z',
+    ),
+    circle(doc, 7.5, 7.5, 1),
+  );
+  return svg;
+}
+
+/** Circular arrows (Lucide "refresh-cw"): data, backups and sync. */
+export function syncIcon(doc: Document = document): SVGSVGElement {
+  const svg = frame(doc);
+  svg.append(
+    path(doc, 'M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8'),
+    path(doc, 'M21 3v5h-5'),
+    path(doc, 'M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16'),
+    path(doc, 'M8 16H3v5'),
+  );
+  return svg;
+}
+
+/** Info (Lucide "info"): about. */
+export function infoIcon(doc: Document = document): SVGSVGElement {
+  const svg = frame(doc);
+  svg.append(circle(doc, 12, 12, 10), path(doc, 'M12 16v-4'), path(doc, 'M12 8h.01'));
+  return svg;
+}

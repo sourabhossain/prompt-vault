@@ -41,7 +41,7 @@ chrome.runtime.onInstalled.addListener((details) => {
   if (shouldAnnounceUpdate(details.reason, details.previousVersion, version)) {
     // A quiet badge instead of a tab: the popup shows "What's new" and clears it.
     void setWhatsNew(version);
-    void chrome.action.setBadgeBackgroundColor({ color: '#b45309' });
+    void chrome.action.setBadgeBackgroundColor({ color: '#00684a' });
     void chrome.action.setBadgeText({ text: t('badgeNew') });
   } else if (details.reason === 'install') {
     void clearWhatsNew();

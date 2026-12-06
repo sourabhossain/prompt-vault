@@ -156,7 +156,7 @@ export function installFakeChrome(): FakeChrome {
 export const tick = (ms = 0): Promise<void> => new Promise((r) => setTimeout(r, ms));
 
 /** Wait until `predicate` holds (polling), failing after `timeout` ms. */
-export async function waitFor(predicate: () => boolean, timeout = 1500): Promise<void> {
+export async function waitFor(predicate: () => boolean, timeout = 3000): Promise<void> {
   const start = Date.now();
   while (!predicate()) {
     if (Date.now() - start > timeout) throw new Error('waitFor timed out');

@@ -10,7 +10,7 @@ import { STARTER_PACKS, packToImport } from '../shared/starterPacks';
 import { importData, isActive, retrySync } from '../shared/storage';
 import type { Category, Prompt } from '../shared/types';
 import { passphraseDialog } from '../shared/ui/dialog';
-import { button, h, selectEl } from '../shared/ui/dom';
+import { button, h, section, selectEl } from '../shared/ui/dom';
 import { syncLabel, syncMeter } from '../shared/ui/status';
 import { toast } from '../shared/ui/toast';
 import { uuid } from '../shared/uuid';
@@ -26,20 +26,6 @@ interface PendingImport {
 
 let pending: PendingImport | null = null;
 let mode: ImportMode = 'merge';
-
-function section(
-  title: string,
-  description: string | null,
-  ...children: Array<HTMLElement | null>
-): HTMLElement {
-  return h(
-    'section',
-    { class: 'panel' },
-    h('h2', { text: title }),
-    description ? h('p', { class: 'panel-desc', text: description }) : null,
-    ...children,
-  );
-}
 
 function exportData(ctx: OptionsContext): {
   prompts: Prompt[];
@@ -175,7 +161,7 @@ function importPreview(ctx: OptionsContext): HTMLElement | null {
 
 function shareImport(ctx: OptionsContext): HTMLElement {
   const area = h('textarea', {
-    class: 'input mono',
+    class: 'input code-text',
     attrs: {
       rows: '3',
       placeholder: 'PV1.…',
@@ -186,7 +172,7 @@ function shareImport(ctx: OptionsContext): HTMLElement {
   const error = h('div', { class: 'inline-error', attrs: { role: 'alert' } });
   return h(
     'div',
-    { class: 'stack' },
+    { class: 'stack share-import' },
     area,
     error,
     button(t('actionAddFromCode'), {

@@ -75,7 +75,10 @@ export function buildVariableForm(
     caption.textContent = humanized;
     row.appendChild(caption);
 
-    if (humanized !== field.name) {
+    // Show the raw variable only when the label is more than a re-cased copy of it
+    // ("yesterday" → "Yesterday" needs no hint; "q3_rev" → "Q3 rev" might).
+    const squash = (v: string): string => v.toLowerCase().replace(/[\s_-]+/g, '');
+    if (squash(humanized) !== squash(field.name)) {
       const hint = doc.createElement('span');
       hint.className = 'pv-field-hint';
       hint.textContent = `{{${field.name}}}`;

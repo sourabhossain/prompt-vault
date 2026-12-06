@@ -644,9 +644,9 @@ Trigger active থাকলে লম্বা textarea-র পুরো value �
 > এই রিভিউয়ের সুপারিশগুলো `feat/world-class-v1.1` ব্রাঞ্চে বাস্তবায়ন করা হয়েছে। নিচে প্রতিটির অবস্থা
 > **সৎভাবে** দেওয়া হলো। ✅ = সম্পূর্ণ, ও automated test দিয়ে যাচাই করা · 🟡 = আংশিক · ⏸️ = ইচ্ছাকৃতভাবে পরের রিলিজে।
 
-**যাচাই:** `npm run typecheck` ✓ · `npm run lint` ✓ · `npm run format:check` ✓ · `npm test` → **328 test পাস** (28 ফাইল) ·
-`npm run build` (SW DOM-free ও content-script standalone verifier সহ) ✓ · `npm run package` ✓ (136.6 KB) ·
-`npm run test:e2e` → আসল Chrome-এ **20/20 check পাস** (ইংরেজি ও বাংলা UI)।
+**যাচাই:** `npm run typecheck` ✓ · `npm run lint` ✓ · `npm run format:check` ✓ · `npm test` → **337 test পাস** ·
+`npm run build` (SW DOM-free ও content-script standalone verifier সহ) ✓ · `npm run package` ✓ (345 KB, যার ~200 KB bundled font) ·
+`npm run test:e2e` → আসল Chrome-এ **33/33 check পাস** (ইংরেজি ও বাংলা UI, সম্পূর্ণ user flow সহ)।
 
 ### বাগ (B1–B21)
 
@@ -694,6 +694,13 @@ P3 ✅ CE-তে সীমিত backward walk · P5 ✅ stats আলাদা �
 
 - **UI/UX:** shared design system (`app.css`, tokens, light/dark/density), options redesign, editor highlight ও preview,
   in-page preview pane, theme detection, insert pulse, toast ও dialog ✅। FLIP animation ⏸️।
+- **Design pass (generic look দূর করা):** নিজস্ব identity: cool neutral-এর ওপর গাঢ় সবুজ accent; bundled Anek Bangla
+  typeface (ইংরেজি ও বাংলা একই কণ্ঠে); সব জায়গায় keycap (`//reply`, `Tab`, `Esc`); শান্ত row (ব্যবহার হলে তবেই usage/recency);
+  label-and-control layout-এ options; live composer সহ onboarding; reduced-motion ও forced-colors ✅।
+  `scripts/ui-snapshots.mjs` দিয়ে সব surface light/dark ও ইংরেজি/বাংলায় screenshot তুলে রিভিউ করা হয়েছে।
+- **Audit-এ পাওয়া নতুন বাগ (ঠিক করা ও regression test সহ):** Esc চাপার পর পেজ নিজে field খালি করলে একই জায়গায় `//` আর
+  list খুলত না · browse/form খোলা অবস্থায় page script field-এ লিখলে সেটা বন্ধ হয়ে যেত · content script থামলে debounce
+  timer থেকে যেত, ফলে নতুন browse হঠাৎ বন্ধ হতো · empty state-এর অসম্পূর্ণ বাক্য ("Then type…") · দুটি দ্ব্যর্থক বাংলা string।
 - **Security/Privacy:** sensitive field এড়ানো, secret scanner + local-only, masked clipboard, encrypted export,
   production CSP, ডায়াগনস্টিকে prompt-এর লেখা থাকে না ✅। (PCI-DSS প্রসঙ্গ: কার্ডের তথ্য prompt-এ রাখার বিরুদ্ধে
   সতর্কতা ও device-only বিকল্প আছে। IT admin managed policy দিয়ে sync বন্ধ ও সাইট block করতে পারেন।)

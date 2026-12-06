@@ -23,7 +23,7 @@ body[data-surface='sidepanel'] #app {
 }
 
 #app > .banner {
-  margin: 8px 12px 0;
+  margin: 10px 14px 0;
 }
 
 .list-view {
@@ -36,9 +36,8 @@ body[data-surface='sidepanel'] #app {
 .header {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding: 12px 12px 8px;
-  border-bottom: 1px solid var(--pv-divider);
+  gap: 10px;
+  padding: 14px 14px 10px;
 }
 
 .header-row {
@@ -46,20 +45,65 @@ body[data-surface='sidepanel'] #app {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+  min-width: 0;
 }
 
-.header-actions {
+.brand {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 9px;
+  min-width: 0;
+  font-size: var(--pv-fs-title);
 }
 
 .app-title {
   margin: 0;
   font-size: var(--pv-fs-title);
-  font-weight: 650;
-  letter-spacing: -0.01em;
+  font-weight: 680;
+  letter-spacing: -0.015em;
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.header-actions {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+/* In the compact header a healthy sync state is just the green dot (the label stays for
+   screen readers and the tooltip); a warning keeps its words. */
+.header-actions .pill-ok {
+  width: 28px;
+  padding: 0;
+  justify-content: center;
+  border-color: transparent;
+}
+
+.header-actions .pill-ok .pill-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.new-btn {
+  padding: 0 12px 0 10px;
+}
+
+/* Narrow side panel: the New button collapses to its icon. */
+@media (max-width: 330px) {
+  .new-btn {
+    width: var(--pv-control-h);
+    padding: 0;
+  }
+  .new-btn .new-label {
+    display: none;
+  }
 }
 
 .search-wrap {
@@ -68,7 +112,7 @@ body[data-surface='sidepanel'] #app {
 
 .search-icon {
   position: absolute;
-  left: 10px;
+  left: 11px;
   top: 50%;
   transform: translateY(-50%);
   display: inline-flex;
@@ -77,12 +121,15 @@ body[data-surface='sidepanel'] #app {
 }
 
 .search-icon svg {
-  width: 15px;
-  height: 15px;
+  width: 16px;
+  height: 16px;
+  stroke-width: 1.75;
 }
 
 .search {
-  padding-left: 32px;
+  padding-left: 34px;
+  min-height: 38px;
+  background: var(--pv-elevated);
 }
 
 .controls {
@@ -94,23 +141,29 @@ body[data-surface='sidepanel'] #app {
   flex: 1;
   min-width: 0;
   min-height: 30px;
-  padding: 3px 6px;
-  font-size: var(--pv-fs-secondary);
+  padding: 3px 26px 3px 10px;
+  font-size: var(--pv-fs-meta);
+  color: var(--pv-fg-muted);
+  background-color: transparent;
+  border-color: var(--pv-border);
+  box-shadow: none;
 }
 
 .insights {
   font-size: var(--pv-fs-meta);
   color: var(--pv-fg-subtle);
+  font-variant-numeric: tabular-nums;
 }
 
+/* One-line notices (resume draft, what's new, backup hint): a quiet inset strip. */
 .card-note {
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 8px 10px;
-  border: 1px solid var(--pv-border);
-  border-radius: var(--pv-radius-card);
-  background: var(--pv-surface);
+  padding: 6px 6px 6px 12px;
+  border-radius: var(--pv-radius-control);
+  background: var(--pv-accent-tint);
+  color: var(--pv-fg);
   font-size: var(--pv-fs-secondary);
 }
 
@@ -118,7 +171,14 @@ body[data-surface='sidepanel'] #app {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  padding: 6px 8px;
+  padding: 2px 6px 8px;
+  border-top: 1px solid var(--pv-divider);
+  scrollbar-width: thin;
+  scrollbar-color: var(--pv-scrollbar-thumb) transparent;
+}
+
+.results-host > .results {
+  padding-top: 4px;
 }
 
 .results .card {
@@ -130,13 +190,32 @@ body[data-surface='sidepanel'] #app {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 8px 12px;
+  padding: 7px 8px 7px 14px;
   border-top: 1px solid var(--pv-divider);
+  background: var(--pv-bg);
+}
+
+.footer-hint {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--pv-fs-meta);
+  color: var(--pv-fg-subtle);
+}
+
+.footer-hint kbd {
+  margin: 0 1px;
+  color: var(--pv-fg-muted);
+}
+
+.popup-footer .btn svg {
+  stroke-width: 1.75;
 }
 
 .editor-view {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  padding: 12px;
+  padding: 14px 14px 0;
 }

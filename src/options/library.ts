@@ -164,7 +164,7 @@ function tagChips(ctx: OptionsContext): HTMLElement | null {
   if (counts.size === 0) return null;
   const top = [...counts.entries()]
     .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
-    .slice(0, 14);
+    .slice(0, 10);
   const wrap = h('div', {
     class: 'chips',
     attrs: { role: 'group', 'aria-label': t('tagsFilterLabel') },
@@ -304,6 +304,7 @@ function listBody(ctx: OptionsContext): HTMLElement {
       selected: state.selectedId === prompt.id,
       openLabel: t('rowOpenEdit'),
       hideEdit: true,
+      trigger: ctx.state.settings.triggerSequence,
     });
     if (i === 0 || state.selectedId === prompt.id) row.tabIndex = 0;
     list.append(row);
@@ -422,6 +423,7 @@ function editorPane(ctx: OptionsContext): HTMLElement {
   );
   const handle = renderEditor({
     prompt,
+    trigger: ctx.state.settings.triggerSequence,
     initial: prompt ? undefined : (state.initial ?? undefined),
     categories: state.categories,
     takenShortcuts: taken,
@@ -448,7 +450,7 @@ function editorPane(ctx: OptionsContext): HTMLElement {
           class: 'subtle',
           text: t(
             'editorMeta',
-            plural('metaUsed', prompt.usageCount),
+            prompt.usageCount > 0 ? plural('metaUsed', prompt.usageCount) : t('metaNeverUsed'),
             formatRelativeTime(prompt.updatedAt, Date.now()),
           ),
         }),
@@ -509,8 +511,9 @@ export function buildLibrary(ctx: OptionsContext): HTMLElement {
       );
     }
   } else {
+    // Secondary here: the editor's Save (or the empty pane's New prompt) is the primary.
     const newBtn = button(plusIcon(document), {
-      class: 'btn primary',
+      class: 'btn',
       onClick: () => void select(ctx, null),
     });
     newBtn.append(h('span', { text: t('actionNewPrompt') }));

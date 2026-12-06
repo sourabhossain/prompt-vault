@@ -62,7 +62,7 @@ interface State {
   iconBlurTimer: number | undefined;
   filterTimer: number | undefined;
   /** Escape-dismissed trigger position, so the next keystroke doesn't instantly reopen it. */
-  dismissed: { el: HTMLElement; key: string } | null;
+  dismissed: { el: HTMLElement; key: string; start: number } | null;
   /** True while a pick is being resolved (prevents double-inserts on key repeat). */
   busy: boolean;
 }
@@ -177,6 +177,9 @@ function dismissKey(text: string, match: TriggerMatch): string {
 // --- Typed trigger -------------------------------------------------------------------------
 
 async function update(surface: Surface): Promise<void> {
+  // The typed trigger owns only the inline list. Browse and the fill-in form were opened on
+  // purpose; a late debounced update (or a page script touching the field) must not close them.
+  if (state.popup?.isOpen && !state.popup.isListMode) return;
   const text = textBefore(surface);
   if (text === null) {
     closePopup();
@@ -282,9 +285,29 @@ async function onInput(ev: Event): Promise<void> {
   const target = eventTarget(ev);
   if (!isEditableTarget(target)) return;
   if (state.popup?.contains(ev)) return; // typing inside our own UI
+  // A dismissal only exists once initialized, so this runs synchronously, in the event's own
+  // turn, before anything is awaited and before the next keystroke can change the field.
+  if (state.dismissed) {
+    const now = resolveSurface(target, ceEnabled());
+    if (now) forgetDismissedIfGone(now);
+  }
   if (!(await ensureInitialized())) return;
   const surface = resolveSurface(target, ceEnabled());
   if (surface) scheduleUpdate(surface);
+}
+
+/**
+ * Checked on EVERY input event, before the debounce: once the dismissed trigger is no longer in
+ * the field, the dismissal is over. Without this, a field cleared by the page (chat apps clear
+ * the composer on send, with no input event) followed by a quick "//" could coalesce into one
+ * debounced update that looks identical to the dismissed trigger and never reopen.
+ */
+function forgetDismissedIfGone(surface: Surface): void {
+  const d = state.dismissed;
+  if (!d || d.el !== surfaceElement(surface)) return;
+  const text = textBefore(surface);
+  const seq = trigger();
+  if (text === null || text.slice(d.start, d.start + seq.length) !== seq) state.dismissed = null;
 }
 
 async function onCompositionEnd(ev: Event): Promise<void> {
@@ -521,7 +544,11 @@ function onKeyDown(ev: KeyboardEvent): void {
       if (surface && match) {
         const text = textBefore(surface);
         if (text !== null)
-          state.dismissed = { el: surfaceElement(surface), key: dismissKey(text, match) };
+          state.dismissed = {
+            el: surfaceElement(surface),
+            key: dismissKey(text, match),
+            start: text.length - match.removeBefore,
+          };
       }
       closePopup();
       break;
@@ -811,6 +838,9 @@ export function startContentScript(): void {
 export function stopContentScript(): void {
   if (!started) return;
   started = false;
+  // Pending timers must not act on a stopped (blocked, invalidated) content script.
+  window.clearTimeout(state.filterTimer);
+  window.clearTimeout(state.iconBlurTimer);
   detachGuard();
   document.removeEventListener('input', onInputListener, { capture: true });
   document.removeEventListener('focusin', onFocusListener, { capture: true });

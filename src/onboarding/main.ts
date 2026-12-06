@@ -6,7 +6,7 @@ import { applyDocumentLocale, plural, t, uiLocale } from '../shared/i18n';
 import { defaultPackFor, packToImport } from '../shared/starterPacks';
 import { importData, isActive, readVault } from '../shared/storage';
 import { button, h } from '../shared/ui/dom';
-import { slashMark } from '../shared/ui/icons';
+import { checkIcon, slashMark } from '../shared/ui/icons';
 import { toast } from '../shared/ui/toast';
 import { applyAppearance, injectTokens } from '../shared/ui/tokens';
 
@@ -32,7 +32,11 @@ function step(id: StepId, title: string, body: Array<HTMLElement | string>): HTM
   const el = h(
     'li',
     { class: 'step' },
-    h('span', { class: 'step-check', attrs: { role: 'img', 'aria-label': t('onbStepTodo') } }),
+    h(
+      'span',
+      { class: 'step-check', attrs: { role: 'img', 'aria-label': t('onbStepTodo') } },
+      checkIcon(document),
+    ),
     h(
       'div',
       { class: 'step-body' },
@@ -61,10 +65,21 @@ function playground(trigger: string): HTMLElement {
   });
   return h(
     'section',
-    { class: 'panel playground-panel', attrs: { 'aria-labelledby': 'pv-play' } },
+    { class: 'playground-panel', attrs: { 'aria-labelledby': 'pv-play' } },
     h('h2', { text: t('onbPlaygroundTitle'), attrs: { id: 'pv-play' } }),
     h('p', { class: 'panel-desc', text: t('onbPlaygroundHelp', trigger) }),
-    area,
+    h(
+      'div',
+      { class: 'composer' },
+      area,
+      h(
+        'div',
+        { class: 'composer-keys', attrs: { 'aria-hidden': 'true' } },
+        h('kbd', { class: 'trigger-key', text: trigger }),
+        h('kbd', { text: '↑↓' }),
+        h('kbd', { text: 'Tab' }),
+      ),
+    ),
   );
 }
 
@@ -93,16 +108,28 @@ async function render(): Promise<void> {
     shortcutText.textContent = key || t('shortcutUnset');
   });
 
-  const logo = h('div', { class: 'logo', attrs: { 'aria-hidden': 'true' } }, slashMark(document));
+  const logo = h(
+    'div',
+    { class: 'brand-mark logo', attrs: { 'aria-hidden': 'true' } },
+    slashMark(document),
+  );
+  const variable = (code: string, text: string): HTMLElement[] => [
+    h('dt', {}, h('code', { class: 'var-code', text: code })),
+    h('dd', { text }),
+  ];
   root.replaceChildren(
     h(
       'header',
       { class: 'hero' },
-      logo,
-      h('h1', { text: t('onbTitle') }),
-      h('p', { class: 'lead', text: t('onbLead') }),
+      h(
+        'div',
+        { class: 'hero-copy' },
+        logo,
+        h('h1', { text: t('onbTitle') }),
+        h('p', { class: 'lead', text: t('onbLead') }),
+      ),
+      playground(trigger),
     ),
-    playground(trigger),
     h(
       'section',
       { class: 'panel' },
@@ -134,24 +161,24 @@ async function render(): Promise<void> {
       { class: 'panel' },
       h('h2', { text: t('onbTemplatesTitle') }),
       h(
-        'ul',
-        { class: 'bullets' },
-        h('li', {}, h('code', { text: '{{name}}' }), ' — ', t('onbVarText')),
-        h('li', {}, h('code', { text: '{{tone:formal|friendly}}' }), ' — ', t('onbVarChoice')),
-        h('li', {}, h('code', { text: '{{clipboard}}' }), ' — ', t('onbVarClipboard')),
-        h('li', {}, h('code', { text: '{{cursor}}' }), ' — ', t('onbVarCursor')),
-        h('li', {}, h('code', { text: '{{@date}}' }), ' — ', t('onbVarDate')),
+        'dl',
+        { class: 'vars' },
+        ...variable('{{name}}', t('onbVarText')),
+        ...variable('{{tone:formal|friendly}}', t('onbVarChoice')),
+        ...variable('{{clipboard}}', t('onbVarClipboard')),
+        ...variable('{{cursor}}', t('onbVarCursor')),
+        ...variable('{{@date}}', t('onbVarDate')),
       ),
-    ),
-    h(
-      'section',
-      { class: 'panel' },
-      h('h2', { text: t('onbPrivacyTitle') }),
-      h('p', { class: 'panel-desc', text: t('onbPrivacyBody') }),
     ),
     h(
       'footer',
       { class: 'foot' },
+      h(
+        'div',
+        { class: 'foot-copy' },
+        h('h2', { text: t('onbPrivacyTitle') }),
+        h('p', { class: 'panel-desc', text: t('onbPrivacyBody') }),
+      ),
       button(t('actionOpenOptions'), {
         class: 'btn',
         onClick: () => void chrome.runtime.openOptionsPage(),

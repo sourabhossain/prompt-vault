@@ -31,9 +31,9 @@ import {
 } from '../shared/storage';
 import type { Category, Prompt, Settings, SyncStatus } from '../shared/types';
 import { copyPromptBody } from '../shared/clipboard';
-import { button, clear, h, selectEl } from '../shared/ui/dom';
+import { button, clear, h, kbd, selectEl, slot, withSlots } from '../shared/ui/dom';
 import { renderEditor, type EditorHandle, type EditorSaveData } from '../shared/ui/editor';
-import { plusIcon, searchIcon } from '../shared/ui/icons';
+import { panelIcon, plusIcon, searchIcon, settingsIcon, slashMark } from '../shared/ui/icons';
 import {
   enableRovingFocus,
   renderEmpty,
@@ -223,6 +223,7 @@ function updateResults(): void {
       now,
       titleMatches,
       openLabel: t('rowOpenInsert'),
+      trigger: state.settings.triggerSequence,
     });
     if (i === 0) row.tabIndex = 0;
     list.append(row);
@@ -274,6 +275,7 @@ function buildEditorView(
   );
   editor = renderEditor({
     prompt,
+    trigger: state.settings.triggerSequence,
     initial: draft
       ? {
           title: draft.title,
@@ -323,29 +325,35 @@ function header(): HTMLElement {
     );
   }
   if (surface === 'popup' && chrome.sidePanel?.open) {
-    actions.append(
-      button(t('actionOpenSidePanel'), {
-        class: 'btn tiny',
-        title: t('actionOpenSidePanelTitle'),
-        onClick: () =>
-          void (async () => {
-            const win = await chrome.windows.getCurrent();
-            if (win.id !== undefined) await chrome.sidePanel.open({ windowId: win.id });
-            window.close();
-          })(),
-      }),
-    );
+    const panelBtn = button(panelIcon(document), {
+      class: 'btn ghost icon',
+      title: t('actionOpenSidePanelTitle'),
+      onClick: () =>
+        void (async () => {
+          const win = await chrome.windows.getCurrent();
+          if (win.id !== undefined) await chrome.sidePanel.open({ windowId: win.id });
+          window.close();
+        })(),
+    });
+    panelBtn.setAttribute('aria-label', t('actionOpenSidePanel'));
+    actions.append(panelBtn);
   }
   const newBtn = button(plusIcon(document), {
-    class: 'btn primary',
+    class: 'btn primary new-btn',
+    title: t('actionNewPrompt'),
     onClick: () => openEditor(null),
   });
-  newBtn.append(h('span', { text: t('actionNewPrompt') }));
+  newBtn.append(h('span', { class: 'new-label', text: t('actionNewPrompt') }));
   actions.append(newBtn);
   return h(
     'div',
     { class: 'header-row' },
-    h('h1', { class: 'app-title', text: t('extName') }),
+    h(
+      'div',
+      { class: 'brand' },
+      h('span', { class: 'brand-mark', attrs: { 'aria-hidden': 'true' } }, slashMark(document)),
+      h('h1', { class: 'app-title', text: t('extName') }),
+    ),
     actions,
   );
 }
@@ -388,7 +396,10 @@ function cards(): HTMLElement[] {
             void dismissWhatsNew();
           },
         }),
-        button(t('actionDismiss'), { class: 'btn tiny', onClick: () => void dismissWhatsNew() }),
+        button(t('actionDismiss'), {
+          class: 'btn tiny ghost',
+          onClick: () => void dismissWhatsNew(),
+        }),
       ),
     );
   }
@@ -412,7 +423,7 @@ function cards(): HTMLElement[] {
           },
         }),
         button(t('actionNotNow'), {
-          class: 'btn tiny',
+          class: 'btn tiny ghost',
           onClick: () =>
             void updateSettings({ ratePromptDismissed: true }).then(async () => {
               await reload();
@@ -434,7 +445,7 @@ function cards(): HTMLElement[] {
           },
         }),
         button(t('actionDismiss'), {
-          class: 'btn tiny',
+          class: 'btn tiny ghost',
           onClick: () =>
             void updateSettings({ backupHintDismissed: true }).then(async () => {
               await reload();
@@ -545,25 +556,22 @@ function buildListView(): HTMLElement {
         })
       : null;
 
-  const footer = h(
-    'div',
-    { class: 'popup-footer' },
-    h('span', { class: 'subtle', attrs: { id: 'pv-shortcut-hint' } }),
-    button(t('actionOptions'), {
-      class: 'btn tiny',
-      onClick: () => {
-        void chrome.runtime.openOptionsPage();
-        if (surface === 'popup') window.close();
-      },
-    }),
-  );
+  const hint = h('span', { class: 'footer-hint', attrs: { id: 'pv-shortcut-hint' } });
+  const optionsBtn = button(settingsIcon(document), {
+    class: 'btn ghost tiny',
+    onClick: () => {
+      void chrome.runtime.openOptionsPage();
+      if (surface === 'popup') window.close();
+    },
+  });
+  optionsBtn.append(h('span', { text: t('actionOptions') }));
+  const footer = h('div', { class: 'popup-footer' }, hint, optionsBtn);
+  const trigger = state.settings.triggerSequence;
+  hint.append(withSlots(t('triggerHint', slot(0)), [kbd(trigger)]));
   void chrome.commands?.getAll?.().then((commands) => {
     const key = commands.find((c) => c.name === 'open-browse')?.shortcut;
-    const hint = document.getElementById('pv-shortcut-hint');
-    if (hint)
-      hint.textContent = key
-        ? t('shortcutHint', key, state.settings.triggerSequence)
-        : t('triggerHint', state.settings.triggerSequence);
+    if (!key) return;
+    hint.replaceChildren(withSlots(t('shortcutHint', slot(0), slot(1)), [kbd(key), kbd(trigger)]));
   });
 
   return h(

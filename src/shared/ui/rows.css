@@ -1,31 +1,29 @@
 /* Shared prompt-list row anatomy for the toolbar popup AND the options page. Uses the design
    tokens directly (--pv-*) so it is self-contained regardless of each page's local aliases.
-   Rows are borderless, inset, and separated by hairline dividers (the v1.3 container language).
+   Rows are borderless and inset; structure comes from type weight and spacing, not lines.
    Actions are hidden at rest and revealed on hover OR keyboard focus-within. */
 
 .results {
   display: flex;
   flex-direction: column;
+  gap: 2px;
 }
 
 .card {
-  margin: 0 var(--pv-space-1);
-  padding: var(--pv-space-2) 10px;
-  border-radius: 6px;
-  border-bottom: 1px solid var(--pv-divider);
-}
-
-.card:last-child,
-.card:last-of-type {
-  border-bottom: 0;
+  position: relative;
+  padding: 9px 12px 10px;
+  border-radius: 10px;
+  transition:
+    background-color var(--pv-dur-fast) var(--pv-ease),
+    box-shadow var(--pv-dur-fast) var(--pv-ease);
 }
 
 .card:hover {
   background: var(--pv-fill-hover);
 }
 
-/* Line 1: title (+ pinned indicator). The action cluster overlays the right on hover/focus,
-   so it is the positioning context and the title keeps the full row width at rest. */
+/* Line 1: title (+ pinned, shortcut, device-only). The action cluster overlays the right on
+   hover/focus, so it is the positioning context and the title keeps the full row width. */
 .row-head {
   position: relative;
   display: flex;
@@ -45,7 +43,7 @@
 .card-title {
   min-width: 0;
   font-size: var(--pv-fs-body);
-  font-weight: 500;
+  font-weight: 580;
   color: var(--pv-fg);
   white-space: nowrap;
   overflow: hidden;
@@ -55,11 +53,12 @@
 .pin-indicator {
   display: inline-flex;
   flex: none;
-  color: var(--pv-fg-muted);
+  color: var(--pv-accent);
 }
+
 .pin-indicator svg {
-  width: 12px;
-  height: 12px;
+  width: 13px;
+  height: 13px;
 }
 
 /* A fixed right gap only. It must NOT grow (a flexible spacer would split the row with the
@@ -70,106 +69,156 @@
 
 /* Line 2: one-line body preview */
 .preview {
-  margin-top: 2px;
+  margin-top: 1px;
   font-size: var(--pv-fs-secondary);
-  line-height: 1.35;
-  color: var(--pv-fg-subtle);
+  line-height: 1.4;
+  color: var(--pv-fg-muted);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-/* Line 3: quiet meta */
+/* Line 3: quiet meta. Category on the left, recency on the right; no separators needed. */
 .row-meta {
   display: flex;
   align-items: center;
-  gap: 6px;
-  margin-top: 4px;
+  gap: var(--pv-space-3);
+  margin-top: 5px;
   font-size: var(--pv-fs-meta);
   color: var(--pv-fg-subtle);
+  white-space: nowrap;
+  min-width: 0;
 }
+
 .meta-cat {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 6px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--pv-fg-muted);
 }
+
 .cat-dot {
-  width: 6px;
-  height: 6px;
+  width: 7px;
+  height: 7px;
   border-radius: 999px;
   flex: none;
 }
-.meta-sep {
-  opacity: 0.7;
+
+.meta-time {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
 }
+
 .row-meta .num {
-  font-family: var(--pv-font-mono);
   font-variant-numeric: tabular-nums;
 }
 
 /* Action cluster: absolutely overlaid on the row's right so it reserves NO layout at rest
    (the title gets the full width). Hidden until the row is hovered or keyboard-focused, then
-   it fades in over the right side. A short gradient masks any truncated title/meta beneath it
-   by fading into the row's own background (--pv-row-surface, defaults to the page bg). */
+   it fades in over the right side. A short gradient masks any truncated title beneath it. */
 .row-actions {
   position: absolute;
-  top: 0;
-  right: 0;
-  bottom: 0;
+  top: -2px;
+  right: -4px;
+  bottom: -2px;
   display: flex;
   align-items: center;
-  gap: 2px;
-  padding-left: var(--pv-space-4);
+  gap: 1px;
+  padding-left: var(--pv-space-5);
   background: linear-gradient(
     to right,
     transparent,
-    var(--pv-row-surface, var(--pv-bg)) var(--pv-space-3)
+    var(--pv-row-bg, var(--pv-bg)) var(--pv-space-4)
   );
   opacity: 0;
+  transform: translateX(4px);
   pointer-events: none;
-  transition: opacity var(--pv-dur-fast) var(--pv-ease);
+  transition:
+    opacity var(--pv-dur-fast) var(--pv-ease),
+    transform var(--pv-dur) var(--pv-ease);
 }
+
 .card:hover .row-actions,
 .card:focus-within .row-actions {
   opacity: 1;
+  transform: none;
   pointer-events: auto;
 }
-/* --pv-dur-fast collapses to 0ms under prefers-reduced-motion (see tokens.ts). Keyboard users
-   still reach the buttons: tabbing focus into one triggers :focus-within, which reveals them. */
+
+/* The fade must blend into what the row actually shows when hovered or selected. */
+.card:hover {
+  --pv-row-bg: color-mix(in srgb, var(--pv-bg), var(--pv-fg) 4.5%);
+}
+
+.card.selected {
+  --pv-row-bg: var(--pv-elevated);
+}
 
 .icon-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 24px;
-  height: 24px;
+  width: 28px;
+  height: 28px;
   padding: 0;
   border: 0;
   background: transparent;
-  border-radius: 6px;
+  border-radius: 7px;
   cursor: pointer;
   color: var(--pv-fg-subtle);
+  transition:
+    background-color var(--pv-dur-fast) var(--pv-ease),
+    color var(--pv-dur-fast) var(--pv-ease);
 }
+
 .icon-btn svg {
   width: 16px;
   height: 16px;
+  stroke-width: 1.75;
 }
+
 .icon-btn:hover {
-  background: var(--pv-fill-hover);
+  background: var(--pv-fill-selected);
   color: var(--pv-fg);
 }
+
+.icon-btn[aria-pressed='true'] {
+  color: var(--pv-accent);
+}
+
 .icon-btn.danger-hover:hover {
   color: var(--pv-danger);
+  background: var(--pv-danger-tint);
 }
+
 /* Transient clipboard-copy feedback (see promptRow copyButton). */
 .icon-btn.copied,
 .icon-btn.copied:hover {
-  color: var(--pv-ok-fg);
+  color: var(--pv-accent);
+  background: var(--pv-accent-tint);
 }
+
+.icon-btn.copied svg {
+  animation: pv-pop 260ms var(--pv-ease-spring) both;
+}
+
+@keyframes pv-pop {
+  from {
+    transform: scale(0.6);
+  }
+  to {
+    transform: scale(1);
+  }
+}
+
 .icon-btn.copy-failed,
 .icon-btn.copy-failed:hover {
   color: var(--pv-danger);
 }
+
 .icon-btn:focus-visible {
   outline: 2px solid var(--pv-focus-ring);
   outline-offset: 1px;
@@ -182,30 +231,42 @@
   gap: 6px;
   flex: none;
 }
+
 .confirm-text {
   font-size: var(--pv-fs-secondary);
   color: var(--pv-fg-muted);
 }
+
 .confirm-btn {
   font: inherit;
   font-size: var(--pv-fs-secondary);
-  height: 24px;
-  padding: 0 8px;
+  font-weight: 560;
+  height: 26px;
+  padding: 0 10px;
   border: 1px solid var(--pv-border);
-  background: transparent;
+  background: var(--pv-elevated);
   color: var(--pv-fg);
-  border-radius: 6px;
+  border-radius: 7px;
   cursor: pointer;
 }
+
 .confirm-btn:hover {
-  background: var(--pv-surface-hover);
+  border-color: var(--pv-border-strong);
 }
+
 .confirm-btn.danger {
   background: var(--pv-danger);
   color: var(--pv-danger-fg);
   border-color: transparent;
 }
+
 .confirm-btn:focus-visible {
   outline: 2px solid var(--pv-focus-ring);
   outline-offset: 1px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .icon-btn.copied svg {
+    animation: none;
+  }
 }

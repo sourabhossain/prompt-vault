@@ -318,13 +318,13 @@
     "message": "Press Enter to edit"
   },
   "metaUsed_one": {
-    "message": "used {0} time"
+    "message": "Used {0} time"
   },
   "metaUsed_other": {
-    "message": "used {0} times"
+    "message": "Used {0} times"
   },
   "metaNeverUsed": {
-    "message": "never used"
+    "message": "Never used"
   },
   "badgeDeviceOnly": {
     "message": "This device"
@@ -339,7 +339,7 @@
     "message": "Create your first prompt"
   },
   "emptyLibraryHint": {
-    "message": "Then type {0} in any text box to insert it."
+    "message": "Save text you write often, then type {0} in any text box to insert it."
   },
   "emptySearch": {
     "message": "Nothing matches that search."
@@ -411,7 +411,7 @@
     "message": "Keep a backup of your prompts."
   },
   "insightsLine": {
-    "message": "{0} this week · {1} characters typed for you"
+    "message": "{0} this week, {1} characters typed for you"
   },
   "insightsInserts_one": {
     "message": "{0} insert"
@@ -498,7 +498,7 @@
     "message": "Fill-ins:"
   },
   "editorStats": {
-    "message": "{0} chars · ~{1} tokens"
+    "message": "{0} characters, about {1} tokens"
   },
   "editorCategory": {
     "message": "Category"
@@ -540,7 +540,7 @@
     "message": "Name the new category."
   },
   "editorMeta": {
-    "message": "{0} · edited {1}"
+    "message": "{0}, edited {1}"
   },
   "editorRegion": {
     "message": "Editor"

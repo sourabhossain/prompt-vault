@@ -1,65 +1,131 @@
-/* Onboarding layout. Components come from the shared stylesheets. */
+/* Onboarding layout. Components come from the shared stylesheets.
+   The hero IS the product: the headline on the left, a live composer on the right where the
+   real content script runs, so the first thing a new user does is type // and see it work. */
 
 .wrap {
-  max-width: 760px;
+  max-width: 1080px;
   margin: 0 auto;
-  padding: 48px 24px 64px;
+  padding: 64px 40px 72px;
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: 0;
 }
 
 .hero {
-  text-align: center;
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+  gap: 56px;
+  align-items: center;
+  padding-bottom: 56px;
+}
+
+.hero-copy {
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: 8px;
+  align-items: flex-start;
+  gap: 16px;
 }
 
 .logo {
-  display: grid;
-  place-items: center;
-  width: 56px;
-  height: 56px;
-  color: var(--pv-accent-fg);
-  background: var(--pv-accent);
-  border-radius: 14px;
-  box-shadow: var(--pv-shadow-floating);
-}
-
-.logo svg {
-  width: 30px;
-  height: 30px;
-  stroke-width: 1.75;
+  font-size: 34px;
+  border-radius: 13px;
+  box-shadow:
+    inset 0 -2px 0 rgba(0, 0, 0, 0.2),
+    var(--pv-shadow-raised);
 }
 
 .hero h1 {
-  margin: 8px 0 0;
-  font-size: 28px;
-  letter-spacing: -0.02em;
+  margin: 12px 0 0;
+  font-size: clamp(34px, 4.4vw, 48px);
+  line-height: 1.04;
+  font-weight: 720;
+  letter-spacing: -0.032em;
 }
 
 .lead {
   margin: 0;
-  font-size: var(--pv-fs-emphasis);
+  font-size: 18px;
+  line-height: 1.5;
   color: var(--pv-fg-muted);
-  max-width: 520px;
+  max-width: 30em;
 }
 
-.panel {
+/* Live composer card. */
+.playground-panel {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  padding: 20px;
+  gap: 10px;
+  padding: 24px;
+  border-radius: 18px;
+  background: var(--pv-elevated);
+  box-shadow: var(--pv-shadow-floating);
+}
+
+.playground-panel h2 {
+  margin: 0;
+  font-size: var(--pv-fs-title);
+}
+
+.playground-panel .panel-desc {
+  margin: 0 0 6px;
+  color: var(--pv-fg-muted);
+  font-size: var(--pv-fs-secondary);
+}
+
+.composer {
+  position: relative;
   border: 1px solid var(--pv-border);
   border-radius: var(--pv-radius-card);
-  background: var(--pv-elevated);
+  background: var(--pv-bg);
+  transition:
+    border-color var(--pv-dur-fast) var(--pv-ease),
+    box-shadow var(--pv-dur-fast) var(--pv-ease);
+}
+
+.composer:focus-within {
+  border-color: var(--pv-accent);
+  box-shadow: 0 0 0 3px var(--pv-accent-line);
+}
+
+.playground,
+.playground:focus {
+  display: block;
+  min-height: 140px;
+  font-size: var(--pv-fs-emphasis);
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  outline: none;
+  resize: vertical;
+  padding: 14px 16px 8px;
+}
+
+.composer-keys {
+  display: flex;
+  gap: 6px;
+  padding: 0 14px 12px;
+  font-size: var(--pv-fs-secondary);
+  color: var(--pv-fg-subtle);
+}
+
+.composer-keys .trigger-key {
+  color: var(--pv-accent);
+  font-weight: 700;
+}
+
+/* Sections: a document, separated by hairlines. */
+.panel {
+  display: grid;
+  grid-template-columns: minmax(200px, 300px) minmax(0, 1fr);
+  gap: 16px 56px;
+  padding: 36px 0;
+  border-top: 1px solid var(--pv-divider);
 }
 
 .panel h2 {
   margin: 0;
-  font-size: var(--pv-fs-title);
+  font-size: 20px;
+  line-height: 1.25;
 }
 
 .panel-desc {
@@ -67,50 +133,107 @@
   color: var(--pv-fg-muted);
 }
 
-.playground-panel {
-  border-color: color-mix(in srgb, var(--pv-accent) 40%, var(--pv-border));
-}
-
-.playground {
-  font-size: var(--pv-fs-emphasis);
-}
-
+/* The checklist really is a sequence, so it is numbered. */
 .steps {
   list-style: none;
   margin: 0;
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 4px;
+  counter-reset: step;
 }
 
 .step {
+  position: relative;
   display: flex;
-  gap: 12px;
+  gap: 16px;
+  padding: 0 0 22px;
+  counter-increment: step;
+}
+
+/* The rail connecting the steps. */
+.step:not(:last-child)::before {
+  content: '';
+  position: absolute;
+  left: 13px;
+  top: 32px;
+  bottom: 4px;
+  width: 2px;
+  border-radius: 1px;
+  background: var(--pv-border);
 }
 
 .step-check {
   flex: none;
-  width: 20px;
-  height: 20px;
-  margin-top: 2px;
-  border: 2px solid var(--pv-border-strong);
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
   border-radius: 50%;
+  border: 1.5px solid var(--pv-border-strong);
+  background: var(--pv-elevated);
+  color: var(--pv-fg-muted);
+  font-size: var(--pv-fs-secondary);
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  transition:
+    background-color var(--pv-dur) var(--pv-ease),
+    border-color var(--pv-dur) var(--pv-ease);
+}
+
+.step-check::before {
+  content: counter(step);
+}
+
+.step-check svg {
+  display: none;
+  width: 16px;
+  height: 16px;
+  stroke-width: 2.4;
 }
 
 .step.done .step-check {
-  border-color: var(--pv-ok-fg);
-  background: var(--pv-ok-fg);
-  box-shadow: inset 0 0 0 3px var(--pv-elevated);
+  border-color: var(--pv-accent);
+  background: var(--pv-accent);
+  color: var(--pv-accent-fg);
+  animation: pv-step-done 320ms var(--pv-ease-spring) both;
+}
+
+.step.done .step-check::before {
+  content: none;
+}
+
+.step.done .step-check svg {
+  display: block;
+}
+
+.step.done:not(:last-child)::before {
+  background: var(--pv-accent-line);
+}
+
+@keyframes pv-step-done {
+  from {
+    transform: scale(0.7);
+  }
+  to {
+    transform: scale(1);
+  }
+}
+
+.step-body {
+  padding-top: 3px;
+  min-width: 0;
 }
 
 .step-body h3 {
   margin: 0 0 4px;
   font-size: var(--pv-fs-emphasis);
+  font-weight: 640;
 }
 
 .step-body p {
-  margin: 0 0 8px;
+  margin: 0 0 10px;
   color: var(--pv-fg-muted);
 }
 
@@ -118,25 +241,81 @@
   color: var(--pv-fg-muted);
 }
 
-.bullets {
+/* Template variables: a definition grid, the syntax on the left. */
+.vars {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 12px 20px;
+  align-items: baseline;
   margin: 0;
-  padding-left: 18px;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
 }
 
-code,
-kbd {
-  font-family: var(--pv-font-mono);
-  font-size: 0.92em;
-  padding: 1px 5px;
-  background: var(--pv-surface);
-  border: 1px solid var(--pv-border);
-  border-radius: 4px;
+.vars dt {
+  margin: 0;
+}
+
+.vars dd {
+  margin: 0;
+  color: var(--pv-fg-muted);
+}
+
+.var-code {
+  display: inline-block;
+  padding: 3px 9px;
+  font: inherit;
+  font-size: var(--pv-fs-secondary);
+  font-weight: 600;
+  color: var(--pv-accent);
+  background: var(--pv-accent-tint);
+  border-radius: var(--pv-radius-chip);
+  white-space: nowrap;
 }
 
 .foot {
   display: flex;
-  justify-content: center;
+  align-items: center;
+  justify-content: space-between;
+  gap: 32px;
+  padding: 32px 0 0;
+  border-top: 1px solid var(--pv-divider);
+}
+
+.foot-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-width: 62ch;
+}
+
+.foot h2 {
+  margin: 0;
+  font-size: var(--pv-fs-emphasis);
+}
+
+.foot .panel-desc {
+  font-size: var(--pv-fs-secondary);
+}
+
+@media (max-width: 880px) {
+  .wrap {
+    padding: 40px 20px 56px;
+  }
+  .hero {
+    grid-template-columns: 1fr;
+    gap: 32px;
+    padding-bottom: 40px;
+  }
+  .panel {
+    grid-template-columns: 1fr;
+  }
+  .foot {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .step.done .step-check {
+    animation: none;
+  }
 }

@@ -3,10 +3,17 @@ import {
   checkIcon,
   clipboardIcon,
   duplicateIcon,
+  dashedCircleIcon,
+  infoIcon,
+  layersIcon,
+  panelIcon,
   pencilIcon,
   pinIcon,
   plusIcon,
   searchIcon,
+  settingsIcon,
+  syncIcon,
+  tagIcon,
   slashMark,
   trashIcon,
 } from '../src/shared/ui/icons';
@@ -26,6 +33,13 @@ const icons = {
   check: () => checkIcon(document),
   search: () => searchIcon(document),
   trash: () => trashIcon(document),
+  panel: () => panelIcon(document),
+  settings: () => settingsIcon(document),
+  layers: () => layersIcon(document),
+  dashed: () => dashedCircleIcon(document),
+  tag: () => tagIcon(document),
+  sync: () => syncIcon(document),
+  info: () => infoIcon(document),
 };
 
 // The SVG markup for these icons is pure ASCII; any codepoint >= 128 is a unicode symbol /

@@ -18,7 +18,7 @@ import type { Prompt } from '../types';
 // Shared prompt-list row for the toolbar popup, the side panel and the options page.
 //   line 1: title (+ pinned / shortcut / device-only markers) and the action cluster
 //   line 2: one-line body preview (omitted when it just repeats the title)
-//   line 3: quiet meta: category · usage · relative last-used time
+//   line 3: quiet meta: category and usage on the left, recency on the right
 //
 // The row itself is focusable: Enter runs the primary action (insert in the popup, open in
 // the options page). Deleting moves the prompt to the trash immediately; the caller offers Undo.
@@ -43,6 +43,8 @@ export interface RowOptions {
   openLabel: string;
   /** Hide the edit button (when the primary action already edits). */
   hideEdit?: boolean;
+  /** The user's trigger, shown before the shortcut in its keycap. Defaults to "//". */
+  trigger?: string;
 }
 
 function firstLine(body: string): string {
@@ -110,8 +112,6 @@ function copyButton(p: Prompt): HTMLButtonElement {
 }
 
 function metaLine(p: Prompt, categoryName: string, now: number): HTMLElement {
-  const sep = (): HTMLElement =>
-    h('span', { class: 'meta-sep', attrs: { 'aria-hidden': 'true' }, text: '·' });
   const category = h(
     'span',
     { class: 'meta-cat' },
@@ -121,11 +121,23 @@ function metaLine(p: Prompt, categoryName: string, now: number): HTMLElement {
     }),
     h('span', { text: categoryName }),
   );
-  const usage = h('span', {
-    text: p.usageCount > 0 ? plural('metaUsed', p.usageCount) : t('metaNeverUsed'),
-  });
-  const lastUsed = h('span', { text: formatRelativeTime(p.lastUsedAt ?? p.createdAt, now) });
-  return h('div', { class: 'row-meta' }, category, sep(), usage, sep(), lastUsed);
+  // Usage and recency only appear once a prompt has been used. "Never used" repeated on
+  // every row of a fresh library is noise (the Never used view lists those), and a creation
+  // time beside it would read as "used just now".
+  if (p.usageCount === 0) return h('div', { class: 'row-meta' }, category);
+  const usage = h('span', { class: 'meta-usage', text: plural('metaUsed', p.usageCount) });
+  const lastUsed = h('span', { class: 'meta-time', text: formatRelativeTime(p.lastUsedAt, now) });
+  return h('div', { class: 'row-meta' }, category, usage, lastUsed);
+}
+
+/** Shortcut keycap: the trigger in green, then the shortcut ("//hi"). */
+export function shortcutKey(shortcut: string, trigger: string): HTMLElement {
+  return h(
+    'span',
+    { class: 'key shortcut-key', attrs: { title: t('shortcutBadgeTitle') } },
+    h('span', { class: 'trig', text: trigger }),
+    h('span', { text: shortcut }),
+  );
 }
 
 function titleNode(text: string, matches: number[] | undefined): HTMLElement {
@@ -173,15 +185,7 @@ export function renderPromptRow(p: Prompt, hnd: RowHandlers, opts: RowOptions): 
       ),
     );
   }
-  if (p.shortcut) {
-    titleWrap.append(
-      h('span', {
-        class: 'badge mono',
-        text: p.shortcut,
-        attrs: { title: t('shortcutBadgeTitle') },
-      }),
-    );
-  }
+  if (p.shortcut) titleWrap.append(shortcutKey(p.shortcut, opts.trigger ?? '//'));
   if (p.localOnly) {
     titleWrap.append(
       h('span', {

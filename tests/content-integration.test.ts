@@ -181,6 +181,23 @@ describe('typed trigger', () => {
     await waitFor(() => popupVisible());
   });
 
+  it('a fresh trigger at the same spot reopens after the page clears the field', async () => {
+    // e.g. ChatGPT clears its composer on send without an input event; the user then types
+    // "//" quickly enough that both keystrokes land inside one debounce window.
+    await seed();
+    startContentScript();
+    const el = textarea();
+    typeInto(el, '//');
+    await waitFor(() => popupVisible());
+    key('Escape');
+    expect(popupVisible()).toBe(false);
+
+    el.value = ''; // programmatic clear: no input event
+    typeInto(el, '/');
+    typeInto(el, '//'); // second keystroke before the debounced update runs
+    await waitFor(() => popupVisible());
+  });
+
   it('ignores keys while an IME is composing', async () => {
     await seed();
     startContentScript();
@@ -508,6 +525,22 @@ describe('isolation from host-page key handlers (ChatGPT-style "type to focus")'
     await waitFor(() => query('.pv-results .pv-item:not(.pv-action)').length === 1);
     expect(seen).toEqual([]);
     expect(host()!.shadowRoot!.activeElement).toBe(search);
+  });
+});
+
+describe('browse and the form are not closed by the typed-trigger path', () => {
+  it('a page script writing into the field does not close browse', async () => {
+    await seed();
+    startContentScript();
+    const el = textarea();
+    el.focus();
+    expect(await fake.sendToContent({ type: 'OPEN_BROWSE' })).toEqual({ ok: true });
+    await waitFor(() => query('.pv-results .pv-item').length === 2);
+    // e.g. a draft-restore script on the host page; no trigger in the text
+    el.value = 'restored draft';
+    el.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true }));
+    await tick(120);
+    expect(host()?.getAttribute('data-pv-mode')).toBe('browse');
   });
 });
 

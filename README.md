@@ -56,7 +56,9 @@ English and Bangla (বাংলা) UI.
 ## Tech stack
 
 TypeScript (strict), Vite, `@crxjs/vite-plugin`, Manifest V3 (Chrome 116+), Vitest and jsdom,
-plus a dependency-free real-Chrome E2E smoke test.
+plus a dependency-free real-Chrome E2E test. The interface typeface is
+[Anek Bangla](https://fonts.google.com/specimen/Anek+Bangla) (variable, Latin and Bengali),
+bundled from `@fontsource-variable/anek-bangla` so no font is fetched at run time.
 
 ## Architecture at a glance
 
@@ -129,4 +131,5 @@ the device. See [PRIVACY.md](PRIVACY.md).
 
 ## License
 
-MIT, see [LICENSE](LICENSE).
+MIT, see [LICENSE](LICENSE). The bundled Anek Bangla font is licensed under the
+[SIL Open Font License 1.1](https://openfontlicense.org).
