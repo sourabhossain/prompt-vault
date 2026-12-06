@@ -1,216 +1,270 @@
 // Chrome Web Store assets from the BUILT extension (dist/): five 1280x800 screenshots, the
-// 440x280 small promo tile and the 1400x560 marquee, in English or Bangla. Every product
-// surface in them is the real extension running in Chrome: the in-page UI opens on a neutral
-// demo page served here, and extension pages are captured, then framed with a headline.
+// 440x280 small promo tile, the 1400x560 marquee and the 128x128 store icon, in English or
+// Bangla, plus a half-size review sheet (the store shows screenshots at 640x400).
+//
+// Every product surface is the real extension running in Chrome. The in-page UI is captured on
+// a transparent demo page (so its own shadows survive), extension pages are captured by
+// element, all at 3x, then placed on branded frames rendered from HTML. Nothing is redrawn.
 //
 // Usage: npm run build && node scripts/store-assets.mjs [outDir] [--lang=en|bn]
-// Needs Chrome (CHROME_PATH to override) and python3 with Pillow (drops the alpha channel the
-// store rejects).
+// Needs Chrome (CHROME_PATH to override) and python3 with Pillow.
 import { spawn, spawnSync } from 'node:child_process';
 import { createServer } from 'node:http';
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  copyFileSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
 const args = process.argv.slice(2);
 const lang = (args.find((a) => a.startsWith('--lang=')) ?? '--lang=en').slice(7);
+const bn = lang === 'bn';
 const outDir = resolve(args.find((a) => !a.startsWith('--')) ?? `store-assets/${lang}`);
-const rawDir = mkdtempSync(join(tmpdir(), 'pv-store-raw-')); // intermediate captures
+const rawDir = mkdtempSync(join(tmpdir(), 'pv-store-raw-'));
 const dist = resolve('dist');
 const CHROME = process.env.CHROME_PATH ?? '/usr/bin/google-chrome';
 const port = 9800 + Math.floor(Math.random() * 400);
 const profile = mkdtempSync(join(tmpdir(), 'pv-store-'));
 mkdirSync(outDir, { recursive: true });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const bn = lang === 'bn';
+const RAW_SCALE = 3;
 
-// ---- Copy ----------------------------------------------------------------------------------
+// ---- Copy: benefits first, every claim true of the current build --------------------------
 const COPY = bn
   ? {
       hero: [
-        'আপনার সেরা প্রম্পট, যেকোনো টেক্সট বক্সে',
-        'যেখানে লেখেন সেখানে // টাইপ করুন, তারপর পছন্দেরটি বেছে Tab চাপুন।',
+        'প্রিয় প্রম্পট আর বারবার লিখতে হবে না',
+        'যেখানে লিখছেন সেখানেই // টাইপ করে সংরক্ষিত প্রম্পট বেছে নিন, পেজ না ছেড়েই।',
       ],
       form: [
-        'ফাঁকা ঘর পূরণ করুন, তারপর বসিয়ে দিন',
-        '{{নাম}}-এর মতো ঘরগুলো একটি ছোট ফর্ম হয়ে আসে, ডিফল্ট মান আর বিকল্পসহ।',
+        'প্রতিটি প্রম্পট নিজের মতো করে নিন',
+        '{{নাম}}-এর মতো ঘরগুলো ছোট একটি ফর্ম হয়ে আসে। পূরণ করলেই পুরো লেখা বসে যায়।',
       ],
       browse: [
-        'এক শর্টকাটে পুরো লাইব্রেরি',
-        'Alt+Shift+P চাপলে যেকোনো পেজে সব প্রম্পট খুঁজে বসাতে পারবেন।',
+        'এক শর্টকাটে যেকোনো প্রম্পট',
+        'Alt+Shift+P চাপুন, পুরো লাইব্রেরিতে খুঁজুন, প্রিভিউ দেখে বসিয়ে দিন।',
       ],
       popup: [
-        'টুলবার থেকেই খুঁজুন আর পিন করুন',
-        'টুলবার বা সাইড প্যানেল থেকে খুঁজুন, পিন করুন, কপি করুন। ভুল করে মুছলে Undo আছে।',
+        'লাইব্রেরি থাকে এক ক্লিক দূরে',
+        'টুলবার বা সাইড প্যানেল থেকে খুঁজুন, পিন করুন, কপি করুন। ভুলে মুছলে Undo আছে।',
       ],
-      editor: [
-        'প্রম্পটের জন্যই বানানো এডিটর',
-        'ফাঁকা ঘরগুলো রঙে আলাদা দেখায়, টোকেন গোনা হয়, আর আগের সংস্করণ ফিরিয়ে আনা যায়।',
+      trust: [
+        'আপনার প্রম্পট শুধু আপনার',
+        'অ্যাকাউন্ট লাগে না, কোনো সার্ভার নেই। লাইব্রেরি থাকে আপনার Chrome-এ।',
       ],
-      tile: 'যেকোনো বক্সে // টাইপ করে প্রম্পট বসান',
-      marquee: [
-        'আপনার সেরা প্রম্পট, যেকোনো টেক্সট বক্সে',
-        'অ্যাকাউন্ট লাগে না, সার্ভার নেই। Chrome Sync দিয়ে আপনার ডিভাইসগুলোতে থাকে।',
+      facts: [
+        ['Chrome দিয়েই সিঙ্ক', 'যে কম্পিউটারে Chrome-এ সাইন ইন করা আছে, সেখানেই লাইব্রেরি পাবেন।'],
+        ['দরকারে শুধু এই ডিভাইসে', 'সংবেদনশীল প্রম্পট সিঙ্ক না করে শুধু এই ডিভাইসে রাখুন।'],
+        ['ব্যাকআপ আপনার হাতে', 'যখন খুশি ফাইল এক্সপোর্ট করুন, নিজের পাসফ্রেজে এনক্রিপ্ট করে।'],
       ],
-      to: 'প্রাপক',
-      subject: 'বিষয়',
-      subjectText: 'আজকের মিটিং',
-      window: 'নতুন বার্তা',
+      before: 'পূরণ করুন',
+      after: 'বসে গেল',
+      marquee: 'যেখানে লেখেন, সেখানেই আপনার প্রম্পট',
+      demo: {
+        window: 'নতুন বার্তা',
+        greet: 'নমস্কার,\n\n',
+        form: '//update',
+        fields: ['নতুন সাইন-আপ চালু হলো', 'চেকআউটের বাগ ঠিক করা'],
+      },
     }
   : {
       hero: [
-        'Your best prompts, in any text box',
-        'Type // wherever you write. Pick one with the arrow keys and press Tab.',
+        'Stop retyping your best prompts',
+        'Type // where you write and pick a saved prompt, without leaving the page.',
       ],
       form: [
-        'Fill in the blanks, then insert',
-        'Placeholders like {{name}} become a small form, with defaults and choices.',
+        'Personalize every prompt in seconds',
+        'Placeholders like {{name}} become a quick form. Fill it in and the finished text drops in place.',
       ],
       browse: [
-        'Your whole library, one shortcut away',
-        'Press Alt+Shift+P on any page to search every prompt and insert it.',
+        'Find any prompt with one shortcut',
+        'Press Alt+Shift+P to search your whole library, preview a prompt and insert it.',
       ],
       popup: [
-        'Search and pin from the toolbar',
-        'The same library lives in the popup and the side panel, with Undo for every delete.',
+        'Your library, one click away',
+        'Search, pin and copy from the toolbar or the side panel. Deleted by mistake? Undo brings it back.',
       ],
-      editor: [
-        'An editor made for prompts',
-        'Placeholders stand out, tokens are counted, and earlier versions are kept so you can go back.',
+      trust: [
+        'Your prompts stay yours',
+        'No account and no servers. Your library lives in Chrome.',
       ],
-      tile: 'Type // to reuse your prompts anywhere',
-      marquee: [
-        'Your best prompts, in any text box',
-        'No account and no server. Your library syncs through Chrome.',
+      facts: [
+        [
+          'Synced by Chrome',
+          'Your library follows you to every computer where you are signed in to Chrome.',
+        ],
+        ['Private when it matters', 'Keep sensitive prompts on this device only, never synced.'],
+        ['Backups you control', 'Export a file any time, encrypted with your own passphrase.'],
       ],
-      to: 'To',
-      subject: 'Subject',
-      subjectText: 'Notes from today',
-      window: 'New message',
+      before: 'Fill in',
+      after: 'Done',
+      marquee: 'Your best prompts, wherever you write',
+      demo: {
+        window: 'New message',
+        greet: 'Hi Rahim,\n\n',
+        form: '//stand',
+        fields: ['Shipped the new sign-up flow', 'Fix the checkout bug'],
+      },
     };
 
-// ---- Design tokens for the frames (the product's own palette and type) ----------------------
+// ---- Brand system -------------------------------------------------------------------------
+const C = {
+  stage: '#0a3f30', // deep Jamdani green: the field every screenshot sits on
+  brand: '#00684a', // the product accent: tile, marquee, icon
+  paper: '#f4f6f5',
+  mint: '#8fe0bd', // `//` and key chips on the dark field
+  sub: '#b9d9cc', // secondary text on the dark field
+};
 const fonts = readdirSync(join(dist, 'assets')).filter((f) => f.endsWith('.woff2'));
 const fontFace = fonts
   .map(
     (f) =>
       `@font-face{font-family:'PV Anek';font-weight:100 800;font-display:block;src:url('/font/${f}') format('woff2');${
         f.includes('bengali')
-          ? 'unicode-range:U+0951-0952,U+0964-0965,U+0980-09FE,U+1CD0,U+1CD5-1CD6,U+1CD8,U+1CE1,U+1CEA,U+1CED,U+1CF2,U+1CF5-1CF7,U+200C-200D,U+20B9,U+25CC,U+A8F1;'
+          ? 'unicode-range:U+0951-0952,U+0964-0965,U+0980-09FE,U+1CD0-1CF9,U+200C-200D,U+20B9,U+25CC,U+A8F1;'
           : ''
       }}`,
   )
   .join('\n');
-const BASE_CSS = `${fontFace}
+const CSS = `${fontFace}
 *{box-sizing:border-box}
 html,body{margin:0;height:100%}
-body{background:#f4f6f5;color:#142019;font-family:'PV Anek',system-ui,sans-serif;overflow:hidden;
-  -webkit-font-smoothing:antialiased;font-variation-settings:'wdth' 100}
-.copy{position:absolute;left:72px;top:0;bottom:0;width:388px;display:flex;flex-direction:column;justify-content:center}
-.brand{position:absolute;left:72px;bottom:56px;display:flex;align-items:center;gap:10px;font-weight:600;font-size:17px;color:#142019}
-.brand img{width:28px;height:28px;border-radius:7px}
-h1{font-weight:620;font-size:${bn ? 44 : 46}px;line-height:${bn ? 1.22 : 1.08};letter-spacing:${bn ? 0 : -0.012}em;margin:0 0 20px;text-wrap:balance}
-p.sub{font-size:19px;line-height:${bn ? 1.6 : 1.5};color:#4f5b55;margin:0;max-width:360px;text-wrap:pretty}
-code,kbd{font-family:inherit;font-weight:600;color:#00684a;background:#e3f1eb;border-radius:6px;padding:1px 7px;white-space:nowrap}
-.stage{position:absolute;top:0;bottom:0;right:0;left:520px}
-.window{position:absolute;background:#fff;border:1px solid #dce2df;border-radius:14px;
-  box-shadow:0 1px 2px rgba(16,32,25,.06),0 24px 60px -24px rgba(16,32,25,.22);overflow:hidden}
-.shot{display:block}
+body{background:${C.stage};color:${C.paper};font-family:'PV Anek',system-ui,sans-serif;overflow:hidden;
+  -webkit-font-smoothing:antialiased;position:relative}
+.lockup{position:absolute;left:64px;top:52px;display:flex;align-items:center;gap:12px;font-weight:600;font-size:21px;letter-spacing:.005em}
+.lockup img{width:34px;height:34px}
+h1{font-weight:640;font-size:${bn ? 54 : 60}px;line-height:${bn ? 1.24 : 1.04};letter-spacing:${bn ? 0 : -0.018}em;margin:0;text-wrap:balance}
+.sub{font-size:${bn ? 24 : 25}px;line-height:${bn ? 1.55 : 1.42};color:${C.sub};margin:22px 0 0;text-wrap:pretty}
+code,kbd{font-family:inherit;font-weight:620;color:${C.mint};background:rgba(143,224,189,.12);border-radius:7px;padding:0 8px;white-space:nowrap}
+.box{position:absolute;display:flex}
+.box img{max-width:100%;max-height:100%;filter:drop-shadow(0 22px 44px rgba(0,20,14,.45)) drop-shadow(0 2px 4px rgba(0,20,14,.25))}
+.win{border-radius:14px}
 `;
+// The // mark as two rounded strokes (same geometry as the icon).
+const MARK_CSS = `.mark{position:absolute}
+.mark::before,.mark::after{content:'';position:absolute;bottom:0;width:15%;height:100%;background:#fff;border-radius:999px;transform-origin:bottom center;transform:rotate(23deg)}
+.mark::before{left:18%}.mark::after{left:52%}`;
 const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
-// Headline and subline; `//`, `{{...}}` and key names render as the product's own key chips.
+// `//`, {{...}} and the shortcut render as chips, the way the product shows them.
 const rich = (s) =>
-  esc(s).replace(/(\/\/|\{\{[^}]+\}\}|Alt\+Shift\+P|\bTab\b)/g, (m) =>
-    m === 'Tab' || m.startsWith('Alt') ? `<kbd>${m}</kbd>` : `<code>${m}</code>`,
+  esc(s).replace(/(\/\/|\{\{[^}]+\}\}|Alt\+Shift\+P)/g, (m) =>
+    m.startsWith('Alt') ? `<kbd>${m}</kbd>` : `<code>${m}</code>`,
   );
-const copyBlock = ([title, sub]) =>
-  `<div class="copy"><h1>${esc(title)}</h1><p class="sub">${rich(sub)}</p></div>
-   <div class="brand"><img src="/icon.png" alt="">Prompt Vault</div>`;
+const lockup = `<div class="lockup"><img src="/icon48.png" alt="">Prompt Vault</div>`;
+const page = (body, extraCss = '') =>
+  `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><style>${CSS}${extraCss}</style></head><body>${body}${SIZE_SCRIPT}</body></html>`;
+// An image of a raw capture shown at `scale` times its real CSS size (raws are 3x bitmaps).
+const img = (name, cls = '', scale) =>
+  `<img class="${cls}" src="/raw/${name}.png" alt=""${scale ? ` data-s="${scale}"` : ''}>`;
+const SIZE_SCRIPT = `<script>for (const i of document.images) if (i.dataset.s) { const f = () => {
+  i.style.width = (i.naturalWidth / ${RAW_SCALE}) * i.dataset.s + 'px'; i.style.maxWidth = 'none'; i.style.maxHeight = 'none'; };
+  i.complete ? f() : (i.onload = f); }</script>`;
 
-// A neutral composer (no real product's look) where the real in-page UI opens.
-const composer = (
-  key,
-  { width = 1280, compact = false } = {},
-) => `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><title>Compose</title>
-<style>${BASE_CSS}
-.window{left:560px;top:${compact ? 56 : 96}px;width:${width - 560 + 40}px;bottom:-40px}
-.bar{height:52px;display:flex;align-items:center;padding:0 22px;border-bottom:1px solid #e6ebe8;font-weight:600;font-size:15px;color:#142019}
-.row{display:flex;gap:14px;padding:13px 22px;border-bottom:1px solid #eef1ef;font-size:15px;color:#4f5b55}
-.row b{font-weight:500;color:#8a948f;min-width:64px}
-textarea{display:block;width:100%;height:520px;border:0;outline:0;resize:none;padding:18px 22px;
-  font:16px/1.6 system-ui,'Noto Sans Bengali',sans-serif;color:#142019;background:#fff}
-</style></head><body>
-${copyBlock(COPY[key])}
-<div class="window"><div class="bar">${esc(COPY.window)}</div>
-${
-  compact
-    ? ''
-    : `<div class="row"><b>${esc(COPY.to)}</b>team@example.com</div>
-<div class="row"><b>${esc(COPY.subject)}</b>${esc(COPY.subjectText)}</div>`
-}
-<textarea id="ta" spellcheck="false"></textarea></div>
-</body></html>`;
+const frames = {
+  // 1. Text left, the live suggestion list right.
+  hero: () =>
+    page(`${lockup}
+      <div style="position:absolute;left:64px;top:0;bottom:0;width:470px;display:flex;flex-direction:column;justify-content:center">
+        <h1>${esc(COPY.hero[0])}</h1><p class="sub">${rich(COPY.hero[1])}</p></div>
+      <div class="box" style="left:580px;right:56px;top:56px;bottom:56px;align-items:center;justify-content:center">${img('hero')}</div>`),
+  // 2. Before and after: the same composer, the form, then the finished text, at one scale.
+  form: () =>
+    page(
+      `${lockup}
+      <div style="position:absolute;left:64px;top:122px;right:64px"><h1>${esc(COPY.form[0])}</h1><p class="sub">${rich(COPY.form[1])}</p></div>
+      <div class="box" style="left:64px;width:560px;top:${bn ? 318 : 300}px;bottom:40px;flex-direction:column;align-items:flex-start">
+        <div class="step">${esc(COPY.before)}</div>${img('form', '', 1)}</div>
+      <div class="arrow" style="top:${bn ? 470 : 452}px"></div>
+      <div class="box" style="left:700px;right:64px;top:${bn ? 318 : 300}px;bottom:40px;flex-direction:column;align-items:flex-start">
+        <div class="step">${esc(COPY.after)}</div>${img('result', '', 1)}</div>`,
+      `.step{font-size:20px;font-weight:620;color:${C.mint};margin:0 0 14px 2px}
+       .arrow{position:absolute;left:618px;width:58px;height:2px;background:${C.mint}}
+       .arrow::after{content:'';position:absolute;right:-2px;top:-6px;border:7px solid transparent;border-left:11px solid ${C.mint};border-right:0}`,
+    ),
+  // 3. Centred: one wide surface, the whole library.
+  browse: () =>
+    page(`${lockup}
+      <div style="position:absolute;left:0;right:0;top:118px;text-align:center;padding:0 120px"><h1>${esc(COPY.browse[0])}</h1>
+        <p class="sub" style="margin-left:auto;margin-right:auto;max-width:840px">${rich(COPY.browse[1])}</p></div>
+      <div class="box" style="left:80px;right:80px;top:${bn ? 330 : 312}px;bottom:48px;align-items:flex-start;justify-content:center">${img('browse')}</div>`),
+  // 4. Mirrored: the popup left, text (and the lockup) right.
+  popup: () =>
+    page(`<div class="lockup" style="left:720px"><img src="/icon48.png" alt="">Prompt Vault</div>
+      <div class="box" style="left:110px;width:540px;top:40px;bottom:40px;align-items:center;justify-content:center">${img('popup', 'win', 1.25)}</div>
+      <div style="position:absolute;left:720px;right:72px;top:0;bottom:0;display:flex;flex-direction:column;justify-content:center">
+        <h1>${esc(COPY.popup[0])}</h1><p class="sub">${rich(COPY.popup[1])}</p></div>`),
+  // 5. Trust: the claims on the left, the real controls behind them on the right.
+  trust: () =>
+    page(
+      `${lockup}
+      <div style="position:absolute;left:64px;top:104px;bottom:24px;width:560px;display:flex;flex-direction:column;justify-content:center"><h1>${esc(COPY.trust[0])}</h1><p class="sub">${rich(COPY.trust[1])}</p>
+        <div class="facts">${COPY.facts.map(([t, d]) => `<div class="fact"><div class="ft">${esc(t)}</div><div class="fd">${esc(d)}</div></div>`).join('')}</div></div>
+      <div class="box" style="left:690px;right:64px;top:60px;bottom:60px;flex-direction:column;justify-content:center;align-items:center;gap:28px">
+        <div class="paper">${img('sync', '', 1.12)}</div>${img('local', 'win', 1.12)}</div>`,
+      `.paper{background:${C.paper};border-radius:14px;padding:22px 26px 14px;filter:drop-shadow(0 22px 44px rgba(0,20,14,.45))}
+       .paper img{filter:none;display:block}
+       .facts{margin-top:40px;display:grid;gap:22px}
+       .fact{border-left:3px solid ${C.mint};padding-left:18px}
+       .ft{font-size:${bn ? 23 : 24}px;font-weight:630;line-height:1.25;margin-bottom:4px}
+       .fd{font-size:${bn ? 18 : 19}px;line-height:1.45;color:${C.sub}}`,
+    ),
+  // Small promo tile: brand, not a screenshot; no copy beyond the name.
+  tile: () =>
+    page(
+      `<div class="mark" style="right:40px;top:34px;width:170px;height:170px"></div>
+       <div style="position:absolute;left:40px;bottom:38px;font-weight:660;font-size:48px;letter-spacing:-.014em;line-height:.96">Prompt<br>Vault</div>`,
+      `body{background:${C.brand}} ${MARK_CSS}`,
+    ),
+  // Marquee: the mark, the name, one line, and the product moment it promises.
+  marquee: () =>
+    page(
+      `<div class="mark" style="left:88px;top:132px;width:112px;height:112px"></div>
+       <div style="position:absolute;left:88px;top:292px;width:560px">
+         <div style="font-weight:660;font-size:68px;letter-spacing:-.016em;line-height:1">Prompt Vault</div>
+         <div class="sub" style="font-size:${bn ? 28 : 30}px;color:#d4ece2;margin-top:18px">${esc(COPY.marquee)}</div></div>
+       <div class="box" style="left:660px;right:56px;top:28px;bottom:28px;align-items:center;justify-content:center">${img('hero')}</div>`,
+      `body{background:${C.brand}} ${MARK_CSS}`,
+    ),
+};
 
-// A frame around a captured extension page.
-const framed = (
-  key,
-  img,
-  { left, top, width, height, radius = 14 },
-) => `<!doctype html><html lang="${lang}"><head><meta charset="utf-8">
-<style>${BASE_CSS}</style></head><body>${copyBlock(COPY[key])}
-<div class="window" style="left:${left}px;top:${top}px;width:${width}px;height:${height}px;border-radius:${radius}px">
-<img class="shot" src="/raw/${img}" style="width:${width}px"></div></body></html>`;
-
-// The tile sits in a grid of other tiles on white, so it is the one place the green fills the
-// field; the // mark is drawn as the logo's two strokes.
-const tile = () => `<!doctype html><html><head><meta charset="utf-8"><style>${BASE_CSS}
-body{background:#00684a;color:#fff}
-.t{position:absolute;inset:0;padding:38px 40px 34px;display:flex;flex-direction:column;justify-content:space-between}
-.mark{display:flex;gap:16px;height:84px;align-items:flex-end}
-.mark i{display:block;width:13px;height:92px;background:#fff;border-radius:3px;transform:skewX(-28deg);transform-origin:bottom}
-.n{font-weight:650;font-size:40px;letter-spacing:-.01em;line-height:1}
-.s{font-size:${bn ? 18 : 19}px;line-height:1.4;color:#cfe6dc;margin-top:10px;max-width:340px}
-.s code{background:rgba(255,255,255,.14);color:#fff}
-</style></head><body><div class="t"><div class="mark" style="padding-left:22px"><i></i><i></i></div><div><div class="n">Prompt Vault</div><div class="s">${rich(COPY.tile)}</div></div></div></body></html>`;
+// ---- Demo page for the in-page UI (transparent, so only real UI ends up in the capture) -----
+const demo = (q) => {
+  const hide = q.get('card') === 'hide';
+  const w = Number(q.get('w') ?? 470);
+  const h = Number(q.get('h') ?? 150);
+  return `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><style>
+  html,body{margin:0;background:transparent}
+  .card{position:absolute;left:24px;top:24px;width:${w}px;background:#fff;border:1px solid #dfe5e2;border-radius:14px;overflow:hidden;${hide ? 'opacity:0;' : ''}}
+  .bar{height:46px;display:flex;align-items:center;padding:0 18px;border-bottom:1px solid #edf0ee;font:600 15px system-ui,'Noto Sans Bengali',sans-serif;color:#142019}
+  textarea{display:block;width:100%;height:${h}px;border:0;outline:0;resize:none;padding:16px 18px;font:16px/1.6 system-ui,'Noto Sans Bengali',sans-serif;color:#142019;background:#fff}
+  </style></head><body><div class="card"><div class="bar">${esc(COPY.demo.window)}</div><textarea id="ta" spellcheck="false"></textarea></div></body></html>`;
+};
 
 // ---- Server --------------------------------------------------------------------------------
-const pages = {
-  '/hero': () => composer('hero'),
-  '/form': () => composer('form'),
-  '/browse': () => composer('browse'),
-  '/marquee': () => composer('marquee', { width: 1400, compact: true }),
-  '/popup': () => framed('popup', 'popup.png', { left: 660, top: 100, width: 380, height: 600 }),
-  '/editor': () => {
-    // The editor pane, cropped by the frame's bottom edge, at its real size.
-    const { width } = JSON.parse(readFileSync(join(rawDir, 'editor.json'), 'utf8'));
-    return framed('editor', 'editor.png', {
-      left: Math.max(520, 520 + Math.round((760 - width) / 2)),
-      top: 72,
-      width,
-      height: 800,
-    });
-  },
-  '/tile': () => tile(),
-};
 const server = createServer((req, res) => {
   const url = new URL(req.url, 'http://x');
-  const type = { '.png': 'image/png', '.woff2': 'font/woff2' };
+  const reply = (type, body) => {
+    res.writeHead(200, { 'content-type': type });
+    res.end(body);
+  };
   try {
-    if (url.pathname.startsWith('/raw/')) {
-      res.writeHead(200, { 'content-type': 'image/png' });
-      return res.end(readFileSync(join(rawDir, url.pathname.slice(5))));
-    }
-    if (url.pathname.startsWith('/font/')) {
-      res.writeHead(200, { 'content-type': type['.woff2'] });
-      return res.end(readFileSync(join(dist, 'assets', url.pathname.slice(6))));
-    }
-    if (url.pathname === '/icon.png') {
-      res.writeHead(200, { 'content-type': type['.png'] });
-      return res.end(readFileSync(join(dist, 'icons', 'icon-128.png')));
-    }
-    const page = pages[url.pathname];
-    res.writeHead(page ? 200 : 404, { 'content-type': 'text/html; charset=utf-8' });
-    res.end(page ? page() : 'not found');
+    if (url.pathname.startsWith('/raw/'))
+      return reply('image/png', readFileSync(join(rawDir, url.pathname.slice(5))));
+    if (url.pathname.startsWith('/font/'))
+      return reply('font/woff2', readFileSync(join(dist, 'assets', url.pathname.slice(6))));
+    if (url.pathname === '/icon48.png')
+      return reply('image/png', readFileSync(join(dist, 'icons', 'icon-48.png')));
+    if (url.pathname === '/demo') return reply('text/html; charset=utf-8', demo(url.searchParams));
+    const frame = frames[url.pathname.slice(1)];
+    if (frame) return reply('text/html; charset=utf-8', frame());
+    res.writeHead(404);
+    res.end();
   } catch (e) {
     res.writeHead(500);
     res.end(String(e));
@@ -230,7 +284,6 @@ const chrome = spawn(
     '--no-first-run',
     '--disable-gpu',
     '--hide-scrollbars',
-    '--font-render-hinting=none',
     'about:blank',
   ],
   { stdio: 'ignore', env: { ...process.env, LANGUAGE: lang } },
@@ -268,7 +321,7 @@ async function connect() {
   throw new Error('chrome did not start');
 }
 
-async function open(url, { width, height, scale = 1 }) {
+async function open(url, { width, height, scale = 1, transparent = false }) {
   const { targetId } = await send('Target.createTarget', { url: 'about:blank' });
   const { sessionId } = await send('Target.attachToTarget', { targetId, flatten: true });
   await send('Runtime.enable', {}, sessionId);
@@ -283,9 +336,19 @@ async function open(url, { width, height, scale = 1 }) {
     { features: [{ name: 'prefers-color-scheme', value: 'light' }] },
     sessionId,
   );
+  if (transparent)
+    await send(
+      'Emulation.setDefaultBackgroundColorOverride',
+      { color: { r: 0, g: 0, b: 0, a: 0 } },
+      sessionId,
+    );
   await send('Page.navigate', { url }, sessionId);
   await sleep(1000);
-  await evaluate(sessionId, `document.fonts.ready.then(() => true)`);
+  // fonts.ready can settle before a face is even requested, so load every declared face.
+  await evaluate(
+    sessionId,
+    `Promise.all([...document.fonts].map((f) => f.load().catch(() => null))).then(() => document.fonts.ready).then(() => true)`,
+  );
   return { sessionId, targetId };
 }
 
@@ -309,20 +372,41 @@ async function waitFor(sessionId, expression, timeout = 6000) {
   throw new Error(`timed out waiting for ${expression}`);
 }
 
-/** Capture; `final` assets are flattened to 24-bit RGB PNG at the exact store size. */
-async function capture(sessionId, file, final) {
+function python(code, ...argv) {
+  const r = spawnSync('python3', ['-c', code, ...argv.map(String)]);
+  if (r.status !== 0) throw new Error(`python failed: ${r.stderr}`);
+  return r.stdout.toString();
+}
+
+/** Raw capture, optionally clipped (CSS px); transparent margins are trimmed. */
+async function raw(sessionId, name, clip) {
+  const params = { format: 'png' };
+  if (clip) params.clip = { ...clip, scale: 1 };
+  const { data } = await send('Page.captureScreenshot', params, sessionId);
+  const file = join(rawDir, `${name}.png`);
+  writeFileSync(file, Buffer.from(data, 'base64'));
+  // Keep soft shadows (alpha above 3), drop the empty canvas around them.
+  python(
+    `import sys;from PIL import Image;i=Image.open(sys.argv[1]).convert('RGBA');b=i.getchannel('A').point(lambda a:255 if a>3 else 0).getbbox();(i.crop(b) if b else i).save(sys.argv[1])`,
+    file,
+  );
+}
+
+/** Final asset: exact size, flattened to 24-bit RGB PNG. */
+async function final(sessionId, file, w, h) {
+  const loaded = await evaluate(
+    sessionId,
+    `[...document.fonts].some((f) => f.family.includes('PV Anek') && f.status === 'loaded')`,
+  );
+  if (!loaded) throw new Error(`brand font not loaded for ${file}`);
   const { data } = await send('Page.captureScreenshot', { format: 'png' }, sessionId);
   writeFileSync(file, Buffer.from(data, 'base64'));
-  if (final) {
-    const py = spawnSync('python3', [
-      '-c',
-      `import sys;from PIL import Image;i=Image.open(sys.argv[1]);assert i.size==(int(sys.argv[2]),int(sys.argv[3])),i.size;i.convert('RGB').save(sys.argv[1],optimize=True)`,
-      file,
-      String(final[0]),
-      String(final[1]),
-    ]);
-    if (py.status !== 0) throw new Error(`flatten failed: ${py.stderr}`);
-  }
+  python(
+    `import sys;from PIL import Image;i=Image.open(sys.argv[1]);assert i.size==(int(sys.argv[2]),int(sys.argv[3])),i.size;i.convert('RGB').save(sys.argv[1],optimize=True)`,
+    file,
+    w,
+    h,
+  );
   console.log('wrote', file);
 }
 
@@ -333,7 +417,6 @@ async function typeText(sessionId, text) {
     await sleep(25);
   }
 }
-
 async function key(sessionId, k, code, vk) {
   for (const type of ['rawKeyDown', 'keyUp'])
     await send(
@@ -342,37 +425,59 @@ async function key(sessionId, k, code, vk) {
       sessionId,
     );
 }
+const close = (targetId) => send('Target.closeTarget', { targetId }).catch(() => undefined);
+const mode = `(() => { const h = document.querySelector('[data-pv-mode]'); return h ? h.dataset.pvMode : 'none'; })()`;
+// Text already in the field may be set by script; only the trigger must be real typing.
+const setText = (sessionId, text) =>
+  evaluate(
+    sessionId,
+    `(() => { const t = document.getElementById('ta'); t.value = ${JSON.stringify(text)}; t.focus(); t.setSelectionRange(t.value.length, t.value.length); return true; })()`,
+  );
 
-/** The curated samples, minus one that duplicates a starter prompt. */
+/**
+ * English: the curated samples, minus one that duplicates a starter prompt. Bangla: one short
+ * prompt a user would write, so the fill-in frame shows a complete form and a complete result.
+ */
 function seedFile() {
   const data = JSON.parse(readFileSync(resolve('scripts/seed-prompts.json'), 'utf8'));
-  data.prompts = data.prompts.filter((p) => p.title !== 'Code Review Request');
+  data.prompts = bn
+    ? [
+        {
+          id: 'b1f2a3c4-0101-4a10-9c11-0a1b2c3d4e99',
+          title: 'দৈনিক আপডেট',
+          body: 'গতকাল: {{গতকাল}}\nআজ: {{আজ}}\nবাধা: {{বাধা=নেই}}',
+          category: 'productivity',
+          tags: ['আপডেট'],
+          shortcut: 'update',
+          pinned: false,
+          createdAt: Date.now(),
+          updatedAt: Date.now(),
+          usageCount: 0,
+        },
+      ]
+    : data.prompts.filter((p) => p.title !== 'Code Review Request');
+  if (bn) data.categories = [{ id: 'productivity', name: 'দৈনন্দিন', createdAt: Date.now() }];
   const file = join(rawDir, 'seed.json');
   writeFileSync(file, JSON.stringify(data));
   return file;
 }
-
-const close = (targetId) => send('Target.closeTarget', { targetId }).catch(() => undefined);
-const hostMode = `(() => { const h = document.querySelector('[data-pv-mode]'); return h ? h.dataset.pvMode : 'none'; })()`;
 
 try {
   await connect();
   const { id } = await send('Extensions.loadUnpacked', { path: dist });
   const ext = (p) => `chrome-extension://${id}/${p}`;
   await sleep(1500);
-  // Close the onboarding tab the install opens.
   for (const t of (await send('Target.getTargets')).targetInfos)
     if (t.url.includes('onboarding')) await close(t.targetId);
 
-  // Seed a believable library through the real UI: the starter pack(s), then (English) the
-  // curated sample file through Data > Import.
+  // Seed a believable library through the real UI.
   const seed = await open(ext('src/options/index.html#data'), { width: 1280, height: 900 });
   await waitFor(seed.sessionId, `document.querySelectorAll('.pack button').length > 0`);
   await evaluate(
     seed.sessionId,
     `(async () => { const b = [...document.querySelectorAll('.pack button')]; for (const x of ${bn ? 'b' : 'b.slice(0, 1)'}) { x.click(); await new Promise(r => setTimeout(r, 700)); } return true; })()`,
   );
-  if (!bn) {
+  {
     await send('DOM.enable', {}, seed.sessionId);
     const { root } = await send('DOM.getDocument', {}, seed.sessionId);
     const { nodeId } = await send(
@@ -390,87 +495,96 @@ try {
   }
   await close(seed.targetId);
 
-  // Pin two prompts so the lists show the pinned state, through the popup.
-  const pin = await open(ext('src/popup/index.html'), { width: 380, height: 760 });
-  await waitFor(pin.sessionId, `document.querySelectorAll('.card').length > 3`);
-  await evaluate(
-    pin.sessionId,
-    `(async () => { const want = ${JSON.stringify(bn ? ['ভদ্র ইমেইল উত্তর', 'লেখাটির সারসংক্ষেপ'] : ['Polite email reply', 'Summarize this text'])};
-      for (const title of want) { const card = [...document.querySelectorAll('.card')].find(c => c.textContent.includes(title));
+  // Pin two prompts and dismiss the one-time backup hint, through the popup.
+  {
+    const p = await open(ext('src/popup/index.html'), { width: 380, height: 600 });
+    await waitFor(p.sessionId, `document.querySelectorAll('.card').length > 3`);
+    await evaluate(
+      p.sessionId,
+      `(async () => { for (const title of ${JSON.stringify(bn ? ['ভদ্র ইমেইল উত্তর', 'লেখাটির সারসংক্ষেপ'] : ['Polite email reply', 'Summarize this text'])}) {
+        const card = [...document.querySelectorAll('.card')].find(c => c.textContent.includes(title));
         const btn = card && [...card.querySelectorAll('.row-actions button')].find(b => b.getAttribute('aria-pressed') === 'false');
-        if (btn) { btn.click(); await new Promise(r => setTimeout(r, 600)); } } return true; })()`,
-  );
-  await sleep(600);
-  await close(pin.targetId);
-
-  // Helper extension page: sends the keyboard-shortcut message (commands are not dispatchable
-  // headless) to the demo tab.
+        if (btn) { btn.click(); await new Promise(r => setTimeout(r, 600)); } }
+        document.querySelector('.card-note .btn.ghost')?.click(); return true; })()`,
+    );
+    await sleep(700);
+    await close(p.targetId);
+  }
   const helper = await open(ext('src/options/index.html#about'), { width: 800, height: 600 });
 
-  // 1. Hero: the suggestion list on a composer.
-  const shots = [];
+  // In-page: suggestion list.
   {
-    const s = await open(`${host}/hero`, { width: 1280, height: 800 });
-    // Text already in the field (a script may set it; only the trigger must be real typing).
-    await evaluate(
-      s.sessionId,
-      `(() => { const t = document.getElementById('ta'); t.value = ${JSON.stringify(bn ? 'নমস্কার,\n\n' : 'Hi team,\n\n')}; t.focus(); t.setSelectionRange(t.value.length, t.value.length); return true; })()`,
-    );
+    const s = await open(`${host}/demo?w=440&h=120`, {
+      width: 760,
+      height: 620,
+      scale: RAW_SCALE,
+      transparent: true,
+    });
+    await setText(s.sessionId, COPY.demo.greet);
     await typeText(s.sessionId, '//');
-    await waitFor(s.sessionId, `${hostMode} === 'list'`);
-    await sleep(500);
+    await waitFor(s.sessionId, `${mode} === 'list'`);
     await key(s.sessionId, 'ArrowDown', 'ArrowDown', 40);
-    await sleep(400);
-    await capture(s.sessionId, join(outDir, '1-suggestions.png'), [1280, 800]);
-    shots.push('1-suggestions.png');
+    await sleep(500);
+    await raw(s.sessionId, 'hero');
     await close(s.targetId);
   }
-
-  // 2. Fill-in form.
+  // In-page: fill-in form, then the inserted result.
   {
-    const s = await open(`${host}/form`, { width: 1280, height: 800 });
-    await evaluate(s.sessionId, `document.getElementById('ta').focus(), true`);
-    await typeText(s.sessionId, bn ? '//মিটিং' : '//stand');
-    await waitFor(s.sessionId, `${hostMode} === 'list'`);
-    await sleep(400);
-    await key(s.sessionId, 'Tab', 'Tab', 9);
-    await waitFor(s.sessionId, `${hostMode} === 'form'`);
-    await sleep(400);
-    await typeText(s.sessionId, bn ? 'রহিম ভাই' : 'Shipped the new sign-up flow');
+    const s = await open(`${host}/demo?w=440&h=112`, {
+      width: 760,
+      height: 620,
+      scale: RAW_SCALE,
+      transparent: true,
+    });
+    await setText(s.sessionId, '');
+    await typeText(s.sessionId, COPY.demo.form);
+    await waitFor(s.sessionId, `${mode} === 'list'`);
     await sleep(300);
-    await capture(s.sessionId, join(outDir, '2-fill-in-form.png'), [1280, 800]);
-    shots.push('2-fill-in-form.png');
+    await key(s.sessionId, 'Tab', 'Tab', 9);
+    await waitFor(s.sessionId, `${mode} === 'form'`);
+    await sleep(300);
+    // Fill each listed field in order; Enter below submits from the last (single-line) one.
+    for (const [i, value] of COPY.demo.fields.entries()) {
+      if (i) await key(s.sessionId, 'Tab', 'Tab', 9);
+      await typeText(s.sessionId, value);
+    }
+    await sleep(300);
+    await raw(s.sessionId, 'form');
+    await key(s.sessionId, 'Enter', 'Enter', 13);
+    await waitFor(s.sessionId, `${mode} === 'closed' || ${mode} === 'none'`);
+    await evaluate(s.sessionId, `document.getElementById('ta').blur(), true`);
+    await sleep(400);
+    await raw(s.sessionId, 'result');
     await close(s.targetId);
   }
-
-  // 3. Browse (the keyboard shortcut).
+  // In-page: browse (keyboard shortcut), on an invisible field so only the panel is captured.
   {
-    const s = await open(`${host}/browse`, { width: 1280, height: 800 });
-    await evaluate(s.sessionId, `document.getElementById('ta').focus(), true`);
+    const s = await open(`${host}/demo?card=hide&w=600&h=60`, {
+      width: 1000,
+      height: 560,
+      scale: RAW_SCALE,
+      transparent: true,
+    });
+    await setText(s.sessionId, '');
     await send('Page.bringToFront', {}, s.sessionId);
     await evaluate(
       helper.sessionId,
-      `(async () => { const tabs = await chrome.tabs.query({}); const tab = tabs.find(t => (t.url || '').endsWith('/browse')); await chrome.tabs.sendMessage(tab.id, { type: 'OPEN_BROWSE' }); return true; })()`,
+      `(async () => { const tabs = await chrome.tabs.query({}); const tab = tabs.find(t => (t.url || '').includes('card=hide')); await chrome.tabs.sendMessage(tab.id, { type: 'OPEN_BROWSE' }); return true; })()`,
     );
-    await waitFor(s.sessionId, `${hostMode} === 'browse'`);
-    await sleep(400);
-    if (!bn) await typeText(s.sessionId, 're'); // Bangla: the whole library, unfiltered
+    await waitFor(s.sessionId, `${mode} === 'browse'`);
     await sleep(500);
-    await capture(s.sessionId, join(outDir, '3-browse-shortcut.png'), [1280, 800]);
-    shots.push('3-browse-shortcut.png');
+    await sleep(400);
+    await raw(s.sessionId, 'browse');
     await close(s.targetId);
   }
-
-  // 4. Toolbar popup (captured at 2x, framed at 1x).
+  // Toolbar popup at its real size, cropped just below the fourth card so no row is cut.
   {
-    const p = await open(ext('src/popup/index.html'), { width: 380, height: 600, scale: 2 });
+    const p = await open(ext('src/popup/index.html'), {
+      width: 380,
+      height: 580,
+      scale: RAW_SCALE,
+    });
     await waitFor(p.sessionId, `document.querySelectorAll('.card').length > 3`);
-    // Dismiss the one-time backup hint so the shot shows the library itself.
-    await evaluate(
-      p.sessionId,
-      `(() => { document.querySelector('.card-note .btn.ghost')?.click(); return true; })()`,
-    );
-    await sleep(500);
     await evaluate(p.sessionId, `document.activeElement && document.activeElement.blur(), true`);
     const box = await evaluate(
       p.sessionId,
@@ -478,60 +592,85 @@ try {
     );
     await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: box.x, y: box.y }, p.sessionId);
     await sleep(300);
-    await capture(p.sessionId, join(rawDir, 'popup.png'));
-    await close(p.targetId);
-    const f = await open(`${host}/popup`, { width: 1280, height: 800 });
-    await capture(f.sessionId, join(outDir, '4-popup-library.png'), [1280, 800]);
-    shots.push('4-popup-library.png');
-    await close(f.targetId);
-  }
-
-  // 5. Options editor with a prompt selected (captured at 2x, framed at 1x, cropped by the
-  //    frame so the text stays at its real size).
-  {
-    const o = await open(ext('src/options/index.html#library'), {
-      width: 1440,
-      height: 1100,
-      scale: 2,
-    });
-    await waitFor(o.sessionId, `document.querySelectorAll('.card').length > 3`);
-    await evaluate(
-      o.sessionId,
-      `(() => { const want = ${JSON.stringify(bn ? 'মিটিং ফলো-আপ' : 'Follow-up after a meeting')}; const c = [...document.querySelectorAll('.card')].find(x => x.textContent.includes(want)) || document.querySelector('.card'); c.click(); return true; })()`,
+    const bottom = await evaluate(
+      p.sessionId,
+      `Math.ceil(document.querySelectorAll('.card')[3].getBoundingClientRect().bottom + 12)`,
     );
-    await sleep(800);
+    await raw(p.sessionId, 'popup', { x: 0, y: 0, width: 380, height: bottom });
+    await close(p.targetId);
+  }
+  // Evidence for the trust frame: the real sync status and the device-only switch.
+  {
+    const o = await open(ext('src/options/index.html#data'), {
+      width: 520,
+      height: 900,
+      scale: RAW_SCALE,
+    });
+    await waitFor(o.sessionId, `!!document.querySelector('.panel')`);
     const rect = await evaluate(
       o.sessionId,
-      `(() => { window.scrollTo(0, 0); const r = document.querySelector('.editor-pane').getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: Math.min(r.height, 1100 - r.y) }; })()`,
+      `(() => { const p = document.querySelector('.panel'); p.style.borderTop = '0'; const r = p.getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height }; })()`,
     );
-    const { data } = await send(
-      'Page.captureScreenshot',
-      { format: 'png', clip: { ...rect, scale: 1 } },
-      o.sessionId,
-    );
-    writeFileSync(join(rawDir, 'editor.png'), Buffer.from(data, 'base64'));
-    writeFileSync(join(rawDir, 'editor.json'), JSON.stringify({ width: Math.round(rect.width) }));
+    await raw(o.sessionId, 'sync', rect);
     await close(o.targetId);
-    const f = await open(`${host}/editor`, { width: 1280, height: 800 });
-    await capture(f.sessionId, join(outDir, '5-editor.png'), [1280, 800]);
-    shots.push('5-editor.png');
-    await close(f.targetId);
+    const e = await open(ext('src/options/index.html#library'), {
+      width: 1100,
+      height: 1400,
+      scale: RAW_SCALE,
+    });
+    await waitFor(e.sessionId, `document.querySelectorAll('.card').length > 3`);
+    await evaluate(
+      e.sessionId,
+      `(() => { document.querySelector('.card').click(); return true; })()`,
+    );
+    await sleep(700);
+    const t = await evaluate(
+      e.sessionId,
+      `(() => { const label = [...document.querySelectorAll('.editor-pane label.toggle')].find(l => l.querySelector('input[role=switch]'));
+        const input = label.querySelector('input'); if (!input.checked) input.click();
+        const r = label.getBoundingClientRect(); const pad = 18;
+        return { x: r.x - pad, y: r.y - pad, width: r.width + pad * 2, height: r.height + pad * 2 }; })()`,
+    );
+    await sleep(300);
+    await raw(e.sessionId, 'local', t);
+    await close(e.targetId);
   }
 
-  // Small promo tile and marquee.
+  // Frames.
+  const shots = [
+    ['hero', '1-stop-retyping'],
+    ['form', '2-fill-in-the-blanks'],
+    ['browse', '3-one-shortcut'],
+    ['popup', '4-toolbar-library'],
+    ['trust', '5-private-by-design'],
+  ];
+  for (const [frame, file] of shots) {
+    const f = await open(`${host}/${frame}`, { width: 1280, height: 800 });
+    await final(f.sessionId, join(outDir, `${file}.png`), 1280, 800);
+    await close(f.targetId);
+  }
   {
     const t = await open(`${host}/tile`, { width: 440, height: 280 });
-    await capture(t.sessionId, join(outDir, 'promo-small-440x280.png'), [440, 280]);
+    await final(t.sessionId, join(outDir, 'promo-small-440x280.png'), 440, 280);
     await close(t.targetId);
     const m = await open(`${host}/marquee`, { width: 1400, height: 560 });
-    await evaluate(m.sessionId, `document.getElementById('ta').focus(), true`);
-    await typeText(m.sessionId, '//');
-    await waitFor(m.sessionId, `${hostMode} === 'list'`);
-    await sleep(500);
-    await capture(m.sessionId, join(outDir, 'promo-marquee-1400x560.png'), [1400, 560]);
+    await final(m.sessionId, join(outDir, 'promo-marquee-1400x560.png'), 1400, 560);
     await close(m.targetId);
   }
-  console.log(`done: ${shots.length} screenshots + 2 promo images in ${outDir}`);
+  copyFileSync(join(dist, 'icons', 'icon-128.png'), join(outDir, 'store-icon-128.png'));
+
+  // Half-size review sheet: how the store actually shows screenshots (640x400).
+  python(
+    `import sys,glob,os
+from PIL import Image
+d=sys.argv[1];fs=sorted(glob.glob(os.path.join(d,'[0-9]-*.png')))
+s=Image.new('RGB',(640*2+30,(420)*((len(fs)+1)//2)+10),(214,219,216))
+for k,f in enumerate(fs):
+  s.paste(Image.open(f).resize((640,400),Image.LANCZOS),(10+(k%2)*650,10+(k//2)*420))
+s.save(os.path.join(d,'review-half-size.png'))`,
+    outDir,
+  );
+  console.log(`done: ${shots.length} screenshots, tile, marquee, icon in ${outDir}`);
 } catch (err) {
   console.error('ERR', err.stack ?? err);
   process.exitCode = 1;

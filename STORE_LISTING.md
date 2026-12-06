@@ -147,34 +147,38 @@ network access and no extra permission.)_
 
 ## Asset requirements
 
-| Asset              | Dimensions                       | Count           | Notes                                                           |
-| ------------------ | -------------------------------- | --------------- | --------------------------------------------------------------- |
-| Store icon         | 128×128 PNG                      | 1               | Upload `public/icons/icon-128.png` (separate from the package). |
-| Screenshots        | 1280×800 **or** 640×400 PNG/JPEG | 1–5 (capture 5) | Use 1280×800 for crispness.                                     |
-| Small promo tile   | 440×280 PNG/JPEG                 | 1               | Required for search placement.                                  |
-| Marquee promo tile | 1400×560                         | optional        | Skip for launch.                                                |
+| Asset              | Dimensions                       | Count           | Notes                                                                            |
+| ------------------ | -------------------------------- | --------------- | -------------------------------------------------------------------------------- |
+| Store icon         | 128×128 PNG                      | 1               | `store-icon-128.png`: 96×96 artwork with 16 px transparent padding on each side. |
+| Screenshots        | 1280×800 **or** 640×400 PNG/JPEG | 1–5 (capture 5) | 1280×800, full bleed, square corners.                                            |
+| Small promo tile   | 440×280 PNG/JPEG                 | 1               | Required for search placement. Name and mark only, no tagline.                   |
+| Marquee promo tile | 1400×560                         | optional        | Used only if the listing is featured. Ready to upload.                           |
 
 ### Screenshots and promo images (generated from the real build)
 
 `npm run build && node scripts/store-assets.mjs --lang=en` (and `--lang=bn`) writes every image
 to `store-assets/<lang>/` at the exact store size, as 24-bit PNG with no alpha. Each product
-surface is the real extension running in Chrome: the in-page UI opens on a neutral demo
-composer page, and extension pages are captured, then framed with a headline. Upload in this
-order:
+surface is the real extension running in Chrome with real seeded prompts: the in-page UI opens
+on a neutral demo composer page, and extension pages are captured, then placed on the deep
+green brand stage with one headline and one supporting line. Nothing in the frames is drawn by
+hand, so rerun the script after any visible UI change. Upload in this order:
 
-1. `1-suggestions.png`: typing `//` opens the suggestion list (pinned prompts, `//shortcut`
-   badges, key hints).
-2. `2-fill-in-form.png`: a prompt's placeholders become a fill-in form.
-3. `3-browse-shortcut.png`: Alt+Shift+P opens search over the whole library, with a preview.
-4. `4-popup-library.png`: the toolbar popup with pinned prompts and row actions.
-5. `5-editor.png`: the options editor with highlighted placeholders and the token count.
+1. `1-stop-retyping.png`: typing `//` in a message opens the suggestion list (pinned prompts,
+   `//shortcut` badges, key hints).
+2. `2-fill-in-the-blanks.png`: a prompt's placeholders become a form; the finished text lands
+   in the message.
+3. `3-one-shortcut.png`: Alt+Shift+P opens search over the whole library, with a preview.
+4. `4-toolbar-library.png`: the toolbar popup with pinned prompts and row actions.
+5. `5-private-by-design.png`: the real sync usage panel and the "Keep on this device only"
+   switch, next to the three privacy facts.
 
-Plus `promo-small-440x280.png` (small promo tile) and `promo-marquee-1400x560.png` (marquee).
-Upload the Bangla set for the `bn` listing. Rerun the script after any visible UI change.
+Plus `promo-small-440x280.png`, `promo-marquee-1400x560.png` and `store-icon-128.png`.
+`review-half-size.png` is not for upload: it shows all five screenshots at 640×400, the size the
+store displays them, for a readability check. Upload the Bangla set for the `bn` listing.
 
 **Icon change:** the package icon updates with the release, but the dashboard's **Store icon**
-is a separate upload: replace it with `public/icons/icon-128.png` so the store page and the
-toolbar match.
+is a separate upload: replace it with `store-assets/en/store-icon-128.png` (the same file as
+`public/icons/icon-128.png`) so the store page and the toolbar match.
 
 ### Demo GIF storyboard (15–20 s, capture on claude.ai)
 
