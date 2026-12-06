@@ -15,10 +15,21 @@ export interface Prompt {
   updatedAt: number;
   /**
    * Epoch ms of the last time this prompt was inserted/used (NOT edited). Drives the
-   * "recently used" sort. Seeded to createdAt; bumped by incrementUsage().
+   * "recently used" sort. Seeded to createdAt. The live, per-device value is kept in the
+   * local-only usage stats and merged in on read (see storage.ts), so an insertion never
+   * rewrites the synced library.
    */
   lastUsedAt: number;
   usageCount: number;
+  /** Soft-delete marker (epoch ms). Trashed prompts are hidden everywhere except Trash. */
+  deletedAt?: number;
+  /** When true the prompt is stored on this device only and never enters Chrome Sync. */
+  localOnly?: boolean;
+  /**
+   * Optional text-expander keyword. Typing `<trigger><shortcut>` followed by a space expands
+   * the prompt immediately, without choosing it from the list.
+   */
+  shortcut?: string;
 }
 
 /** A user-defined grouping. The default "General" category is always present. */
@@ -37,10 +48,26 @@ export interface Category {
  */
 export type FocusIconMode = 'allowlist' | 'all' | 'off';
 
+/** Which keys accept the highlighted suggestion in the typed-trigger list. */
+export type AcceptKeys = 'enter-tab' | 'tab';
+
+/**
+ * Color theme. "auto" follows the OS on extension pages and matches the host site's own
+ * light/dark background for the in-page popup.
+ */
+export type ThemeMode = 'auto' | 'light' | 'dark';
+
+/** Text size / spacing of the extension pages. */
+export type Density = 'compact' | 'comfortable';
+
 /** User settings. Synced with prompt metadata. */
 export interface Settings {
   /** Trigger sequence that opens the suggestion popup. Default "//". */
   triggerSequence: string;
+  /** Which keys insert the highlighted suggestion. Default "enter-tab". */
+  acceptKeys: AcceptKeys;
+  /** Expand `<trigger><shortcut>` + Space instantly. Default true. */
+  expanderEnabled: boolean;
   /** Master switch for contenteditable insertion (escape hatch if a site breaks). */
   contentEditableEnabled: boolean;
   /**
@@ -54,13 +81,36 @@ export interface Settings {
   focusIconMode: FocusIconMode;
   /** Hostnames (and their subdomains) where the icon shows in "allowlist" mode. */
   focusIconAllowlist: string[];
-  /** Hostnames where the extension is disabled. */
+  /** Hostnames (and their subdomains) where the extension is disabled. */
   blocklist: string[];
+  /** Color theme. Default "auto". */
+  theme: ThemeMode;
+  /** Extension page density. Default "compact". */
+  density: Density;
+  /** Remember the last values typed into a prompt's fill-in form (device-local). */
+  rememberValues: boolean;
   /**
    * Whether the user has dismissed the one-line "export a backup" hint in the popup.
    * Normalized to false (not dismissed) on read; shown once, never nags.
    */
   backupHintDismissed: boolean;
+  /** Whether the one-time "rate Prompt Vault" card was dismissed or acted on. */
+  ratePromptDismissed: boolean;
+}
+
+/**
+ * Enterprise policy delivered through chrome.storage.managed (see public/managed_schema.json).
+ * Every field is optional; absent means "not managed".
+ */
+export interface ManagedPolicy {
+  /** Keep the whole library on the device; never write prompts to Chrome Sync. */
+  disableSync?: boolean;
+  /** Hostnames where Prompt Vault is always disabled, in addition to the user's blocklist. */
+  forcedBlocklist?: string[];
+  /** Never remember values typed into fill-in forms. */
+  disableRememberValues?: boolean;
+  /** Disable the {{clipboard}} variable (it inserts as empty). */
+  disableClipboardVariable?: boolean;
 }
 
 /**
@@ -104,4 +154,42 @@ export interface VaultData {
 export interface LkgSnapshot extends VaultData {
   writeId: number;
   savedAt: number;
+}
+
+/** Per-device usage record for one prompt (local only, never synced). */
+export interface UsageStat {
+  /** Usage count. */
+  u: number;
+  /** Last used, epoch ms. */
+  l: number;
+  /** Uses per hostname, for contextual ranking. */
+  h?: Record<string, number>;
+}
+
+/** One saved earlier version of a prompt (local only). */
+export interface PromptVersion {
+  title: string;
+  body: string;
+  savedAt: number;
+}
+
+/** The lightweight row the content script receives; the full body is fetched on demand. */
+export interface PromptSummary {
+  id: string;
+  title: string;
+  /** First non-empty line of the body, trimmed and truncated. */
+  preview: string;
+  pinned: boolean;
+  category: string;
+  shortcut?: string;
+  /** Character indices in `title` matched by the query (for highlighting). */
+  titleMatches?: number[];
+}
+
+/** Sync storage health, shown as a status pill and a usage meter. */
+export interface SyncStatus {
+  mode: 'sync' | 'local' | 'managed-local';
+  /** Approximate bytes the library occupies in chrome.storage.sync. */
+  bytes: number;
+  quota: number;
 }

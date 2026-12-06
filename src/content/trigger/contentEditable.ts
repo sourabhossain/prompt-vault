@@ -1,4 +1,4 @@
-import { matchTrigger, type TriggerMatch } from './detector';
+import { matchTrigger, type TriggerMatch, type TriggerOptions } from './detector';
 
 // Contenteditable trigger detection + caret geometry. The extraction functions are pure
 // DOM traversals (testable in jsdom); matchTrigger itself is reused unchanged so all
@@ -23,15 +23,32 @@ export function editingHostOf(node: Node | null): HTMLElement | null {
   return host;
 }
 
+/**
+ * The Selection that owns `node`. Inside an open shadow root Chrome exposes the real
+ * selection only through ShadowRoot.getSelection(); the document's selection is retargeted.
+ */
+export function selectionFor(node: Node): Selection | null {
+  const root = node.getRootNode();
+  const shadowSel = (root as ShadowRoot & { getSelection?: () => Selection | null }).getSelection;
+  if (
+    typeof ShadowRoot !== 'undefined' &&
+    root instanceof ShadowRoot &&
+    typeof shadowSel === 'function'
+  ) {
+    return shadowSel.call(root);
+  }
+  return node.ownerDocument?.defaultView?.getSelection?.() ?? null;
+}
+
 // prettier-ignore
-const BLOCK_TAGS = new Set([
+export const BLOCK_TAGS = new Set([
   'ADDRESS', 'ARTICLE', 'ASIDE', 'BLOCKQUOTE', 'DETAILS', 'DIV', 'DL', 'DD', 'DT',
   'FIELDSET', 'FIGCAPTION', 'FIGURE', 'FOOTER', 'FORM', 'H1', 'H2', 'H3', 'H4', 'H5',
   'H6', 'HEADER', 'HR', 'LI', 'MAIN', 'NAV', 'OL', 'P', 'PRE', 'SECTION', 'TABLE',
   'TR', 'UL',
 ]);
 
-function isSkippableIsland(node: Node): boolean {
+export function isSkippableIsland(node: Node): boolean {
   // contenteditable="false" chips/islands: ignore their text for trigger purposes.
   return node instanceof HTMLElement && node.getAttribute('contenteditable') === 'false';
 }
@@ -41,8 +58,10 @@ function isSkippableIsland(node: Node): boolean {
  * boundaries and nested inline elements, treating block/`<br>` boundaries as `\n`, and
  * skipping `contenteditable="false"` islands. Bounded to the last `limit` characters.
  *
- * Because matchTrigger treats `\n` as whitespace, this naturally scopes detection to the
- * caret's current line even though the whole host is traversed.
+ * Walks BACKWARD from the caret and stops as soon as `limit` characters are collected, so the
+ * cost is independent of how long the document is (a long email or doc no longer costs an
+ * O(n) traversal per keystroke). The result is identical to concatenating the host's text
+ * from the start and keeping the last `limit` characters.
  */
 export function extractTextBeforeCaret(
   host: HTMLElement,
@@ -50,52 +69,57 @@ export function extractTextBeforeCaret(
   caretOffset: number,
   limit = 256,
 ): string {
-  let out = '';
-  let done = false;
-
-  const walk = (node: Node): void => {
-    if (done) return;
-    if (isSkippableIsland(node)) return;
-
-    if (node.nodeType === Node.TEXT_NODE) {
-      const text = node.nodeValue ?? '';
-      if (node === caretNode) {
-        out += text.slice(0, caretOffset);
-        done = true;
-      } else {
-        out += text;
-      }
-      return;
-    }
-
-    if (node instanceof Element) {
-      if (node.tagName === 'BR') {
-        if (node === caretNode) {
-          done = true;
-          return;
-        }
-        out += '\n';
-        return;
-      }
-      const children = Array.from(node.childNodes);
-      for (let i = 0; i < children.length; i++) {
-        if (node === caretNode && i === caretOffset) {
-          done = true;
-          return;
-        }
-        walk(children[i]!);
-        if (done) return;
-      }
-      if (node === caretNode && caretOffset >= children.length) {
-        done = true;
-        return;
-      }
-      if (BLOCK_TAGS.has(node.tagName)) out += '\n';
-    }
+  const parts: string[] = []; // collected in reverse order
+  let length = 0;
+  const full = (): boolean => length >= limit;
+  const prepend = (s: string): void => {
+    if (s === '') return;
+    parts.push(s);
+    length += s.length;
   };
 
-  walk(host);
-  return out.length > limit ? out.slice(out.length - limit) : out;
+  /** Emit a node that lies entirely before the caret (in reverse). Returns true when full. */
+  const emitWhole = (node: Node): boolean => {
+    if (isSkippableIsland(node)) return false;
+    if (node.nodeType === Node.TEXT_NODE) {
+      prepend(node.nodeValue ?? '');
+      return full();
+    }
+    if (!(node instanceof Element)) return false;
+    if (node.tagName === 'BR') {
+      prepend('\n');
+      return full();
+    }
+    if (BLOCK_TAGS.has(node.tagName)) prepend('\n'); // a finished block ends with a break
+    if (full()) return true;
+    for (let child = node.lastChild; child; child = child.previousSibling) {
+      if (emitWhole(child)) return true;
+    }
+    return false;
+  };
+
+  // 1. The partial content at the caret position itself.
+  let cursor: Node = caretNode;
+  if (caretNode.nodeType === Node.TEXT_NODE) {
+    prepend((caretNode.nodeValue ?? '').slice(0, caretOffset));
+  } else if (caretNode instanceof Element && caretNode.tagName !== 'BR') {
+    const children = caretNode.childNodes;
+    for (let i = Math.min(caretOffset, children.length) - 1; i >= 0 && !full(); i--) {
+      if (emitWhole(children[i]!)) break;
+    }
+  }
+
+  // 2. Climb to the host, emitting each ancestor's earlier siblings (ancestors themselves
+  //    contain the caret, so they contribute no trailing break).
+  while (!full() && cursor !== host && cursor.parentNode) {
+    for (let sib = cursor.previousSibling; sib && !full(); sib = sib.previousSibling) {
+      if (emitWhole(sib)) break;
+    }
+    cursor = cursor.parentNode;
+  }
+
+  const text = parts.reverse().join('');
+  return text.length > limit ? text.slice(text.length - limit) : text;
 }
 
 /** Detect a trigger from a collapsed caret range, returning the shared TriggerMatch shape. */
@@ -103,9 +127,10 @@ export function matchTriggerCE(
   host: HTMLElement,
   range: Range,
   trigger: string,
+  options: TriggerOptions = {},
 ): TriggerMatch | null {
   const text = extractTextBeforeCaret(host, range.startContainer, range.startOffset);
-  return matchTrigger(text, trigger);
+  return matchTrigger(text, trigger, options);
 }
 
 function isEmptyRect(r: DOMRect): boolean {

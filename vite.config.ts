@@ -14,8 +14,12 @@ export default defineConfig({
     // Keep the crxjs-managed bundles readable; they are small and not per-page-cost.
     minify: false,
     rollupOptions: {
-      // Standalone onboarding page (opened via chrome.tabs.create on install).
-      input: { onboarding: 'src/onboarding/index.html' },
+      // Pages not referenced by a manifest field crxjs understands: the onboarding tour (opened
+      // via chrome.tabs.create on install) and the side panel.
+      input: {
+        onboarding: 'src/onboarding/index.html',
+        sidepanel: 'src/sidepanel/index.html',
+      },
     },
   },
   server: {

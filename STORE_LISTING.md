@@ -1,97 +1,142 @@
-# Chrome Web Store Submission Sheet: Prompt Vault 1.0.1
+# Chrome Web Store Submission Sheet: Prompt Vault 1.1.0
 
-Everything the reviewer form asks for. Copy fields verbatim; capture the assets from the real
-packaged build (`prompt-vault-1.0.1.zip`).
+Everything the reviewer form asks for. Copy fields verbatim, and capture the assets from the
+real packaged build (`prompt-vault-1.1.0.zip`). The listing is provided in **English** and
+**Bangla (বাংলা)**. The extension itself is localized in both languages (`default_locale: en`).
 
 ---
 
 ## Product identity
 
-- **Name:** Prompt Vault: Slash Prompts Anywhere
+- **Name (from `_locales`):** Prompt Vault
 - **Category:** Productivity
-- **Language:** English
+- **Languages:** English, Bangla
 - **Single purpose (required statement):** Prompt Vault lets you save reusable text prompts and
-  insert them into any editable field on any site via a customizable slash trigger.
+  insert them into editable fields on any site.
 
-## Short description (≤132 characters)
+## Short description (≤132 characters, from `extDescription`)
 
-> Save reusable prompts and drop them into any text box with a // slash trigger. Works in ChatGPT, Claude, Gmail, and more.
+- **en:** Save reusable prompts and insert them into any text box with // or a keyboard
+  shortcut. Private, synced, works everywhere. _(122 characters)_
+- **bn:** বারবার ব্যবহারের প্রম্পট সংরক্ষণ করুন, // বা কিবোর্ড শর্টকাটে যেকোনো টেক্সট বক্সে বসান।
+  ব্যক্তিগত, সিঙ্ক হয়, সবখানে চলে। _(121 characters)_
 
-(121 characters.)
+A unit test enforces the 132-character limit for both locales.
 
-## Detailed description
+## Detailed description: English
 
-Prompt Vault lets you keep a personal library of reusable text prompts and drop them into any
-editable field on any site with a quick slash trigger.
+Prompt Vault keeps your best prompts one keystroke away, in any text box, on any site.
 
-**How it works**
+**Insert anywhere**
 
-- Type `//` in any text box to open an inline suggestion popup, then keep typing to
-  fuzzy-search your prompts by title and tags.
-- Arrow keys to navigate, Enter or Tab to insert, Esc to dismiss.
-- Works in plain inputs and textareas, and in rich editors like ChatGPT, Claude, Gmail, and
-  LinkedIn.
+- Type `//` to search your prompts inline and press Tab to insert. Works in ChatGPT, Claude,
+  Gemini, Gmail, Notion, LinkedIn and plain text fields.
+- Give a prompt a shortcut and type `//hi` followed by a space to expand it instantly.
+- Press Alt+Shift+P on any page to search, or pick a prompt from the toolbar popup or the side
+  panel.
+- Ctrl+Z undoes an insertion. Bangla, emoji and every other script insert exactly.
 
-**Features**
+**Smart templates**
 
-- Create, edit, duplicate, delete, and organize prompts into categories.
-- Pin the prompts you reach for most so they stay at the top.
-- Copy a prompt's text to the clipboard in one click (kept separate from Duplicate).
-- Search and sort by recently used, most used, or alphabetical.
-- Template variables: `{{name}}` placeholders you fill in a quick form, `{{clipboard}}` to
-  paste clipboard contents, and `{{cursor}}` to control where the caret lands.
-- Save any selected text as a new prompt from the right-click menu, or from the save row at
-  the top of browse mode.
-- Settings: customize the trigger sequence (e.g. `;;` or `/p`), disable rich-editor insertion,
-  and block specific sites.
-- Export and import your whole library as JSON for backup or moving between devices.
-- Syncs across your own Chrome profile via Chrome storage.
+- Fill-in fields with defaults, multi-line notes and choices: `{{name}}`, `{{tone:formal|casual}}`.
+- `{{clipboard}}`, `{{cursor}}`, today's date, the page title and the page URL.
+- Live preview, version history and optional on-device AI to improve a prompt or suggest a
+  title.
 
-**Built to stay out of the way**
+**Organize and stay safe**
 
-Prompt Vault is quiet and dense by design, a neutral interface with one warm accent, quick
-keyboard-first flows, and no clutter. It works the same in light and dark mode.
+- Categories, tags, pins and fast fuzzy search.
+- Deleting moves a prompt to the Trash, with Undo.
+- A warning before you save something that looks like a card number, API key or password,
+  with the option to keep that prompt on this device only.
+- Plain or passphrase-encrypted backups, an import preview, share codes and starter packs.
 
 **Private by design**
 
-Everything stays on your device / in your own Chrome sync storage. No accounts, no servers, no
-analytics, no network requests. Prompt Vault works fully offline.
+No account, no servers, no analytics, no remote code. Your prompts sync only through your own
+Chrome account, and the extension never runs in password or payment fields.
+
+_ChatGPT, Claude, Gemini, Gmail, Notion and LinkedIn are trademarks of their respective owners.
+Prompt Vault is an independent product and is not affiliated with or endorsed by them._
+
+## Detailed description: Bangla (বাংলা)
+
+Prompt Vault আপনার প্রিয় প্রম্পটগুলোকে যেকোনো সাইটের যেকোনো টেক্সট বক্সে এক কীস্ট্রোক দূরে রাখে।
+
+**যেকোনো জায়গায় বসান**
+
+- `//` টাইপ করে প্রম্পট খুঁজুন, Tab চাপলেই বসে যাবে। ChatGPT, Claude, Gemini, Gmail, Notion ও
+  সাধারণ টেক্সট বক্সে কাজ করে।
+- প্রম্পটে শর্টকাট দিন, তারপর `//hi` আর স্পেস লিখলেই সঙ্গে সঙ্গে পুরো লেখা চলে আসবে।
+- যেকোনো পেজে Alt+Shift+P চাপুন, অথবা টুলবার পপআপ বা সাইড প্যানেল থেকে প্রম্পট বেছে নিন।
+- Ctrl+Z দিয়ে আগের অবস্থায় ফেরা যায়। বাংলা যুক্তাক্ষর ও ইমোজি নিখুঁতভাবে বসে।
+
+**স্মার্ট টেমপ্লেট**
+
+- ডিফল্ট মানসহ ঘর, বড় নোট ও অপশন: `{{নাম}}`, `{{tone:formal|casual}}`।
+- `{{clipboard}}`, `{{cursor}}`, আজকের তারিখ, পেজের শিরোনাম ও ঠিকানা।
+- লাইভ প্রিভিউ, সংস্করণের ইতিহাস, এবং ডিভাইসেই চলা ঐচ্ছিক এআই।
+
+**গোছানো ও নিরাপদ**
+
+- ক্যাটাগরি, ট্যাগ, পিন ও দ্রুত সার্চ।
+- মুছলে প্রম্পট ট্র্যাশে যায়, Undo-ও করা যায়।
+- কার্ড নম্বর, API key বা পাসওয়ার্ডের মতো কিছু থাকলে সংরক্ষণের আগে সতর্ক করে, আর শুধু এই
+  ডিভাইসে রাখার সুযোগ দেয়।
+- সাধারণ বা পাসফ্রেজ দিয়ে এনক্রিপ্ট করা ব্যাকআপ, ইমপোর্টের আগে প্রিভিউ, শেয়ার কোড ও স্টার্টার প্যাক।
+
+**গোপনীয়তা সবার আগে**
+
+কোনো অ্যাকাউন্ট, সার্ভার, অ্যানালিটিক্স বা রিমোট কোড নেই। আপনার প্রম্পট শুধু আপনার নিজের
+Chrome অ্যাকাউন্টে সিঙ্ক হয়, আর পাসওয়ার্ড বা পেমেন্টের ঘরে এক্সটেনশন কখনো চলে না।
+
+_ChatGPT, Claude, Gemini, Gmail, Notion ও LinkedIn তাদের নিজ নিজ মালিকের ট্রেডমার্ক। Prompt Vault একটি
+স্বাধীন প্রোডাক্ট, এদের কারও সঙ্গে যুক্ত বা অনুমোদিত নয়।_
 
 ---
 
 ## Permission justifications (paste into the reviewer notes)
 
-**storage.** Prompt Vault stores your prompt library, categories, and settings using Chrome's
-extension storage (`storage.sync`, with a `storage.local` fallback if the sync quota is
-exceeded). This is the only place your data lives; nothing is transmitted off the device.
+**storage.** Stores the prompt library, categories and settings in Chrome's extension storage
+(`storage.sync`, falling back reversibly to `storage.local` when the sync quota is full).
+Device-local data (usage counts, version history, remembered form values) uses `storage.local`.
+An unsaved editor draft uses `storage.session`. Nothing is transmitted off the device. An
+optional `storage.managed` schema lets administrators restrict features.
 
-**Host access to all sites (`<all_urls>`).** The core feature is a slash trigger that must work
-in the text box you are already typing in, on any website: an AI chat, a webmail compose box,
-an intranet app. The content script therefore needs to run on all URLs. It only reads the small
-amount of text immediately around your caret to detect the trigger, and only writes the prompt
-text you explicitly insert. It fetches and executes no remote code and makes no network
-requests. `activeTab` is insufficient because insertion is keystroke-triggered and must work
-without first clicking the toolbar icon on every page. The content script is a self-contained
-script with no web-accessible resources and no remotely loaded code.
+**Host access to all sites (`<all_urls>`).** The core feature is a typed trigger that must work
+in the text box the user is already typing in, on any website (AI chats, webmail, intranet
+apps). The content script reads only the characters right before the caret to detect the
+trigger, and writes only the prompt text the user picks. It is idle until the user types in an
+editable field, never activates in password, one-time-code or payment fields, and contains no
+remote code. It has no web-accessible resources and makes no network requests. `activeTab` is
+insufficient because insertion is triggered by keystrokes and must work without first clicking
+the toolbar icon on each page. Users can block any site in Settings.
 
 **contextMenus.** Adds a single right-click item, “Save selection to Prompt Vault,” shown only
-when text is selected. It stores the selected text as a local draft and opens the options editor
-pre-filled with it; the text is handled as plain text and is never sent anywhere.
+when text is selected. It stores the selected text as a local draft for a new prompt.
 
-_(Clipboard copy and the `{{clipboard}}` variable use `navigator.clipboard` under a user
-gesture, which requires no permission.)_
+**sidePanel.** Lets users keep their library open in Chrome's side panel while they work, and
+insert a prompt into the page with one click. The panel opens only when the user opens it,
+from the popup's side-panel button or Chrome's side-panel menu.
+
+**Commands (no permission).** `Alt+Shift+P` (changeable at `chrome://extensions/shortcuts`)
+opens search on the current page. A second, unbound command saves the selected text.
+
+_(Clipboard copy and the `{{clipboard}}` variable use `navigator.clipboard` during a user
+action, which requires no permission. On-device AI uses Chrome's built-in Prompt API, with no
+network access and no extra permission.)_
 
 ## Privacy practices declarations (dashboard selections)
 
-- **Data collected/used:** None. Select **“This item does not collect or use” for every data
-  category** (no personally identifiable info, health, financial, authentication, personal
-  communications, location, web history, user activity, or website content is collected).
+- **Data collected/used:** None. Select **“This item does not collect or use”** for every data
+  category. Prompt text never leaves the user's browser except through the user's own Chrome
+  Sync.
 - **Sold to third parties:** No.
 - **Used or transferred for purposes unrelated to the single purpose:** No.
 - **Used or transferred to determine creditworthiness / for lending:** No.
-- **Remote code:** No. The extension contains no remotely hosted code.
+- **Remote code:** No. Production CSP: `script-src 'self'; object-src 'none'; base-uri 'none'`.
 - **Privacy policy URL:** _(host `PRIVACY.md` and paste the public URL here)_
-- Certify the three “developer program policies” compliance checkboxes.
+- Certify the three developer-program-policy checkboxes.
 
 ---
 
@@ -107,15 +152,17 @@ gesture, which requires no permission.)_
 ### Screenshot shot list (capture from the real build, 5 shots)
 
 1. **Inline suggestion popup on claude.ai**: type `//em` in the chat box; show the popup
-   anchored to the caret with 2–3 results, one pinned (pushpin), footer key hints. (Dark mode.)
+   anchored to the caret with 2–3 results (match highlighting, a `//shortcut` badge, one
+   pinned) and the footer key hints. (Dark mode.)
 2. **Browse mode on chatgpt.com**: click the focus icon; show the search field + full list +
    result count in the footer. (Light mode.)
-3. **Toolbar popup**: the prompt library with a pinned row at top, a row hover-revealing the
-   action cluster (copy/pin/edit/duplicate/delete). (Light mode.)
-4. **Variable fill-in form**: a prompt with `{{name}}` and `{{clipboard}}` open, showing the
-   humanized label, the `{{raw}}` hint, and the clipboard preview. (Dark mode.)
-5. **Options page**: Prompts + Categories + Settings visible, including the trigger field and
-   per-site blocklist. (Light mode.)
+3. **Side panel next to a page**: the library with a pinned card, the sync pill and a prompt
+   being clicked to insert into the page. (Light mode.)
+4. **Variable fill-in form**: a prompt with `{{name}}`, `{{tone:formal|casual}}` and
+   `{{clipboard}}`, showing the choice dropdown and the masked clipboard preview. (Dark mode.)
+5. **Options → Library with the Bangla UI**: the two-pane editor with syntax highlighting, the
+   live preview and version history. (Light mode.) Also capture one Bangla screenshot for the
+   bn listing.
 
 ### Demo GIF storyboard (15–20 s, capture on claude.ai)
 

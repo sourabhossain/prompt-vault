@@ -75,13 +75,13 @@ describe('matchTriggerCE', () => {
   it('returns the shared TriggerMatch shape from a caret range', () => {
     const host = ce('hello //gr');
     const match = matchTriggerCE(host, rangeAt(host.firstChild!, 10), '//');
-    expect(match).toEqual({ query: 'gr', removeBefore: 4 });
+    expect(match).toMatchObject({ query: 'gr', removeBefore: 4 });
   });
 
   it('matches across a nested-inline boundary', () => {
     const host = ce('say <b>//</b>gr');
     const match = matchTriggerCE(host, rangeAt(host.lastChild!, 2), '//');
-    expect(match).toEqual({ query: 'gr', removeBefore: 4 });
+    expect(match).toMatchObject({ query: 'gr', removeBefore: 4 });
   });
 
   it('does not trigger across a block boundary (previous line)', () => {

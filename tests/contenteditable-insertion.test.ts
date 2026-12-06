@@ -83,7 +83,13 @@ describe('insertIntoContentEditable tiers', () => {
     });
 
     const result = insertIntoContentEditable(host, caretAtEnd(host), 'X');
-    expect(result).toEqual({ ok: true, tier: 1, verified: false, frameworkCanceledNoChange: true });
+    expect(result).toMatchObject({
+      ok: true,
+      tier: 1,
+      verified: false,
+      frameworkCanceledNoChange: true,
+    });
+    expect(result.ok && result.signatureBefore).toBeTruthy(); // enables the deferred re-check
     expect(host.textContent).toBe('hi'); // no mutation
     expect(inputFired).toBe(false); // no input event
   });

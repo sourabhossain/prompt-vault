@@ -8,7 +8,6 @@ import {
   duplicatePrompt,
   getMeta,
   importData,
-  incrementUsage,
   listCategories,
   listPrompts,
   readDraft,
@@ -20,7 +19,19 @@ import {
   updateSettings,
   writeVault,
 } from '../src/shared/storage';
-import { MAX_DRAFT_LENGTH, SAFE_CHUNK_BYTES, STORAGE_KEYS } from '../src/shared/constants';
+import {
+  DEFAULT_SETTINGS,
+  MAX_DRAFT_LENGTH,
+  SAFE_CHUNK_BYTES,
+  STORAGE_KEYS,
+} from '../src/shared/constants';
+import { recordUsage } from '../src/shared/localData';
+
+/** Record one insertion the way the service worker does (device-local usage stats). */
+async function incrementUsage(id: string): Promise<void> {
+  const p = (await listPrompts()).find((x) => x.id === id)!;
+  await recordUsage(id, { usageCount: p.usageCount, lastUsedAt: p.lastUsedAt });
+}
 import type { ChunkRecord, Prompt, StorageMeta, VaultData } from '../src/shared/types';
 
 // A minimal in-memory stand-in for chrome.storage.StorageArea. It implements exactly
@@ -98,15 +109,7 @@ function vault(prompts: Prompt[]): VaultData {
     schemaVersion: 1,
     prompts,
     categories: [{ id: 'general', name: 'General', createdAt: 1 }],
-    settings: {
-      triggerSequence: '//',
-      contentEditableEnabled: true,
-      showFocusIcon: true,
-      focusIconMode: 'all',
-      focusIconAllowlist: [],
-      blocklist: [],
-      backupHintDismissed: false,
-    },
+    settings: { ...DEFAULT_SETTINGS, focusIconMode: 'all', focusIconAllowlist: [] },
   };
 }
 
@@ -372,7 +375,7 @@ describe('capture-selection draft', () => {
   it('saves, reads, and clears a draft', async () => {
     const { truncated } = await saveDraft('hello selection');
     expect(truncated).toBe(false);
-    expect(await readDraft()).toBe('hello selection');
+    expect(await readDraft()).toEqual({ title: '', body: 'hello selection', truncated: false });
     await clearDraft();
     expect(await readDraft()).toBeNull();
   });
@@ -380,7 +383,16 @@ describe('capture-selection draft', () => {
   it('truncates an over-long selection to the cap', async () => {
     const { truncated } = await saveDraft('x'.repeat(MAX_DRAFT_LENGTH + 500));
     expect(truncated).toBe(true);
-    expect((await readDraft())!.length).toBe(MAX_DRAFT_LENGTH);
+    const draft = (await readDraft())!;
+    expect(draft.body.length).toBe(MAX_DRAFT_LENGTH);
+    expect(draft.truncated).toBe(true);
+  });
+
+  it('reads a pre-1.1 string draft and stores a title for "Create …"', async () => {
+    await local.set({ [STORAGE_KEYS.draft]: 'legacy text' });
+    expect(await readDraft()).toEqual({ title: '', body: 'legacy text', truncated: false });
+    await saveDraft({ title: 'From browse' });
+    expect(await readDraft()).toEqual({ title: 'From browse', body: '', truncated: false });
   });
 });
 

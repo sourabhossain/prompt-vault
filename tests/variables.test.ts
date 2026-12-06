@@ -3,7 +3,7 @@ import { countGraphemes, fillVariables, parseVariables } from '../src/shared/var
 
 describe('parseVariables', () => {
   it('extracts unique user variable names in first-seen order', () => {
-    expect(parseVariables('Hi {{name}}, your order {{order}} for {{name}}.')).toEqual({
+    expect(parseVariables('Hi {{name}}, your order {{order}} for {{name}}.')).toMatchObject({
       names: ['name', 'order'],
       hasClipboard: false,
       hasCursor: false,
@@ -11,7 +11,7 @@ describe('parseVariables', () => {
   });
 
   it('detects clipboard and cursor tokens without listing them as fields', () => {
-    expect(parseVariables('{{clipboard}} then {{cursor}} and {{who}}')).toEqual({
+    expect(parseVariables('{{clipboard}} then {{cursor}} and {{who}}')).toMatchObject({
       names: ['who'],
       hasClipboard: true,
       hasCursor: true,
@@ -19,7 +19,7 @@ describe('parseVariables', () => {
   });
 
   it('tolerates whitespace inside braces and ignores malformed tokens', () => {
-    expect(parseVariables('{{ spaced }} {not a var} {{}}')).toEqual({
+    expect(parseVariables('{{ spaced }} {not a var} {{}}')).toMatchObject({
       names: ['spaced'],
       hasClipboard: false,
       hasCursor: false,
@@ -27,7 +27,7 @@ describe('parseVariables', () => {
   });
 
   it('reports nothing for a plain body', () => {
-    expect(parseVariables('just text')).toEqual({
+    expect(parseVariables('just text')).toMatchObject({
       names: [],
       hasClipboard: false,
       hasCursor: false,

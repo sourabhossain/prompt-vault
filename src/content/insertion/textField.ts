@@ -38,17 +38,7 @@ export function textBeforeCaret(el: TextField): string {
   return el.value.slice(0, end);
 }
 
-/**
- * Replace `removeBefore` chars before the caret with `text`, move the caret to the end
- * of the inserted text, and dispatch an insertText InputEvent.
- */
-export function replaceBeforeCaret(el: TextField, removeBefore: number, text: string): void {
-  const end = el.selectionEnd ?? el.value.length;
-  const start = Math.max(0, end - removeBefore);
-  const next = el.value.slice(0, start) + text + el.value.slice(end);
-  setNativeValue(el, next);
-  const caret = start + text.length;
-  el.setSelectionRange(caret, caret);
+function dispatchInput(el: TextField, text: string): void {
   el.dispatchEvent(
     new InputEvent('input', {
       bubbles: true,
@@ -57,4 +47,38 @@ export function replaceBeforeCaret(el: TextField, removeBefore: number, text: st
       data: text,
     }),
   );
+}
+
+/**
+ * Replace `removeBefore` chars before the caret with `text` and leave the caret after it.
+ *
+ * Preferred path: select the range and run execCommand('insertText'). That goes through the
+ * browser's native editing pipeline, so the change lands on the field's UNDO stack (Ctrl+Z
+ * restores the user's "//query"), fires real beforeinput/input events, and frameworks see a
+ * genuine user edit. If execCommand is unavailable or did not change the value (some pages
+ * or test DOMs), fall back to the native value setter + a synthetic input event.
+ */
+export function replaceBeforeCaret(el: TextField, removeBefore: number, text: string): void {
+  const end = el.selectionEnd ?? el.value.length;
+  const start = Math.max(0, end - removeBefore);
+  const expected = el.value.slice(0, start) + text + el.value.slice(end);
+
+  const doc = el.ownerDocument;
+  if (typeof doc.execCommand === 'function') {
+    try {
+      el.focus({ preventScroll: true });
+      el.setSelectionRange(start, end);
+      const before = el.value;
+      const done = doc.execCommand('insertText', false, text);
+      if (done && el.value !== before) return; // native pipeline handled caret + events
+      if (el.value !== before) return; // changed without reporting success: trust the DOM
+    } catch {
+      /* fall through to the manual path */
+    }
+  }
+
+  setNativeValue(el, expected);
+  const caret = start + text.length;
+  el.setSelectionRange(caret, caret);
+  dispatchInput(el, text);
 }

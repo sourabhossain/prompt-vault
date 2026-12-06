@@ -1,17 +1,25 @@
 import { humanizeLabel } from '../../shared/humanize';
+import { t } from '../../shared/i18n';
+import type { VariableField } from '../../shared/variables';
 
-// The fill-in form shown (inside the popup's closed Shadow DOM) when a chosen prompt
-// contains {{variables}}. Built as a real <form> so Enter/submit behavior is testable.
+// The fill-in form shown (inside the popup's closed Shadow DOM) when a chosen prompt contains
+// {{variables}}. Built as a real <form> so Enter/submit behavior is native and testable.
+//
+// Field kinds: text (<input>), long (<textarea>; Ctrl/Cmd+Enter inserts) and choice
+// (<select>). Each field starts from the value the user typed last time (when remembering is
+// on), else the template's default.
 
 export interface VariableFormOptions {
   onSubmit: (values: Record<string, string>) => void;
   onCancel: () => void;
   /** Prompt title, shown as the form header so the user knows what they're filling. */
   title?: string;
-  /** Captured clipboard content preview (when the body uses {{clipboard}}). */
+  /** Captured clipboard text (when the body uses {{clipboard}}); shown masked by default. */
   clipboardPreview?: string | null;
-  /** Inline warning shown when clipboard access was denied. */
+  /** Inline warning (e.g. clipboard access denied). */
   note?: string | null;
+  /** Values remembered from the last insertion of this prompt. */
+  initialValues?: Record<string, string>;
 }
 
 export interface VariableForm {
@@ -19,114 +27,156 @@ export interface VariableForm {
   focusFirst: () => void;
 }
 
-const CLIP_PREVIEW_MAX = 80;
+type FieldControl = HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement;
+
+const CLIP_PREVIEW_MAX = 120;
+
+function toField(f: string | VariableField): VariableField {
+  return typeof f === 'string' ? { name: f, kind: 'text', default: '', options: [] } : f;
+}
+
+const isMac = (): boolean => /Mac|iPhone|iPad/.test(globalThis.navigator?.platform ?? '');
 
 export function buildVariableForm(
   doc: Document,
-  fields: string[],
+  rawFields: ReadonlyArray<string | VariableField>,
   options: VariableFormOptions,
 ): VariableForm {
+  const fields = rawFields.map(toField);
   const form = doc.createElement('form');
   form.className = 'pv-form';
   form.setAttribute('novalidate', '');
   form.setAttribute('role', 'dialog');
   form.setAttribute('aria-modal', 'true');
-  form.setAttribute('aria-label', 'Fill in prompt variables');
+  form.setAttribute('aria-label', t('formAriaLabel'));
 
   if (options.title) {
     const header = doc.createElement('div');
     header.className = 'pv-form-title';
+    header.id = 'pv-form-title';
     header.textContent = options.title;
     form.appendChild(header);
+    form.setAttribute('aria-labelledby', header.id);
   }
 
-  const inputs = new Map<string, HTMLInputElement>();
-  for (const field of fields) {
+  const controls = new Map<string, FieldControl>();
+  fields.forEach((field, index) => {
     const row = doc.createElement('label');
     row.className = 'pv-field';
 
     const caption = doc.createElement('span');
     caption.className = 'pv-field-label';
-    const humanized = humanizeLabel(field);
+    const humanized = humanizeLabel(field.name);
     caption.textContent = humanized;
     row.appendChild(caption);
 
-    // Show the raw name as a muted mono hint only when it differs from the humanized label.
-    if (humanized !== field) {
+    if (humanized !== field.name) {
       const hint = doc.createElement('span');
       hint.className = 'pv-field-hint';
-      hint.textContent = `{{${field}}}`;
+      hint.textContent = `{{${field.name}}}`;
       row.appendChild(hint);
     }
 
-    const input = doc.createElement('input');
-    input.type = 'text';
-    input.className = 'pv-field-input';
-    input.name = field;
-    input.autocomplete = 'off';
-    inputs.set(field, input);
-    row.appendChild(input);
+    const initial = options.initialValues?.[field.name] ?? field.default;
+    let control: FieldControl;
+    if (field.kind === 'choice') {
+      const select = doc.createElement('select');
+      select.className = 'pv-field-input pv-field-select';
+      for (const option of field.options) {
+        const opt = doc.createElement('option');
+        opt.value = option;
+        opt.textContent = option;
+        select.appendChild(opt);
+      }
+      select.value = field.options.includes(initial) ? initial : field.default;
+      control = select;
+    } else if (field.kind === 'long') {
+      const area = doc.createElement('textarea');
+      area.className = 'pv-field-input pv-field-area';
+      area.rows = 3;
+      area.value = initial;
+      area.setAttribute('aria-description', t('formLongHint', isMac() ? '⌘' : 'Ctrl'));
+      control = area;
+    } else {
+      const input = doc.createElement('input');
+      input.type = 'text';
+      input.className = 'pv-field-input';
+      input.autocomplete = 'off';
+      input.value = initial;
+      control = input;
+    }
+    control.name = field.name;
+    control.id = `pv-field-${index}`;
+    controls.set(field.name, control);
+    row.appendChild(control);
     form.appendChild(row);
-  }
+  });
 
   if (options.clipboardPreview) {
-    const clip = doc.createElement('div');
-    clip.className = 'pv-clip-preview';
-    const text = options.clipboardPreview;
-    const shown = text.length > CLIP_PREVIEW_MAX ? `${text.slice(0, CLIP_PREVIEW_MAX)}…` : text;
-    clip.textContent = `Clipboard: ${shown}`;
-    form.appendChild(clip);
+    form.appendChild(buildClipboardPreview(doc, options.clipboardPreview));
   }
 
   if (options.note) {
     const note = doc.createElement('div');
     note.className = 'pv-form-note';
+    note.setAttribute('role', 'note');
     note.textContent = options.note;
     form.appendChild(note);
   }
 
   const actions = doc.createElement('div');
   actions.className = 'pv-form-actions';
-  const submit = doc.createElement('button');
-  submit.type = 'submit';
-  submit.className = 'pv-btn pv-primary';
-  submit.textContent = 'Insert';
   const cancel = doc.createElement('button');
   cancel.type = 'button';
   cancel.className = 'pv-btn';
-  cancel.textContent = 'Cancel';
-  actions.append(submit, cancel);
+  cancel.textContent = t('formCancel');
+  const submit = doc.createElement('button');
+  submit.type = 'submit';
+  submit.className = 'pv-btn pv-primary';
+  submit.textContent = t('formInsert');
+  actions.append(cancel, submit);
   form.appendChild(actions);
 
   function collect(): Record<string, string> {
     const values: Record<string, string> = {};
-    for (const [name, input] of inputs) values[name] = input.value;
+    for (const [name, control] of controls) values[name] = control.value;
     return values;
   }
 
-  // Enter/submit must trigger OUR onSubmit only and never reach a host-page form ancestor.
+  // Submit must reach OUR handler only, never a host-page form ancestor.
   form.addEventListener('submit', (e) => {
     e.preventDefault();
     e.stopPropagation();
     options.onSubmit(collect());
   });
+
   form.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') {
-      e.preventDefault();
-      e.stopPropagation();
-      options.onSubmit(collect());
-    } else if (e.key === 'Escape') {
+    const target = e.target as HTMLElement;
+    if (e.key === 'Escape') {
       e.preventDefault();
       e.stopPropagation();
       options.onCancel();
-    } else if (e.key === 'Tab') {
-      const focusables: HTMLElement[] = [...inputs.values(), submit, cancel];
-      const first = focusables[0]!;
-      const last = focusables[focusables.length - 1]!;
-      if (e.shiftKey && e.target === first) {
+      return;
+    }
+    if (e.key === 'Enter') {
+      if (e.isComposing) return; // IME candidate confirmation, not a submit
+      // Buttons act natively: Enter on Cancel cancels, Enter on Insert submits once.
+      if (target instanceof HTMLButtonElement) return;
+      if (target instanceof HTMLTextAreaElement && !(e.ctrlKey || e.metaKey)) return; // newline
+      e.preventDefault();
+      e.stopPropagation();
+      options.onSubmit(collect());
+      return;
+    }
+    if (e.key === 'Tab') {
+      const focusables = [...form.querySelectorAll<HTMLElement>('input, textarea, select, button')];
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      if (!first || !last) return;
+      if (e.shiftKey && target === first) {
         e.preventDefault();
         last.focus();
-      } else if (!e.shiftKey && e.target === last) {
+      } else if (!e.shiftKey && target === last) {
         e.preventDefault();
         first.focus();
       }
@@ -137,8 +187,44 @@ export function buildVariableForm(
   return {
     element: form,
     focusFirst: () => {
-      const first = inputs.values().next().value;
-      (first ?? submit).focus();
+      const first = controls.values().next().value;
+      if (first) {
+        first.focus();
+        if (first instanceof HTMLInputElement || first instanceof HTMLTextAreaElement)
+          first.select();
+      } else {
+        submit.focus();
+      }
     },
   };
+}
+
+/**
+ * The clipboard is often sensitive (passwords, OTPs, card numbers), so its preview is masked
+ * until the user explicitly reveals it.
+ */
+function buildClipboardPreview(doc: Document, text: string): HTMLElement {
+  const box = doc.createElement('div');
+  box.className = 'pv-clip-preview';
+  const label = doc.createElement('span');
+  label.className = 'pv-clip-label';
+  label.textContent = t('formClipboardLabel');
+  const value = doc.createElement('span');
+  value.className = 'pv-clip-value';
+  const masked = t('formClipboardMasked', [...text].length);
+  const shown = text.length > CLIP_PREVIEW_MAX ? `${text.slice(0, CLIP_PREVIEW_MAX)}…` : text;
+  value.textContent = masked;
+  const toggle = doc.createElement('button');
+  toggle.type = 'button';
+  toggle.className = 'pv-link';
+  toggle.textContent = t('formClipboardShow');
+  toggle.setAttribute('aria-expanded', 'false');
+  toggle.addEventListener('click', () => {
+    const reveal = toggle.getAttribute('aria-expanded') !== 'true';
+    toggle.setAttribute('aria-expanded', String(reveal));
+    value.textContent = reveal ? shown : masked;
+    toggle.textContent = reveal ? t('formClipboardHide') : t('formClipboardShow');
+  });
+  box.append(label, value, toggle);
+  return box;
 }

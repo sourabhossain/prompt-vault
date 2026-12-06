@@ -1,0 +1,1193 @@
+{
+  "extName": {
+    "message": "Prompt Vault"
+  },
+  "extShortName": {
+    "message": "Prompt Vault"
+  },
+  "extDescription": {
+    "message": "বারবার ব্যবহারের প্রম্পট সংরক্ষণ করুন, // বা কিবোর্ড শর্টকাটে যেকোনো টেক্সট বক্সে বসান। ব্যক্তিগত, সিঙ্ক হয়, সবখানে চলে।"
+  },
+  "actionTitle": {
+    "message": "Prompt Vault"
+  },
+  "commandOpenBrowse": {
+    "message": "প্রম্পট খুঁজুন ও বসান"
+  },
+  "commandSaveSelection": {
+    "message": "নির্বাচিত লেখা প্রম্পট হিসেবে সংরক্ষণ"
+  },
+  "contextMenuSaveSelection": {
+    "message": "নির্বাচিত লেখা Prompt Vault-এ সংরক্ষণ করুন"
+  },
+  "badgeNew": {
+    "message": "নতুন"
+  },
+  "optionsTitle": {
+    "message": "Prompt Vault — লাইব্রেরি ও সেটিংস"
+  },
+  "onbDocTitle": {
+    "message": "Prompt Vault-এ স্বাগতম"
+  },
+  "untitled": {
+    "message": "(শিরোনামহীন)"
+  },
+  "categoryGeneral": {
+    "message": "সাধারণ"
+  },
+  "timeJustNow": {
+    "message": "এইমাত্র"
+  },
+  "iconAriaLabel": {
+    "message": "Prompt Vault খুলুন"
+  },
+  "iconTitle": {
+    "message": "আপনার প্রম্পটগুলো দেখুন"
+  },
+  "listAriaLabel": {
+    "message": "প্রম্পট"
+  },
+  "pinnedLabel": {
+    "message": "পিন করা"
+  },
+  "shortcutBadgeTitle": {
+    "message": "ট্রিগার, এই শর্টকাট আর একটি স্পেস টাইপ করলেই সাথে সাথে বসে যাবে"
+  },
+  "hintsList": {
+    "message": "↑↓ বাছাই · Enter বা Tab বসান · Esc বন্ধ"
+  },
+  "hintsListNoSelection": {
+    "message": "Tab প্রথম ফলাফল বসায় · ↑↓ বাছাই · Esc বন্ধ"
+  },
+  "hintsListTab": {
+    "message": "Tab বসায় · ↑↓ বাছাই · Esc বন্ধ"
+  },
+  "hintsBrowse": {
+    "message": "↑↓ বাছাই · Enter বসান · Alt+Enter পিন · Alt+C কপি · Esc বন্ধ"
+  },
+  "hintsBrowseCopy": {
+    "message": "↑↓ বাছাই · Enter কপি · Alt+Enter পিন · Esc বন্ধ"
+  },
+  "browseSearchLabel": {
+    "message": "প্রম্পট খুঁজুন"
+  },
+  "browseSearchPlaceholder": {
+    "message": "প্রম্পট খুঁজুন…"
+  },
+  "browseSearchCopyPlaceholder": {
+    "message": "কপি করার জন্য প্রম্পট খুঁজুন…"
+  },
+  "browseSaveSelection": {
+    "message": "নির্বাচিত লেখা প্রম্পট হিসেবে সংরক্ষণ করুন"
+  },
+  "browseCreate": {
+    "message": "“{0}” নামে নতুন প্রম্পট তৈরি করুন"
+  },
+  "emptyLibraryList": {
+    "message": "এখনো কোনো প্রম্পট নেই — টুলবার থেকে Prompt Vault খুলে যোগ করুন।"
+  },
+  "emptyLibraryBrowse": {
+    "message": "আপনার লাইব্রেরি খালি। টুলবারের পপআপ থেকে প্রম্পট যোগ করুন।"
+  },
+  "emptyNoMatch": {
+    "message": "“{0}”-এর সাথে কোনো প্রম্পট মেলেনি"
+  },
+  "previewEmpty": {
+    "message": "প্রিভিউ দেখতে একটি প্রম্পট বাছাই করুন।"
+  },
+  "srResults": {
+    "message": "{0}টি ফলাফল"
+  },
+  "srNoResults": {
+    "message": "কোনো ফলাফল নেই"
+  },
+  "srPosition": {
+    "message": "{0}, {2}টির মধ্যে {1}"
+  },
+  "srPinned": {
+    "message": "পিন করা হয়েছে"
+  },
+  "srUnpinned": {
+    "message": "পিন সরানো হয়েছে"
+  },
+  "srInserted": {
+    "message": "প্রম্পট বসানো হয়েছে"
+  },
+  "toastCopied": {
+    "message": "কপি হয়েছে"
+  },
+  "toastCopiedPaste": {
+    "message": "কপি হয়েছে — যেকোনো জায়গায় পেস্ট করুন"
+  },
+  "toastCopyFailed": {
+    "message": "ক্লিপবোর্ডে কপি করা যায়নি"
+  },
+  "toastInsertFailedCopied": {
+    "message": "এই এডিটর লেখাটি নেয়নি, তাই এটি ক্লিপবোর্ডে রাখা হয়েছে — Ctrl+V (⌘V) চেপে পেস্ট করুন।"
+  },
+  "toastInsertFailed": {
+    "message": "এই এডিটর লেখাটি নেয়নি।"
+  },
+  "toastPromptMissing": {
+    "message": "প্রম্পটটি আর নেই।"
+  },
+  "formAriaLabel": {
+    "message": "প্রম্পটের ঘর পূরণ করুন"
+  },
+  "formInsert": {
+    "message": "বসান"
+  },
+  "formCancel": {
+    "message": "বাতিল"
+  },
+  "formLongHint": {
+    "message": "{0}+Enter চেপে বসান"
+  },
+  "formClipboardLabel": {
+    "message": "ক্লিপবোর্ড"
+  },
+  "formClipboardMasked": {
+    "message": "লুকানো ({0}টি অক্ষর)"
+  },
+  "formClipboardShow": {
+    "message": "দেখান"
+  },
+  "formClipboardHide": {
+    "message": "লুকান"
+  },
+  "noteClipboardDenied": {
+    "message": "ক্লিপবোর্ডে প্রবেশাধিকার আটকানো হয়েছে, তাই {{clipboard}} খালি থাকবে।"
+  },
+  "noteClipboardPolicy": {
+    "message": "আপনার অ্যাডমিনিস্ট্রেটর {{clipboard}} বন্ধ রেখেছেন, তাই এটি খালি থাকবে।"
+  },
+  "actionNewPrompt": {
+    "message": "নতুন প্রম্পট"
+  },
+  "actionCopy": {
+    "message": "লেখা কপি করুন"
+  },
+  "actionPin": {
+    "message": "পিন করুন"
+  },
+  "actionUnpin": {
+    "message": "পিন সরান"
+  },
+  "actionEdit": {
+    "message": "সম্পাদনা"
+  },
+  "actionDuplicate": {
+    "message": "অনুলিপি"
+  },
+  "actionDelete": {
+    "message": "মুছুন"
+  },
+  "actionUndo": {
+    "message": "ফিরিয়ে আনুন"
+  },
+  "actionDismiss": {
+    "message": "বন্ধ করুন"
+  },
+  "actionCancel": {
+    "message": "বাতিল"
+  },
+  "actionSave": {
+    "message": "সংরক্ষণ"
+  },
+  "actionAdd": {
+    "message": "যোগ করুন"
+  },
+  "actionRemove": {
+    "message": "সরান"
+  },
+  "actionResume": {
+    "message": "চালিয়ে যান"
+  },
+  "actionDiscard": {
+    "message": "বাদ দিন"
+  },
+  "actionOptions": {
+    "message": "লাইব্রেরি ও সেটিংস"
+  },
+  "actionOpenOptions": {
+    "message": "লাইব্রেরি ও সেটিংস খুলুন"
+  },
+  "actionOpenSidePanel": {
+    "message": "সাইড প্যানেল"
+  },
+  "actionOpenSidePanelTitle": {
+    "message": "পেজের পাশে Prompt Vault খোলা রাখুন"
+  },
+  "actionSeeWhatsNew": {
+    "message": "নতুন কী এসেছে"
+  },
+  "actionRate": {
+    "message": "Prompt Vault-কে রেটিং দিন"
+  },
+  "actionNotNow": {
+    "message": "এখন নয়"
+  },
+  "actionBackUp": {
+    "message": "ব্যাকআপ নিন"
+  },
+  "actionOpen": {
+    "message": "খুলুন"
+  },
+  "actionRestore": {
+    "message": "ফিরিয়ে আনুন"
+  },
+  "actionDeleteForever": {
+    "message": "চিরতরে মুছুন"
+  },
+  "actionEmptyTrash": {
+    "message": "ট্র্যাশ খালি করুন"
+  },
+  "actionExport": {
+    "message": "এক্সপোর্ট"
+  },
+  "actionExportEncrypted": {
+    "message": "এনক্রিপ্টেড এক্সপোর্ট"
+  },
+  "actionImport": {
+    "message": "ইমপোর্ট"
+  },
+  "actionChooseFile": {
+    "message": "ব্যাকআপ ফাইল বাছাই করুন…"
+  },
+  "actionDecrypt": {
+    "message": "ডিক্রিপ্ট করুন"
+  },
+  "actionTrySync": {
+    "message": "আবার সিঙ্ক করার চেষ্টা করুন"
+  },
+  "actionAddFromCode": {
+    "message": "কোড থেকে যোগ করুন"
+  },
+  "actionInstall": {
+    "message": "যোগ করুন"
+  },
+  "actionCopyShareCode": {
+    "message": "শেয়ার কোড কপি করুন"
+  },
+  "actionCustomizeShortcuts": {
+    "message": "কিবোর্ড শর্টকাট বদলান"
+  },
+  "actionClearRemembered": {
+    "message": "মনে রাখা মান মুছে ফেলুন"
+  },
+  "actionRestoreDefaults": {
+    "message": "ডিফল্টে ফিরিয়ে নিন"
+  },
+  "actionOpenTour": {
+    "message": "স্বাগত গাইড খুলুন"
+  },
+  "actionReportIssue": {
+    "message": "সমস্যা জানান"
+  },
+  "actionCopyDiagnostics": {
+    "message": "ডায়াগনস্টিকস কপি করুন"
+  },
+  "searchPlaceholder": {
+    "message": "প্রম্পট খুঁজুন"
+  },
+  "sortLabel": {
+    "message": "সাজানো"
+  },
+  "sortRecent": {
+    "message": "সম্প্রতি ব্যবহৃত"
+  },
+  "sortMostUsed": {
+    "message": "সবচেয়ে বেশি ব্যবহৃত"
+  },
+  "sortAlpha": {
+    "message": "বর্ণানুক্রমে"
+  },
+  "sortCreated": {
+    "message": "নতুনগুলো আগে"
+  },
+  "categoryLabel": {
+    "message": "ক্যাটাগরি"
+  },
+  "categoryAll": {
+    "message": "সব ক্যাটাগরি"
+  },
+  "rowOpenInsert": {
+    "message": "পেজে বসাতে Enter চাপুন"
+  },
+  "rowOpenEdit": {
+    "message": "সম্পাদনা করতে Enter চাপুন"
+  },
+  "metaUsed_one": {
+    "message": "{0} বার ব্যবহৃত"
+  },
+  "metaUsed_other": {
+    "message": "{0} বার ব্যবহৃত"
+  },
+  "metaNeverUsed": {
+    "message": "কখনো ব্যবহৃত হয়নি"
+  },
+  "badgeDeviceOnly": {
+    "message": "এই ডিভাইস"
+  },
+  "localOnlyHelp": {
+    "message": "শুধু এই ডিভাইসে থাকে — কখনো আপনার Google অ্যাকাউন্টে সিঙ্ক হয় না।"
+  },
+  "emptyLibraryTitle": {
+    "message": "আপনার লাইব্রেরি খালি"
+  },
+  "emptyLibraryAction": {
+    "message": "প্রথম প্রম্পট তৈরি করুন"
+  },
+  "emptyLibraryHint": {
+    "message": "তারপর যেকোনো টেক্সট বক্সে {0} টাইপ করে বসান।"
+  },
+  "emptySearch": {
+    "message": "এই খোঁজের সাথে কিছু মেলেনি।"
+  },
+  "emptyCategory": {
+    "message": "এই ক্যাটাগরিতে কোনো প্রম্পট নেই।"
+  },
+  "emptyFilter": {
+    "message": "এখানে এখনো কোনো প্রম্পট নেই।"
+  },
+  "toastSentToPage": {
+    "message": "পেজে পাঠানো হয়েছে"
+  },
+  "toastNoFieldCopied": {
+    "message": "পেজে কোনো টেক্সট বক্স ফোকাসে নেই, তাই প্রম্পটটি কপি করা হয়েছে — যেকোনো জায়গায় পেস্ট করুন।"
+  },
+  "toastBlockedCopied": {
+    "message": "এই সাইটে Prompt Vault বন্ধ, তাই প্রম্পটটি কপি করা হয়েছে।"
+  },
+  "toastDuplicated": {
+    "message": "অনুলিপি তৈরি হয়েছে"
+  },
+  "toastMovedToTrash": {
+    "message": "“{0}” ট্র্যাশে সরানো হয়েছে"
+  },
+  "toastSaved": {
+    "message": "সংরক্ষিত হয়েছে"
+  },
+  "toastCreated": {
+    "message": "প্রম্পট তৈরি হয়েছে"
+  },
+  "toastRestored": {
+    "message": "ফিরিয়ে আনা হয়েছে"
+  },
+  "toastSettingsSaved": {
+    "message": "সংরক্ষিত হয়েছে"
+  },
+  "toastCategoryAdded": {
+    "message": "ক্যাটাগরি যোগ হয়েছে"
+  },
+  "toastShareCopied": {
+    "message": "শেয়ার কোড কপি হয়েছে"
+  },
+  "toastExported": {
+    "message": "এনক্রিপ্টেড ব্যাকআপ ডাউনলোড হয়েছে"
+  },
+  "toastSyncBack": {
+    "message": "সিঙ্ক আবার চালু হয়েছে"
+  },
+  "toastSyncStillFull": {
+    "message": "Chrome Sync-এর জন্য এখনো অনেক বড় — লাইব্রেরি এই ডিভাইসেই থাকছে।"
+  },
+  "toastRememberedCleared": {
+    "message": "মনে রাখা মানগুলো মুছে ফেলা হয়েছে"
+  },
+  "toastDiagnosticsCopied": {
+    "message": "ডায়াগনস্টিকস কপি হয়েছে — এতে কোনো প্রম্পটের লেখা নেই"
+  },
+  "draftResume": {
+    "message": "অসংরক্ষিত প্রম্পট: “{0}”"
+  },
+  "whatsNewCard": {
+    "message": "Prompt Vault {0} এসে গেছে — আরও দ্রুত, আরও নিরাপদ, এখন বাংলায়।"
+  },
+  "rateCard": {
+    "message": "Prompt Vault ভালো লাগছে? একটি রেটিং অন্যদের এটি খুঁজে পেতে সাহায্য করে।"
+  },
+  "backupHint": {
+    "message": "আপনার প্রম্পটগুলোর একটি ব্যাকআপ রাখুন।"
+  },
+  "insightsLine": {
+    "message": "এই সপ্তাহে {0} · আপনার হয়ে {1}টি অক্ষর টাইপ হয়েছে"
+  },
+  "insightsInserts_one": {
+    "message": "{0} বার বসানো"
+  },
+  "insightsInserts_other": {
+    "message": "{0} বার বসানো"
+  },
+  "shortcutHint": {
+    "message": "যেকোনো জায়গায় {0} বা {1}"
+  },
+  "triggerHint": {
+    "message": "যেকোনো টেক্সট বক্সে {0} টাইপ করুন"
+  },
+  "shortcutUnset": {
+    "message": "সেট করা নেই"
+  },
+  "syncOn": {
+    "message": "সিঙ্ক হচ্ছে"
+  },
+  "syncLocal": {
+    "message": "শুধু এই ডিভাইস"
+  },
+  "syncManaged": {
+    "message": "শুধু ডিভাইস (প্রতিষ্ঠান নিয়ন্ত্রিত)"
+  },
+  "syncPillTitle": {
+    "message": "আপনার প্রম্পট কোথায় রাখা আছে"
+  },
+  "syncMeterLabel": {
+    "message": "Chrome Sync স্টোরেজ ব্যবহার"
+  },
+  "syncMeterText": {
+    "message": "{1} KB-এর মধ্যে {0} KB ({2}%)"
+  },
+  "syncOnHelp": {
+    "message": "আপনি যেসব কম্পিউটারে সাইন ইন করা আছেন, সেখানে Chrome Sync-এর মাধ্যমে প্রম্পটগুলো সিঙ্ক হয়।"
+  },
+  "syncLocalHelp": {
+    "message": "আপনার লাইব্রেরি Chrome Sync-এর সীমা ছাড়িয়ে গেছে, তাই আপাতত এটি এই ডিভাইসে রাখা হয়েছে। কিছুই হারায়নি। নিয়মিত ব্যাকআপ নিন; জায়গা হলে সিঙ্ক নিজে থেকেই আবার চালু হবে।"
+  },
+  "syncManagedHelp": {
+    "message": "আপনার প্রতিষ্ঠান Prompt Vault-এর ডেটা শুধু এই ডিভাইসে রাখে।"
+  },
+  "localOnlyExplainer": {
+    "message": "পরামর্শ: সংবেদনশীল প্রম্পট এডিটরে “শুধু এই ডিভাইসে রাখুন” হিসেবে চিহ্নিত করুন, তাহলে সেগুলো কখনো সিঙ্ক হবে না।"
+  },
+  "warnQuotaFallback": {
+    "message": "আপনার লাইব্রেরি Chrome Sync-এর জন্য অনেক বড়, তাই এখন শুধু এই ডিভাইসে সংরক্ষিত হচ্ছে। কিছুই হারায়নি।"
+  },
+  "warnSyncRestored": {
+    "message": "সিঙ্ক আবার চালু হয়েছে — এই ডিভাইসের পরিবর্তনগুলো একত্র করা হয়েছে।"
+  },
+  "warnRecovered": {
+    "message": "একটি সিঙ্ক সমস্যা আপনার শেষ ভালো কপি দিয়ে ঠিক করা হয়েছে।"
+  },
+  "warnDataLost": {
+    "message": "কিছু সিঙ্ক করা ডেটা পড়া যায়নি এবং রিসেট করা হয়েছে। কিছু হারিয়ে থাকলে ব্যাকআপ থেকে ফিরিয়ে আনুন।"
+  },
+  "editorNewHeading": {
+    "message": "নতুন প্রম্পট"
+  },
+  "editorEditHeading": {
+    "message": "প্রম্পট সম্পাদনা"
+  },
+  "editorTitle": {
+    "message": "শিরোনাম"
+  },
+  "editorTitlePlaceholder": {
+    "message": "যেমন: ভদ্র ফলো-আপ"
+  },
+  "editorBody": {
+    "message": "লেখা"
+  },
+  "editorBodyPlaceholder": {
+    "message": "যে লেখা বসাতে চান তা লিখুন। পূরণের ঘরের জন্য {{নাম}} ব্যবহার করুন।"
+  },
+  "editorInsertVariable": {
+    "message": "যোগ করুন…"
+  },
+  "editorPreview": {
+    "message": "প্রিভিউ"
+  },
+  "editorVariables": {
+    "message": "পূরণের ঘর:"
+  },
+  "editorStats": {
+    "message": "{0} অক্ষর · ~{1} টোকেন"
+  },
+  "editorCategory": {
+    "message": "ক্যাটাগরি"
+  },
+  "editorNewCategory": {
+    "message": "নতুন ক্যাটাগরি…"
+  },
+  "editorNewCategoryPlaceholder": {
+    "message": "নতুন ক্যাটাগরির নাম"
+  },
+  "editorTags": {
+    "message": "ট্যাগ"
+  },
+  "editorTagsPlaceholder": {
+    "message": "ইমেইল, ফলো-আপ"
+  },
+  "editorShortcut": {
+    "message": "শর্টকাট (ঐচ্ছিক)"
+  },
+  "editorShortcutPlaceholder": {
+    "message": "যেমন: thanks"
+  },
+  "editorShortcutHelp": {
+    "message": "ট্রিগার, শর্টকাট আর একটি স্পেস টাইপ করুন (যেমন //thanks␣), সাথে সাথে বসে যাবে।"
+  },
+  "editorLocalOnly": {
+    "message": "শুধু এই ডিভাইসে রাখুন"
+  },
+  "editorSave": {
+    "message": "পরিবর্তন সংরক্ষণ"
+  },
+  "editorCreate": {
+    "message": "প্রম্পট তৈরি করুন"
+  },
+  "editorNeedContent": {
+    "message": "আগে একটি শিরোনাম বা কিছু লেখা যোগ করুন।"
+  },
+  "editorNeedCategoryName": {
+    "message": "নতুন ক্যাটাগরির নাম দিন।"
+  },
+  "editorMeta": {
+    "message": "{0} · সম্পাদিত {1}"
+  },
+  "editorRegion": {
+    "message": "এডিটর"
+  },
+  "shortcutInvalid": {
+    "message": "অক্ষর, সংখ্যা, - _ বা . ব্যবহার করুন (স্পেস ছাড়া, সর্বোচ্চ ৩২টি)।"
+  },
+  "shortcutTaken": {
+    "message": "অন্য একটি প্রম্পট ইতিমধ্যে এই শর্টকাট ব্যবহার করছে।"
+  },
+  "varText": {
+    "message": "পূরণের ঘর"
+  },
+  "varLong": {
+    "message": "বড় পূরণের ঘর"
+  },
+  "varChoice": {
+    "message": "বিকল্প"
+  },
+  "varClipboard": {
+    "message": "ক্লিপবোর্ড"
+  },
+  "varCursor": {
+    "message": "কার্সারের অবস্থান"
+  },
+  "varDate": {
+    "message": "আজকের তারিখ"
+  },
+  "varTime": {
+    "message": "বর্তমান সময়"
+  },
+  "varUrl": {
+    "message": "পেজের ঠিকানা"
+  },
+  "varPageTitle": {
+    "message": "পেজের শিরোনাম"
+  },
+  "previewPageTitle": {
+    "message": "উদাহরণ পেজ"
+  },
+  "previewNothing": {
+    "message": "(বসানোর মতো কিছু নেই)"
+  },
+  "secretCard": {
+    "message": "একটি পেমেন্ট কার্ড নম্বর"
+  },
+  "secretPrivateKey": {
+    "message": "একটি প্রাইভেট কি"
+  },
+  "secretCloudKey": {
+    "message": "একটি ক্লাউড অ্যাক্সেস কি"
+  },
+  "secretApiToken": {
+    "message": "একটি API টোকেন"
+  },
+  "secretPassword": {
+    "message": "একটি পাসওয়ার্ড"
+  },
+  "secretWarnSync": {
+    "message": "এতে {0} আছে বলে মনে হচ্ছে। প্রম্পট আপনার Google অ্যাকাউন্টের মাধ্যমে সিঙ্ক হয় — এটি সরিয়ে ফেলুন, অথবা “শুধু এই ডিভাইসে রাখুন” চালু করুন।"
+  },
+  "secretWarnLocal": {
+    "message": "এতে {0} আছে বলে মনে হচ্ছে। এটি এই ডিভাইসেই থাকবে, তবে এই ব্রাউজার প্রোফাইল ব্যবহারকারী যে কেউ দেখতে পারবেন।"
+  },
+  "aiLabel": {
+    "message": "ডিভাইসে AI:"
+  },
+  "aiImprove": {
+    "message": "উন্নত করুন"
+  },
+  "aiTitle": {
+    "message": "শিরোনাম প্রস্তাব"
+  },
+  "aiTags": {
+    "message": "ট্যাগ প্রস্তাব"
+  },
+  "aiWorking": {
+    "message": "আপনার ডিভাইসে ভাবছে…"
+  },
+  "aiAccept": {
+    "message": "এটি ব্যবহার করুন"
+  },
+  "aiDiscard": {
+    "message": "বাদ দিন"
+  },
+  "aiFailed": {
+    "message": "ডিভাইসের মডেল এখন সাহায্য করতে পারছে না।"
+  },
+  "aiNeedsBody": {
+    "message": "আগে কিছু লেখা লিখুন।"
+  },
+  "historyTitle": {
+    "message": "আগের সংস্করণ ({0})"
+  },
+  "historyRestore": {
+    "message": "এই সংস্করণ ফিরিয়ে আনুন"
+  },
+  "draftTruncated": {
+    "message": "নির্বাচিত লেখাটি অনেক বড় ছিল, তাই ছোট করা হয়েছে।"
+  },
+  "navLabel": {
+    "message": "বিভাগ"
+  },
+  "navLibrary": {
+    "message": "লাইব্রেরি"
+  },
+  "navPinned": {
+    "message": "পিন করা"
+  },
+  "navUnused": {
+    "message": "কখনো ব্যবহৃত হয়নি"
+  },
+  "navTrash": {
+    "message": "ট্র্যাশ"
+  },
+  "navCategories": {
+    "message": "ক্যাটাগরি"
+  },
+  "navSettings": {
+    "message": "সেটিংস"
+  },
+  "navData": {
+    "message": "ডেটা ও সিঙ্ক"
+  },
+  "navAbout": {
+    "message": "পরিচিতি"
+  },
+  "skipToContent": {
+    "message": "মূল অংশে যান"
+  },
+  "confirmLeaveEditor": {
+    "message": "অসংরক্ষিত পরিবর্তন আছে। তবুও বের হবেন?"
+  },
+  "discardTitle": {
+    "message": "পরিবর্তন বাদ দেবেন?"
+  },
+  "discardMessage": {
+    "message": "এই প্রম্পটের অসংরক্ষিত সম্পাদনা হারিয়ে যাবে।"
+  },
+  "selectPrompt": {
+    "message": "একটি প্রম্পট বাছাই করুন"
+  },
+  "selectPromptHint": {
+    "message": "সম্পাদনার জন্য বাঁ দিক থেকে একটি প্রম্পট বাছুন, অথবা নতুন তৈরি করুন।"
+  },
+  "tagsFilterLabel": {
+    "message": "ট্যাগ দিয়ে ছাঁকুন"
+  },
+  "trashEmpty": {
+    "message": "ট্র্যাশ খালি"
+  },
+  "trashRetention": {
+    "message": "মুছে ফেলা প্রম্পট {0} দিন পর চিরতরে সরিয়ে ফেলা হয়।"
+  },
+  "trashDeletedAgo": {
+    "message": "মুছেছেন {0}"
+  },
+  "purgeTitle": {
+    "message": "চিরতরে মুছবেন?"
+  },
+  "purgeMessage": {
+    "message": "“{0}” স্থায়ীভাবে মুছে যাবে। এটি আর ফেরানো যাবে না।"
+  },
+  "emptyTrashTitle": {
+    "message": "ট্র্যাশ খালি করবেন?"
+  },
+  "emptyTrashMessage_one": {
+    "message": "{0}টি প্রম্পট স্থায়ীভাবে মুছে যাবে।"
+  },
+  "emptyTrashMessage_other": {
+    "message": "{0}টি প্রম্পট স্থায়ীভাবে মুছে যাবে।"
+  },
+  "draftWaiting": {
+    "message": "আপনার সংগ্রহ করা লেখা প্রম্পট হওয়ার অপেক্ষায় আছে।"
+  },
+  "settingsTyping": {
+    "message": "টাইপিং"
+  },
+  "settingsTrigger": {
+    "message": "ট্রিগার"
+  },
+  "triggerExample": {
+    "message": "প্রম্পট খুলতে যেকোনো টেক্সট বক্সে {0} টাইপ করুন।"
+  },
+  "triggerErrorEmpty": {
+    "message": "ট্রিগার খালি রাখা যাবে না।"
+  },
+  "triggerErrorWhitespace": {
+    "message": "ট্রিগারে স্পেস রাখা যাবে না।"
+  },
+  "triggerErrorLength": {
+    "message": "ট্রিগারে ১–৩টি অক্ষর ব্যবহার করুন।"
+  },
+  "triggerWarnCommon": {
+    "message": "“{0}” একটি সাধারণ একক অক্ষর, তাই স্বাভাবিক লেখার সময়ও তালিকা খুলে যেতে পারে। দুটি অক্ষর (যেমন //) সবচেয়ে ভালো কাজ করে।"
+  },
+  "settingsAcceptKeys": {
+    "message": "যেভাবে বসাবেন"
+  },
+  "settingsAcceptKeysHelp": {
+    "message": "তীর-চিহ্ন দিয়ে প্রম্পট বাছাই করার পরেই শুধু Enter বসায়, তাই চ্যাট বক্সের Enter কখনো আটকায় না।"
+  },
+  "acceptEnterTab": {
+    "message": "Tab, অথবা বাছাইয়ের পর Enter"
+  },
+  "acceptTab": {
+    "message": "শুধু Tab"
+  },
+  "settingsExpander": {
+    "message": "তাৎক্ষণিক শর্টকাট"
+  },
+  "settingsExpanderHelp": {
+    "message": "{0}শর্টকাট লিখে একটি স্পেস দিলেই প্রম্পটটি সাথে সাথে বসে যায়।"
+  },
+  "settingsRichEditors": {
+    "message": "রিচ টেক্সট এডিটর"
+  },
+  "settingsRichEditorsHelp": {
+    "message": "শুধু সাধারণ টেক্সট বক্স নয়, Gmail, Notion, ChatGPT-এর মতো এডিটরেও কাজ করে।"
+  },
+  "settingsRemember": {
+    "message": "পূরণের মান মনে রাখুন"
+  },
+  "settingsRememberHelp": {
+    "message": "গতবার যা লিখেছিলেন তা দিয়ে ফর্ম আগে থেকে পূরণ হবে (শুধু এই ডিভাইসে সংরক্ষিত)।"
+  },
+  "managedLocked": {
+    "message": "আপনার অ্যাডমিনিস্ট্রেটর এটি বন্ধ রেখেছেন।"
+  },
+  "managedBadge": {
+    "message": "নিয়ন্ত্রিত"
+  },
+  "managedNotice": {
+    "message": "কিছু সেটিং আপনার প্রতিষ্ঠান নিয়ন্ত্রণ করে।"
+  },
+  "settingsShortcuts": {
+    "message": "কিবোর্ড শর্টকাট"
+  },
+  "settingsShortcutsHelp": {
+    "message": "মাউস ছাড়াই যেকোনো পেজে Prompt Vault খুলুন। Chrome-এ কী বদলানো যায়।"
+  },
+  "cmdOpenBrowse": {
+    "message": "খুঁজুন ও বসান"
+  },
+  "cmdSaveSelection": {
+    "message": "নির্বাচন সংরক্ষণ"
+  },
+  "settingsIcon": {
+    "message": "ভাসমান আইকন"
+  },
+  "settingsIconHelp": {
+    "message": "ফোকাস করা টেক্সট বক্সে একটি ছোট আইকন, যা আপনার প্রম্পট খোলে। ট্রিগার সব জায়গায় কাজ করে।"
+  },
+  "iconModeLabel": {
+    "message": "ভাসমান আইকন দেখান"
+  },
+  "iconModeAllowlist": {
+    "message": "AI চ্যাট সাইটে"
+  },
+  "iconModeAll": {
+    "message": "সব সাইটে"
+  },
+  "iconModeOff": {
+    "message": "বন্ধ"
+  },
+  "hostInputLabel": {
+    "message": "ওয়েবসাইটের ঠিকানা"
+  },
+  "hostInvalid": {
+    "message": "example.com-এর মতো একটি ওয়েবসাইট লিখুন।"
+  },
+  "hostsEmpty": {
+    "message": "তালিকায় কোনো সাইট নেই।"
+  },
+  "settingsBlocklist": {
+    "message": "এই সাইটগুলোতে বন্ধ"
+  },
+  "settingsBlocklistHelp": {
+    "message": "এই সাইট ও তাদের সাবডোমেইনে Prompt Vault সম্পূর্ণ নিষ্ক্রিয় থাকে।"
+  },
+  "blocklistEmpty": {
+    "message": "সব সাইটে সক্রিয়।"
+  },
+  "settingsAppearance": {
+    "message": "চেহারা"
+  },
+  "settingsTheme": {
+    "message": "থিম"
+  },
+  "settingsThemeHelp": {
+    "message": "“স্বয়ংক্রিয়” আপনার সিস্টেম এবং ওয়েব পেজে সাইটটির রঙের সাথে মিলিয়ে নেয়।"
+  },
+  "themeAuto": {
+    "message": "স্বয়ংক্রিয়"
+  },
+  "themeLight": {
+    "message": "হালকা"
+  },
+  "themeDark": {
+    "message": "গাঢ়"
+  },
+  "settingsDensity": {
+    "message": "ঘনত্ব"
+  },
+  "densityCompact": {
+    "message": "ঘন"
+  },
+  "densityComfortable": {
+    "message": "আরামদায়ক"
+  },
+  "categoriesHelp": {
+    "message": "উদ্দেশ্য অনুযায়ী প্রম্পট সাজান। ক্যাটাগরি মুছলে তার প্রম্পটগুলো সাধারণ-এ চলে যায়।"
+  },
+  "categoryNewPlaceholder": {
+    "message": "নতুন ক্যাটাগরির নাম"
+  },
+  "categoryRename": {
+    "message": "ক্যাটাগরির নাম"
+  },
+  "categoryDefault": {
+    "message": "ডিফল্ট"
+  },
+  "categoryCount_one": {
+    "message": "{0}টি প্রম্পট"
+  },
+  "categoryCount_other": {
+    "message": "{0}টি প্রম্পট"
+  },
+  "categoryDeleteTitle": {
+    "message": "ক্যাটাগরি মুছবেন?"
+  },
+  "categoryDeleteMessage": {
+    "message": "“{0}” মুছে যাবে এবং এর প্রম্পটগুলো সাধারণ-এ সরানো হবে।"
+  },
+  "dataSync": {
+    "message": "সিঙ্ক"
+  },
+  "dataBackup": {
+    "message": "ব্যাকআপ"
+  },
+  "dataBackupHelp": {
+    "message": "পুরো লাইব্রেরি একটি ফাইল হিসেবে ডাউনলোড করুন, যা রেখে দিতে বা অন্য ব্রাউজারে নিতে পারবেন।"
+  },
+  "dataBackupPrivacy": {
+    "message": "সাধারণ ব্যাকআপ ফাইল যার কাছে থাকবে সে-ই পড়তে পারবে। প্রম্পটে ব্যক্তিগত কিছু থাকলে এনক্রিপ্টেড ব্যাকআপ ব্যবহার করুন।"
+  },
+  "exportEncryptedTitle": {
+    "message": "ব্যাকআপ এনক্রিপ্ট করুন"
+  },
+  "exportEncryptedMessage": {
+    "message": "একটি পাসফ্রেজ বেছে নিন (কমপক্ষে ৮ অক্ষর)। এই ফাইল ইমপোর্ট করতে এটি লাগবে — ভুলে গেলে আর উদ্ধার করা যাবে না।"
+  },
+  "dataImport": {
+    "message": "ইমপোর্ট"
+  },
+  "dataImportHelp": {
+    "message": "Prompt Vault ব্যাকআপ থেকে প্রম্পট আনুন। কিছু সংরক্ষণের আগেই ঠিক কী বদলাবে তা দেখতে পাবেন।"
+  },
+  "importEncryptedTitle": {
+    "message": "এনক্রিপ্টেড ব্যাকআপ"
+  },
+  "importEncryptedMessage": {
+    "message": "এই ব্যাকআপ তৈরির সময় ব্যবহৃত পাসফ্রেজটি লিখুন।"
+  },
+  "importWrongPassphrase": {
+    "message": "পাসফ্রেজটি কাজ করেনি। যাচাই করে আবার চেষ্টা করুন।"
+  },
+  "importInvalidJson": {
+    "message": "ফাইলটি বৈধ ব্যাকআপ নয় (JSON নয়)।"
+  },
+  "importTooLarge": {
+    "message": "ফাইলটি ৫ MB-এর চেয়ে বড়।"
+  },
+  "importInvalidData": {
+    "message": "এই ব্যাকআপ ইমপোর্ট করা যাবে না: {0}।"
+  },
+  "importPreviewLabel": {
+    "message": "ইমপোর্টের প্রিভিউ"
+  },
+  "importFileCount_one": {
+    "message": "ফাইলে {0}টি প্রম্পট"
+  },
+  "importFileCount_other": {
+    "message": "ফাইলে {0}টি প্রম্পট"
+  },
+  "importModeLabel": {
+    "message": "কীভাবে ইমপোর্ট করবেন"
+  },
+  "importModeMerge": {
+    "message": "শুধু নতুন প্রম্পট যোগ করুন"
+  },
+  "importModeUpdate": {
+    "message": "নতুন যোগ এবং পুরোনো কপি হালনাগাদ করুন"
+  },
+  "importModeReplace": {
+    "message": "আমার লাইব্রেরি প্রতিস্থাপন করুন"
+  },
+  "importModeHelp_merge": {
+    "message": "আপনার আগের প্রম্পটগুলো অপরিবর্তিত থাকবে।"
+  },
+  "importModeHelp_update": {
+    "message": "ফাইলের কপি নতুন হলে আপনার আগের প্রম্পট হালনাগাদ হবে।"
+  },
+  "importModeHelp_replace": {
+    "message": "আপনার লাইব্রেরি হুবহু ফাইলের মতো হবে। ফাইলে না থাকা প্রম্পট ট্র্যাশে যাবে (৩০ দিন পর্যন্ত ফেরানো যাবে)।"
+  },
+  "importWillAdd_one": {
+    "message": "{0}টি নতুন প্রম্পট যোগ হবে"
+  },
+  "importWillAdd_other": {
+    "message": "{0}টি নতুন প্রম্পট যোগ হবে"
+  },
+  "importWillUpdate_one": {
+    "message": "{0}টি প্রম্পট হালনাগাদ হবে"
+  },
+  "importWillUpdate_other": {
+    "message": "{0}টি প্রম্পট হালনাগাদ হবে"
+  },
+  "importWillSkip_one": {
+    "message": "{0}টি প্রম্পট বাদ যাবে"
+  },
+  "importWillSkip_other": {
+    "message": "{0}টি প্রম্পট বাদ যাবে"
+  },
+  "importWillTrash_one": {
+    "message": "{0}টি প্রম্পট ট্র্যাশে যাবে"
+  },
+  "importWillTrash_other": {
+    "message": "{0}টি প্রম্পট ট্র্যাশে যাবে"
+  },
+  "importDone": {
+    "message": "ইমপোর্ট হয়েছে: {0}টি যোগ, {1}টি হালনাগাদ, {2}টি বাদ।"
+  },
+  "dataShare": {
+    "message": "শেয়ার কোড"
+  },
+  "dataShareHelp": {
+    "message": "কেউ আপনাকে যে কোড দিয়েছে তা পেস্ট করুন। শেয়ার করা প্রম্পট সবসময় নতুন কপি হিসেবে যোগ হয়।"
+  },
+  "shareCodeLabel": {
+    "message": "শেয়ার কোড"
+  },
+  "shareCodeInvalid": {
+    "message": "এটি বৈধ Prompt Vault শেয়ার কোড নয়।"
+  },
+  "shareCodeHelp": {
+    "message": "এমন একটি কোড কপি করে, যা Prompt Vault ব্যবহারকারী যে কেউ পেস্ট করে এই প্রম্পটটি পাবেন। কিছুই আপলোড হয় না।"
+  },
+  "shareAdded_one": {
+    "message": "{0}টি প্রম্পট যোগ হয়েছে"
+  },
+  "shareAdded_other": {
+    "message": "{0}টি প্রম্পট যোগ হয়েছে"
+  },
+  "dataStarter": {
+    "message": "শুরুর প্রম্পট"
+  },
+  "dataStarterHelp": {
+    "message": "শুরু করার জন্য তৈরি প্রম্পট। একই প্যাক দুবার যোগ করলেও কখনো ডুপ্লিকেট হয় না।"
+  },
+  "packEssentialsEn": {
+    "message": "Essentials (English)"
+  },
+  "packEssentialsBn": {
+    "message": "প্রয়োজনীয় (বাংলা)"
+  },
+  "packCount_one": {
+    "message": "{0}টি প্রম্পট"
+  },
+  "packCount_other": {
+    "message": "{0}টি প্রম্পট"
+  },
+  "packInstalled": {
+    "message": "যোগ করা হয়েছে"
+  },
+  "packAdded_one": {
+    "message": "{0}টি প্রম্পট যোগ হয়েছে"
+  },
+  "packAdded_other": {
+    "message": "{0}টি প্রম্পট যোগ হয়েছে"
+  },
+  "passphraseLabel": {
+    "message": "পাসফ্রেজ"
+  },
+  "passphraseConfirmLabel": {
+    "message": "পাসফ্রেজ আবার লিখুন"
+  },
+  "passphraseTooShort": {
+    "message": "কমপক্ষে ৮টি অক্ষর ব্যবহার করুন।"
+  },
+  "passphraseMismatch": {
+    "message": "পাসফ্রেজ দুটি মেলেনি।"
+  },
+  "aboutVersion": {
+    "message": "সংস্করণ {0}"
+  },
+  "aboutWhatsNew": {
+    "message": "নতুন কী এসেছে"
+  },
+  "whatsNew1": {
+    "message": "বাংলা ও ইমোজি এখন নিখুঁতভাবে বসে — আর কোনো অক্ষর মুছে যায় না।"
+  },
+  "whatsNew2": {
+    "message": "Enter আবার আপনার চ্যাট বক্সের: প্রম্পট বাছাই করার পরেই শুধু বসায়।"
+  },
+  "whatsNew3": {
+    "message": "তাৎক্ষণিক শর্টকাট: //শর্টকাট আর একটি স্পেস টাইপ করলেই বসে যায়।"
+  },
+  "whatsNew4": {
+    "message": "আরও স্মার্ট পূরণের ঘর: ডিফল্ট মান, বিকল্প, বড় লেখা, তারিখ এবং মনে রাখা মান।"
+  },
+  "whatsNew5": {
+    "message": "কিবোর্ড শর্টকাট ও সাইড প্যানেল, আর পপআপ থেকে সরাসরি বসানো।"
+  },
+  "whatsNew6": {
+    "message": "আনডু-সহ ট্র্যাশ, সংস্করণের ইতিহাস, এনক্রিপ্টেড ব্যাকআপ ও শেয়ার কোড।"
+  },
+  "whatsNew7": {
+    "message": "নিরাপত্তা আগে: পেমেন্ট ও পাসওয়ার্ডের ঘর এড়িয়ে যায়, আর সংরক্ষণের আগে গোপন তথ্য সম্পর্কে সতর্ক করে।"
+  },
+  "whatsNew8": {
+    "message": "সম্পূর্ণ নতুন, সবার জন্য ব্যবহারযোগ্য ইন্টারফেস — এখন English ও বাংলায়।"
+  },
+  "aboutKeyboard": {
+    "message": "কিবোর্ড"
+  },
+  "kbdTrigger": {
+    "message": "টাইপ করার সময় প্রস্তাব খুলুন"
+  },
+  "kbdExpander": {
+    "message": "শর্টকাট দিয়ে প্রম্পট বসান"
+  },
+  "kbdNavigate": {
+    "message": "ফলাফলের মধ্যে চলাচল"
+  },
+  "kbdTab": {
+    "message": "বাছাই করা (বা প্রথম) ফলাফল বসান"
+  },
+  "kbdEnter": {
+    "message": "তীর দিয়ে বাছাইয়ের পর বসান"
+  },
+  "kbdEsc": {
+    "message": "বন্ধ করুন (প্রথম Esc খোঁজ মোছে)"
+  },
+  "kbdPin": {
+    "message": "ব্রাউজ করার সময় পিন/আনপিন"
+  },
+  "kbdCopy": {
+    "message": "ব্রাউজ করার সময় কপি"
+  },
+  "kbdFormSubmit": {
+    "message": "বড় পূরণের ঘর থেকে বসান"
+  },
+  "aboutPrivacy": {
+    "message": "গোপনীয়তা"
+  },
+  "aboutPrivacyText": {
+    "message": "Prompt Vault-এর কোনো সার্ভার, অ্যাকাউন্ট, অ্যানালিটিক্স বা বিজ্ঞাপন নেই। আপনার প্রম্পট আপনার ব্রাউজারেই থাকে এবং শুধু আপনার নিজের Chrome Sync-এর মাধ্যমে সিঙ্ক হয়। ব্যবহারের হিসাব, মনে রাখা মান ও ইতিহাস এই ডিভাইসেই থাকে।"
+  },
+  "aboutPrivacyLink": {
+    "message": "গোপনীয়তা নীতি পড়ুন"
+  },
+  "aboutHelp": {
+    "message": "সহায়তা"
+  },
+  "aboutDiagnostics": {
+    "message": "ডায়াগনস্টিকস"
+  },
+  "aboutDiagnosticsText": {
+    "message": "কোনো সমস্যা হলে বাগ রিপোর্টের সাথে দিতে একটি ডায়াগনস্টিক রিপোর্ট কপি করুন। এতে শুধু প্রযুক্তিগত ঘটনা থাকে — কখনো আপনার প্রম্পটের লেখা বা ভিজিট করা সাইট নয়।"
+  },
+  "onbTitle": {
+    "message": "Prompt Vault-এ স্বাগতম"
+  },
+  "onbLead": {
+    "message": "আপনার সেরা প্রম্পট ও উত্তরগুলো, যেকোনো টেক্সট বক্সে মাত্র এক কিস্ট্রোক দূরে।"
+  },
+  "onbPlaygroundTitle": {
+    "message": "এখানেই চেষ্টা করুন"
+  },
+  "onbPlaygroundHelp": {
+    "message": "নিচের বক্সে {0} টাইপ করুন, তীর-চিহ্ন দিয়ে একটি প্রম্পট বাছুন এবং Tab চাপুন। লাইব্রেরি খালি থাকলে আগে শুরুর প্রম্পটগুলো যোগ করুন।"
+  },
+  "onbPlaygroundLabel": {
+    "message": "অনুশীলনের টেক্সট বক্স"
+  },
+  "onbPlaygroundPlaceholder": {
+    "message": "এখানে {0} টাইপ করুন…"
+  },
+  "onbChecklist": {
+    "message": "প্রস্তুত হোন"
+  },
+  "onbStepTodo": {
+    "message": "এখনো বাকি"
+  },
+  "onbStepDone": {
+    "message": "সম্পন্ন"
+  },
+  "onbStepTry": {
+    "message": "প্রথম প্রম্পট বসান"
+  },
+  "onbStepTryBody": {
+    "message": "যেকোনো টেক্সট বক্সে {0} টাইপ করুন — Gmail, ChatGPT, LinkedIn, যেকোনো জায়গায়।"
+  },
+  "onbStepPin": {
+    "message": "টুলবারে Prompt Vault পিন করুন"
+  },
+  "onbStepPinBody": {
+    "message": "Chrome-এর টুলবারে পাজল-আইকনে ক্লিক করুন, তারপর Prompt Vault-এর পাশের পিনে।"
+  },
+  "onbStepPrompts": {
+    "message": "কিছু প্রম্পট যোগ করুন"
+  },
+  "onbStepPromptsBody": {
+    "message": "একটি তৈরি প্যাক দিয়ে শুরু করুন, অথবা টুলবারের পপআপ থেকে নিজের প্রম্পট বানান।"
+  },
+  "onbAddStarter": {
+    "message": "{0} যোগ করুন"
+  },
+  "onbStepShortcut": {
+    "message": "কিবোর্ড শর্টকাট জানুন"
+  },
+  "onbStepShortcutBody": {
+    "message": "যেকোনো পেজে আপনার প্রম্পট খুলুন এটি দিয়ে:"
+  },
+  "onbTemplatesTitle": {
+    "message": "যে টেমপ্লেট নিজেই পূরণ হয়"
+  },
+  "onbVarText": {
+    "message": "বসানোর সময় একটি মান জানতে চায়"
+  },
+  "onbVarChoice": {
+    "message": "বিকল্প থেকে বাছাই করতে দেয়"
+  },
+  "onbVarClipboard": {
+    "message": "আপনার কপি করা লেখা বসায়"
+  },
+  "onbVarCursor": {
+    "message": "পরে কার্সার এখানে রাখে"
+  },
+  "onbVarDate": {
+    "message": "আজকের তারিখ (এছাড়া @time, @url, @title)"
+  },
+  "onbPrivacyTitle": {
+    "message": "গোপনীয়তা নকশাতেই"
+  },
+  "onbPrivacyBody": {
+    "message": "কোনো সার্ভার নেই, কোনো ট্র্যাকিং নেই। প্রম্পট আপনার নিজের Chrome অ্যাকাউন্টের মাধ্যমে সিঙ্ক হয়, আর যেকোনো প্রম্পট শুধু এই ডিভাইসে রাখতে পারেন।"
+  }
+}

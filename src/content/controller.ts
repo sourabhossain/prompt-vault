@@ -1,0 +1,774 @@
+import { clipboardText } from '../shared/clipboard';
+import { DEFAULT_SETTINGS, STORAGE_KEYS } from '../shared/constants';
+import { t, uiLocale } from '../shared/i18n';
+import type { TabMessage, TabResponse } from '../shared/messages';
+import { focusIconAllowsHost, isHostBlocked, normalizeSettings } from '../shared/settingsRules';
+import type { Prompt, PromptSummary, Settings } from '../shared/types';
+import { countGraphemes, fillVariables, parseVariables } from '../shared/variables';
+import { call, isOrphaned, onOrphaned, send } from './bridge';
+import { insertText } from './insertion';
+import { signature } from './insertion/contentEditable';
+import {
+  buildAnchor,
+  currentRect,
+  currentSelectionText,
+  deepActiveElement,
+  eventTarget,
+  isEditableTarget,
+  resolveSurface,
+  surfaceElement,
+  textBefore,
+  topHostname,
+  type Anchor,
+  type Surface,
+} from './surface';
+import { selectionFor } from './trigger/contentEditable';
+import { matchTrigger, type TriggerMatch } from './trigger/detector';
+import { qualifiesForFocusIcon } from './ui/iconPlacement';
+import { SuggestionPopup } from './ui/suggestionPopup';
+import { resolvePageTheme } from './ui/theme';
+
+// The content-script brain. Injected into every frame (all_frames), it stays fully lazy:
+//   - load: three passive listeners (input, focusin, compositionend) + a message listener.
+//   - first input/focus on an editable surface: the first worker request (settings).
+//   - first trigger/browse: the Shadow DOM host. Prompt data arrives as summaries; a prompt's
+//     full text is fetched only when the user picks it.
+// A frame the user never types into does no work and builds no DOM.
+
+const MAX_ITEMS = 8;
+const BROWSE_LIMIT = 200;
+const FILTER_DEBOUNCE_MS = 40;
+
+/** Where a picked prompt goes: into a field (replacing the trigger text) or the clipboard. */
+type Target = { kind: 'field'; surface: Surface; match: TriggerMatch } | { kind: 'copy' };
+
+interface State {
+  disabled: boolean;
+  settings: Settings | null;
+  clipboardDisabled: boolean;
+  initPromise: Promise<boolean> | null;
+  popup: SuggestionPopup | null;
+  listenersAttached: boolean;
+  /** Surface + trigger match of the open typed-trigger list. */
+  activeSurface: Surface | null;
+  activeMatch: TriggerMatch | null;
+  listHasResults: boolean;
+  searchSeq: number;
+  /** Known expander shortcuts (lower-case); null = not loaded yet. */
+  shortcuts: Set<string> | null;
+  /** Restores focus/caret after browse or the form borrowed focus. */
+  anchor: Anchor | null;
+  iconSurface: Surface | null;
+  iconBlurTimer: number | undefined;
+  filterTimer: number | undefined;
+  /** Escape-dismissed trigger position, so the next keystroke doesn't instantly reopen it. */
+  dismissed: { el: HTMLElement; key: string } | null;
+  /** True while a pick is being resolved (prevents double-inserts on key repeat). */
+  busy: boolean;
+}
+
+const state: State = {
+  disabled: false,
+  settings: null,
+  clipboardDisabled: false,
+  initPromise: null,
+  popup: null,
+  listenersAttached: false,
+  activeSurface: null,
+  activeMatch: null,
+  listHasResults: false,
+  searchSeq: 0,
+  shortcuts: null,
+  anchor: null,
+  iconSurface: null,
+  iconBlurTimer: undefined,
+  filterTimer: undefined,
+  dismissed: null,
+  busy: false,
+};
+
+// --- Settings ----------------------------------------------------------------------------
+
+async function loadSettings(): Promise<boolean> {
+  const res = await call('GET_SETTINGS', {});
+  const settings = res ? normalizeSettings(res.settings) : DEFAULT_SETTINGS;
+  state.clipboardDisabled = res?.clipboardDisabled ?? false;
+  state.settings = settings;
+  state.disabled = isHostBlocked(settings.blocklist, location.hostname, topHostname());
+  if (state.disabled) teardownUi();
+  return !state.disabled;
+}
+
+function ensureInitialized(): Promise<boolean> {
+  if (isOrphaned()) return Promise.resolve(false);
+  state.initPromise ??= loadSettings();
+  return state.initPromise;
+}
+
+/** Settings or the library changed (any device / any page): re-read lazily on next use. */
+function onStorageChanged(changes: Record<string, unknown>, area: string): void {
+  if (area === 'managed' || STORAGE_KEYS.meta in changes) {
+    state.initPromise = null;
+    state.shortcuts = null;
+  }
+}
+
+function trigger(): string {
+  return state.settings?.triggerSequence || DEFAULT_SETTINGS.triggerSequence;
+}
+
+function ceEnabled(): boolean {
+  return state.settings?.contentEditableEnabled ?? DEFAULT_SETTINGS.contentEditableEnabled;
+}
+
+function focusIconEnabledHere(): boolean {
+  const s = state.settings;
+  return !!s && focusIconAllowsHost(s.focusIconMode, s.focusIconAllowlist, location.hostname);
+}
+
+// --- Popup lifecycle -----------------------------------------------------------------------
+
+function ensurePopup(near: Element | null): SuggestionPopup {
+  if (!state.popup) {
+    state.popup = new SuggestionPopup();
+    attachPopupListeners();
+  }
+  const s = state.settings ?? DEFAULT_SETTINGS;
+  state.popup.setAppearance(resolvePageTheme(s.theme, near), s.density);
+  state.popup.mountNear(near);
+  return state.popup;
+}
+
+function closePopup(): void {
+  state.activeMatch = null;
+  state.listHasResults = false;
+  state.anchor = null;
+  state.searchSeq++;
+  state.popup?.hide();
+  restoreFocusIcon();
+}
+
+function teardownUi(): void {
+  state.popup?.destroy();
+  state.popup = null;
+  state.activeSurface = null;
+  state.activeMatch = null;
+}
+
+/** After the popup/form closes, bring the focus icon back for the still-focused field. */
+function restoreFocusIcon(): void {
+  window.clearTimeout(state.iconBlurTimer);
+  if (!focusIconEnabledHere()) return;
+  const focused = resolveSurface(deepActiveElement(), ceEnabled());
+  if (focused) showFieldIcon(focused);
+}
+
+function dismissKey(text: string, match: TriggerMatch): string {
+  const start = text.length - match.removeBefore;
+  return `${start}:${text.slice(Math.max(0, start - 32), start)}`;
+}
+
+// --- Typed trigger -------------------------------------------------------------------------
+
+async function update(surface: Surface): Promise<void> {
+  const text = textBefore(surface);
+  if (text === null) {
+    closePopup();
+    return;
+  }
+  const el = surfaceElement(surface);
+  const settings = state.settings ?? DEFAULT_SETTINGS;
+
+  // Text expander: "<trigger><shortcut><space>" expands immediately.
+  if (settings.expanderEnabled) {
+    const spaced = matchTrigger(text, trigger(), { allowSpaces: true });
+    if (spaced && /^\S+ $/.test(spaced.query)) {
+      const keyword = spaced.query.slice(0, -1).toLowerCase();
+      if (state.shortcuts === null || state.shortcuts.has(keyword)) {
+        if (await tryExpand(surface, spaced, keyword)) return;
+      }
+    }
+  }
+
+  // Spaces are allowed in the query only while the list is open with results, so ordinary
+  // prose after a stray "//" never opens (or keeps open) the popup.
+  const match = matchTrigger(text, trigger(), {
+    allowSpaces: !!state.popup?.isListMode && state.listHasResults,
+  });
+  if (!match) {
+    state.dismissed = null;
+    closePopup();
+    return;
+  }
+  if (
+    state.dismissed &&
+    state.dismissed.el === el &&
+    state.dismissed.key === dismissKey(text, match)
+  ) {
+    return; // the user pressed Escape on this trigger; stay closed until it changes
+  }
+  state.dismissed = null;
+  state.activeSurface = surface;
+  state.activeMatch = match;
+  state.anchor = null; // the field keeps focus in list mode
+
+  const seq = ++state.searchSeq;
+  const res = await call('SEARCH', {
+    query: match.query,
+    limit: MAX_ITEMS,
+    host: location.hostname,
+  });
+  if (seq !== state.searchSeq || state.activeMatch !== match) return; // superseded
+  if (!res) {
+    closePopup();
+    return;
+  }
+  state.shortcuts = new Set(res.shortcuts);
+  const rect = currentRect(surface);
+  if (!rect) {
+    closePopup();
+    return;
+  }
+  if (res.results.length === 0 && match.query.includes(' ')) {
+    closePopup(); // multi-word prose with no match: get out of the way
+    return;
+  }
+  state.listHasResults = res.results.length > 0;
+  const emptyMessage = res.libraryEmpty ? t('emptyLibraryList') : t('emptyNoMatch', match.query);
+  const preselect = match.query !== '' && settings.acceptKeys === 'enter-tab';
+  const hints =
+    settings.acceptKeys === 'tab'
+      ? t('hintsListTab')
+      : preselect
+        ? t('hintsList')
+        : t('hintsListNoSelection');
+  ensurePopup(el).showList(
+    res.results,
+    (p) => void pick(p, { kind: 'field', surface, match }),
+    rect,
+    emptyMessage,
+    {
+      preselect,
+      hints,
+      trigger: trigger(),
+    },
+  );
+}
+
+async function tryExpand(surface: Surface, match: TriggerMatch, keyword: string): Promise<boolean> {
+  const res = await call('GET_BY_SHORTCUT', { shortcut: keyword });
+  if (!res?.prompt) return false;
+  // The user may have kept typing while we asked; only expand if the text is unchanged.
+  const now = textBefore(surface);
+  if (now === null || !now.endsWith(match.consumed)) return false;
+  closePopup();
+  await resolveAndInsert(res.prompt, res.lastValues, { kind: 'field', surface, match });
+  return true;
+}
+
+function scheduleUpdate(surface: Surface): void {
+  window.clearTimeout(state.filterTimer);
+  state.filterTimer = window.setTimeout(() => void update(surface), FILTER_DEBOUNCE_MS);
+}
+
+async function onInput(ev: Event): Promise<void> {
+  if ((ev as InputEvent).isComposing) return; // IME composition: wait for compositionend
+  const target = eventTarget(ev);
+  if (!isEditableTarget(target)) return;
+  if (state.popup?.contains(ev)) return; // typing inside our own UI
+  if (!(await ensureInitialized())) return;
+  const surface = resolveSurface(target, ceEnabled());
+  if (surface) scheduleUpdate(surface);
+}
+
+async function onCompositionEnd(ev: Event): Promise<void> {
+  const target = eventTarget(ev);
+  if (!isEditableTarget(target) || state.popup?.contains(ev)) return;
+  if (!(await ensureInitialized())) return;
+  const surface = resolveSurface(target, ceEnabled());
+  if (surface) scheduleUpdate(surface);
+}
+
+// --- Picking, variables, insertion ----------------------------------------------------------
+
+async function pick(summary: PromptSummary, target: Target): Promise<void> {
+  if (state.busy) return;
+  state.busy = true;
+  try {
+    const res = await call('GET_PROMPT', { id: summary.id });
+    if (!res?.prompt) {
+      closePopup();
+      state.popup?.toast(t('toastPromptMissing'), 'error');
+      return;
+    }
+    await resolveAndInsert(res.prompt, res.lastValues, target);
+  } finally {
+    state.busy = false;
+  }
+}
+
+async function readClipboard(): Promise<{ text: string; denied: boolean }> {
+  if (state.clipboardDisabled) return { text: '', denied: true };
+  try {
+    return { text: await navigator.clipboard.readText(), denied: false };
+  } catch {
+    return { text: '', denied: true };
+  }
+}
+
+async function resolveAndInsert(
+  prompt: Prompt,
+  lastValues: Record<string, string>,
+  target: Target,
+): Promise<void> {
+  const parsed = parseVariables(prompt.body);
+  let clipboard = '';
+  let note: string | null = null;
+  if (parsed.hasClipboard) {
+    const res = await readClipboard(); // still inside the user's Enter/click activation
+    clipboard = res.text;
+    if (res.denied)
+      note = state.clipboardDisabled ? t('noteClipboardPolicy') : t('noteClipboardDenied');
+  }
+
+  if (parsed.fields.length === 0 && note === null) {
+    finish(prompt, target, { clipboard });
+    return;
+  }
+
+  const field = target.kind === 'field' ? surfaceElement(target.surface) : null;
+  if (target.kind === 'field' && !state.anchor) state.anchor = buildAnchor(target.surface);
+  const caret = target.kind === 'field' ? currentRect(target.surface) : null;
+  ensurePopup(field).showForm(
+    parsed.fields,
+    {
+      title: prompt.title || undefined,
+      initialValues: lastValues,
+      clipboardPreview: parsed.hasClipboard && note === null ? clipboard : null,
+      note,
+      onSubmit: (values) => {
+        if (parsed.fields.length > 0 && state.settings?.rememberValues) {
+          send('SAVE_VALUES', { id: prompt.id, values });
+        }
+        finish(prompt, target, { values, clipboard });
+      },
+      onCancel: () => {
+        state.anchor?.restore();
+        closePopup();
+      },
+    },
+    caret,
+  );
+}
+
+function finish(
+  prompt: Prompt,
+  target: Target,
+  fill: { values?: Record<string, string>; clipboard?: string },
+): void {
+  const { text, cursorOffset } = fillVariables(prompt.body, {
+    ...fill,
+    context: { url: location.href, title: document.title, locale: uiLocale() },
+  });
+
+  if (target.kind === 'copy') {
+    closePopup();
+    void copyText(text).then((ok) => {
+      state.popup?.toast(ok ? t('toastCopiedPaste') : t('toastCopyFailed'), ok ? 'ok' : 'error');
+      if (ok) send('RECORD_USAGE', { id: prompt.id, host: location.hostname, chars: text.length });
+    });
+    return;
+  }
+
+  const { surface } = target;
+  let { match } = target;
+  state.anchor?.restore(); // give focus/caret back after browse or the form
+  const el = surfaceElement(surface);
+  if (!el.isConnected) {
+    closePopup();
+    void fallbackCopy(text, null, 'detached');
+    return;
+  }
+
+  // The user may have edited the field while the form was open. If the trigger text is no
+  // longer right before the caret, insert at the caret instead of deleting the wrong text.
+  if (match.removeBefore > 0) {
+    const before = textBefore(surface);
+    if (before === null || !before.endsWith(match.consumed)) {
+      match = { query: '', removeBefore: 0, consumed: '' };
+    }
+  }
+
+  const result = insertText(el, match.removeBefore, text, match.consumed);
+  closePopup();
+
+  if (!result.ok) {
+    void fallbackCopy(text, el, result.reason);
+    return;
+  }
+  if (cursorOffset !== undefined) applyCursorOffset(surface, text, cursorOffset);
+
+  const succeed = (): void => {
+    state.popup?.pulse(el.getBoundingClientRect());
+    state.popup?.announce(t('srInserted'));
+    send('RECORD_USAGE', { id: prompt.id, host: location.hostname, chars: text.length });
+  };
+
+  if (result.frameworkCanceledNoChange && result.signatureBefore !== undefined) {
+    // An editor took over the input (canceled beforeinput). Async editors apply the change a
+    // frame later, so re-check before concluding anything.
+    const before = result.signatureBefore;
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => {
+        if (signature(el) !== before) succeed();
+        else void fallbackCopy(text, el, 'canceled');
+      }),
+    );
+    return;
+  }
+  if (result.tier === 3) send('LOG', { event: 'insert-manual-tier' });
+  succeed();
+}
+
+async function copyText(text: string): Promise<boolean> {
+  try {
+    await navigator.clipboard.writeText(clipboardText(text));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Insertion failed or was rejected: never lose the user's text — put it on the clipboard. */
+async function fallbackCopy(text: string, el: HTMLElement | null, reason: string): Promise<void> {
+  send('LOG', { event: 'insert-fallback-copy', detail: reason });
+  const ok = await copyText(text);
+  const popup = state.popup ?? ensurePopup(el);
+  popup.toast(
+    ok ? t('toastInsertFailedCopied') : t('toastInsertFailed'),
+    ok ? 'info' : 'error',
+    el?.getBoundingClientRect() ?? null,
+  );
+}
+
+/** Place the caret at the {{cursor}} position after insertion. */
+function applyCursorOffset(surface: Surface, text: string, cursorOffset: number): void {
+  if (surface.kind === 'textfield') {
+    const el = surface.el;
+    const end = el.selectionEnd ?? el.value.length;
+    const caret = end - (text.length - cursorOffset);
+    if (caret >= 0) el.setSelectionRange(caret, caret);
+    return;
+  }
+  const sel = selectionFor(surface.host);
+  if (!sel || typeof sel.modify !== 'function') return;
+  const back = countGraphemes(text.slice(cursorOffset));
+  for (let i = 0; i < back; i++) sel.modify('move', 'backward', 'character');
+}
+
+// --- Keyboard + page listeners (attached once, on first popup) -------------------------------
+
+function onKeyDown(ev: KeyboardEvent): void {
+  const popup = state.popup;
+  if (!popup?.isListMode) return; // browse and form handle their own keys
+  if (ev.isComposing || ev.keyCode === 229) return; // keys belong to the IME
+  const settings = state.settings ?? DEFAULT_SETTINGS;
+  const surface = state.activeSurface;
+  const match = state.activeMatch;
+  const consume = (): void => {
+    ev.preventDefault();
+    ev.stopPropagation();
+    ev.stopImmediatePropagation();
+  };
+  switch (ev.key) {
+    case 'ArrowDown':
+      if (!state.listHasResults) return;
+      consume();
+      popup.move(1);
+      break;
+    case 'ArrowUp':
+      if (!state.listHasResults) return;
+      consume();
+      popup.move(-1);
+      break;
+    case 'Enter': {
+      // Enter belongs to the page (send message, new line) unless the user explicitly
+      // highlighted a prompt — and never when the user chose "Tab only".
+      if (ev.shiftKey || ev.ctrlKey || ev.metaKey || ev.altKey) return;
+      if (settings.acceptKeys === 'tab') return;
+      const chosen = popup.hasSelection ? popup.selected() : undefined;
+      if (!chosen || !surface || !match) return;
+      consume();
+      void pick(chosen, { kind: 'field', surface, match });
+      break;
+    }
+    case 'Tab': {
+      if (ev.shiftKey || ev.ctrlKey || ev.metaKey || ev.altKey) return;
+      const chosen = popup.selected() ?? popup.first();
+      if (!chosen || !surface || !match) return;
+      consume();
+      void pick(chosen, { kind: 'field', surface, match });
+      break;
+    }
+    case 'Escape': {
+      consume();
+      if (surface && match) {
+        const text = textBefore(surface);
+        if (text !== null)
+          state.dismissed = { el: surfaceElement(surface), key: dismissKey(text, match) };
+      }
+      closePopup();
+      break;
+    }
+    default:
+      break;
+  }
+}
+
+function onFocusOut(ev: FocusEvent): void {
+  if (state.popup?.contains(ev)) return;
+  if (state.popup?.isListMode) closePopup();
+  window.clearTimeout(state.iconBlurTimer);
+  state.iconBlurTimer = window.setTimeout(hideFieldIcon, 150);
+}
+
+function onViewportChange(): void {
+  const popup = state.popup;
+  if (popup?.isListMode && state.activeSurface) {
+    const rect = currentRect(state.activeSurface);
+    if (rect) popup.reposition(rect);
+  }
+  if (state.iconSurface && popup?.iconVisible && !popup.isOpen) showFieldIcon(state.iconSurface);
+}
+
+function attachPopupListeners(): void {
+  if (state.listenersAttached) return;
+  state.listenersAttached = true;
+  document.addEventListener('keydown', onKeyDown, { capture: true });
+  document.addEventListener('focusout', onFocusOut, { passive: true, capture: true });
+  window.addEventListener('scroll', onViewportChange, { passive: true, capture: true });
+  window.addEventListener('resize', onViewportChange, { passive: true });
+}
+
+function detachPopupListeners(): void {
+  if (!state.listenersAttached) return;
+  state.listenersAttached = false;
+  document.removeEventListener('keydown', onKeyDown, { capture: true });
+  document.removeEventListener('focusout', onFocusOut, { capture: true });
+  window.removeEventListener('scroll', onViewportChange, { capture: true });
+  window.removeEventListener('resize', onViewportChange);
+}
+
+// --- Focus icon + browse ----------------------------------------------------------------------
+
+function showFieldIcon(surface: Surface): void {
+  const el = surfaceElement(surface);
+  const rect = el.getBoundingClientRect();
+  if (!qualifiesForFocusIcon(rect, window.innerHeight)) {
+    hideFieldIcon();
+    return;
+  }
+  state.iconSurface = surface;
+  ensurePopup(el).showIcon(rect, () => void openBrowse(surface));
+}
+
+function hideFieldIcon(): void {
+  state.iconSurface = null;
+  state.popup?.hideIcon();
+}
+
+/** Open browse on a field (insert) or, with no field, in copy mode. */
+async function openBrowse(surface: Surface | null): Promise<void> {
+  if (!(await ensureInitialized())) return;
+  const raw = currentSelectionText();
+  const selection = raw.trim() === '' ? null : raw;
+  const field = surface ? surfaceElement(surface) : null;
+  const match: TriggerMatch = { query: '', removeBefore: 0, consumed: '' };
+  const target: Target = surface ? { kind: 'field', surface, match } : { kind: 'copy' };
+  state.activeSurface = surface;
+  state.activeMatch = surface ? match : null;
+  state.anchor = surface ? buildAnchor(surface) : null;
+  const anchorRect = field ? field.getBoundingClientRect() : null;
+  const host = location.hostname;
+
+  ensurePopup(field).showBrowse(
+    {
+      search: async (query) => {
+        const res = await call('SEARCH', { query, limit: BROWSE_LIMIT, host });
+        if (res) state.shortcuts = new Set(res.shortcuts);
+        return res ?? { results: [], total: 0, libraryEmpty: false };
+      },
+      onPick: (p) => void pick(p, target),
+      onClose: (reason) => {
+        if (reason === 'escape') state.anchor?.restore();
+        closePopup();
+      },
+      onTogglePin: (p) => call('SET_PINNED', { id: p.id, pinned: !p.pinned }),
+      onCopy: async (p) => {
+        const res = await call('GET_PROMPT', { id: p.id });
+        return res?.prompt ? copyText(res.prompt.body) : false;
+      },
+      onCreate: (query) => {
+        send('CREATE_FROM_QUERY', { title: query });
+        closePopup();
+      },
+      loadPreview: async (p) => (await call('GET_PROMPT', { id: p.id }))?.prompt?.body ?? null,
+      saveSelection: selection
+        ? {
+            preview: selection,
+            onSave: () => {
+              send('SAVE_SELECTION', { text: selection });
+              closePopup();
+            },
+          }
+        : undefined,
+      copyMode: !surface,
+    },
+    anchorRect,
+  );
+}
+
+async function onFocusIn(ev: FocusEvent): Promise<void> {
+  window.clearTimeout(state.iconBlurTimer);
+  const target = eventTarget(ev);
+  if (state.popup?.contains(ev)) return;
+  if (!isEditableTarget(target)) return;
+  if (!(await ensureInitialized())) return;
+  if (!focusIconEnabledHere()) return;
+  if (state.popup?.isOpen) return;
+  const surface = resolveSurface(target, ceEnabled());
+  if (surface) showFieldIcon(surface);
+}
+
+// --- Messages from the worker / popup / side panel -----------------------------------------------
+
+/** This frame owns the keyboard focus (and it isn't just the frame hosting a focused iframe). */
+function frameHasFocus(): boolean {
+  if (!document.hasFocus()) return false;
+  return !(deepActiveElement() instanceof HTMLIFrameElement);
+}
+
+/** This frame holds the focused field, even if the window itself lost focus to our popup. */
+function focusedSurface(): Surface | null {
+  const active = deepActiveElement();
+  if (!active || active instanceof HTMLIFrameElement) return null;
+  return resolveSurface(active, ceEnabled());
+}
+
+function onTabMessage(
+  message: TabMessage,
+  _sender: unknown,
+  sendResponse: (r: TabResponse) => void,
+): boolean {
+  if (message?.type === 'OPEN_BROWSE') {
+    if (!frameHasFocus()) return false; // another frame answers
+    void ensureInitialized().then((ok) => {
+      if (!ok) {
+        sendResponse({ ok: false, reason: 'blocked' });
+        return;
+      }
+      void openBrowse(focusedSurface());
+      sendResponse({ ok: true });
+    });
+    return true;
+  }
+
+  if (message?.type === 'SAVE_SELECTION_COMMAND') {
+    if (!frameHasFocus()) return false;
+    const text = currentSelectionText();
+    if (text.trim() === '') {
+      sendResponse({ ok: false, reason: 'no-field' });
+      return false;
+    }
+    send('SAVE_SELECTION', { text });
+    sendResponse({ ok: true });
+    return false;
+  }
+
+  if (message?.type === 'INSERT_PROMPT') {
+    const active = deepActiveElement();
+    if (active instanceof HTMLIFrameElement) return false; // the child frame answers
+    void ensureInitialized().then(async (ok) => {
+      if (!ok) {
+        sendResponse({ ok: false, reason: 'blocked' });
+        return;
+      }
+      const surface = focusedSurface();
+      if (!surface) {
+        // Only the top frame reports "no field", so a child frame's answer is never pre-empted.
+        if (window.top === window) sendResponse({ ok: false, reason: 'no-field' });
+        return;
+      }
+      const res = await call('GET_PROMPT', { id: message.id });
+      if (!res?.prompt) {
+        sendResponse({ ok: false, reason: 'failed' });
+        return;
+      }
+      sendResponse({ ok: true });
+      const match: TriggerMatch = { query: '', removeBefore: 0, consumed: '' };
+      state.anchor = buildAnchor(surface);
+      await resolveAndInsert(res.prompt, res.lastValues, { kind: 'field', surface, match });
+    });
+    return true;
+  }
+  return false;
+}
+
+// --- Start ---------------------------------------------------------------------------------------
+
+const onInputListener = (ev: Event): void => void onInput(ev);
+const onFocusListener = (ev: Event): void => void onFocusIn(ev as FocusEvent);
+const onCompositionListener = (ev: Event): void => void onCompositionEnd(ev);
+
+let started = false;
+
+/** Attach the load-time listeners. Idempotent. */
+export function startContentScript(): void {
+  if (started) return;
+  started = true;
+  document.addEventListener('input', onInputListener, { passive: true, capture: true });
+  document.addEventListener('focusin', onFocusListener, { passive: true, capture: true });
+  document.addEventListener('compositionend', onCompositionListener, {
+    passive: true,
+    capture: true,
+  });
+  try {
+    chrome.runtime?.onMessage?.addListener(onTabMessage);
+    chrome.storage?.onChanged?.addListener(onStorageChanged);
+  } catch {
+    /* not in an extension context (unit tests without chrome) */
+  }
+  onOrphaned(stopContentScript);
+}
+
+/** Remove every listener and our DOM (the extension was reloaded or updated). */
+export function stopContentScript(): void {
+  if (!started) return;
+  started = false;
+  document.removeEventListener('input', onInputListener, { capture: true });
+  document.removeEventListener('focusin', onFocusListener, { capture: true });
+  document.removeEventListener('compositionend', onCompositionListener, { capture: true });
+  detachPopupListeners();
+  try {
+    chrome.runtime?.onMessage?.removeListener(onTabMessage);
+    chrome.storage?.onChanged?.removeListener(onStorageChanged);
+  } catch {
+    /* context already gone */
+  }
+  teardownUi();
+}
+
+/** Test seam: reset all module state between tests. */
+export function resetContentStateForTests(): void {
+  stopContentScript();
+  state.disabled = false;
+  state.settings = null;
+  state.clipboardDisabled = false;
+  state.initPromise = null;
+  state.listHasResults = false;
+  state.shortcuts = null;
+  state.anchor = null;
+  state.iconSurface = null;
+  state.dismissed = null;
+  state.busy = false;
+}

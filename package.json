@@ -1,6 +1,6 @@
 {
   "name": "prompt-vault",
-  "version": "1.0.2",
+  "version": "1.1.0",
   "description": "Save reusable text prompts and insert them into any editable field with a slash trigger.",
   "type": "module",
   "private": true,
@@ -21,7 +21,8 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "gen:icons": "node scripts/gen-icons.mjs",
-    "package": "npm run build && node scripts/package.mjs"
+    "package": "npm run build && node scripts/package.mjs",
+    "test:e2e": "node scripts/e2e-smoke.mjs dist"
   },
   "devDependencies": {
     "@crxjs/vite-plugin": "^2.7.1",

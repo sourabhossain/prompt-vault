@@ -17,6 +17,9 @@ ${tokensCss(':host')}
 .pv-popup {
   all: initial;
   position: fixed;
+  display: flex;
+  flex-direction: column;
+  max-width: calc(100vw - 16px);
   font-family: var(--pv-font);
   font-size: var(--pv-fs-body);
   line-height: var(--pv-lh);
@@ -25,10 +28,30 @@ ${tokensCss(':host')}
   border: 1px solid var(--pv-border);
   border-radius: var(--pv-radius-popup);
   box-shadow: var(--pv-shadow-floating);
-  width: 300px;
+  width: 320px;
   overflow: hidden;
-  animation: pv-in var(--pv-dur) var(--pv-ease) both;
 }
+.pv-popup.pv-anim { animation: pv-in var(--pv-dur) var(--pv-ease) both; }
+.pv-popup.pv-wide { flex-direction: row; }
+.pv-browse-main { display: flex; flex-direction: column; flex: 1 1 auto; min-width: 0; }
+
+/* Preview pane (browse, wide viewports): the full prompt text of the highlighted row. */
+.pv-preview-pane {
+  flex: 0 0 300px;
+  max-height: 340px;
+  overflow-y: auto;
+  border-left: 1px solid var(--pv-divider);
+  padding: var(--pv-space-3);
+  background: var(--pv-bg);
+}
+.pv-preview-title { font-weight: 600; font-size: var(--pv-fs-emphasis); margin-bottom: var(--pv-space-2); }
+.pv-preview-body {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: var(--pv-fs-secondary);
+  color: var(--pv-fg-muted);
+}
+.pv-preview-empty { color: var(--pv-fg-subtle); font-size: var(--pv-fs-secondary); }
 
 /* Frosted surface where supported; the near-opaque (98%) fill keeps text contrast intact,
    and the plain surface above is the fallback when backdrop-filter is unavailable. */
@@ -42,7 +65,7 @@ ${tokensCss(':host')}
 
 .pv-list, .pv-results {
   display: block;
-  max-height: 260px;
+  max-height: 280px;
   overflow-y: auto;
   padding: var(--pv-space-1) 0;
   scrollbar-width: thin;
@@ -84,12 +107,40 @@ ${tokensCss(':host')}
   flex-direction: column;
 }
 
-/* Browse "save selection" action row: leading icon + label, separated from the prompt list
-   below by a hairline divider. Inherits .pv-item layout, hover, and selection styling. */
-.pv-save-item { border-bottom: 1px solid var(--pv-divider); }
-.pv-save-icon { display: inline-flex; flex: none; color: var(--pv-fg-subtle); }
-.pv-save-icon svg { width: 15px; height: 15px; }
-.pv-save-item.selected .pv-save-icon { color: var(--pv-fg-muted); }
+/* Action rows (save selection / create prompt): leading icon + label. */
+.pv-action-icon { display: inline-flex; flex: none; color: var(--pv-fg-subtle); }
+.pv-action-icon svg { width: 15px; height: 15px; }
+.pv-action.selected .pv-action-icon { color: var(--pv-accent); }
+.pv-save-item { border-bottom: 1px solid var(--pv-divider); border-radius: 6px 6px 0 0; }
+.pv-create-item { margin-top: var(--pv-space-1); }
+.pv-create-item .pv-title { color: var(--pv-fg-muted); }
+
+/* Expander shortcut badge. */
+.pv-badge {
+  flex: none;
+  font-family: var(--pv-font-mono);
+  font-size: var(--pv-fs-meta);
+  color: var(--pv-fg-muted);
+  border: 1px solid var(--pv-border);
+  border-radius: 4px;
+  padding: 0 5px;
+  line-height: 16px;
+  max-width: 96px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Matched characters in titles: weight + accent underline, never a loud fill. */
+.pv-title mark {
+  background: transparent;
+  color: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  text-decoration-color: var(--pv-accent);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 2px;
+}
 
 .pv-pin {
   display: inline-flex;
@@ -132,8 +183,57 @@ ${tokensCss(':host')}
 }
 
 .pv-num { font-family: var(--pv-font-mono); font-variant-numeric: tabular-nums; }
-.pv-footer .pv-copied { color: var(--pv-ok-fg); }
-.pv-footer .pv-copy-failed { color: var(--pv-danger); }
+.pv-hints { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pv-count { flex: none; }
+
+/* Screen-reader-only live region. */
+.pv-sr {
+  position: fixed;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Toast: transient confirmation / fallback notice. */
+.pv-toast {
+  all: initial;
+  position: fixed;
+  box-sizing: border-box;
+  font-family: var(--pv-font);
+  font-size: var(--pv-fs-secondary);
+  line-height: var(--pv-lh);
+  color: var(--pv-fg);
+  background: var(--pv-elevated);
+  border: 1px solid var(--pv-border);
+  border-radius: var(--pv-radius-card);
+  box-shadow: var(--pv-shadow-floating);
+  padding: var(--pv-space-2) var(--pv-space-3);
+  animation: pv-in var(--pv-dur) var(--pv-ease) both;
+}
+.pv-toast[data-tone="ok"] { border-color: color-mix(in srgb, var(--pv-ok-fg) 35%, var(--pv-border)); }
+.pv-toast[data-tone="error"] { color: var(--pv-danger); }
+
+/* Success pulse around the field that just received text. */
+@keyframes pv-pulse {
+  0% { opacity: 0.9; box-shadow: 0 0 0 0 var(--pv-accent); }
+  100% { opacity: 0; box-shadow: 0 0 0 6px transparent; }
+}
+.pv-pulse {
+  position: fixed;
+  pointer-events: none;
+  border: 2px solid var(--pv-accent);
+  border-radius: 8px;
+  opacity: 0;
+}
+.pv-pulse.pv-pulse-run { animation: pv-pulse 600ms var(--pv-ease) both; }
+@media (prefers-reduced-motion: reduce) {
+  .pv-pulse.pv-pulse-run { animation: none; opacity: 0; }
+}
 
 .pv-empty {
   display: flex;
@@ -203,17 +303,33 @@ ${tokensCss(':host')}
 }
 
 .pv-field-input:focus { outline: 2px solid var(--pv-focus-ring); outline-offset: -1px; }
+.pv-field-area { height: auto; min-height: 64px; padding: var(--pv-space-1) var(--pv-space-2); resize: vertical; }
+.pv-field-select { padding-right: var(--pv-space-1); }
+
+.pv-link {
+  all: initial;
+  font-family: var(--pv-font);
+  font-size: var(--pv-fs-secondary);
+  color: var(--pv-accent);
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.pv-link:focus-visible { outline: 2px solid var(--pv-focus-ring); outline-offset: 2px; border-radius: 2px; }
 
 .pv-clip-preview {
+  display: flex;
+  gap: var(--pv-space-2);
+  align-items: baseline;
   font-size: var(--pv-fs-secondary);
   color: var(--pv-fg-muted);
-  background: var(--pv-surface);
+  background: var(--pv-bg);
+  border: 1px solid var(--pv-border);
   border-radius: var(--pv-radius-control);
   padding: var(--pv-space-2);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
+.pv-clip-label { flex: none; font-weight: 500; color: var(--pv-fg); }
+.pv-clip-value { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 .pv-form-note {
   font-size: var(--pv-fs-secondary);
@@ -261,7 +377,7 @@ ${tokensCss(':host')}
   background: var(--pv-accent);
   border-radius: var(--pv-radius-control);
   box-shadow: var(--pv-shadow-resting);
-  opacity: 0.55;
+  opacity: 0.8;
   cursor: pointer;
   user-select: none;
   transition: opacity var(--pv-dur) var(--pv-ease), transform var(--pv-dur) var(--pv-ease);

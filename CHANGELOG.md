@@ -1,0 +1,93 @@
+# Changelog
+
+All notable changes to Prompt Vault. Versions follow [Semantic Versioning](https://semver.org).
+
+## 1.1.0 — 2026-12-06
+
+A major quality release: safer typing in every language, a faster and more private core, and a
+redesigned popup, side panel and options page. English and Bangla UI.
+
+### Fixed
+
+- **Bangla and emoji:** inserting after a query typed in Bangla or with emoji could delete
+  text that came before the trigger. Replacement is now exact for every script, including
+  conjuncts, ZWJ emoji and flags.
+- **IME:** pressing Enter to confirm a Bangla, Japanese or Chinese IME candidate no longer
+  inserts a prompt.
+- **`//` + Enter:** with an empty query nothing is preselected, so Enter keeps its normal
+  behaviour (new line or send). New **Accept with: Tab only** setting.
+- **Data safety:** concurrent writes from the popup, options and service worker are serialized,
+  so no edit can be lost to a race.
+- **Sync:** rate limits are no longer mistaken for a full quota. Falling back to local storage
+  is reversible (**Try sync again**), and changes made on both sides are merged.
+- Settings and blocklist changes apply immediately in open tabs. Blocking a site also covers
+  its subdomains and its embedded frames.
+- Pressing Enter on **Cancel** in the fill-in form cancels instead of inserting.
+- A new selection draft no longer overwrites unsaved editor changes. The popup editor
+  autosaves, so closing the popup never loses typing.
+- Keys typed into the in-page search no longer trigger the page's own shortcuts.
+- The in-page UI renders above modal dialogs and works in editors inside them.
+- Variable names may use Bangla and other scripts (`{{নাম}}`).
+- Search ranks precise matches first and ignores loose noise. Multi-word queries work.
+- **Ctrl+Z** now undoes an insertion in text fields.
+- When a page refuses inserted text, it is copied to the clipboard with a toast. Nothing is
+  silently lost.
+- Inputs inside a page's own (open) Shadow DOM are supported.
+
+### Added
+
+- **Keyboard shortcut** `Alt+Shift+P`: search and insert on any page, or copy when no field is
+  focused. Plus an optional command to save the selected text.
+- **Side panel** library, and **quick insert** from the popup or panel into the focused field.
+- **Text expander:** give a prompt a shortcut, then type `//shortcut` and a space.
+- **Richer templates:** defaults `{{name=…}}`, multi-line `{{notes:long}}`, choices
+  `{{tone:a|b}}`, `{{@date:FORMAT}}`, `{{@time}}`, `{{@url}}`, `{{@title}}`, and remembered
+  values per prompt (on this device).
+- **Trash and Undo:** deleting is reversible for 30 days.
+- **Version history:** restore an earlier version of a prompt.
+- **Editor:** syntax highlighting, a live preview, a character and token count, an
+  insert-variable menu and shortcut validation.
+- **Options redesign:** sidebar navigation, a two-pane library, tag chips, and Pinned, Unused
+  and Trash views.
+- **In-page polish:** match highlighting, a preview pane, a **Create prompt** row, theme that
+  follows the page, an insert pulse, and screen-reader announcements.
+- **Secret warning** before saving card numbers, API keys or passwords, and **Keep on this
+  device only** for any prompt.
+- **Encrypted backups** (AES-256-GCM with a passphrase), an **import preview**, and import modes
+  Merge, Update if newer, and Replace (Replace moves prompts to the Trash, never deletes).
+- **Share codes** to hand a prompt to someone with no server.
+- **Starter packs** in English and Bangla. **Onboarding** with a live playground and a
+  checklist.
+- **Bangla localization** of every surface, with Bangla fonts and line height.
+- **Site-aware ranking:** prompts you use on a site rank higher there.
+- **Weekly insights**, a **What's new** badge for feature releases, and a one-time rating
+  prompt.
+- Optional **on-device AI** (Chrome's built-in model): improve a prompt, or suggest a title and
+  tags.
+- **Enterprise policy** through managed storage: turn off sync, force blocked sites, turn off
+  remembered values or the clipboard variable.
+- Settings for theme (auto, light, dark) and density (compact, comfortable).
+
+### Changed
+
+- Usage counts, history and remembered values are stored on the device, so inserting no longer
+  rewrites the synced library.
+- Content scripts receive lightweight summaries, and a prompt's full text is fetched only when
+  you pick it.
+- The extension is now inactive in password, one-time-code and payment fields.
+- Stricter Content Security Policy for extension pages. The minimum Chrome version is 116.
+
+### Developer
+
+- A typed message router with an in-memory cache in the service worker.
+- 321 unit and integration tests through the real router and storage.
+- A zero-dependency real-Chrome E2E smoke test (`npm run test:e2e`, English and Bangla UI).
+- GitHub Actions CI (format, lint, typecheck, test, build, E2E, package) and Dependabot.
+
+## 1.0.2
+
+- Focus icon modes (AI sites, all sites, custom list, off) and onboarding notes.
+
+## 1.0.1
+
+- Documented the `contextMenus` permission. Version and documentation updates.

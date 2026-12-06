@@ -1,0 +1,445 @@
+import { DEFAULT_FOCUS_ICON_ALLOWLIST, DEFAULT_CATEGORY } from '../shared/constants';
+import { plural, t } from '../shared/i18n';
+import { clearLastValues } from '../shared/localData';
+import {
+  normalizeHostList,
+  normalizeHostname,
+  validateTriggerSequence,
+  type TriggerValidation,
+} from '../shared/settingsRules';
+import {
+  createCategory,
+  deleteCategory,
+  isActive,
+  renameCategory,
+  updateSettings,
+} from '../shared/storage';
+import type { FocusIconMode, Settings } from '../shared/types';
+import { confirmDialog } from '../shared/ui/dialog';
+import { button, field, h, selectEl, toggle } from '../shared/ui/dom';
+import { toast } from '../shared/ui/toast';
+import type { OptionsContext } from './context';
+
+// Settings and Categories views.
+
+const TRIGGER_ERRORS = {
+  empty: 'triggerErrorEmpty',
+  whitespace: 'triggerErrorWhitespace',
+  length: 'triggerErrorLength',
+} as const;
+
+function triggerErrorText(result: TriggerValidation): string {
+  return result.error ? t(TRIGGER_ERRORS[result.error]) : '';
+}
+
+async function apply(
+  ctx: OptionsContext,
+  patch: Partial<Settings>,
+  message = t('toastSettingsSaved'),
+): Promise<void> {
+  const { warning } = await updateSettings(patch);
+  ctx.note(warning);
+  await ctx.reload();
+  ctx.render();
+  toast(message, { tone: 'ok', duration: 1800 });
+}
+
+function section(
+  title: string,
+  description: string | null,
+  ...children: Array<HTMLElement | null>
+): HTMLElement {
+  return h(
+    'section',
+    { class: 'panel' },
+    h('h2', { text: title }),
+    description ? h('p', { class: 'panel-desc', text: description }) : null,
+    ...children,
+  );
+}
+
+function hostList(
+  ctx: OptionsContext,
+  hosts: string[],
+  onChange: (next: string[]) => Promise<void>,
+  emptyText: string,
+  locked: string[] = [],
+): HTMLElement {
+  const input = h('input', {
+    class: 'input',
+    attrs: {
+      type: 'text',
+      placeholder: 'example.com',
+      'aria-label': t('hostInputLabel'),
+      autocomplete: 'off',
+      spellcheck: 'false',
+    },
+  });
+  const error = h('div', { class: 'inline-error', attrs: { role: 'alert' } });
+  const add = (): void => {
+    const host = normalizeHostname(input.value);
+    if (!host) {
+      error.textContent = t('hostInvalid');
+      input.focus();
+      return;
+    }
+    if (hosts.includes(host)) {
+      input.value = '';
+      return;
+    }
+    void onChange([...hosts, host]);
+  };
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      add();
+    }
+  });
+  const rows = [
+    ...locked.map((host) =>
+      h(
+        'li',
+        { class: 'host-row' },
+        h('span', { class: 'mono grow', text: host }),
+        h('span', { class: 'badge', text: t('managedBadge') }),
+      ),
+    ),
+    ...hosts
+      .filter((host) => !locked.includes(host))
+      .map((host) =>
+        h(
+          'li',
+          { class: 'host-row' },
+          h('span', { class: 'mono grow', text: host }),
+          button(t('actionRemove'), {
+            class: 'btn tiny',
+            onClick: () => void onChange(hosts.filter((x) => x !== host)),
+          }),
+        ),
+      ),
+  ];
+  void ctx;
+  return h(
+    'div',
+    { class: 'host-list' },
+    h('div', { class: 'row gap' }, input, button(t('actionAdd'), { class: 'btn', onClick: add })),
+    error,
+    rows.length > 0
+      ? h('ul', { class: 'hosts' }, ...rows)
+      : h('div', { class: 'subtle', text: emptyText }),
+  );
+}
+
+export function buildSettings(ctx: OptionsContext): HTMLElement {
+  const s = ctx.state.settings;
+  const policy = ctx.state.policy;
+
+  // Trigger sequence.
+  const trigger = h('input', {
+    class: 'input mono trigger-input',
+    attrs: {
+      type: 'text',
+      maxlength: '3',
+      autocomplete: 'off',
+      spellcheck: 'false',
+      'aria-label': t('settingsTrigger'),
+    },
+  });
+  trigger.value = s.triggerSequence;
+  const triggerMsg = h('div', { class: 'field-help', attrs: { 'aria-live': 'polite' } });
+  const saveTrigger = button(t('actionSave'), {
+    class: 'btn',
+    onClick: () => {
+      const result = validateTriggerSequence(trigger.value);
+      if (!result.ok) {
+        triggerMsg.textContent = triggerErrorText(result);
+        triggerMsg.classList.add('inline-error');
+        trigger.setAttribute('aria-invalid', 'true');
+        trigger.focus();
+        return;
+      }
+      void apply(ctx, { triggerSequence: trigger.value.trim() });
+    },
+  });
+  const refresh = (): void => {
+    const result = validateTriggerSequence(trigger.value);
+    trigger.setAttribute('aria-invalid', String(!result.ok));
+    triggerMsg.classList.toggle('inline-error', !result.ok);
+    triggerMsg.textContent = result.ok
+      ? result.warning
+        ? t('triggerWarnCommon', trigger.value.trim())
+        : t('triggerExample', trigger.value.trim() || '//')
+      : triggerErrorText(result);
+  };
+  trigger.addEventListener('input', refresh);
+  trigger.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') saveTrigger.click();
+  });
+  refresh();
+
+  const acceptKeys = selectEl(
+    [
+      { value: 'enter-tab', label: t('acceptEnterTab') },
+      { value: 'tab', label: t('acceptTab') },
+    ],
+    s.acceptKeys,
+    (v) => void apply(ctx, { acceptKeys: v as Settings['acceptKeys'] }),
+    'input',
+  );
+
+  // Focus icon.
+  const modes: Array<{ value: FocusIconMode; label: string }> = [
+    { value: 'allowlist', label: t('iconModeAllowlist') },
+    { value: 'all', label: t('iconModeAll') },
+    { value: 'off', label: t('iconModeOff') },
+  ];
+  const modeGroup = h('div', {
+    class: 'radio-group',
+    attrs: { role: 'radiogroup', 'aria-label': t('iconModeLabel') },
+  });
+  for (const m of modes) {
+    const input = h('input', { attrs: { type: 'radio', name: 'icon-mode', value: m.value } });
+    input.checked = s.focusIconMode === m.value;
+    input.addEventListener(
+      'change',
+      () => void apply(ctx, { focusIconMode: m.value, showFocusIcon: m.value !== 'off' }),
+    );
+    modeGroup.append(h('label', { class: 'radio' }, input, h('span', { text: m.label })));
+  }
+
+  const forced = normalizeHostList(policy.forcedBlocklist ?? []);
+  const userBlocklist = s.blocklist.filter((x) => !forced.includes(x));
+
+  const shortcutLink = button(t('actionCustomizeShortcuts'), {
+    class: 'btn',
+    onClick: () => void chrome.tabs.create({ url: 'chrome://extensions/shortcuts' }),
+  });
+  const shortcutText = h('span', { class: 'subtle' });
+  void chrome.commands?.getAll?.().then((cmds) => {
+    const parts = cmds
+      .filter((c) => c.name === 'open-browse' || c.name === 'save-selection')
+      .map(
+        (c) =>
+          `${c.name === 'open-browse' ? t('cmdOpenBrowse') : t('cmdSaveSelection')}: ${c.shortcut || t('shortcutUnset')}`,
+      );
+    shortcutText.textContent = parts.join(' · ');
+  });
+
+  return h(
+    'div',
+    { class: 'settings' },
+    h('header', { class: 'page-head' }, h('h1', { text: t('navSettings') })),
+    section(
+      t('settingsTyping'),
+      null,
+      field(t('settingsTrigger'), h('div', { class: 'row gap' }, trigger, saveTrigger), triggerMsg),
+      field(t('settingsAcceptKeys'), acceptKeys, t('settingsAcceptKeysHelp')),
+      toggle(
+        t('settingsExpander'),
+        s.expanderEnabled,
+        (v) => void apply(ctx, { expanderEnabled: v }),
+        {
+          help: t('settingsExpanderHelp', s.triggerSequence),
+        },
+      ),
+      toggle(
+        t('settingsRichEditors'),
+        s.contentEditableEnabled,
+        (v) => void apply(ctx, { contentEditableEnabled: v }),
+        {
+          help: t('settingsRichEditorsHelp'),
+        },
+      ),
+      toggle(
+        t('settingsRemember'),
+        s.rememberValues && policy.disableRememberValues !== true,
+        (v) => void apply(ctx, { rememberValues: v }),
+        {
+          help: policy.disableRememberValues ? t('managedLocked') : t('settingsRememberHelp'),
+          disabled: policy.disableRememberValues === true,
+        },
+      ),
+      h(
+        'div',
+        {},
+        button(t('actionClearRemembered'), {
+          class: 'btn tiny',
+          onClick: () =>
+            void clearLastValues().then(() => toast(t('toastRememberedCleared'), { tone: 'ok' })),
+        }),
+      ),
+    ),
+    section(
+      t('settingsShortcuts'),
+      t('settingsShortcutsHelp'),
+      h('div', { class: 'row gap wrap' }, shortcutLink, shortcutText),
+    ),
+    section(
+      t('settingsIcon'),
+      t('settingsIconHelp'),
+      modeGroup,
+      s.focusIconMode === 'allowlist'
+        ? h(
+            'div',
+            { class: 'stack' },
+            hostList(
+              ctx,
+              s.focusIconAllowlist,
+              (next) => apply(ctx, { focusIconAllowlist: next }),
+              t('hostsEmpty'),
+            ),
+            button(t('actionRestoreDefaults'), {
+              class: 'btn tiny',
+              onClick: () =>
+                void apply(ctx, {
+                  focusIconAllowlist: normalizeHostList(DEFAULT_FOCUS_ICON_ALLOWLIST),
+                }),
+            }),
+          )
+        : null,
+    ),
+    section(
+      t('settingsBlocklist'),
+      t('settingsBlocklistHelp'),
+      hostList(
+        ctx,
+        [...forced, ...userBlocklist],
+        (next) => apply(ctx, { blocklist: next.filter((x) => !forced.includes(x)) }),
+        t('blocklistEmpty'),
+        forced,
+      ),
+    ),
+    section(
+      t('settingsAppearance'),
+      null,
+      h(
+        'div',
+        { class: 'grid-2' },
+        field(
+          t('settingsTheme'),
+          selectEl(
+            [
+              { value: 'auto', label: t('themeAuto') },
+              { value: 'light', label: t('themeLight') },
+              { value: 'dark', label: t('themeDark') },
+            ],
+            s.theme,
+            (v) => void apply(ctx, { theme: v as Settings['theme'] }),
+            'input',
+          ),
+          t('settingsThemeHelp'),
+        ),
+        field(
+          t('settingsDensity'),
+          selectEl(
+            [
+              { value: 'compact', label: t('densityCompact') },
+              { value: 'comfortable', label: t('densityComfortable') },
+            ],
+            s.density,
+            (v) => void apply(ctx, { density: v as Settings['density'] }),
+            'input',
+          ),
+        ),
+      ),
+    ),
+    Object.keys(policy).length > 0
+      ? h('div', { class: 'banner info', text: t('managedNotice') })
+      : null,
+  );
+}
+
+export function buildCategories(ctx: OptionsContext): HTMLElement {
+  const { state } = ctx;
+  const counts = new Map<string, number>();
+  for (const p of state.all)
+    if (isActive(p)) counts.set(p.category, (counts.get(p.category) ?? 0) + 1);
+
+  const input = h('input', {
+    class: 'input',
+    attrs: {
+      type: 'text',
+      maxlength: '60',
+      placeholder: t('categoryNewPlaceholder'),
+      'aria-label': t('categoryNewPlaceholder'),
+    },
+  });
+  const add = (): void => {
+    const name = input.value.trim();
+    if (!name) return;
+    void (async () => {
+      ctx.note((await createCategory(name)).warning);
+      await ctx.reload();
+      ctx.render();
+      toast(t('toastCategoryAdded'), { tone: 'ok' });
+    })();
+  };
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') add();
+  });
+
+  const rows = state.categories.map((c) => {
+    const name = h('input', {
+      class: 'input',
+      attrs: { type: 'text', maxlength: '60', 'aria-label': t('categoryRename') },
+    });
+    name.value = c.name;
+    const commit = (): void => {
+      const next = name.value.trim();
+      if (!next || next === c.name) {
+        name.value = c.name;
+        return;
+      }
+      void (async () => {
+        ctx.note((await renameCategory(c.id, next)).warning);
+        await ctx.reload();
+        ctx.render();
+      })();
+    };
+    name.addEventListener('blur', commit);
+    name.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') name.blur();
+      if (e.key === 'Escape') {
+        name.value = c.name;
+        name.blur();
+      }
+    });
+    const isDefault = c.id === DEFAULT_CATEGORY.id;
+    return h(
+      'li',
+      { class: 'cat-row' },
+      name,
+      h('span', { class: 'subtle nowrap', text: plural('categoryCount', counts.get(c.id) ?? 0) }),
+      isDefault
+        ? h('span', { class: 'badge', text: t('categoryDefault') })
+        : button(t('actionDelete'), {
+            class: 'btn tiny danger-outline',
+            onClick: () =>
+              void (async () => {
+                const ok = await confirmDialog({
+                  title: t('categoryDeleteTitle'),
+                  message: t('categoryDeleteMessage', c.name),
+                  confirmLabel: t('actionDelete'),
+                  danger: true,
+                });
+                if (!ok) return;
+                ctx.note((await deleteCategory(c.id)).warning);
+                await ctx.reload();
+                ctx.render();
+              })(),
+          }),
+    );
+  });
+
+  return h(
+    'div',
+    { class: 'categories' },
+    h('header', { class: 'page-head' }, h('h1', { text: t('navCategories') })),
+    section(
+      t('navCategories'),
+      t('categoriesHelp'),
+      h('div', { class: 'row gap' }, input, button(t('actionAdd'), { class: 'btn', onClick: add })),
+      h('ul', { class: 'cat-list' }, ...rows),
+    ),
+  );
+}

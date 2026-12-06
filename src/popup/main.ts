@@ -1,37 +1,56 @@
-import './popup.css';
+import '../shared/ui/app.css';
 import '../shared/ui/controls.css';
 import '../shared/ui/rows.css';
-import { injectTokens } from '../shared/ui/tokens';
-import { plusIcon, searchIcon } from '../shared/ui/icons';
-import { button, clear, h } from './dom';
-import { renderResults, type CardHandlers } from './PromptList';
-import { armConfirmDismiss } from './promptRow';
-import { renderEditor } from './PromptEditor';
+import './popup.css';
+import { DEFAULT_SETTINGS, RATE_PROMPT_AFTER_INSERTS } from '../shared/constants';
+import { applyDocumentLocale, formatNumber, plural, t } from '../shared/i18n';
+import {
+  clearEditorDraft,
+  clearWhatsNew,
+  readEditorDraft,
+  readInsights,
+  readWhatsNew,
+  saveEditorDraft,
+  type EditorDraft,
+} from '../shared/localData';
+import type { TabResponse } from '../shared/messages';
+import { pinnedFirst, searchWithMatches, sortPrompts, type SortMode } from '../shared/search';
 import {
   createCategory,
   createPrompt,
   deletePrompt,
   duplicatePrompt,
-  importData,
+  getSyncStatus,
+  isActive,
   readVault,
+  restorePrompt,
   setPinned,
   updatePrompt,
   updateSettings,
   type StorageWarning,
 } from '../shared/storage';
-import { downloadExport, readImportFile } from '../shared/dataTransfer';
-import { pinnedFirst, searchPrompts, sortPrompts, type SortMode } from '../shared/search';
-import { DEFAULT_SETTINGS } from '../shared/constants';
-import type { Category, Prompt, Settings } from '../shared/types';
+import type { Category, Prompt, Settings, SyncStatus } from '../shared/types';
+import { copyPromptBody } from '../shared/clipboard';
+import { button, clear, h, selectEl } from '../shared/ui/dom';
+import { renderEditor, type EditorHandle, type EditorSaveData } from '../shared/ui/editor';
+import { plusIcon, searchIcon } from '../shared/ui/icons';
+import {
+  enableRovingFocus,
+  renderEmpty,
+  renderPromptRow,
+  type RowHandlers,
+} from '../shared/ui/promptRow';
+import { syncPill, warningText, warningTone } from '../shared/ui/status';
+import { toast } from '../shared/ui/toast';
+import { applyAppearance, injectTokens } from '../shared/ui/tokens';
+
+// The toolbar popup AND the side panel (same app; the side panel sets data-surface on <body>).
+// One read of the vault per render cycle; every write goes through the shared storage layer.
 
 const root = document.getElementById('app');
-if (!root) throw new Error('Prompt Vault: popup root #app not found');
-
-/** A transient popup message for import outcomes / errors (distinct from storage warnings). */
-interface Notice {
-  kind: 'ok' | 'error';
-  text: string;
-}
+if (!root) throw new Error('Prompt Vault: root #app not found');
+const surface: 'popup' | 'sidepanel' =
+  document.body.dataset.surface === 'sidepanel' ? 'sidepanel' : 'popup';
 
 interface State {
   prompts: Prompt[];
@@ -39,11 +58,16 @@ interface State {
   settings: Settings;
   query: string;
   sort: SortMode;
-  categoryFilter: string; // 'all' | category id
-  deletingId: string | null;
-  view: { mode: 'list' } | { mode: 'edit'; prompt: Prompt | null };
+  categoryFilter: string;
+  view: { mode: 'list' } | { mode: 'edit'; prompt: Prompt | null; draft?: EditorDraft | null };
   warning: StorageWarning | null;
-  notice: Notice | null;
+  sync: SyncStatus | null;
+  whatsNew: string | null;
+  pendingDraft: EditorDraft | null;
+  insights: {
+    thisWeek: { inserts: number; chars: number };
+    total: { inserts: number; chars: number };
+  } | null;
 }
 
 const state: State = {
@@ -53,206 +77,424 @@ const state: State = {
   query: '',
   sort: 'recent',
   categoryFilter: 'all',
-  deletingId: null,
   view: { mode: 'list' },
   warning: null,
-  notice: null,
+  sync: null,
+  whatsNew: null,
+  pendingDraft: null,
+  insights: null,
 };
 
 let resultsHost: HTMLElement | null = null;
+let searchInput: HTMLInputElement | null = null;
+let editor: EditorHandle | null = null;
 let searchDebounce: number | undefined;
-// Cleanup for the Esc/outside-click dismiss listeners while a delete confirm is showing.
-let disarmConfirm: (() => void) | null = null;
-
-function clearConfirmArm(): void {
-  disarmConfirm?.();
-  disarmConfirm = null;
-}
 
 async function reload(): Promise<void> {
-  const { data } = await readVault();
-  state.prompts = data.prompts;
-  state.categories = data.categories;
-  state.settings = data.settings;
+  const read = await readVault();
+  state.prompts = read.data.prompts.filter(isActive);
+  state.categories = read.data.categories;
+  state.settings = read.data.settings;
+  if (read.warning) state.warning = read.warning;
+  applyAppearance(document.documentElement, state.settings.theme, state.settings.density);
 }
 
-function setWarning(warning?: StorageWarning): void {
-  if (warning) state.warning = warning;
+function noteWarning(warning?: StorageWarning): void {
+  if (!warning) return;
+  state.warning = warning;
 }
 
-function visiblePrompts(): Prompt[] {
+function categoryName(id: string): string {
+  return state.categories.find((c) => c.id === id)?.name ?? t('categoryGeneral');
+}
+
+function visible(): Array<{ prompt: Prompt; titleMatches?: number[] }> {
   let list = state.prompts;
-  if (state.categoryFilter !== 'all') {
+  if (state.categoryFilter !== 'all')
     list = list.filter((p) => p.category === state.categoryFilter);
+  if (state.query.trim() !== '') {
+    return pinnedFirst(
+      searchWithMatches(list, state.query).map((hit) => ({
+        prompt: hit.prompt,
+        titleMatches: hit.titlePositions,
+        pinned: hit.prompt.pinned,
+      })),
+    );
   }
-  const ordered =
-    state.query.trim() !== '' ? searchPrompts(list, state.query) : sortPrompts(list, state.sort);
-  return pinnedFirst(ordered);
+  return pinnedFirst(sortPrompts(list, state.sort)).map((prompt) => ({ prompt }));
 }
 
-function emptyMessage(): string {
-  if (state.query.trim() !== '') return 'Nothing matches that search yet.';
-  if (state.prompts.length === 0) return 'No prompts yet. Create your first one.';
-  return 'No prompts in this category.';
+// --- Insert into the page ------------------------------------------------------------------
+
+async function insertIntoPage(p: Prompt): Promise<void> {
+  let response: TabResponse | undefined;
+  try {
+    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    if (tab?.id !== undefined) {
+      response = (await chrome.tabs.sendMessage(tab.id, { type: 'INSERT_PROMPT', id: p.id })) as
+        TabResponse | undefined;
+    }
+  } catch {
+    response = undefined; // restricted page (chrome://, Web Store, PDF viewer) or no script
+  }
+  if (response?.ok) {
+    if (surface === 'popup') window.close();
+    else toast(t('toastSentToPage'), { tone: 'ok' });
+    return;
+  }
+  // Never a dead end: fall back to the clipboard.
+  const { ok } = await copyPromptBody(p);
+  const reason = response && !response.ok ? response.reason : 'no-field';
+  const message =
+    reason === 'blocked'
+      ? t('toastBlockedCopied')
+      : reason === 'failed'
+        ? t('toastInsertFailedCopied')
+        : t('toastNoFieldCopied');
+  toast(ok ? message : t('toastCopyFailed'), { tone: ok ? 'info' : 'error' });
 }
 
-const cardHandlers: CardHandlers = {
-  onEdit: (p) => {
-    state.deletingId = null;
-    state.view = { mode: 'edit', prompt: p };
-    render();
-  },
+// --- Row actions ---------------------------------------------------------------------------
+
+const rowHandlers: RowHandlers = {
+  onOpen: (p) => void insertIntoPage(p),
+  onEdit: (p) => openEditor(p),
   onDuplicate: async (p) => {
     const { warning } = await duplicatePrompt(p.id);
-    setWarning(warning);
+    noteWarning(warning);
     await reload();
     render();
+    toast(t('toastDuplicated'), { tone: 'ok' });
   },
   onTogglePin: async (p) => {
     const { warning } = await setPinned(p.id, !p.pinned);
-    setWarning(warning);
+    noteWarning(warning);
     await reload();
-    render();
-  },
-  onDeleteRequest: (p) => {
-    clearConfirmArm();
-    state.deletingId = p.id;
-    updateResults();
-    disarmConfirm = armConfirmDismiss(() => cardHandlers.onDeleteCancel());
-  },
-  onDeleteCancel: () => {
-    clearConfirmArm();
-    state.deletingId = null;
     updateResults();
   },
-  onDeleteConfirm: async (p) => {
-    clearConfirmArm();
+  onDelete: async (p) => {
     const { warning } = await deletePrompt(p.id);
-    setWarning(warning);
-    state.deletingId = null;
+    noteWarning(warning);
     await reload();
     render();
+    toast(t('toastMovedToTrash', p.title || t('untitled')), {
+      action: {
+        label: t('actionUndo'),
+        run: () =>
+          void (async () => {
+            await restorePrompt(p.id);
+            await reload();
+            render();
+          })(),
+      },
+    });
   },
 };
 
-/** Re-renders only the results list (keeps the search box focused while typing). */
 function updateResults(): void {
   if (!resultsHost) return;
   clear(resultsHost);
-  resultsHost.append(
-    renderResults(
-      visiblePrompts(),
-      state.categories,
-      state.deletingId,
-      cardHandlers,
-      emptyMessage(),
-    ),
-  );
-}
-
-function optionEl(value: string, label: string, selected: string): HTMLOptionElement {
-  const opt = h('option', { text: label, attrs: { value } });
-  if (value === selected) opt.selected = true;
-  return opt;
-}
-
-// --- Data actions (export / import), reusing the shared dataTransfer glue -------------
-
-function doExport(): void {
-  downloadExport({
-    prompts: state.prompts,
-    categories: state.categories,
-    settings: state.settings,
+  const rows = visible();
+  if (rows.length === 0) {
+    if (state.prompts.length === 0) {
+      resultsHost.append(
+        renderEmpty(
+          t('emptyLibraryTitle'),
+          button(t('emptyLibraryAction'), {
+            class: 'btn primary',
+            onClick: () => openEditor(null),
+          }),
+          t('emptyLibraryHint', state.settings.triggerSequence),
+        ),
+      );
+    } else {
+      resultsHost.append(renderEmpty(state.query.trim() ? t('emptySearch') : t('emptyCategory')));
+    }
+    return;
+  }
+  const now = Date.now();
+  const list = h('div', {
+    class: 'results',
+    attrs: { role: 'list', 'aria-label': t('listAriaLabel') },
   });
-}
-
-function doImport(file: File): void {
-  void (async () => {
-    const result = await readImportFile(file);
-    if (!result.ok) {
-      state.notice = {
-        kind: 'error',
-        text:
-          result.kind === 'invalid-json'
-            ? 'Import failed: that file is not valid JSON.'
-            : `Import rejected: ${result.error}.`,
-      };
-      render();
-      return;
-    }
-    const { imported, skipped, warning } = await importData({
-      prompts: result.data.prompts,
-      categories: result.data.categories,
+  rows.forEach(({ prompt, titleMatches }, i) => {
+    const row = renderPromptRow(prompt, rowHandlers, {
+      categoryName: categoryName(prompt.category),
+      now,
+      titleMatches,
+      openLabel: t('rowOpenInsert'),
     });
-    setWarning(warning);
-    await reload();
-    if (!warning) {
-      state.notice = {
-        kind: 'ok',
-        text: `Imported ${imported}; skipped ${skipped} duplicate(s).`,
-      };
-    }
-    render();
-  })();
+    if (i === 0) row.tabIndex = 0;
+    list.append(row);
+  });
+  enableRovingFocus(list, () => searchInput?.focus());
+  resultsHost.append(list);
 }
 
-async function dismissBackupHint(): Promise<void> {
-  const { warning } = await updateSettings({ backupHintDismissed: true });
-  setWarning(warning);
-  await reload();
+// --- Editor ---------------------------------------------------------------------------------
+
+function openEditor(prompt: Prompt | null, draft: EditorDraft | null = null): void {
+  state.view = { mode: 'edit', prompt, draft };
   render();
 }
 
-/** Quiet toolbar row: export / import + a link out to the full options page. */
-function buildActions(): HTMLElement {
-  const fileInput = h('input', {
-    class: 'hidden',
-    attrs: { type: 'file', accept: 'application/json,.json' },
-  });
-  fileInput.addEventListener('change', () => {
-    const file = fileInput.files?.[0];
-    if (file) doImport(file);
-    fileInput.value = '';
-  });
+async function saveFromEditor(prompt: Prompt | null, data: EditorSaveData): Promise<void> {
+  let category = data.category;
+  if (data.newCategory) {
+    const res = await createCategory(data.newCategory);
+    noteWarning(res.warning);
+    category = res.category.id;
+  }
+  const fields = {
+    title: data.title || t('untitled'),
+    body: data.body,
+    category,
+    tags: data.tags,
+    shortcut: data.shortcut ?? '',
+    localOnly: data.localOnly,
+  };
+  const res = prompt ? await updatePrompt(prompt.id, fields) : await createPrompt(fields);
+  noteWarning(res.warning);
+  await clearEditorDraft();
+  state.pendingDraft = null;
+  state.view = { mode: 'list' };
+  await reload();
+  render();
+  toast(prompt ? t('toastSaved') : t('toastCreated'), { tone: 'ok' });
+}
 
-  // One-line, non-nagging backup hint: only when there is something to lose and it has not
-  // been dismissed. Dismissal persists in normalized settings, so it never shows twice.
-  const showHint = state.prompts.length > 0 && !state.settings.backupHintDismissed;
-  const hint = showHint
-    ? h(
-        'div',
-        { class: 'backup-hint' },
-        h('span', {
-          class: 'backup-hint-text',
-          text: "Export a backup so you don't lose your prompts.",
-        }),
-        button('Dismiss', { class: 'btn tiny', onClick: () => void dismissBackupHint() }),
-      )
-    : null;
-
-  const row = h(
-    'div',
-    { class: 'actions-row' },
-    button('Export', { class: 'btn', onClick: doExport }),
-    button('Import', { class: 'btn', onClick: () => fileInput.click() }),
-    h('span', { class: 'actions-spacer' }),
-    button('Options', {
-      class: 'btn',
-      onClick: () => {
-        chrome.runtime.openOptionsPage?.();
-        window.close();
-      },
-    }),
-    fileInput,
+function buildEditorView(
+  prompt: Prompt | null,
+  draft: EditorDraft | null | undefined,
+): HTMLElement {
+  const taken = new Set(
+    state.prompts
+      .filter((p) => p.id !== prompt?.id && p.shortcut)
+      .map((p) => p.shortcut!.toLowerCase()),
   );
+  editor = renderEditor({
+    prompt,
+    initial: draft
+      ? {
+          title: draft.title,
+          body: draft.body,
+          category: draft.category,
+          tags: draft.tags,
+          shortcut: draft.shortcut,
+          localOnly: draft.localOnly,
+        }
+      : undefined,
+    categories: state.categories,
+    takenShortcuts: taken,
+    compact: true,
+    onCancel: () => {
+      void clearEditorDraft();
+      state.pendingDraft = null;
+      state.view = { mode: 'list' };
+      render();
+    },
+    onSave: (data) => saveFromEditor(prompt, data),
+    // Popups close on any outside click; autosave so nothing typed is ever lost.
+    onDraft: (data) =>
+      void saveEditorDraft({
+        promptId: prompt?.id ?? null,
+        title: data.title,
+        body: data.body,
+        tags: data.tags,
+        category: data.category,
+        shortcut: data.shortcut ?? '',
+        localOnly: data.localOnly,
+        savedAt: Date.now(),
+      }),
+  });
+  return h('div', { class: 'editor-view' }, editor.element);
+}
 
-  return h('div', { class: 'popup-actions' }, ...(hint ? [hint] : []), row);
+// --- Header, cards, list -------------------------------------------------------------------------
+
+function header(): HTMLElement {
+  const actions = h('div', { class: 'header-actions' });
+  if (state.sync) {
+    actions.append(
+      syncPill(state.sync, () => {
+        void chrome.runtime.openOptionsPage();
+        if (surface === 'popup') window.close();
+      }),
+    );
+  }
+  if (surface === 'popup' && chrome.sidePanel?.open) {
+    actions.append(
+      button(t('actionOpenSidePanel'), {
+        class: 'btn tiny',
+        title: t('actionOpenSidePanelTitle'),
+        onClick: () =>
+          void (async () => {
+            const win = await chrome.windows.getCurrent();
+            if (win.id !== undefined) await chrome.sidePanel.open({ windowId: win.id });
+            window.close();
+          })(),
+      }),
+    );
+  }
+  const newBtn = button(plusIcon(document), {
+    class: 'btn primary',
+    onClick: () => openEditor(null),
+  });
+  newBtn.append(h('span', { text: t('actionNewPrompt') }));
+  actions.append(newBtn);
+  return h(
+    'div',
+    { class: 'header-row' },
+    h('h1', { class: 'app-title', text: t('extName') }),
+    actions,
+  );
+}
+
+function cards(): HTMLElement[] {
+  const out: HTMLElement[] = [];
+  if (state.pendingDraft) {
+    const draft = state.pendingDraft;
+    out.push(
+      h(
+        'div',
+        { class: 'card-note' },
+        h('span', { class: 'banner-text', text: t('draftResume', draft.title || t('untitled')) }),
+        button(t('actionResume'), {
+          class: 'btn tiny primary',
+          onClick: () =>
+            openEditor(state.prompts.find((p) => p.id === draft.promptId) ?? null, draft),
+        }),
+        button(t('actionDiscard'), {
+          class: 'btn tiny',
+          onClick: () =>
+            void clearEditorDraft().then(() => {
+              state.pendingDraft = null;
+              render();
+            }),
+        }),
+      ),
+    );
+  }
+  if (state.whatsNew) {
+    out.push(
+      h(
+        'div',
+        { class: 'card-note' },
+        h('span', { class: 'banner-text', text: t('whatsNewCard', state.whatsNew) }),
+        button(t('actionSeeWhatsNew'), {
+          class: 'btn tiny',
+          onClick: () => {
+            void chrome.tabs.create({ url: chrome.runtime.getURL('src/options/index.html#about') });
+            void dismissWhatsNew();
+          },
+        }),
+        button(t('actionDismiss'), { class: 'btn tiny', onClick: () => void dismissWhatsNew() }),
+      ),
+    );
+  }
+  if (
+    state.insights &&
+    state.insights.total.inserts >= RATE_PROMPT_AFTER_INSERTS &&
+    !state.settings.ratePromptDismissed
+  ) {
+    out.push(
+      h(
+        'div',
+        { class: 'card-note' },
+        h('span', { class: 'banner-text', text: t('rateCard') }),
+        button(t('actionRate'), {
+          class: 'btn tiny primary',
+          onClick: () => {
+            void chrome.tabs.create({
+              url: `https://chromewebstore.google.com/detail/${chrome.runtime.id}/reviews`,
+            });
+            void updateSettings({ ratePromptDismissed: true });
+          },
+        }),
+        button(t('actionNotNow'), {
+          class: 'btn tiny',
+          onClick: () =>
+            void updateSettings({ ratePromptDismissed: true }).then(async () => {
+              await reload();
+              render();
+            }),
+        }),
+      ),
+    );
+  } else if (state.prompts.length >= 5 && !state.settings.backupHintDismissed) {
+    out.push(
+      h(
+        'div',
+        { class: 'card-note' },
+        h('span', { class: 'banner-text', text: t('backupHint') }),
+        button(t('actionBackUp'), {
+          class: 'btn tiny',
+          onClick: () => {
+            void chrome.tabs.create({ url: chrome.runtime.getURL('src/options/index.html#data') });
+          },
+        }),
+        button(t('actionDismiss'), {
+          class: 'btn tiny',
+          onClick: () =>
+            void updateSettings({ backupHintDismissed: true }).then(async () => {
+              await reload();
+              render();
+            }),
+        }),
+      ),
+    );
+  }
+  return out;
+}
+
+async function dismissWhatsNew(): Promise<void> {
+  state.whatsNew = null;
+  await clearWhatsNew();
+  await chrome.action.setBadgeText({ text: '' });
+  render();
 }
 
 function buildListView(): HTMLElement {
   const search = h('input', {
-    class: 'search',
-    attrs: { type: 'search', placeholder: 'Search prompts…', value: state.query },
+    class: 'input search',
+    attrs: {
+      type: 'search',
+      placeholder: t('searchPlaceholder'),
+      'aria-label': t('searchPlaceholder'),
+      autocomplete: 'off',
+      spellcheck: 'false',
+    },
+  });
+  search.value = state.query;
+  searchInput = search;
+  search.addEventListener('input', () => {
+    window.clearTimeout(searchDebounce);
+    searchDebounce = window.setTimeout(() => {
+      state.query = search.value;
+      updateResults();
+    }, 90);
+  });
+  search.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowDown') {
+      const first = resultsHost?.querySelector<HTMLElement>('.card');
+      if (first) {
+        e.preventDefault();
+        first.focus();
+      }
+    } else if (e.key === 'Enter') {
+      const first = visible()[0];
+      if (first) {
+        e.preventDefault();
+        void insertIntoPage(first.prompt);
+      }
+    } else if (e.key === 'Escape' && search.value !== '') {
+      // Clear first; an empty Escape bubbles so the browser can close the popup.
+      e.preventDefault();
+      e.stopPropagation();
+      search.value = '';
+      state.query = '';
+      updateResults();
+    }
   });
   const searchWrap = h(
     'div',
@@ -260,137 +502,93 @@ function buildListView(): HTMLElement {
     h('span', { class: 'search-icon', attrs: { 'aria-hidden': 'true' } }, searchIcon(document)),
     search,
   );
-  search.addEventListener('input', () => {
-    window.clearTimeout(searchDebounce);
-    searchDebounce = window.setTimeout(() => {
-      state.query = search.value;
-      state.deletingId = null;
+
+  const sortSelect = selectEl(
+    [
+      { value: 'recent', label: t('sortRecent') },
+      { value: 'most-used', label: t('sortMostUsed') },
+      { value: 'alphabetical', label: t('sortAlpha') },
+      { value: 'created', label: t('sortCreated') },
+    ],
+    state.sort,
+    (v) => {
+      state.sort = v as SortMode;
       updateResults();
-    }, 120);
-  });
-  search.addEventListener('keydown', (e) => {
-    // Esc clears the search when it has text; if already empty, let the event bubble so
-    // the browser can close the popup.
-    if (e.key === 'Escape' && search.value !== '') {
-      e.preventDefault();
-      e.stopPropagation();
-      window.clearTimeout(searchDebounce);
-      search.value = '';
-      state.query = '';
-      state.deletingId = null;
+    },
+  );
+  sortSelect.setAttribute('aria-label', t('sortLabel'));
+  const categorySelect = selectEl(
+    [
+      { value: 'all', label: t('categoryAll') },
+      ...state.categories.map((c) => ({ value: c.id, label: c.name })),
+    ],
+    state.categoryFilter,
+    (v) => {
+      state.categoryFilter = v;
       updateResults();
-    }
-  });
-
-  const sortSelect = h(
-    'select',
-    { class: 'control' },
-    optionEl('recent', 'Recently used', state.sort),
-    optionEl('most-used', 'Most used', state.sort),
-    optionEl('alphabetical', 'A–Z', state.sort),
+    },
   );
-  sortSelect.addEventListener('change', () => {
-    state.sort = sortSelect.value as SortMode;
-    updateResults();
-  });
-
-  const categorySelect = h(
-    'select',
-    { class: 'control' },
-    optionEl('all', 'All categories', state.categoryFilter),
-    ...state.categories.map((c) => optionEl(c.id, c.name, state.categoryFilter)),
-  );
-  categorySelect.addEventListener('change', () => {
-    state.categoryFilter = categorySelect.value;
-    state.deletingId = null;
-    updateResults();
-  });
-
-  const header = h(
-    'div',
-    { class: 'header' },
-    h(
-      'div',
-      { class: 'header-row' },
-      h('h1', { class: 'app-title', text: 'Prompt Vault' }),
-      h(
-        'button',
-        {
-          class: 'btn primary',
-          attrs: { type: 'button' },
-          on: {
-            click: () => {
-              state.deletingId = null;
-              state.view = { mode: 'edit', prompt: null };
-              render();
-            },
-          },
-        },
-        plusIcon(document),
-        h('span', { text: 'New prompt' }),
-      ),
-    ),
-    searchWrap,
-    h('div', { class: 'controls' }, sortSelect, categorySelect),
-  );
+  categorySelect.setAttribute('aria-label', t('categoryLabel'));
 
   resultsHost = h('div', { class: 'results-host' });
-  const view = h('div', { class: 'list-view' }, header, resultsHost, buildActions());
   updateResults();
-  return view;
-}
 
-function buildEditorView(prompt: Prompt | null): HTMLElement {
-  return renderEditor({
-    prompt,
-    categories: state.categories,
-    onCancel: () => {
-      state.view = { mode: 'list' };
-      render();
-    },
-    onSave: async (data) => {
-      let categoryId = data.category;
-      if (data.newCategory) {
-        const { category, warning } = await createCategory(data.newCategory);
-        setWarning(warning);
-        categoryId = category.id;
-      }
-      if (prompt) {
-        const { warning } = await updatePrompt(prompt.id, {
-          title: data.title,
-          body: data.body,
-          category: categoryId,
-          tags: data.tags,
-        });
-        setWarning(warning);
-      } else {
-        const { warning } = await createPrompt({
-          title: data.title,
-          body: data.body,
-          category: categoryId,
-          tags: data.tags,
-        });
-        setWarning(warning);
-      }
-      state.view = { mode: 'list' };
-      await reload();
-      render();
-    },
+  const insights =
+    state.insights && state.insights.thisWeek.inserts > 0
+      ? h('div', {
+          class: 'insights',
+          text: t(
+            'insightsLine',
+            plural('insightsInserts', state.insights.thisWeek.inserts),
+            formatNumber(state.insights.thisWeek.chars),
+          ),
+        })
+      : null;
+
+  const footer = h(
+    'div',
+    { class: 'popup-footer' },
+    h('span', { class: 'subtle', attrs: { id: 'pv-shortcut-hint' } }),
+    button(t('actionOptions'), {
+      class: 'btn tiny',
+      onClick: () => {
+        void chrome.runtime.openOptionsPage();
+        if (surface === 'popup') window.close();
+      },
+    }),
+  );
+  void chrome.commands?.getAll?.().then((commands) => {
+    const key = commands.find((c) => c.name === 'open-browse')?.shortcut;
+    const hint = document.getElementById('pv-shortcut-hint');
+    if (hint)
+      hint.textContent = key
+        ? t('shortcutHint', key, state.settings.triggerSequence)
+        : t('triggerHint', state.settings.triggerSequence);
   });
-}
 
-function bannerClass(kind: StorageWarning['kind']): string {
-  if (kind === 'quota-fallback') return 'banner warn';
-  if (kind === 'data-lost') return 'banner danger';
-  return 'banner info';
+  return h(
+    'div',
+    { class: 'list-view' },
+    h(
+      'div',
+      { class: 'header' },
+      header(),
+      ...cards(),
+      searchWrap,
+      h('div', { class: 'controls' }, sortSelect, categorySelect),
+      insights,
+    ),
+    resultsHost,
+    footer,
+  );
 }
 
 function renderBanner(warning: StorageWarning): HTMLElement {
   return h(
     'div',
-    { class: bannerClass(warning.kind) },
-    h('span', { class: 'banner-text', text: warning.message }),
-    button('Dismiss', {
+    { class: `banner ${warningTone(warning)}`, attrs: { role: 'status' } },
+    h('span', { class: 'banner-text', text: warningText(warning) }),
+    button(t('actionDismiss'), {
       class: 'btn tiny',
       onClick: () => {
         state.warning = null;
@@ -400,34 +598,73 @@ function renderBanner(warning: StorageWarning): HTMLElement {
   );
 }
 
-function renderNotice(notice: Notice): HTMLElement {
-  return h(
-    'div',
-    { class: `banner ${notice.kind}` },
-    h('span', { class: 'banner-text', text: notice.text }),
-    button('Dismiss', {
-      class: 'btn tiny',
-      onClick: () => {
-        state.notice = null;
-        render();
-      },
-    }),
-  );
-}
-
 function render(): void {
+  const focusedSearch = document.activeElement === searchInput;
   clear(root!);
   resultsHost = null;
+  searchInput = null;
+  editor = null;
   if (state.warning) root!.append(renderBanner(state.warning));
-  if (state.notice) root!.append(renderNotice(state.notice));
-  root!.append(state.view.mode === 'list' ? buildListView() : buildEditorView(state.view.prompt));
+  if (state.view.mode === 'list') {
+    root!.append(buildListView());
+    if (focusedSearch || document.activeElement === document.body) {
+      (searchInput as HTMLInputElement | null)?.focus();
+    }
+  } else {
+    root!.append(buildEditorView(state.view.prompt, state.view.draft));
+    (editor as EditorHandle | null)?.focus();
+  }
 }
+
+// Keep the side panel (and a lingering popup) live when the library changes elsewhere.
+let refreshTimer: number | undefined;
+chrome.storage.onChanged.addListener((changes) => {
+  if (
+    !Object.keys(changes).some(
+      (k) => k === 'pv:meta' || k.startsWith('pv:chunk') || k === 'pv:local' || k === 'pv:stats',
+    )
+  )
+    return;
+  window.clearTimeout(refreshTimer);
+  refreshTimer = window.setTimeout(() => {
+    void reload().then(() => {
+      if (state.view.mode === 'list') updateResults();
+    });
+  }, 150);
+});
+
+document.addEventListener('keydown', (e) => {
+  if (state.view.mode !== 'list') return;
+  const target = e.target as HTMLElement;
+  const typing =
+    target instanceof HTMLInputElement ||
+    target instanceof HTMLTextAreaElement ||
+    target instanceof HTMLSelectElement;
+  if (typing || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.key === '/') {
+    e.preventDefault();
+    searchInput?.focus();
+  } else if (e.key === 'n') {
+    e.preventDefault();
+    openEditor(null);
+  }
+});
 
 async function init(): Promise<void> {
   injectTokens();
-  const { warning } = await readVault();
+  applyDocumentLocale();
+  document.title = t('extName');
   await reload();
-  setWarning(warning);
+  const [sync, whatsNew, draft, insights] = await Promise.all([
+    getSyncStatus().catch(() => null),
+    readWhatsNew().catch(() => null),
+    readEditorDraft().catch(() => null),
+    readInsights().catch(() => null),
+  ]);
+  state.sync = sync;
+  state.whatsNew = whatsNew;
+  state.pendingDraft = draft && (draft.title.trim() || draft.body.trim()) ? draft : null;
+  state.insights = insights;
   render();
 }
 

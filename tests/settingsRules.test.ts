@@ -11,11 +11,12 @@ import {
 import { DEFAULT_FOCUS_ICON_ALLOWLIST } from '../src/shared/constants';
 
 describe('validateTriggerSequence', () => {
-  it('rejects empty, whitespace, and too-long sequences', () => {
-    expect(validateTriggerSequence('').ok).toBe(false);
-    expect(validateTriggerSequence('a b').ok).toBe(false);
-    expect(validateTriggerSequence('  ').ok).toBe(false);
-    expect(validateTriggerSequence('////').ok).toBe(false); // 4 chars
+  it('rejects empty, whitespace, and too-long sequences with stable codes (localized by the UI)', () => {
+    expect(validateTriggerSequence('')).toEqual({ ok: false, error: 'empty' });
+    expect(validateTriggerSequence('a b')).toEqual({ ok: false, error: 'whitespace' });
+    expect(validateTriggerSequence('  ')).toEqual({ ok: false, error: 'whitespace' });
+    expect(validateTriggerSequence('////')).toEqual({ ok: false, error: 'length' }); // 4 chars
+    expect(validateTriggerSequence('১২৩').ok).toBe(true); // 3 Bangla digits = 3 code points
   });
 
   it('accepts 1–3 char sequences', () => {
@@ -25,9 +26,7 @@ describe('validateTriggerSequence', () => {
   });
 
   it('warns for a single common character but still accepts it', () => {
-    const r = validateTriggerSequence('/');
-    expect(r.ok).toBe(true);
-    expect(r.warning).toBeTruthy();
+    expect(validateTriggerSequence('/')).toEqual({ ok: true, warning: 'common-single' });
   });
 
   it('does not warn for a non-common single character', () => {

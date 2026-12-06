@@ -2,7 +2,9 @@ import type { Settings } from './types';
 
 /**
  * Current storage schema version. Bump this AND register a migration in
- * src/background/migrations.ts whenever the persisted shape changes.
+ * src/background/migrations.ts whenever the persisted shape changes. (Fields added in
+ * v1.1 — deletedAt, localOnly, shortcut and the new settings — are optional/normalized on
+ * read, so they do not require a schema bump.)
  */
 export const SCHEMA_VERSION = 1;
 
@@ -18,12 +20,51 @@ export const STORAGE_KEYS = {
   fallbackFlag: `${NS}:fallback`,
   /** local: last-known-good snapshot for torn-write recovery. */
   lastKnownGood: `${NS}:lkg`,
-  /** local: pending "save selection as prompt" draft body (context menu → options). */
+  /** local: the writeId of the LKG snapshot (lets reads skip loading the whole snapshot). */
+  lkgWriteId: `${NS}:lkg:w`,
+  /** local: pending "save selection as prompt" draft (context menu / browse → options). */
   draft: `${NS}:draft`,
+  /** local: prompts flagged "local only" — never written to sync. */
+  localPrompts: `${NS}:local`,
+  /** local: per-device usage stats, Record<promptId, UsageStat>. */
+  stats: `${NS}:stats`,
+  /** local: earlier versions, Record<promptId, PromptVersion[]>. */
+  history: `${NS}:history`,
+  /** local: last values typed into fill-in forms, Record<promptId, Record<name, value>>. */
+  lastValues: `${NS}:values`,
+  /** local: weekly insertion insights, Record<weekKey, { n: inserts, c: characters }>. */
+  insights: `${NS}:insights`,
+  /** local: set to the new version on update; the popup shows "What's new" until dismissed. */
+  whatsNew: `${NS}:whats-new`,
+  /** session: autosaved, unsaved editor draft (popup closes on blur). */
+  editorDraft: `${NS}:editor-draft`,
+  /** session: diagnostics ring buffer (no prompt content, ever). */
+  diagnostics: `${NS}:diag`,
 } as const;
 
 /** Max characters kept from a captured selection (context-menu save); longer is truncated. */
 export const MAX_DRAFT_LENGTH = 8000;
+
+/** Trashed prompts are purged automatically after this many days. */
+export const TRASH_RETENTION_DAYS = 30;
+
+/** Earlier versions kept per prompt. */
+export const MAX_HISTORY_VERSIONS = 10;
+
+/** Diagnostics entries kept in the session ring buffer. */
+export const MAX_DIAGNOSTICS = 200;
+
+/** Successful insertions after which the one-time "rate" card may appear. */
+export const RATE_PROMPT_AFTER_INSERTS = 20;
+
+/**
+ * Optional uninstall-feedback page. Leave empty to disable; when set, it is registered with
+ * chrome.runtime.setUninstallURL and MUST be disclosed in PRIVACY.md.
+ */
+export const UNINSTALL_SURVEY_URL = '';
+
+/** Public source repository (manifest homepage_url, About page). */
+export const HOMEPAGE_URL = 'https://github.com/sourabhossain/prompt-vault';
 
 /**
  * chrome.storage.sync hard limits.
@@ -33,7 +74,15 @@ export const SYNC_LIMITS = {
   QUOTA_BYTES: 102_400, // 100 KB total
   QUOTA_BYTES_PER_ITEM: 8_192, // 8 KB per item
   MAX_ITEMS: 512,
+  MAX_WRITE_OPERATIONS_PER_MINUTE: 120,
+  MAX_WRITE_OPERATIONS_PER_HOUR: 1_800,
 } as const;
+
+/**
+ * A library that falls back to local storage moves back to sync automatically once it fits
+ * comfortably again (below this share of QUOTA_BYTES), leaving headroom for growth.
+ */
+export const SYNC_RETURN_THRESHOLD = 0.8;
 
 /**
  * Max UTF-8 bytes allowed per chunk *value*. Kept well under QUOTA_BYTES_PER_ITEM
@@ -71,6 +120,8 @@ export const DEFAULT_FOCUS_ICON_ALLOWLIST = [
 
 export const DEFAULT_SETTINGS: Settings = {
   triggerSequence: '//',
+  acceptKeys: 'enter-tab',
+  expanderEnabled: true,
   contentEditableEnabled: true,
   // Legacy; kept true so the derive maps any pre-field vault to "all" (its old behavior).
   showFocusIcon: true,
@@ -78,5 +129,9 @@ export const DEFAULT_SETTINGS: Settings = {
   focusIconMode: 'allowlist',
   focusIconAllowlist: [...DEFAULT_FOCUS_ICON_ALLOWLIST],
   blocklist: [],
+  theme: 'auto',
+  density: 'compact',
+  rememberValues: true,
   backupHintDismissed: false,
+  ratePromptDismissed: false,
 };

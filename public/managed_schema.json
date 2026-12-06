@@ -1,0 +1,26 @@
+{
+  "type": "object",
+  "properties": {
+    "disableSync": {
+      "title": "Keep data on this device",
+      "description": "When true, Prompt Vault never writes prompts to Chrome Sync; the library stays in local storage on each device.",
+      "type": "boolean"
+    },
+    "forcedBlocklist": {
+      "title": "Always-disabled sites",
+      "description": "Hostnames (and their subdomains) where Prompt Vault is always inactive, in addition to each user's own list.",
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "disableRememberValues": {
+      "title": "Do not remember fill-in values",
+      "description": "When true, values typed into fill-in forms are never stored.",
+      "type": "boolean"
+    },
+    "disableClipboardVariable": {
+      "title": "Disable the {{clipboard}} variable",
+      "description": "When true, {{clipboard}} placeholders insert nothing and the clipboard is never read.",
+      "type": "boolean"
+    }
+  }
+}

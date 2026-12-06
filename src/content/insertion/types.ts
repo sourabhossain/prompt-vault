@@ -16,6 +16,8 @@ export type InsertionResult =
        * conservative signal — not a definite failure.
        */
       frameworkCanceledNoChange?: boolean;
+      /** Content signature taken before the insert, for a deferred (next-frame) re-check. */
+      signatureBefore?: string;
     }
   | { ok: false; reason: 'unsupported' | 'detached' };
 
@@ -25,8 +27,10 @@ export interface InsertionStrategy {
   /** Whether this strategy can operate on the given element. */
   supports(el: Element): boolean;
   /**
-   * Replace `removeBefore` characters immediately before the caret with `text`,
-   * dispatching proper input events so frameworks detect the change.
+   * Replace `removeBefore` UTF-16 code units immediately before the caret with `text`,
+   * dispatching proper input events so frameworks detect the change. `consumed` is the exact
+   * text being replaced (trigger + query) when known; contenteditable uses it to build a
+   * precise range instead of stepping by graphemes.
    */
-  insert(el: HTMLElement, removeBefore: number, text: string): InsertionResult;
+  insert(el: HTMLElement, removeBefore: number, text: string, consumed?: string): InsertionResult;
 }

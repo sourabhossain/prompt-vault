@@ -1,0 +1,96 @@
+// Optional on-device writing help via Chrome's built-in Prompt API (Gemini Nano). Everything
+// runs locally on the user's machine: prompt text is never sent to any server by Prompt Vault.
+// Feature-detected at runtime — when the API or model is unavailable the UI simply hides the
+// buttons. Model download (if needed) is started only from an explicit user click.
+
+type Availability = 'unavailable' | 'downloadable' | 'downloading' | 'available';
+
+interface LanguageModelSession {
+  prompt(input: string, options?: { signal?: AbortSignal }): Promise<string>;
+  destroy(): void;
+}
+
+interface LanguageModelApi {
+  availability(options?: unknown): Promise<Availability>;
+  create(options?: {
+    signal?: AbortSignal;
+    initialPrompts?: Array<{ role: string; content: string }>;
+  }): Promise<LanguageModelSession>;
+}
+
+const LANGUAGE_OPTIONS = {
+  expectedInputs: [{ type: 'text', languages: ['en'] }],
+  expectedOutputs: [{ type: 'text', languages: ['en'] }],
+};
+
+function api(): LanguageModelApi | null {
+  const lm = (globalThis as { LanguageModel?: LanguageModelApi }).LanguageModel;
+  return lm && typeof lm.availability === 'function' && typeof lm.create === 'function' ? lm : null;
+}
+
+/** True when on-device AI can be used (possibly after a one-time model download). */
+export async function aiAvailable(): Promise<boolean> {
+  const lm = api();
+  if (!lm) return false;
+  try {
+    return (await lm.availability(LANGUAGE_OPTIONS)) !== 'unavailable';
+  } catch {
+    return false;
+  }
+}
+
+export type AiTask = 'improve' | 'title' | 'tags';
+
+const SYSTEM =
+  'You help users write reusable text templates ("prompts"). Never add commentary. ' +
+  'Keep any {{placeholder}} tokens exactly as written.';
+
+function instruction(task: AiTask, title: string, body: string): string {
+  switch (task) {
+    case 'improve':
+      return `Rewrite this template to be clearer and more effective. Keep the same language, intent and every {{placeholder}}. Reply with only the rewritten template.\n\n${body}`;
+    case 'title':
+      return `Suggest a short title (max 6 words) for this template. Reply with only the title, no quotes.\n\n${body}`;
+    case 'tags':
+      return `Suggest up to 4 short lowercase tags for this template${title ? ` titled "${title}"` : ''}. Reply with only the tags, comma-separated.\n\n${body}`;
+  }
+}
+
+/** Run one task. Rejects when unavailable or aborted. */
+export async function runAi(
+  task: AiTask,
+  input: { title: string; body: string },
+  signal?: AbortSignal,
+): Promise<string> {
+  const lm = api();
+  if (!lm) throw new Error('unavailable');
+  const session = await lm.create({
+    signal,
+    initialPrompts: [{ role: 'system', content: SYSTEM }],
+  });
+  try {
+    const out = await session.prompt(instruction(task, input.title, input.body.slice(0, 6000)), {
+      signal,
+    });
+    return out.trim();
+  } finally {
+    session.destroy();
+  }
+}
+
+/** Parse a comma/newline separated tag suggestion into clean tags. */
+export function parseTags(text: string): string[] {
+  return [
+    ...new Set(
+      text
+        .split(/[,\n]/)
+        .map((s) =>
+          s
+            .replace(/^[#\s\-*]+/, '')
+            .trim()
+            .toLowerCase(),
+        )
+        .filter((s) => s !== '' && s.length <= 32),
+    ),
+  ].slice(0, 4);
+}

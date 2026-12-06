@@ -1,263 +1,407 @@
-/* Palette mapped from the shared design tokens (injected on :root at runtime). */
-:root {
-  --bg: var(--pv-bg);
-  --fg: var(--pv-fg);
-  --muted: var(--pv-fg-muted);
-  --subtle: var(--pv-fg-subtle);
-  --border: var(--pv-border);
-  --divider: var(--pv-divider);
-  --surface: var(--pv-surface);
-  --surface-hover: var(--pv-surface-hover);
-  --elevated: var(--pv-elevated);
-  --accent: var(--pv-accent);
-  --accent-fg: var(--pv-accent-fg);
-  --danger: var(--pv-danger);
-  --danger-fg: var(--pv-danger-fg);
-  --warn-bg: var(--pv-warn-bg);
-  --warn-fg: var(--pv-warn-fg);
-  --info-bg: var(--pv-info-bg);
-  --info-fg: var(--pv-info-fg);
-  --danger-bg: var(--pv-warn-bg);
-  --ok-bg: var(--pv-ok-bg);
-  --ok-fg: var(--pv-ok-fg);
-}
-
-* {
-  box-sizing: border-box;
-}
-
-body {
-  margin: 0;
-  padding: 28px 16px 64px;
-  font: 14px/1.55 var(--pv-font, system-ui);
-  background: var(--bg);
-  color: var(--fg);
-}
-
-.num {
-  font-family: var(--pv-font-mono, ui-monospace, monospace);
-  font-variant-numeric: tabular-nums;
-}
+/* Options page layout: sidebar + content. Components come from the shared stylesheets. */
 
 #app {
-  max-width: 720px;
-  margin: 0 auto;
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+  min-height: 100vh;
+}
+
+.sidebar {
+  position: sticky;
+  top: 0;
+  height: 100vh;
   display: flex;
   flex-direction: column;
-  gap: 24px;
+  gap: var(--pv-space-5);
+  padding: var(--pv-space-5) var(--pv-space-3);
+  border-right: 1px solid var(--pv-divider);
+  background: var(--pv-surface);
 }
 
-h1 {
-  margin: 0;
-  font-size: 21px;
-  font-weight: 600;
+.brand-name {
+  font-size: var(--pv-fs-title);
+  font-weight: 650;
   letter-spacing: -0.01em;
+  padding: 0 var(--pv-space-2);
 }
 
-h2 {
-  margin: 0 0 14px;
-  font-size: 15px;
-  font-weight: 600;
-}
-
-/* Sections group by a single quiet fill, not a border around everything. */
-section {
-  border-radius: 10px;
-  padding: 18px 20px;
-  background: var(--surface);
-  /* Rows live on the section surface; the action-overlay mask must fade into that, not the
-     page background. */
-  --pv-row-surface: var(--pv-surface);
-}
-
-.row {
+.nav-group {
   display: flex;
-  gap: 8px;
-  align-items: center;
+  flex-direction: column;
+  gap: 2px;
 }
 
-.row.wrap {
+.nav-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--pv-space-2);
+  padding: 7px var(--pv-space-2);
+  border-radius: var(--pv-radius-control);
+  color: var(--pv-fg-muted);
+  text-decoration: none;
+  font-weight: 500;
+}
+
+.nav-item:hover {
+  background: var(--pv-fill-hover);
+  color: var(--pv-fg);
+}
+
+.nav-item.active {
+  background: var(--pv-fill-selected);
+  color: var(--pv-fg);
+  box-shadow: inset 2px 0 0 var(--pv-accent);
+}
+
+.nav-count {
+  font-size: var(--pv-fs-meta);
+  color: var(--pv-fg-subtle);
+}
+
+.sidebar-foot {
+  margin-top: auto;
+  padding: 0 var(--pv-space-2);
+}
+
+.content {
+  min-width: 0;
+  padding: var(--pv-space-6) var(--pv-space-7) var(--pv-space-7);
+  display: flex;
+  flex-direction: column;
+  gap: var(--pv-space-4);
+  outline: none;
+}
+
+.page-head {
+  display: flex;
+  align-items: center;
+  gap: var(--pv-space-3);
   flex-wrap: wrap;
 }
 
-.spacer {
-  flex: 1;
+.page-head h1 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
 }
 
-.muted {
-  color: var(--muted);
-  font-size: 12px;
+/* Library two-pane workspace. */
+.library {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pv-space-4);
 }
 
-/* Inputs use the same quiet, recessed language as the popup search: a subtle fill and no
-   resting border (the accent ring appears only on focus), so inputs and buttons feel like one
-   system instead of generic white form boxes. */
-input[type='text'],
-input[type='search'],
-textarea,
-select {
-  width: 100%;
-  font: inherit;
-  color: var(--fg);
-  background: var(--elevated);
-  border: 1px solid transparent;
-  border-radius: 6px;
+.panes {
+  display: grid;
+  grid-template-columns: minmax(300px, 400px) minmax(0, 1fr);
+  gap: var(--pv-space-5);
+  align-items: start;
 }
 
-/* Single-line controls share the button height so Add / Save trigger / Rename line up exactly. */
-input[type='text'],
-input[type='search'],
-select {
-  height: 34px;
-  padding: 0 10px;
+.panes.single {
+  grid-template-columns: minmax(0, 720px);
 }
 
-input[type='text']:focus,
-input[type='search']:focus,
-textarea:focus,
-select:focus {
-  outline: 2px solid var(--accent);
-  outline-offset: -1px;
+.list-pane {
+  position: sticky;
+  top: var(--pv-space-4);
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100vh - 120px);
+  border: 1px solid var(--pv-border);
+  border-radius: var(--pv-radius-card);
+  background: var(--pv-elevated);
+  overflow: hidden;
 }
 
-::placeholder {
-  color: var(--subtle);
+.list-head {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pv-space-2);
+  padding: var(--pv-space-3);
+  border-bottom: 1px solid var(--pv-divider);
 }
 
-textarea {
-  padding: 6px 10px;
-  resize: vertical;
-  min-height: 180px;
-  font-family: var(--pv-font-mono, ui-monospace, monospace);
-  font-size: 13px;
+.search-wrap {
+  position: relative;
 }
 
-label.field {
-  display: block;
-  margin-bottom: 12px;
+.search-icon {
+  position: absolute;
+  left: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: inline-flex;
+  color: var(--pv-fg-subtle);
+  pointer-events: none;
 }
 
-label.field > span {
-  display: block;
-  margin-bottom: 5px;
-  font-size: 12px;
-  font-weight: 500;
-  color: var(--muted);
+.search-icon svg {
+  width: 15px;
+  height: 15px;
 }
 
-/* Button tiers (.btn, .btn.primary, .btn.danger, .btn.danger-outline) live in the shared
-   controls.css, imported by main.ts, so the options page and popup render one button system. */
+.search {
+  padding-left: 32px;
+}
 
 .controls {
   display: flex;
-  gap: 8px;
-  margin-bottom: 8px;
+  gap: var(--pv-space-2);
 }
 
-.controls .grow {
+.controls .control {
   flex: 1;
+  min-width: 0;
+  min-height: 30px;
+  font-size: var(--pv-fs-secondary);
 }
 
-.controls select {
-  width: auto;
+.results-host {
+  overflow-y: auto;
+  min-height: 0;
+  padding: var(--pv-space-1) var(--pv-space-2);
 }
 
-/* --- Prompt rows --- */
-/* Row anatomy (.card, .row-*, .icon-btn, .row-confirm, .preview, .meta-*) lives in the shared
-   rows.css, imported by main.ts, one source for the popup and options list. */
+.results .card {
+  cursor: pointer;
+}
 
+.editor-pane {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--pv-space-3);
+  padding: var(--pv-space-5);
+  border: 1px solid var(--pv-border);
+  border-radius: var(--pv-radius-card);
+  background: var(--pv-elevated);
+}
+
+.editor-pane.placeholder {
+  justify-content: center;
+  min-height: 320px;
+}
+
+.pane-tools {
+  display: flex;
+  align-items: center;
+  gap: var(--pv-space-2);
+  padding-bottom: var(--pv-space-3);
+  border-bottom: 1px solid var(--pv-divider);
+}
+
+.editor-pane .editor-actions {
+  background: linear-gradient(transparent, var(--pv-elevated) 30%);
+}
+
+.trash-row {
+  cursor: default;
+}
+
+/* Settings / data panels. */
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pv-space-3);
+  max-width: 760px;
+  padding: var(--pv-space-5);
+  border: 1px solid var(--pv-border);
+  border-radius: var(--pv-radius-card);
+  background: var(--pv-elevated);
+}
+
+.panel h2 {
+  margin: 0;
+  font-size: var(--pv-fs-emphasis);
+  font-weight: 650;
+}
+
+.panel-desc {
+  margin: 0;
+  color: var(--pv-fg-muted);
+  font-size: var(--pv-fs-secondary);
+}
+
+.settings,
+.data,
+.about,
+.categories {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pv-space-4);
+}
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pv-space-2);
+  align-items: flex-start;
+}
+
+.stack > .input,
+.stack > textarea {
+  align-self: stretch;
+}
+
+.trigger-input {
+  width: 110px;
+}
+
+.radio-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--pv-space-4);
+}
+
+.radio {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+
+.radio input {
+  accent-color: var(--pv-accent);
+}
+
+.host-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pv-space-2);
+  align-self: stretch;
+}
+
+.hosts,
+.cat-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.host-row,
 .cat-row {
   display: flex;
-  gap: 8px;
   align-items: center;
-  margin-bottom: 8px;
+  gap: var(--pv-space-3);
+  padding: 6px 0;
+  border-bottom: 1px solid var(--pv-divider);
 }
 
-.cat-row .cat-name {
-  flex: 1;
+.cat-row .input {
+  max-width: 320px;
 }
 
-.block-row {
+.nowrap {
+  white-space: nowrap;
+}
+
+.import-preview {
   display: flex;
-  gap: 8px;
-  align-items: center;
-  margin-bottom: 6px;
+  flex-direction: column;
+  gap: var(--pv-space-3);
+  padding: var(--pv-space-4);
+  border: 1px dashed var(--pv-border-strong);
+  border-radius: var(--pv-radius-card);
 }
 
-.block-row .host {
-  flex: 1;
-  font-family: var(--pv-font-mono, ui-monospace, monospace);
-  font-size: 13px;
+.import-summary {
+  margin: 0;
+  padding-left: 18px;
 }
 
-.banner {
-  padding: 10px 14px;
-  border-radius: 8px;
-  font-size: 13px;
+.danger-text {
+  color: var(--pv-danger);
+}
+
+.packs {
   display: flex;
-  gap: 10px;
+  flex-direction: column;
+  gap: var(--pv-space-2);
+}
+
+.pack {
+  display: flex;
   align-items: center;
+  gap: var(--pv-space-3);
+  padding: var(--pv-space-3);
+  border: 1px solid var(--pv-border);
+  border-radius: var(--pv-radius-control);
 }
 
-.banner.ok {
-  background: var(--ok-bg);
-  color: var(--ok-fg);
-}
-.banner.warn {
-  background: var(--warn-bg);
-  color: var(--warn-fg);
-}
-.banner.error {
-  background: var(--danger-bg);
-  color: var(--warn-fg);
-}
-.banner.info {
-  background: var(--info-bg);
-  color: var(--info-fg);
+.pack-name {
+  font-weight: 600;
 }
 
-.inline-error {
-  color: var(--danger);
-  font-size: 12px;
-  margin-top: 4px;
+.bullets {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
 }
 
-.inline-warn {
-  color: var(--warn-fg);
-  font-size: 12px;
-  margin-top: 4px;
+.kbd-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: var(--pv-space-2) var(--pv-space-5);
 }
 
-.empty {
-  color: var(--muted);
-  padding: 28px 0;
+.kbd-row {
+  display: flex;
+  align-items: center;
+  gap: var(--pv-space-3);
+}
+
+kbd {
+  min-width: 64px;
+  font-family: var(--pv-font-mono);
+  font-size: var(--pv-fs-meta);
+  padding: 2px 6px;
   text-align: center;
+  background: var(--pv-surface);
+  border: 1px solid var(--pv-border);
+  border-bottom-width: 2px;
+  border-radius: 4px;
 }
 
-.empty .empty-mark {
-  display: flex;
-  justify-content: center;
-  margin-bottom: 10px;
-  color: var(--subtle);
-  opacity: 0.7;
-}
-
-.empty .empty-mark svg {
-  width: 28px;
-  height: 28px;
-  stroke-width: 1.25;
-}
-
-.toggle {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.toggle input {
-  width: auto;
-}
-
-.hidden {
-  display: none;
+@media (max-width: 900px) {
+  #app {
+    grid-template-columns: 1fr;
+  }
+  .sidebar {
+    position: static;
+    height: auto;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--pv-space-3);
+    border-right: 0;
+    border-bottom: 1px solid var(--pv-divider);
+  }
+  .nav-group {
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+  .sidebar-foot {
+    margin-top: 0;
+  }
+  .content {
+    padding: var(--pv-space-4);
+  }
+  .panes {
+    grid-template-columns: 1fr;
+  }
+  .list-pane {
+    position: static;
+    max-height: 420px;
+  }
+  .grid-2 {
+    grid-template-columns: 1fr;
+  }
 }

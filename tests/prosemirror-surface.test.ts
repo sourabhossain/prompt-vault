@@ -59,6 +59,6 @@ describe('ProseMirror editor surface (claude.ai / chatgpt.com shape)', () => {
     const range = document.createRange();
     range.setStart(textNode, 10);
     range.collapse(true);
-    expect(matchTriggerCE(host, range, '//')).toEqual({ query: 'gr', removeBefore: 4 });
+    expect(matchTriggerCE(host, range, '//')).toMatchObject({ query: 'gr', removeBefore: 4 });
   });
 });

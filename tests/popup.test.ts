@@ -1,39 +1,17 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createPrompt } from '../src/shared/storage';
+import { installFakeChrome, waitFor, type FakeChrome } from './helpers/fakeChrome';
 
-// Integration smoke test for the popup controller, driven through the real DOM in
-// jsdom against an in-memory chrome.storage. Complements the storage/search unit tests
-// by exercising the render → create → delete UI path end to end.
+// Integration test for the toolbar popup / side panel app, driven through the real DOM in jsdom
+// against the in-memory chrome fake. Exercises render → create → delete/undo → quick insert.
 
-interface FakeArea {
-  get(keys?: string | string[] | null): Promise<Record<string, unknown>>;
-  set(obj: Record<string, unknown>): Promise<void>;
-  remove(keys: string | string[]): Promise<void>;
-}
-
-function makeArea(): FakeArea {
-  const store = new Map<string, unknown>();
-  return {
-    async get(keys) {
-      if (keys == null) {
-        return Object.fromEntries([...store.entries()].map(([k, v]) => [k, structuredClone(v)]));
-      }
-      const list = Array.isArray(keys) ? keys : [keys];
-      const out: Record<string, unknown> = {};
-      for (const k of list) if (store.has(k)) out[k] = structuredClone(store.get(k));
-      return out;
-    },
-    async set(obj) {
-      for (const [k, v] of Object.entries(obj)) store.set(k, structuredClone(v));
-    },
-    async remove(keys) {
-      const list = Array.isArray(keys) ? keys : [keys];
-      for (const k of list) store.delete(k);
-    },
-  };
-}
+let fake: FakeChrome;
+let tabResponse: unknown;
+const tabMessages: unknown[] = [];
+const clipboardWrites: string[] = [];
 
 function findButton(label: string, root: ParentNode = document): HTMLButtonElement {
-  const btn = [...root.querySelectorAll('button')].find((b) => b.textContent === label);
+  const btn = [...root.querySelectorAll('button')].find((b) => b.textContent?.trim() === label);
   if (!btn) throw new Error(`button "${label}" not found`);
   return btn;
 }
@@ -44,87 +22,163 @@ function findByLabel(label: string, root: ParentNode = document): HTMLButtonElem
   return btn;
 }
 
+const titles = (): string[] =>
+  [...document.querySelectorAll('.card-title')].map((e) => e.textContent ?? '');
+const toastText = (): string => document.querySelector('.toast-text')?.textContent ?? '';
+
 beforeEach(() => {
   vi.resetModules();
   document.body.innerHTML = '<main id="app"></main>';
-  (globalThis as unknown as { chrome: unknown }).chrome = {
-    storage: { sync: makeArea(), local: makeArea() },
+  document.body.dataset.surface = 'popup';
+  fake = installFakeChrome();
+  tabResponse = undefined;
+  tabMessages.length = 0;
+  clipboardWrites.length = 0;
+  const c = globalThis.chrome as unknown as Record<string, unknown>;
+  c.tabs = {
+    query: async () => [{ id: 7 }],
+    sendMessage: async (_id: number, message: unknown) => {
+      tabMessages.push(message);
+      return tabResponse;
+    },
+    create: async () => ({}),
   };
+  c.commands = { getAll: async () => [{ name: 'open-browse', shortcut: 'Alt+Shift+P' }] };
+  c.action = { setBadgeText: async () => undefined };
+  Object.defineProperty(navigator, 'clipboard', {
+    configurable: true,
+    value: {
+      writeText: async (s: string) => void clipboardWrites.push(s),
+      readText: async () => '',
+    },
+  });
+  vi.spyOn(window, 'close').mockImplementation(() => undefined);
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
 });
 
 async function loadPopup(): Promise<void> {
   await import('../src/popup/main');
-  await vi.waitFor(() => {
-    if (!document.querySelector('.list-view')) throw new Error('popup not rendered yet');
-  });
+  await waitFor(() => !!document.querySelector('.list-view'));
 }
 
-async function createPromptViaUi(title: string): Promise<void> {
+async function createPromptViaUi(title: string, body = 'Some body'): Promise<void> {
   findButton('New prompt').click();
-  const titleInput = document.querySelector<HTMLInputElement>('.editor input.field');
-  if (!titleInput) throw new Error('title input not found');
+  await waitFor(() => !!document.querySelector('.editor-view'));
+  const titleInput = document.querySelector<HTMLInputElement>('.editor-view input.input')!;
   titleInput.value = title;
-  findButton('Save prompt').click();
-  await vi.waitFor(() => {
-    if (document.querySelector('.card-title')?.textContent !== title) {
-      throw new Error('card not rendered yet');
-    }
-  });
+  titleInput.dispatchEvent(new Event('input', { bubbles: true }));
+  const body_ = document.querySelector<HTMLTextAreaElement>('.editor-view textarea.body-input')!;
+  body_.value = body;
+  body_.dispatchEvent(new Event('input', { bubbles: true }));
+  findButton('Create prompt').click();
+  await waitFor(() => titles().includes(title));
 }
 
 describe('popup', () => {
-  it('renders the empty state on first load', async () => {
+  it('renders a helpful empty state with a create action on first load', async () => {
     await loadPopup();
-    expect(document.querySelector('.empty')?.textContent).toContain('No prompts yet');
-    expect(findButton('New prompt')).toBeTruthy();
+    expect(document.querySelector('.empty')).toBeTruthy();
+    expect(findButton('Create your first prompt')).toBeTruthy();
+    expect(document.documentElement.lang).not.toBe('');
   });
 
   it('creates a prompt through the editor and shows it in the list', async () => {
     await loadPopup();
     await createPromptViaUi('My prompt');
-    expect(document.querySelector('.card-title')?.textContent).toBe('My prompt');
+    expect(titles()).toEqual(['My prompt']);
+    expect(document.querySelector('.editor-view')).toBeNull();
   });
 
-  it('surfaces quiet export / import / options actions in the toolbar popup', async () => {
+  it('refuses to save an empty prompt', async () => {
     await loadPopup();
-    expect(findButton('Export')).toBeTruthy();
-    expect(findButton('Import')).toBeTruthy();
-    expect(findButton('Options')).toBeTruthy();
-    // Quiet styling: no loud accent on the data actions.
-    expect(findButton('Export').classList.contains('primary')).toBe(false);
+    findButton('New prompt').click();
+    await waitFor(() => !!document.querySelector('.editor-view'));
+    findButton('Create prompt').click();
+    await new Promise((r) => setTimeout(r, 30));
+    expect(document.querySelector('.editor-view')).toBeTruthy();
   });
 
-  it('shows the backup hint only once there are prompts, and hides it after dismiss', async () => {
-    await loadPopup();
-    // Empty vault: nothing to lose, so no nudge.
-    expect(document.querySelector('.backup-hint')).toBeNull();
-
-    await createPromptViaUi('Worth backing up');
-    expect(document.querySelector('.backup-hint')).toBeTruthy();
-
-    findButton('Dismiss', document.querySelector('.backup-hint')!).click();
-    await vi.waitFor(() => {
-      if (document.querySelector('.backup-hint')) throw new Error('hint still showing');
-    });
-    expect(document.querySelector('.backup-hint')).toBeNull();
-    // The prompt is still there — dismissing the hint doesn't touch data.
-    expect(document.querySelector('.card-title')?.textContent).toBe('Worth backing up');
-  });
-
-  it('requires two steps to delete a prompt (never deletes silently)', async () => {
+  it('moves a prompt to the trash and restores it with Undo', async () => {
     await loadPopup();
     await createPromptViaUi('Doomed');
+    findByLabel('Delete', document.querySelector('.card')!).click();
+    await waitFor(() => titles().length === 0);
+    expect(toastText()).toContain('Doomed');
 
-    // First activation only reveals the confirmation — the prompt is still present.
-    findByLabel('Delete prompt', document.querySelector('.card')!).click();
-    expect(document.querySelector('.row-confirm')).toBeTruthy();
-    expect(document.querySelector('.card-title')?.textContent).toBe('Doomed');
+    document.querySelector<HTMLButtonElement>('.toast-action')!.click();
+    await waitFor(() => titles().includes('Doomed'));
+  });
 
-    // Confirming actually deletes it (the confirm "Delete" is a text button).
-    findButton('Delete', document.querySelector('.card')!).click();
-    await vi.waitFor(() => {
-      if (!document.querySelector('.empty')) throw new Error('not deleted yet');
-    });
-    expect(document.querySelector('.card')).toBeNull();
+  it('quick insert sends INSERT_PROMPT to the active tab and closes on success', async () => {
+    await createPrompt({ title: 'Hello', body: 'Hello world' });
+    tabResponse = { ok: true };
+    await loadPopup();
+    await waitFor(() => titles().includes('Hello'));
+    document.querySelector<HTMLElement>('.card')!.click();
+    await waitFor(() => tabMessages.length === 1);
+    expect(tabMessages[0]).toMatchObject({ type: 'INSERT_PROMPT' });
+    await waitFor(
+      () => (window.close as unknown as { mock: { calls: unknown[] } }).mock.calls.length === 1,
+    );
+    expect(clipboardWrites).toEqual([]);
+  });
+
+  it('falls back to the clipboard (never a dead end) when no field is focused', async () => {
+    await createPrompt({ title: 'Hello', body: 'Hello world' });
+    tabResponse = { ok: false, reason: 'no-field' };
+    await loadPopup();
+    await waitFor(() => titles().includes('Hello'));
+    document.querySelector<HTMLElement>('.card')!.click();
+    await waitFor(() => clipboardWrites.length === 1);
+    expect(clipboardWrites[0]).toBe('Hello world');
+    expect(toastText()).toMatch(/copied/i);
+    expect(window.close).not.toHaveBeenCalled();
+  });
+
+  it('falls back to the clipboard on restricted pages (no content script)', async () => {
+    await createPrompt({ title: 'Hello', body: 'Hello world' });
+    const c = globalThis.chrome as unknown as { tabs: { sendMessage: unknown } };
+    c.tabs.sendMessage = async () => {
+      throw new Error('Could not establish connection. Receiving end does not exist.');
+    };
+    await loadPopup();
+    await waitFor(() => titles().includes('Hello'));
+    document.querySelector<HTMLElement>('.card')!.click();
+    await waitFor(() => clipboardWrites.length === 1);
+  });
+
+  it('filters the list with the search box', async () => {
+    await createPrompt({ title: 'Email reply', body: 'a' });
+    await createPrompt({ title: 'Bug report', body: 'b' });
+    await loadPopup();
+    await waitFor(() => titles().length === 2);
+    const search = document.querySelector<HTMLInputElement>('input.search')!;
+    search.value = 'bug';
+    search.dispatchEvent(new Event('input', { bubbles: true }));
+    await waitFor(() => titles().length === 1);
+    expect(titles()[0]).toContain('Bug');
+  });
+
+  it('nudges a backup only once the library is worth protecting, and remembers a dismiss', async () => {
+    for (let i = 1; i <= 4; i++) await createPrompt({ title: `P${i}`, body: 'x' });
+    await loadPopup();
+    await waitFor(() => titles().length === 4);
+    expect(document.body.textContent).not.toContain('Keep a backup');
+
+    await createPrompt({ title: 'P5', body: 'x' });
+    vi.resetModules();
+    document.body.innerHTML = '<main id="app"></main>';
+    await loadPopup();
+    await waitFor(() => titles().length === 5);
+    const note = [...document.querySelectorAll('.card-note')].find((n) =>
+      n.textContent?.includes('Keep a backup'),
+    );
+    expect(note).toBeTruthy();
+    findButton('Dismiss', note!).click();
+    await waitFor(() => !document.body.textContent?.includes('Keep a backup'));
+    expect(fake.sent).toEqual([]); // the popup talks to storage directly, not via the worker
   });
 });

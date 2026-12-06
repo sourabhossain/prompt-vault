@@ -1,92 +1,131 @@
 # Prompt Vault
 
-A Chrome extension to save reusable prompts and insert them into any text field with a slash trigger.
+A Chrome extension that keeps a personal library of reusable prompts and inserts them into any
+text box, on any site, with `//`, a keyboard shortcut, the toolbar popup or the side panel.
+English and Bangla (বাংলা) UI.
 
-[Chrome Web Store](URL)
+[Chrome Web Store](URL) · [Privacy](PRIVACY.md) · [Changelog](CHANGELOG.md)
 
 ## Features
 
-- Slash trigger (`//`) opens an inline, searchable suggestion popup in any editable field.
-- Focus icon appears on editable fields as a discoverable entry point. It shows on AI chat sites by default, and can be set to all sites, a custom list, or off. The slash trigger works on every site regardless.
-- Browse mode: search your whole library and insert with a click or the keyboard.
-- Template variables: `{{name}}` fill-in form, `{{clipboard}}`, and `{{cursor}}`.
-- Pin favorites to the top of every list.
-- Copy a prompt's body to the clipboard.
-- Save selected page text as a new prompt (right-click menu or browse mode).
-- Categories to group prompts.
-- Fuzzy search across titles, bodies, and tags.
-- Import and export your prompts as JSON.
-- Local-only storage; no accounts, servers, or analytics.
+**Insert anywhere**
+
+- Type `//` in any text field or rich editor (ChatGPT, Claude, Gemini, Gmail, Notion and
+  others) to open an inline list. Keep typing to search, then press Tab to insert.
+- Enter belongs to the page unless you highlight a prompt, so pressing Enter still sends your
+  chat message. You can choose Tab-only.
+- Text expander: give a prompt a shortcut such as `hi` and type `//hi` followed by a space to
+  expand it instantly.
+- `Alt+Shift+P` opens search on any page. With no text box focused, the chosen prompt is
+  copied to the clipboard instead.
+- Click a prompt in the toolbar popup or the side panel to insert it into the focused field. If
+  there is nowhere to insert, it is copied instead.
+- Inserting into a plain text field goes through the browser's own editing, so Ctrl+Z undoes
+  it. Bangla, emoji and other complex scripts are replaced character-exactly.
+
+**Templates**
+
+- `{{name}}`, `{{name=default}}`, `{{notes:long}}` and `{{tone:formal|casual}}` open a quick
+  form. Values can be remembered per prompt.
+- `{{clipboard}}` (the preview stays masked until you reveal it), `{{cursor}}`,
+  `{{@date:YYYY-MM-DD}}`, `{{@time}}`, `{{@url}}` and `{{@title}}`.
+- The editor highlights template syntax, shows a live preview, and keeps version history for
+  restoring earlier text.
+
+**Organize and protect**
+
+- Categories, tags, pins and fuzzy multi-word search with match highlighting.
+- Deleting moves a prompt to the Trash, with Undo. The Trash keeps it for 30 days.
+- A secret warning flags card numbers, API keys and passwords before saving, and offers
+  **Keep on this device only**.
+- Backups as plain or passphrase-encrypted JSON (AES-256-GCM). The import preview shows exactly
+  what will be added, updated or moved to the Trash before anything changes.
+- Share codes to hand a prompt to someone without a server, plus English and Bangla starter
+  packs.
+- Optional on-device AI (Chrome's built-in model): improve a prompt, or suggest a title and tags.
+
+**Respectful by design**
+
+- No servers, analytics or remote code. The content script stays idle until you type in a
+  field, and never runs in password, one-time-code or payment-card fields.
+- Per-site blocklist. Enterprise policies through managed storage (see
+  [public/managed_schema.json](public/managed_schema.json)).
+- Light and dark themes, compact and comfortable density, keyboard-first, with screen-reader
+  announcements.
 
 ## Tech stack
 
-TypeScript, Vite, Manifest V3, Vitest.
+TypeScript (strict), Vite, `@crxjs/vite-plugin`, Manifest V3 (Chrome 116+), Vitest and jsdom,
+plus a dependency-free real-Chrome E2E smoke test.
+
+## Architecture at a glance
+
+```
+src/
+  background/   service worker: typed message router, context menu, commands, onboarding
+  content/      content script: lazy controller, trigger detection, insertion strategies,
+                Shadow-DOM popup (top layer via the Popover API)
+  popup/        toolbar popup; also served as the side panel (src/sidepanel)
+  options/      full library, settings, data and sync, about
+  onboarding/   first-run tour with a live playground
+  shared/       storage (sync with chunking, locks, a reversible local fallback, Trash),
+                device-local data, search, templates, i18n, crypto, UI kit
+public/_locales  en + bn message catalogues (English is the source of truth)
+```
+
+Content scripts receive prompt summaries only. A prompt's full text is fetched when you pick
+it. Usage statistics, history and remembered values stay in `chrome.storage.local` and never
+count against the sync quota.
 
 ## Getting started
 
-### Prerequisites
-
-- Node 24 (see [.nvmrc](.nvmrc)). The project requires Node >= 20.19.
-- npm.
-
-### Install
+Prerequisites: Node 24 (see [.nvmrc](.nvmrc); the minimum is 20.19) and npm.
 
 ```bash
 npm install
+npm run build        # writes the extension to dist/
 ```
 
-### Build
+Load it in Chrome: open `chrome://extensions`, enable **Developer mode**, click **Load
+unpacked** and select `dist/`.
 
-```bash
-npm run build
-```
-
-The built extension is written to the `dist/` folder.
-
-### Load in Chrome
-
-1. Go to `chrome://extensions`.
-2. Enable Developer mode.
-3. Click Load unpacked.
-4. Select the `dist/` folder.
-
-### Development
-
-`npm run dev` starts the Vite dev server with hot reload for the popup and options pages. Content script changes are not covered by hot reload, so run `npm run build` and reload the extension to see them.
+`npm run dev` serves the popup and options pages with hot reload. Content-script changes need
+`npm run build` and an extension reload.
 
 ## Scripts
 
-| Script                   | Description                                                           |
-| ------------------------ | --------------------------------------------------------------------- |
-| `npm run dev`            | Start the Vite dev server (popup and options pages).                  |
-| `npm run build`          | Type-check, build the extension to `dist/`, and run the verify gates. |
-| `npm run typecheck`      | Run the TypeScript compiler with no output.                           |
-| `npm test`               | Run the unit tests once (Vitest).                                     |
-| `npm run test:watch`     | Run the unit tests in watch mode.                                     |
-| `npm run lint`           | Run ESLint.                                                           |
-| `npm run lint:fix`       | Run ESLint and apply fixes.                                           |
-| `npm run format`         | Format all files with Prettier.                                       |
-| `npm run format:check`   | Check formatting without writing changes.                             |
-| `npm run gen:icons`      | Regenerate the icon set.                                              |
-| `npm run verify:sw`      | Check that the service worker bundle is DOM-free.                     |
-| `npm run verify:content` | Check that the content script is self-contained.                      |
-| `npm run package`        | Build and produce the store zip.                                      |
+| Script                   | Description                                                                            |
+| ------------------------ | -------------------------------------------------------------------------------------- |
+| `npm run build`          | Type-check, build to `dist/`, inject the content script, run the verify gates.         |
+| `npm test`               | Unit and integration tests (Vitest + jsdom, through the real message router).          |
+| `npm run test:e2e`       | Real Chrome: load `dist/`, drive popup, content script, side panel, options (en + bn). |
+| `npm run typecheck`      | `tsc --noEmit` (strict).                                                               |
+| `npm run lint`           | ESLint (`lint:fix` to apply fixes).                                                    |
+| `npm run format`         | Prettier (`format:check` in CI).                                                       |
+| `npm run package`        | Build and produce the Chrome Web Store zip (fails on missing files or sourcemaps).     |
+| `npm run verify:sw`      | Check that the service worker bundle is DOM-free.                                      |
+| `npm run verify:content` | Check that the content script is self-contained.                                       |
+| `npm run gen:icons`      | Regenerate the icon set.                                                               |
 
-## Testing
+`test:e2e` needs Google Chrome. Set `CHROME_PATH` if it is not in the default location.
 
-Run the unit tests with:
+## Quality gates
 
-```bash
-npm test
-```
+CI ([.github/workflows/ci.yml](.github/workflows/ci.yml)) runs the format check, lint,
+typecheck, tests, build, the real-Chrome E2E test and packaging on every push and pull request.
+Manual release checks are in [MANUAL_TESTING.md](MANUAL_TESTING.md).
 
-## Packaging
+## Localization
 
-`npm run package` builds the extension and produces the Chrome Web Store zip.
+Strings live in `public/_locales/<lang>/messages.json`. Use `{0}`, `{1}`… for substitutions
+(never `$`). A test fails if any key referenced in the code is missing, or if the Bangla
+catalogue is missing a key or differs in placeholders. To add a language, copy `en/` and
+translate.
 
 ## Data and privacy
 
-Prompts are stored locally in your browser and sync with your Chrome account when Chrome Sync is on. See [PRIVACY.md](PRIVACY.md) for details.
+Prompts sync through your own Chrome account when Chrome Sync is on. Everything else stays on
+the device. See [PRIVACY.md](PRIVACY.md).
 
 ## License
 

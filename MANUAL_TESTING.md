@@ -1,206 +1,175 @@
-# Manual Regression — Prompt Vault 1.0.1
+# Manual Regression: Prompt Vault 1.1.0
 
-Automated tests (Vitest, 185) cover pure logic, trigger extraction, insertion routing, event
-dispatch, variables, settings rules, import/export, relative time, and the clipboard/icon
-rules. **Real editor state registration, caret geometry, `execCommand` fidelity,
-`selection.modify`, clipboard, focus, and visual theming require a browser** — this ordered
-run on the packaged build is the **1.0.1 acceptance gate**.
+**What is already automated** (runs in CI on every push):
+
+- `npm test`: 320 unit and integration tests through the real message router and storage
+  layer: trigger and keys, expander, variable forms, the focus-icon modes, blocklist and
+  managed policy, sensitive fields, Unicode-exact replacement (Bangla, emoji ZWJ, with a
+  property test), the Trash, history, device-only prompts, the quota fallback, crypto, share
+  codes, import modes, and i18n completeness.
+- `npm run test:e2e`: real Chrome, built extension. Loads unpacked, onboarding opens, a prompt
+  is created through the popup UI, then: `//` + Tab in a textarea, **Ctrl+Z undo**, a
+  contenteditable after Bangla text, a password field ignored, the expander, usage recorded,
+  the side panel, all options views, and the Bangla UI.
+
+**What still needs a human:** real third-party editors (state registration, re-render, send),
+caret geometry and visual polish, clipboard permission prompts, OS-level behaviour (macOS
+Option-key shortcuts, reduced motion, forced colors) and the store assets. Run this list on
+the **packaged** build.
 
 **Setup**
 
-1. `npm run package` → confirm it prints `[package] OK: prompt-vault-1.0.1.zip …`.
-2. Unzip it (or use `dist/`) → `chrome://extensions` → Developer mode → **Load unpacked**.
-3. Confirm the service worker registers with **no errors** and the toolbar icon shows the
-   amber `//` mark.
+1. `npm run package` and confirm it prints `[package] OK: prompt-vault-1.1.0.zip …`.
+2. Unzip it (or use `dist/`), open `chrome://extensions`, enable Developer mode and choose
+   **Load unpacked**.
+3. Confirm the service worker registers with **no errors**.
+4. Diagnostics: **Options → About → Copy diagnostics** copies a JSON log of event names only
+   (for example `insert-manual-tier` or `insert-fallback-copy`). Paste it into the row notes
+   when something fails.
 
-**Recording tiers:** open DevTools console (**Verbose** level) — contenteditable inserts log
-`[Prompt Vault] contenteditable insert: tier=N verified=…` (no prompt content). Record the
-tier `N` in each AI-editor row.
+**Five-point editor criteria** (§4): **(1)** the text replaces `//query` visibly, **(2)** the
+app registered it (the send button enables), **(3)** sending transmits the text, **(4)** the
+text survives a re-render, **(5)** Ctrl+Z behaves reasonably.
 
-**Five-point AI-editor criteria** (used in §4 and §5): **(1)** text visible replacing
-`//query`, **(2)** the app registered it (send button enables), **(3)** sending transmits the
-text, **(4)** text survives re-render, **(5)** Ctrl+Z is reasonable.
-
-Legend: ⬜ not run · ✅ pass · ❌ fail (note details + tier + console). Run top to bottom.
+Legend: ⬜ not run · ✅ pass · ❌ fail (add details and the diagnostics). Run top to bottom.
 
 ---
 
-## 1. First run — empty vault
+## 1. First run and update
 
-- ⬜ Fresh install opens the **onboarding** page automatically in a new tab (install only);
-  it renders correctly in light and dark with no console errors
-- ⬜ Toolbar popup on an empty vault shows the `//`-mark empty state ("No prompts yet — create
-  your first one.") and a single amber **New prompt** button
-- ⬜ On a supported field, click the focus icon with **zero prompts** → browse opens
-  and shows the empty state, no crash
-- ⬜ Reloading/updating the extension does **not** reopen onboarding; Options footer → "View
-  onboarding again" reopens it
+- ⬜ A fresh install opens onboarding (and only on install). The playground accepts `//` +
+  Tab. The checklist ticks: try it, pin to toolbar, starter pack, shortcut
+- ⬜ Installing the starter pack twice adds nothing the second time
+- ⬜ Updating from 1.0.x shows the **What's new** card in the popup and a badge on the icon.
+  Dismissing it clears both. A patch update (1.1.0 → 1.1.1) shows nothing
+- ⬜ An empty library: popup empty state with **Create your first prompt**; `//` on a page
+  shows "No prompts yet…" without crashing
 
-## 2. Seed prompts
+## 2. Plain fields
 
-Create, via the popup, at least: one plain prompt; one with tags; one multi-line body; one
-`Hello {{name}}, see {{cursor}} — {{clipboard}}`; one Bangla + emoji (`নমস্কার 🙏 {{name}}`);
-one whose only variable is `{{clipboard}}`; one with a very long title and a very long body.
+- ⬜ `//` opens at the caret. Typing filters with match highlighting, and arrows move the
+  highlight
+- ⬜ With an **empty query nothing is highlighted**: Enter goes to the page (new line or send),
+  and Tab inserts the first prompt
+- ⬜ With a query the first match is highlighted, and Enter inserts it. With **Settings →
+  Accept with: Tab only**, Enter always goes to the page
+- ⬜ Esc closes. Continuing to type the same token (for example a URL path) does not reopen
+  the list, but a new `//` elsewhere does
+- ⬜ `see https://site/path`: the list closes once multi-word text has no match
+- ⬜ **Ctrl+Z** after inserting restores `//query`
+- ⬜ Password, one-time-code and card-number fields: nothing happens
 
-- ⬜ Each saves; the **Save prompt** button and **New prompt** button read as named
-- ⬜ Long title ellipsizes in the list; long body preview is a single truncated line
+## 3. Expander and command
 
-## 3. Plain fields (input / textarea)
+- ⬜ A prompt with shortcut `hi`: `//hi` + space expands instantly. `//hint` does not
+- ⬜ `Alt+Shift+P` in a field opens browse and inserts into that field. With no field focused,
+  it opens browse in **copy mode**, and picking a prompt copies it with a toast
+- ⬜ The shortcut can be rebound at `chrome://extensions/shortcuts`, and the popup footer shows
+  the current binding
 
-Use a `data:text/html` page with a `<textarea>` and `<input type=text>`.
+## 4. AI chats and rich editors (five-point)
 
-- ⬜ `//` opens the popup at the caret; typing filters; ↑/↓ navigate; Enter & Tab insert; Esc dismisses
-- ⬜ Click a suggestion inserts it and keeps field focus; caret ends after inserted text
-- ⬜ Popup flips above near the viewport bottom; repositions on scroll
-- ⬜ `foo//` and `http://` do NOT trigger; multi-line body inserts intact; usageCount increments
-- ⬜ `type=email` / `type=number` inputs do NOT trigger
+- ⬜ **claude.ai (MUST PASS)**: (1)⬜ (2)⬜ (3)⬜ (4)⬜ (5)⬜
+- ⬜ **chatgpt.com (MUST PASS)**: (1)⬜ (2)⬜ (3)⬜ (4)⬜ (5)⬜
+- ⬜ **gemini.google.com**: (1)⬜ (2)⬜ (3)⬜ (4)⬜ (5)⬜
+- ⬜ **Gmail compose**: (1)⬜ (2)⬜ (3)⬜ (4)⬜ (5)⬜
+- ⬜ **LinkedIn post or comment**: (1)⬜ (2)⬜ (3)⬜ (4)⬜ (5)⬜
+- ⬜ **A modal dialog editor** (any site with a `<dialog>` composer): the popup appears above
+  the dialog and is clickable
+- ⬜ **Unsupported** (Google Docs, Monaco or CodeMirror): no corruption. If insertion is
+  refused, the text is **copied with a toast** and is never lost
 
-## 4. AI chat & rich editors — priority order (five-point + tier)
+## 5. Popup and side panel
 
-> Insertion is the shared pipeline for the trigger and browse; verify it here first.
+- ⬜ Clicking a prompt inserts it into the page's focused field and the popup closes
+- ⬜ With no focused field, on `chrome://` pages or in the Web Store, it **copies with an
+  explanatory toast** instead
+- ⬜ The side-panel button opens the panel. Clicking a prompt there inserts it into the page
+  and keeps the panel open
+- ⬜ `/` focuses search and `n` opens a new prompt. Search filters live
+- ⬜ Delete moves the prompt to the Trash with an **Undo** toast, and Undo restores it
+- ⬜ Editor autosave: start a prompt, click outside so the popup closes, reopen it, and the
+  **Resume draft** card restores the text
+- ⬜ The sync pill shows Synced, or Local with a reason. Clicking it opens Data & sync
 
-- ⬜ **claude.ai (MUST PASS)** — (1)⬜ (2)⬜ (3)⬜ (4)⬜ (5)⬜ — tier `__`
-- ⬜ **chatgpt.com (MUST PASS)** — (1)⬜ (2)⬜ (3)⬜ (4)⬜ (5)⬜ — tier `__`
-- ⬜ **gemini.google.com** — (1)⬜ (2)⬜ (3)⬜ (4)⬜ (5)⬜ — tier `__` — notes `______`
-- ⬜ **Gmail compose** — (1)⬜ (2)⬜ (3)⬜ (4)⬜ (5)⬜ — tier `__`
-- ⬜ **LinkedIn post/comment** — (1)⬜ (2)⬜ (3)⬜ (4)⬜ (5)⬜ — tier `__`
-- ⬜ **Unsupported (graceful no-op, no crash/corruption):** Google Docs · Monaco / CodeMirror (StackBlitz)
+## 6. Templates and the fill-in form
 
-## 5. Focus icon & browse mode
+- ⬜ `{{name=friend}}` is prefilled. `{{notes:long}}` is a textarea (Enter adds a new line,
+  Ctrl/⌘+Enter inserts). `{{tone:formal|casual}}` is a dropdown
+- ⬜ Remembered values prefill the next time. **Settings → Remember values** off, and its
+  **Clear**, both work
+- ⬜ `{{clipboard}}`: the preview is **masked** until you click Show. If permission is denied,
+  a note appears and an empty value is inserted
+- ⬜ `{{cursor}}` places the caret exactly, including after Bangla or emoji text
+- ⬜ `{{@date:DD MMM YYYY}}`, `{{@time}}`, `{{@url}}` and `{{@title}}` resolve, and the
+  editor's preview shows them
+- ⬜ Enter on **Cancel** cancels. Esc returns focus to the field. The host page never submits
 
-- ⬜ Clicking into a chat input shows a small, subtle amber `//` icon in its corner (no
-  pulsing); opacity rises + slight scale on hover; never overlaps the caret/text
-- ⬜ Icon hides while a popup/form is open, on blur, and when the field scrolls out of view;
-  repositions on scroll/resize; does NOT appear on tiny search boxes
-- ⬜ Click icon → browse opens with a flush search field + full list; typing filters; footer
-  shows a mono result count
-- ⬜ ↑/↓ navigate, Enter inserts, Esc closes and returns focus; click-outside closes
-- ⬜ Browse insert meets the five points on claude.ai + chatgpt.com — tier `__`
-- ⬜ A prompt with `{{variables}}` opens the fill-in form from browse and inserts correctly
-- ⬜ Options → turn off "Show the floating focus icon" → after reload no icon appears; the
-  typed `//` trigger still works
+## 7. Options: library and editor
 
-## 6. Template variables
+- ⬜ The two-pane library: list, editor, tag chips, and the Pinned, Unused and Trash views with
+  counts
+- ⬜ Editor: syntax highlighting stays aligned while typing and scrolling. Insert-variable menu,
+  character and token count, and live preview all work
+- ⬜ A duplicate or invalid shortcut is flagged inline. A new category can be created from the
+  editor
+- ⬜ The secret warning appears for a test card number such as `[PLACEHOLDER]` (use a
+  Luhn-valid **test** number, never a real card) and offers **Keep on this device only**
+- ⬜ History: edit the body twice, open History, restore an earlier version
+- ⬜ Unsaved changes: navigating away asks before discarding
+- ⬜ On-device AI (only where Chrome offers the built-in model): Improve, Suggest title and
+  Suggest tags. They are hidden where unavailable
 
-- ⬜ `{{name}}` → fill-in form appears at the caret; typing works; humanized label + `{{raw}}` hint
-- ⬜ Enter submits and inserts; the host page does NOT submit/navigate
-- ⬜ Esc cancels and returns focus to the field (nothing inserted)
-- ⬜ `{{clipboard}}`: copy text first → inserts clipboard content, with a preview in the form
-- ⬜ Prompt whose ONLY variable is `{{clipboard}}` → the form still appears (preview / denial note), inserts correctly
-- ⬜ `{{clipboard}}` denied → inserts empty AND the form shows the denial note (reads as a warning)
-- ⬜ `{{cursor}}` single-line → caret lands exactly at the marker
-- ⬜ `{{cursor}}` with emoji/Bangla after it → caret lands correctly (grapheme-aware)
-- ⬜ `{{cursor}}` multi-line in a rich editor → best-effort (may be off across line breaks)
+## 8. Data and sync
 
-## 7. Row actions — toolbar popup AND options (identical anatomy)
+- ⬜ Export (plain) and **Export (encrypted)**: the passphrase needs at least 8 characters and
+  must be entered twice
+- ⬜ Import the encrypted file: a wrong passphrase gives an inline error and you can retry. The
+  right one shows the preview
+- ⬜ The import preview shows the add, update and skip counts and, for **Replace**, the number
+  moved to the Trash. Cancel changes nothing
+- ⬜ A share code copied from the editor and pasted under **Add from code** adds the prompt. A
+  colliding shortcut is dropped
+- ⬜ Quota: importing a very large library falls back to Local with a warning. Delete some
+  prompts, choose **Try sync again** and it returns to Synced with nothing lost
 
-- ⬜ Actions are hidden at rest; hover a row → copy · pin · edit · duplicate · delete fade in;
-  **Tab** into a row also reveals them (keyboard, not mouse-only)
-- ⬜ Row scans as **title → one-line preview → meta**; meta reads "category · used N times ·
-  <relative time>" (e.g. "2h ago", "never used"), numbers in mono
-- ⬜ **Pin**: the toggle reads as a **pushpin**; clicking pins → row jumps to top and shows a
-  small filled pushpin indicator by the title; unpinned rows show no pin
-- ⬜ **Copy to clipboard**: click the clipboard icon → swaps to a check, tooltip "Copied";
-  paste elsewhere shows the body; icon reverts after ~1.2s; `{{name}}` stays verbatim,
-  `{{cursor}}` is removed; usage/last-used **unchanged**
-- ⬜ **Copy ≠ Duplicate**: Duplicate (layered-cards + plus) clones the prompt in the vault; the
-  clipboard icon never creates a prompt
-- ⬜ **Edit** opens the editor (Save prompt / Cancel); **Delete** is two-step — the trash icon
-  swaps the cluster for an inline "Delete? / Delete / Cancel"; **Esc or click-outside cancels**;
-  only the confirm "Delete" removes it (never a browser dialog)
-- ⬜ Same behaviour and ordering on the options page
+## 9. Settings, blocklist, policy
 
-## 8. Browse-mode keyboard actions (claude.ai / chatgpt.com)
+- ⬜ Trigger `;;`: works immediately on open pages (no reload). Single `/` shows the localized
+  warning. Empty, space or 4+ characters show localized errors
+- ⬜ Blocklist: pasting a full URL normalizes it, and the site plus its iframes go quiet
+  immediately
+- ⬜ Focus icon modes all, allowlist and off. Theme light, dark, auto; density compact,
+  comfortable
+- ⬜ **Managed policy** (set via `chrome://policy` test policies or the
+  `3rdparty.extensions.<id>` registry or JSON): `forcedBlocklist` sites are locked in the list,
+  and `disableClipboardVariable` and `disableRememberValues` take effect
 
-- ⬜ **Alt+Enter** pins the highlighted item; it moves to the top; the search box keeps focus
-- ⬜ **Alt+C** copies the highlighted prompt → footer shows "Copied"; the popup stays open and
-  the field keeps focus; paste verifies the body (also confirm on **macOS**: Option+C works and
-  does not type "ç" into the search box)
-- ⬜ Footer hints show `alt+↵ pin · alt+c copy`
+## 10. Localization
 
-## 9. Save selection (context menu)
+- ⬜ Start Chrome with `--lang=bn`: every surface is in Bangla with no English leftovers or raw
+  keys, and Bangla line-height looks right
+- ⬜ Plurals read naturally in both languages (1 prompt / 2 prompts)
+- ⬜ The store listing strings fit (a unit test enforces 132 characters)
 
-- ⬜ Select text on any page → right-click → "Save selection to Prompt Vault" → options opens
-  with a new-prompt editor, body prefilled, **title empty and focused**
-- ⬜ Saving creates the prompt; the draft does not reappear on reopen
-- ⬜ A very long selection (> 8000 chars) is truncated with a visible notice in the editor
-- ⬜ HTML-ish text (e.g. `<b>x</b>`) is stored/rendered as literal text everywhere
+## 11. Accessibility
 
-## 10. Management, search, categories
+- ⬜ Every surface is fully keyboard-operable, with visible focus rings
+- ⬜ A screen reader (NVDA or VoiceOver) announces the result count, the position while
+  arrowing, "Inserted", and toasts
+- ⬜ Reduced motion: no animations. Forced colors: the selection is still visible
+- ⬜ Contrast AA in light and dark, especially muted meta text and footer hints
 
-- ⬜ Popup & options: create / edit / duplicate / delete / search / sort all work; changes in
-  one surface reflect in the other
-- ⬜ Popup search: with text typed, **Esc clears** the field and restores the full list;
-  pressing Esc again (empty) lets the popup close
-- ⬜ Categories: rename; delete a non-empty category → confirmation states the affected count,
-  prompts move to General; General cannot be deleted
+## 12. Visual audit (light and dark, every surface)
 
-## 11. Export / import
-
-- ⬜ Export → downloads `prompt-vault-export-YYYY-MM-DD.json`
-- ⬜ Re-import the same file → reports `imported 0, skipped N` (all duplicates)
-- ⬜ Import Bangla + emoji into a fresh profile → data reproduced exactly (pinned state preserved)
-- ⬜ Import an **empty-but-valid** export (no prompts) → accepted, imports 0, nothing breaks
-- ⬜ Import a malformed file → rejected with a precise field error; nothing changes
-
-## 12. Settings & blocklist (end to end)
-
-- ⬜ Change trigger to `;;` → after reload, `;;` triggers and `//` does not
-- ⬜ Single-char trigger (`/`) → shows the accidental-fire warning but is accepted
-- ⬜ Toggle contenteditable OFF → after reload, rich editors no longer trigger; plain fields still do
-- ⬜ Add a site to the blocklist (paste a full URL — it normalizes) → after reload, no popup there
-- ⬜ Remove it → after reload, the popup works there again
-
-## 13. Long content & storage edges
-
-- ⬜ A prompt near the sync chunk-boundary size saves, reloads, and inserts intact (no corruption)
-- ⬜ Very long title/body: list truncates cleanly; the copy still copies the full body
-- ⬜ Tooltips/preview truncate without breaking layout or horizontal-scrolling any surface
-
-## 14. Error surfaces (each states what happened + what to do, in the interface voice)
-
-- ⬜ **Quota fallback:** exceed the sync quota (import a large library) → a non-blocking
-  `quota-fallback` warning appears; data still saves (to local); app keeps working
-- ⬜ **Torn-write recovery:** if a recovery ever triggers, the notice is non-blocking and data
-  falls back to the last-known-good snapshot (best-effort to reproduce)
-- ⬜ **Import rejection:** malformed import → precise field error, no data change (see §12)
-- ⬜ **Clipboard failure:** if the browser can simulate a denied clipboard, Copy flashes danger
-  with tooltip "Copy failed" (and browse footer shows "Copy failed") — no browser alert
-
-## 15. Accessibility
-
-- ⬜ Popup, options, suggestion popup, and variable form are fully keyboard-operable
-- ⬜ Suggestion list: arrows move selection, Enter inserts, Esc closes — no mouse
-- ⬜ Variable form: Tab cycles within the form (focus trap); Esc/submit returns focus to the field
-- ⬜ **Focus-visible rings** (amber) on every interactive element across every surface
-- ⬜ **Reduced-motion** (OS setting / DevTools emulation): popup open animation and the row
-  action-reveal are instant; no motion
-- ⬜ **Forced-colors / high-contrast:** selection stays distinguishable (outline fallback);
-  icons and text remain visible
-
-## 16. Visual / design audit — every surface in light AND dark
-
-**The AI-generated tells must be GONE:**
-
-- ⬜ No violet/purple anywhere — the accent is warm burnt-amber (buttons, selection, focus, icon)
-- ⬜ No filled category pills — categories are a 6px dot + muted text
-- ⬜ No unicode/emoji icons — pushpin/pencil/duplicate/trash/clipboard/plus are stroke SVGs;
-  nothing renders as a fallback glyph on any platform
-- ⬜ No bordered-card grid — borderless rows, hairline dividers, subtle hover fill
-- ⬜ Numbers are mono/tabular (usage counts, browse result count)
-
-**Per surface (light, then dark):**
-
-- ⬜ Suggestion popup — title + recessed preview, selected row = neutral fill + single accent
-  bar (no amber block), flush search in browse, `//`-mark empty state, smooth open animation
-- ⬜ Variable form — humanized labels, `{{raw}}` hint, clipboard preview, accent Insert, title header
-- ⬜ Focus icon — `//` mark, ~55% opacity, hover opacity+slight scale, focus ring
-- ⬜ Toolbar popup & options — dense controls, borderless rows, one amber primary per view,
-  danger only on delete-confirm, `//`-mark empty state, sentence-case labels
-- ⬜ Onboarding — `//` SVG hero/chip, amber privacy tint (no purple)
-- ⬜ Contrast (AA) on every background in both themes — **especially muted meta text + footer hints**
+- ⬜ In-page popup (list, browse with preview pane ≥ 820 px, form, toast, insert pulse) follows
+  the page theme
+- ⬜ Popup, side panel, options, onboarding and dialogs: one primary action per view, danger
+  colour only for destructive actions, no layout shift, no horizontal scroll
+- ⬜ macOS: Option+C in browse copies and does not type "ç"
 
 ## Sign-off
 
-**1.0.1 is accepted when** §1–§3 and §6–§17 pass, and **§4 claude.ai + chatgpt.com** meet all
-five criteria. Note any ❌ with the tier it landed on and console output.
+**1.1.0 is accepted when** CI is green, §1–§3 and §5–§11 pass, and **§4 claude.ai and
+chatgpt.com** meet all five criteria. Record any ❌ with the diagnostics JSON. Recapture store
+screenshots (STORE_LISTING.md) from this build, including one with the Bangla UI.

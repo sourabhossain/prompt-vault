@@ -3,83 +3,10 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Welcome to Prompt Vault</title>
-    <script type="module" src="./main.ts"></script>
+    <title>Prompt Vault</title>
   </head>
   <body>
-    <main class="wrap">
-      <header class="hero">
-        <div class="logo" data-slash-mark aria-hidden="true"></div>
-        <h1>Welcome to Prompt Vault</h1>
-        <p class="lead">Save reusable prompts and drop them into any text box, instantly.</p>
-      </header>
-
-      <section class="card">
-        <h2>1 · Type the slash trigger</h2>
-        <p>
-          In any text box, type <kbd>//</kbd> to open the suggestion popup, then keep typing to
-          search your prompts. <strong>↑ ↓</strong> to navigate, <strong>Enter</strong> or
-          <strong>Tab</strong> to insert, <strong>Esc</strong> to dismiss.
-        </p>
-        <div class="demo" aria-hidden="true">
-          <span class="demo-typed">//meeting</span><span class="caret"></span>
-        </div>
-      </section>
-
-      <section class="card">
-        <h2>2 · Or click the focus icon</h2>
-        <p>
-          Don't remember the trigger? When you click into a text field, a small
-          <span class="chip" data-slash-mark aria-hidden="true"></span> icon appears in its corner.
-          Click it to browse and search your whole library, then insert with a click.
-        </p>
-        <p>
-          By default this icon shows on popular AI chat sites. In Options you can set it to appear
-          on all sites, on your own custom list, or turn it off. The slash trigger keeps working
-          everywhere regardless.
-        </p>
-      </section>
-
-      <section class="card">
-        <h2>3 · Fill in the blanks</h2>
-        <p>
-          Prompts can contain placeholders: <code>{{name}}</code> opens a quick fill-in form,
-          <code>{{clipboard}}</code> pastes your clipboard, and <code>{{cursor}}</code> sets where
-          the caret lands after inserting.
-        </p>
-      </section>
-
-      <section class="card">
-        <h2>4 · Do more with each prompt</h2>
-        <p>
-          In the toolbar popup, on the options page, and in browse mode you can
-          <strong>pin</strong> your favourites to the top, <strong>copy</strong> a prompt's text to
-          the clipboard, duplicate, edit, and delete. Select text on any page, then either
-          right-click <strong>“Save selection to Prompt Vault”</strong> or open the vault with the
-          focus icon and choose <strong>“Save selected text as prompt”</strong> at the top. Both
-          open the editor prefilled.
-        </p>
-      </section>
-
-      <section class="card">
-        <h2>Manage everything</h2>
-        <p>
-          <strong>Export</strong> and <strong>Import</strong> are right in the toolbar popup, and
-          open <strong>Options</strong> (right-click the extension icon → Options) for full
-          management: categories, a custom trigger sequence, a per-site blocklist, the focus-icon
-          settings, and JSON export / import.
-        </p>
-      </section>
-
-      <section class="card">
-        <h2>Your data, on your device</h2>
-        <p>
-          Your prompts stay on your device and sync with your Chrome account. Export any time to
-          keep your own backup.
-        </p>
-      </section>
-
-      <footer class="foot">You can reopen this page any time from the Options page footer.</footer>
-    </main>
+    <main id="app" class="wrap"></main>
+    <script type="module" src="./main.ts"></script>
   </body>
 </html>

@@ -26,6 +26,12 @@ const settings: Settings = {
   focusIconAllowlist: [],
   blocklist: [],
   backupHintDismissed: false,
+  acceptKeys: 'enter-tab',
+  expanderEnabled: true,
+  theme: 'auto',
+  density: 'compact',
+  rememberValues: true,
+  ratePromptDismissed: false,
 };
 const categories: Category[] = [{ id: 'general', name: 'General', createdAt: 1 }];
 
@@ -97,7 +103,7 @@ describe('validateImport', () => {
     const r = validateImport({ ...valid, settings: { ...settings, focusIconMode: 'sometimes' } });
     expect(r).toEqual({
       ok: false,
-      error: 'settings.focusIconMode must be "allowlist", "all", or "off"',
+      error: 'settings.focusIconMode must be one of "allowlist", "all", "off"',
     });
   });
 

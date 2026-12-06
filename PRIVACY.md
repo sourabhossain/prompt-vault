@@ -1,73 +1,96 @@
 # Prompt Vault Privacy Policy
 
-_Last updated: 2026-07-16 · Applies to Prompt Vault version 1.0.1_
+_Last updated: 2026-12-06 · Applies to Prompt Vault version 1.1.0_
 
-Prompt Vault is a browser extension that saves reusable text prompts and inserts them into
-editable fields. This policy explains exactly what the extension does and does not do with
-your data. In plain terms: **everything stays on your device, and nothing is ever sent to us
-or to anyone else.**
+Prompt Vault is a browser extension that saves reusable text prompts and inserts them into the
+text box you are typing in. This policy explains exactly what the extension does with your
+data. In short: **your data stays in your browser. Prompt Vault has no servers, sends nothing
+to us, and contains no analytics or third-party code.**
 
-## What data the extension stores
+## What the extension stores, and where
 
-- **Your prompts, categories, and settings.** These are saved using the browser's built-in
-  extension storage (`chrome.storage`). When Chrome Sync is enabled on your browser account,
-  the browser itself may sync this data across your own signed-in devices. This happens
-  entirely within your browser account and never passes through any server operated by us.
-  If the data exceeds the sync quota, it is stored locally on the device instead.
+| Data                                                                                          | Where it lives                                                    | Leaves this device?                                                                                                              |
+| --------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| Prompts, categories, settings                                                                 | `chrome.storage.sync` (or `chrome.storage.local` if sync is full) | Only through **your own** Chrome Sync, to your own signed-in devices, if you have Chrome Sync turned on. Never to us.            |
+| Prompts marked **Keep on this device only**                                                   | `chrome.storage.local`                                            | **No.** Never written to sync.                                                                                                   |
+| Usage counts, per-site ranking, weekly insert totals                                          | `chrome.storage.local`                                            | No.                                                                                                                              |
+| Earlier versions of edited prompts (history)                                                  | `chrome.storage.local`                                            | No.                                                                                                                              |
+| Last values typed into a prompt's fill-in form (if **Remember values** is on)                 | `chrome.storage.local`                                            | No. You can turn this off and clear it in Settings.                                                                              |
+| Unsaved editor draft, a small error log (event names only, never prompt text or page content) | `chrome.storage.session`                                          | No. Cleared when the browser closes.                                                                                             |
+| Trash                                                                                         | Same place as the prompt                                          | Same as the prompt. Items in the Trash are permanently deleted after 30 days, or immediately when you choose **Delete forever**. |
 
 ## What the extension does NOT do
 
-- **No servers.** Prompt Vault has no backend. It makes no network requests and works fully
-  offline.
-- **No analytics or tracking.** There is no telemetry, no usage tracking, no advertising, and
-  no third‑party code.
-- **No accounts.** There is no sign-up or login.
-- **No selling or sharing of data.** We never collect your data, so there is nothing to sell
+- **No servers, no network requests.** Prompt Vault has no backend and works fully offline.
+- **No analytics, tracking or advertising.** No telemetry and no third-party code. The
+  production build enforces a strict Content Security Policy (`script-src 'self'`), so no remote
+  code can run.
+- **No accounts.** There is nothing to sign up for.
+- **No selling or sharing of data.** We never receive your data, so there is nothing to sell
   or share.
-- **No reading of page content.** The content script only reads the small amount of text
-  immediately around your cursor in the field you are typing in, solely to detect the slash
-  trigger and to insert the prompt text you choose. It does not read, collect, or transmit
-  the contents of the pages you visit.
+- **No reading of pages.** The content script reads only the few characters right before your
+  cursor in the field you are typing in, to detect the trigger (for example `//`), and writes
+  only the prompt text you choose. It does not collect or transmit page content.
+- **No activity in sensitive fields.** The extension stays inactive in password fields,
+  one-time-code fields, payment-card fields and similar fields.
 
-## Clipboard access
+## Protecting sensitive content
 
-The clipboard is accessed **only in response to an explicit action you take**, and only in
-that moment:
+- **Secret warning.** When you save a prompt, Prompt Vault checks it **on your device** for
+  things that look like payment card numbers, API keys, private keys or passwords. If it finds
+  any, it warns you and offers **Keep on this device only**, so the prompt is not synced.
+  Nothing is sent anywhere to perform this check. Do not store payment card data, passwords or
+  other credentials in prompts. Use a password manager for those.
+- **Clipboard.** The clipboard is read **only** when you insert a prompt that contains the
+  `{{clipboard}}` placeholder, at that moment, as part of your action. The preview in the
+  fill-in form is **masked** until you choose **Show**. The clipboard is written only when you
+  choose **Copy**, or as a fallback when a page does not accept inserted text. The extension
+  never watches the clipboard in the background.
+- **Selected text.** **Save selection to Prompt Vault** (right-click menu or keyboard shortcut)
+  stores the selected text locally as a draft for a new prompt, only when you choose it.
 
-- When you insert a prompt that contains the `{{clipboard}}` placeholder, the extension reads
-  the clipboard once to fill that placeholder.
-- When you use **Copy to clipboard** on a prompt, the extension writes that prompt's text to
-  the clipboard.
+## Optional features
 
-The extension never monitors or reads the clipboard in the background.
+- **On-device AI (Improve, Suggest title, Suggest tags).** These buttons use Chrome's built-in
+  AI model (the Prompt API), which runs **locally on your device**. They appear only where
+  Chrome provides that model, and run only when you click one. Prompt Vault sends no text to
+  any online AI service.
+- **Encrypted backups.** **Export (encrypted)** protects the backup file with a passphrase you
+  choose (AES-256-GCM, with the key derived using PBKDF2-SHA-256). The passphrase is never
+  stored. If you forget it, the file cannot be recovered.
+- **Share codes.** A share code is the prompt's title, text, tags and shortcut, encoded as
+  text. It is created on your device and does not include your usage data. Anyone you give the
+  code to can read the prompt, so share it the way you would share the text itself. No server
+  is involved.
 
-## Selected text (“Save selection to Prompt Vault”)
+## Managed (enterprise) policy
 
-When you right‑click selected text and choose **Save selection to Prompt Vault**, the selected
-text is stored locally as a draft and used to pre-fill a new prompt in the options page. This
-happens only when you explicitly choose that menu item. The text is handled as plain text and
-is never sent anywhere.
+If your organization manages your browser, an administrator can set policies through
+`chrome.storage.managed`: turn off sync for prompts, force sites onto the blocklist, turn off
+**Remember values**, or turn off the `{{clipboard}}` placeholder. These policies are read-only
+for the extension and only ever **reduce** what it does.
 
 ## Permissions and why they are needed
 
-- **storage**: to save your prompts, categories, and settings in the browser's extension
+- **storage**: to save your prompts, categories and settings in the browser's extension
   storage.
-- **contextMenus**: to add the single “Save selection to Prompt Vault” right-click item.
-- **Host access to all sites (`<all_urls>`)**: so the slash trigger works in the text box you
-  are already typing in, on any website. The extension only reads text around your cursor to
-  detect the trigger and only writes the prompt text you insert. It fetches and runs no remote
-  code and makes no network requests.
+- **contextMenus**: to add the single **Save selection to Prompt Vault** right-click item.
+- **sidePanel**: to offer your library in Chrome's side panel, which you open yourself.
+- **Host access to all sites (`<all_urls>`)**: so the trigger works in whatever text box you
+  are already using, on any website. You can turn the extension off for any site in
+  **Settings → Blocked sites**.
 
-## Data retention and deletion
+## Your control over your data
 
-Your data lives in your browser's extension storage. You can delete individual prompts at any
-time, export everything to a JSON file, or remove all data by uninstalling the extension.
+You can edit or delete any prompt, empty the Trash, clear remembered form values, export
+everything (plain or encrypted), or remove all extension data by uninstalling Prompt Vault.
 
 ## Changes to this policy
 
 If this policy changes, the updated version will be published at the same location with a new
-"last updated" date.
+"Last updated" date and noted in the changelog.
 
 ## Contact
 
-Questions about this policy can be directed to the developer via the extension's listing page.
+Questions about this policy can be sent to the developer through the extension's listing page
+or the project's issue tracker.

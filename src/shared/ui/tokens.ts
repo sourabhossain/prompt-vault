@@ -9,7 +9,9 @@
 
 // Mode-independent tokens: spacing (4px scale), radius, type scale, density, elevation, motion.
 const STRUCTURE = `
-  --pv-font: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  /* Bangla-capable fallbacks follow the Latin stack so mixed-script text renders cleanly. */
+  --pv-font: system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans Bengali', 'Hind Siliguri',
+    'Nirmala UI', 'Vrinda', sans-serif;
   --pv-font-mono: ui-monospace, SFMono-Regular, Menlo, 'Cascadia Code', monospace;
 
   --pv-space-1: 4px;
@@ -108,8 +110,28 @@ const DARK = `
   --pv-focus-ring: #e8a44c;
 `;
 
-/** Build the token block for a given root selector (`:root` for pages, `:host` for shadow). */
+// Comfortable density: larger controls/rows and type for users who prefer more air.
+const COMFORTABLE = `
+  --pv-fs-meta: 12px;
+  --pv-fs-secondary: 13px;
+  --pv-fs-body: 14px;
+  --pv-fs-emphasis: 15px;
+  --pv-fs-title: 17px;
+  --pv-lh: 1.55;
+  --pv-control-h: 32px;
+  --pv-row-h: 52px;
+`;
+
+/**
+ * Build the token block for a given root selector (`:root` for pages, `:host` for shadow).
+ *
+ * Theme: follows the OS by default; `[data-theme="light"|"dark"]` on the root forces one.
+ * Density: `[data-density="comfortable"]` enlarges type and controls. Bangla text gets a
+ * slightly taller line-height via `:lang(bn)` because its conjuncts and vowel signs stack.
+ */
 export function tokensCss(selector: string): string {
+  const attr = (a: string): string =>
+    selector === ':host' ? `:host([${a}])` : `${selector}[${a}]`;
   return `
 ${selector} {
   color-scheme: light dark;
@@ -119,9 +141,25 @@ ${selector} {
 @media (prefers-color-scheme: dark) {
   ${selector} { ${DARK} }
 }
+${attr('data-theme="light"')} { color-scheme: light; ${LIGHT} }
+${attr('data-theme="dark"')} { color-scheme: dark; ${DARK} }
+${attr('data-density="comfortable"')} { ${COMFORTABLE} }
+${selector === ':host' ? ':host(:lang(bn))' : `${selector}:lang(bn)`} { --pv-lh: 1.6; }
 @media (prefers-reduced-motion: reduce) {
   ${selector} { --pv-dur: 0ms; --pv-dur-fast: 0ms; }
 }`;
+}
+
+/** Apply the user's theme/density preference to an extension page root. */
+export function applyAppearance(
+  root: HTMLElement,
+  theme: 'auto' | 'light' | 'dark',
+  density: 'compact' | 'comfortable',
+): void {
+  if (theme === 'auto') root.removeAttribute('data-theme');
+  else root.setAttribute('data-theme', theme);
+  if (density === 'comfortable') root.setAttribute('data-density', 'comfortable');
+  else root.removeAttribute('data-density');
 }
 
 /** Inject the tokens into an extension page's <head> (idempotent). */

@@ -1,0 +1,506 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { resetContentStateForTests, startContentScript } from '../src/content/controller';
+import { setDefaultShadowModeForTests } from '../src/content/ui/suggestionPopup';
+import { STORAGE_KEYS } from '../src/shared/constants';
+import { createPrompt, updateSettings } from '../src/shared/storage';
+import type { Settings } from '../src/shared/types';
+import { installFakeChrome, tick, waitFor, type FakeChrome } from './helpers/fakeChrome';
+
+// End-to-end content-script behaviour through the REAL router and storage layer:
+// content → chrome.runtime.sendMessage → router → storage (fake chrome areas). Covers lazy
+// initialization, the typed trigger (Tab/Enter/Escape/IME), the text expander, variable forms,
+// the focus icon modes, blocklists (user + managed policy), sensitive-field protection and the
+// popup/side-panel → page messages.
+
+setDefaultShadowModeForTests('open');
+
+let fake: FakeChrome;
+const clipboard = { written: [] as string[], read: 'CLIPBOARD' };
+
+const types = (): string[] => fake.sent.map((m) => m.type);
+const host = (): HTMLElement | null => document.querySelector('[data-prompt-vault-host]');
+const shadow = (): ShadowRoot => {
+  const root = host()?.shadowRoot;
+  if (!root) throw new Error('no popup host');
+  return root;
+};
+const query = (sel: string): HTMLElement[] => [
+  ...(host()?.shadowRoot?.querySelectorAll<HTMLElement>(sel) ?? []),
+];
+const items = (): HTMLElement[] => query('.pv-list .pv-item');
+const popupVisible = (): boolean => {
+  const el = host()?.shadowRoot?.querySelector<HTMLElement>('.pv-popup');
+  return !!el && el.style.display !== 'none';
+};
+const iconVisible = (): boolean =>
+  !!document.querySelector('[data-prompt-vault-host][data-pv-icon-visible]');
+
+function textarea(width = 320, height = 60): HTMLTextAreaElement {
+  const el = document.createElement('textarea');
+  el.getBoundingClientRect = () => new DOMRect(0, 100, width, height);
+  document.body.appendChild(el);
+  el.focus();
+  return el;
+}
+
+function typeInto(
+  el: HTMLTextAreaElement | HTMLInputElement,
+  value: string,
+  init: InputEventInit = {},
+): void {
+  el.value = value;
+  el.setSelectionRange(value.length, value.length);
+  el.dispatchEvent(new InputEvent('input', { bubbles: true, ...init }));
+}
+
+function key(k: string, init: KeyboardEventInit = {}): KeyboardEvent {
+  const ev = new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true, ...init });
+  document.activeElement?.dispatchEvent(ev);
+  return ev;
+}
+
+async function seed(settings: Partial<Settings> = {}): Promise<void> {
+  await updateSettings({ focusIconMode: 'off', ...settings });
+  await createPrompt({ title: 'Greeting', body: 'Hello there!', shortcut: 'hi' });
+  await createPrompt({ title: 'Summarize', body: 'Summarize this text.' });
+  fake.sent.length = 0;
+}
+
+beforeEach(() => {
+  resetContentStateForTests();
+  document.body.innerHTML = '';
+  document.querySelectorAll('[data-prompt-vault-host]').forEach((n) => n.remove());
+  fake = installFakeChrome();
+  clipboard.written = [];
+  clipboard.read = 'CLIPBOARD';
+  Object.defineProperty(navigator, 'clipboard', {
+    configurable: true,
+    value: {
+      writeText: vi.fn(async (s: string) => void clipboard.written.push(s)),
+      readText: vi.fn(async () => clipboard.read),
+    },
+  });
+  vi.spyOn(document, 'hasFocus').mockReturnValue(true);
+});
+
+afterEach(() => {
+  resetContentStateForTests();
+  vi.restoreAllMocks();
+});
+
+describe('lazy initialization', () => {
+  it('does no work at load, reads settings on first input and builds UI only on a trigger', async () => {
+    await seed();
+    startContentScript();
+    expect(fake.sent).toHaveLength(0);
+    expect(host()).toBeNull();
+
+    const el = textarea();
+    typeInto(el, 'plain text');
+    await waitFor(() => types().includes('GET_SETTINGS'));
+    await tick(80);
+    expect(types()).not.toContain('SEARCH');
+    expect(host()).toBeNull();
+
+    typeInto(el, 'plain text //');
+    await waitFor(() => items().length === 2);
+    expect(types()).toContain('SEARCH');
+    // Content scripts receive summaries, never full prompt bodies in bulk.
+    expect(types()).not.toContain('GET_PROMPT');
+  });
+});
+
+describe('typed trigger', () => {
+  it('Tab inserts the first prompt, replaces the trigger and records usage', async () => {
+    await seed();
+    startContentScript();
+    const el = textarea();
+    typeInto(el, 'Note: //');
+    await waitFor(() => items().length === 2);
+
+    const ev = key('Tab');
+    expect(ev.defaultPrevented).toBe(true);
+    await waitFor(
+      () => el.value === 'Note: Summarize this text.' || el.value === 'Note: Hello there!',
+    );
+    await waitFor(() => types().includes('RECORD_USAGE'));
+    expect(popupVisible()).toBe(false);
+  });
+
+  it('filters by query and inserts the highlighted match with Enter', async () => {
+    await seed();
+    startContentScript();
+    const el = textarea();
+    typeInto(el, '//greet');
+    await waitFor(() => items().length === 1);
+    expect(items()[0]?.textContent).toContain('Greeting');
+
+    const ev = key('Enter');
+    expect(ev.defaultPrevented).toBe(true);
+    await waitFor(() => el.value === 'Hello there!');
+  });
+
+  it('lets Enter through to the page on an empty query (nothing highlighted)', async () => {
+    await seed();
+    startContentScript();
+    const el = textarea();
+    typeInto(el, '//');
+    await waitFor(() => items().length === 2);
+    const ev = key('Enter');
+    expect(ev.defaultPrevented).toBe(false);
+    await tick(30);
+    expect(el.value).toBe('//');
+  });
+
+  it('never accepts with Enter when acceptKeys is "tab"', async () => {
+    await seed({ acceptKeys: 'tab' });
+    startContentScript();
+    const el = textarea();
+    typeInto(el, '//greet');
+    await waitFor(() => items().length === 1);
+    expect(key('Enter').defaultPrevented).toBe(false);
+    expect(key('Tab').defaultPrevented).toBe(true);
+    await waitFor(() => el.value === 'Hello there!');
+  });
+
+  it('Escape closes and stays closed for that trigger; a new trigger reopens', async () => {
+    await seed();
+    startContentScript();
+    const el = textarea();
+    typeInto(el, '//su');
+    await waitFor(() => popupVisible());
+    expect(key('Escape').defaultPrevented).toBe(true);
+    expect(popupVisible()).toBe(false);
+
+    // Continuing the same token (e.g. a URL path) must not re-pop the list on every key.
+    typeInto(el, '//sum');
+    await tick(80);
+    expect(popupVisible()).toBe(false);
+
+    typeInto(el, '//sum and //'); // a new trigger elsewhere reopens
+    await waitFor(() => popupVisible());
+  });
+
+  it('ignores keys while an IME is composing', async () => {
+    await seed();
+    startContentScript();
+    const el = textarea();
+    typeInto(el, '//greet');
+    await waitFor(() => items().length === 1);
+    expect(key('Enter', { isComposing: true }).defaultPrevented).toBe(false);
+    expect(key('Tab', { keyCode: 229 }).defaultPrevented).toBe(false);
+    await tick(30);
+    expect(el.value).toBe('//greet');
+  });
+
+  it('does not search on input events fired mid-composition', async () => {
+    await seed();
+    startContentScript();
+    const el = textarea();
+    typeInto(el, '//', { isComposing: true });
+    await tick(80);
+    expect(types()).not.toContain('SEARCH');
+    el.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true }));
+    await waitFor(() => types().includes('SEARCH'));
+  });
+
+  it('closes on multi-word prose with no match instead of hijacking typing', async () => {
+    await seed();
+    startContentScript();
+    const el = textarea();
+    typeInto(el, 'see https://');
+    await tick(80);
+    // "//" with an empty query opens; once prose follows with no match, the popup leaves.
+    typeInto(el, 'see https://zzqx nothing');
+    await tick(80);
+    expect(popupVisible()).toBe(false);
+  });
+
+  it('picks up a changed trigger live via storage.onChanged', async () => {
+    await seed();
+    startContentScript();
+    const el = textarea();
+    typeInto(el, ';;');
+    await waitFor(() => types().includes('GET_SETTINGS'));
+    await tick(80);
+    expect(popupVisible()).toBe(false);
+
+    await updateSettings({ triggerSequence: ';;' });
+    typeInto(el, 'x ;;');
+    await waitFor(() => popupVisible());
+  });
+
+  function typeIntoCE(text: string): HTMLElement {
+    const ce = document.createElement('div');
+    ce.setAttribute('contenteditable', 'true');
+    ce.textContent = text;
+    document.body.appendChild(ce);
+    ce.focus();
+    const range = document.createRange();
+    range.setStart(ce.firstChild!, text.length);
+    range.collapse(true);
+    getSelection()!.removeAllRanges();
+    getSelection()!.addRange(range);
+    ce.dispatchEvent(new InputEvent('input', { bubbles: true }));
+    return ce;
+  }
+
+  it('opens on contenteditable surfaces when the CE switch is on', async () => {
+    // jsdom has no layout for Ranges; real browsers do.
+    const proto = Range.prototype as unknown as Record<string, unknown>;
+    proto.getBoundingClientRect = () => new DOMRect(10, 100, 0, 16);
+    proto.getClientRects = () => [new DOMRect(10, 100, 0, 16)];
+    await seed();
+    startContentScript();
+    typeIntoCE('hello //');
+    await waitFor(() => items().length === 2);
+  });
+
+  it('ignores contenteditable surfaces when the CE switch is off', async () => {
+    await seed({ contentEditableEnabled: false });
+    startContentScript();
+    typeIntoCE('hello //');
+    await waitFor(() => types().includes('GET_SETTINGS'));
+    await tick(80);
+    expect(types()).not.toContain('SEARCH');
+  });
+});
+
+describe('protection', () => {
+  it('never activates in password, OTP or card fields', async () => {
+    await seed();
+    startContentScript();
+    for (const attrs of [
+      { type: 'password' },
+      { autocomplete: 'one-time-code' },
+      { autocomplete: 'cc-number' },
+    ]) {
+      const input = document.createElement('input');
+      for (const [k, v] of Object.entries(attrs)) input.setAttribute(k, v);
+      document.body.appendChild(input);
+      input.focus();
+      typeInto(input, '//');
+    }
+    await tick(80);
+    expect(types()).not.toContain('SEARCH');
+    expect(host()).toBeNull();
+  });
+
+  it('stays dormant on a user-blocklisted host', async () => {
+    await seed({ blocklist: [location.hostname] });
+    startContentScript();
+    const el = textarea();
+    typeInto(el, '//');
+    await waitFor(() => types().includes('GET_SETTINGS'));
+    await tick(80);
+    expect(types()).not.toContain('SEARCH');
+    expect(host()).toBeNull();
+  });
+
+  it('honours an admin-forced blocklist from managed storage', async () => {
+    await seed();
+    await fake.managed.set({ forcedBlocklist: [location.hostname] });
+    startContentScript();
+    const el = textarea();
+    typeInto(el, '//');
+    await waitFor(() => types().includes('GET_SETTINGS'));
+    await tick(80);
+    expect(types()).not.toContain('SEARCH');
+  });
+});
+
+describe('text expander', () => {
+  it('expands "//shortcut␣" in place without opening the list', async () => {
+    await seed();
+    startContentScript();
+    const el = textarea();
+    typeInto(el, 'Say //hi ');
+    await waitFor(() => el.value === 'Say Hello there!');
+    expect(types()).toContain('GET_BY_SHORTCUT');
+    await waitFor(() => types().includes('RECORD_USAGE'));
+  });
+
+  it('does not expand when the expander is off', async () => {
+    await seed({ expanderEnabled: false });
+    startContentScript();
+    const el = textarea();
+    typeInto(el, '//hi ');
+    await tick(100);
+    expect(el.value).toBe('//hi ');
+    expect(types()).not.toContain('GET_BY_SHORTCUT');
+  });
+});
+
+describe('variables', () => {
+  it('shows a form, fills values, inserts and remembers them', async () => {
+    await updateSettings({ focusIconMode: 'off' });
+    await createPrompt({ title: 'Mail', body: 'Dear {{name}}, re {{topic=billing}}.' });
+    fake.sent.length = 0;
+    startContentScript();
+    const el = textarea();
+    typeInto(el, '//mail');
+    await waitFor(() => items().length === 1);
+    key('Tab');
+    await waitFor(() => query('.pv-form').length === 1);
+
+    const inputs = [...shadow().querySelectorAll<HTMLInputElement>('.pv-field-input')];
+    expect(inputs).toHaveLength(2);
+    expect(inputs[1]?.value).toBe('billing'); // default value prefilled
+    inputs[0]!.value = 'Rahim';
+    shadow().querySelector<HTMLFormElement>('.pv-form')!.requestSubmit();
+
+    await waitFor(() => el.value === 'Dear Rahim, re billing.');
+    await waitFor(() => types().includes('SAVE_VALUES'));
+  });
+
+  it('Cancel leaves the field untouched', async () => {
+    await updateSettings({ focusIconMode: 'off' });
+    await createPrompt({ title: 'Mail', body: 'Dear {{name}}' });
+    startContentScript();
+    const el = textarea();
+    typeInto(el, '//mail');
+    await waitFor(() => items().length === 1);
+    key('Tab');
+    await waitFor(() => query('.pv-form').length === 1);
+    const cancel = [
+      ...shadow().querySelectorAll<HTMLButtonElement>('.pv-form-actions button'),
+    ].find((b) => b.type === 'button');
+    cancel!.click();
+    expect(el.value).toBe('//mail');
+    expect(popupVisible()).toBe(false);
+  });
+
+  it('masks the clipboard preview and skips the form when {{clipboard}} is the only variable', async () => {
+    await updateSettings({ focusIconMode: 'off' });
+    await createPrompt({ title: 'Explain', body: 'Explain: {{clipboard}}' });
+    startContentScript();
+    const el = textarea();
+    typeInto(el, '//explain');
+    await waitFor(() => items().length === 1);
+    key('Tab');
+    await waitFor(() => el.value === 'Explain: CLIPBOARD');
+  });
+
+  it('respects the managed "disable clipboard variable" policy', async () => {
+    await updateSettings({ focusIconMode: 'off' });
+    await createPrompt({ title: 'Explain', body: 'Explain: {{clipboard}}' });
+    await fake.managed.set({ disableClipboardVariable: true });
+    startContentScript();
+    const el = textarea();
+    typeInto(el, '//explain');
+    await waitFor(() => items().length === 1);
+    key('Tab');
+    // A note explains why the clipboard is empty; the clipboard is never read.
+    await waitFor(() => query('.pv-form-note').length === 1);
+    expect(navigator.clipboard.readText).not.toHaveBeenCalled();
+  });
+});
+
+describe('focus icon', () => {
+  async function focusField(settings: Partial<Settings>): Promise<HTMLTextAreaElement> {
+    await seed(settings);
+    startContentScript();
+    const el = textarea();
+    el.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+    await waitFor(() => types().includes('GET_SETTINGS'));
+    await tick(20);
+    return el;
+  }
+
+  it('mode "all": shows on a qualifying field, not on a small one', async () => {
+    await focusField({ focusIconMode: 'all' });
+    await waitFor(() => iconVisible());
+    const small = textarea(50, 18);
+    small.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+    await waitFor(() => !iconVisible());
+  });
+
+  it('mode "allowlist": shows only for listed hosts', async () => {
+    await focusField({ focusIconMode: 'allowlist', focusIconAllowlist: ['chat.example.com'] });
+    expect(iconVisible()).toBe(false);
+    resetContentStateForTests();
+    fake = installFakeChrome();
+    await focusField({ focusIconMode: 'allowlist', focusIconAllowlist: [location.hostname] });
+    await waitFor(() => iconVisible());
+  });
+
+  it('mode "off": never shows', async () => {
+    await focusField({ focusIconMode: 'off' });
+    expect(iconVisible()).toBe(false);
+    expect(host()).toBeNull();
+  });
+
+  it('opens browse on click and comes back after Escape', async () => {
+    const el = await focusField({ focusIconMode: 'all' });
+    await waitFor(() => iconVisible());
+    shadow().querySelector<HTMLButtonElement>('.pv-icon')!.click();
+    await waitFor(() => query('.pv-browse-search').length === 1);
+    await waitFor(() => query('.pv-results .pv-item').length === 2);
+    expect(iconVisible()).toBe(false);
+
+    const search = shadow().querySelector<HTMLInputElement>('.pv-browse-search')!;
+    search.focus();
+    search.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }),
+    );
+    await waitFor(() => !popupVisible());
+    el.focus();
+    await waitFor(() => iconVisible());
+  });
+});
+
+describe('messages from the popup / side panel / commands', () => {
+  it('INSERT_PROMPT inserts into the focused field', async () => {
+    await seed();
+    startContentScript();
+    const el = textarea();
+    typeInto(el, 'Start: ');
+    const { prompt } = await createPrompt({ title: 'Sig', body: 'Regards' });
+    const res = await fake.sendToContent({ type: 'INSERT_PROMPT', id: prompt.id });
+    expect(res).toEqual({ ok: true });
+    await waitFor(() => el.value === 'Start: Regards');
+  });
+
+  it('INSERT_PROMPT reports no-field when nothing editable is focused', async () => {
+    await seed();
+    startContentScript();
+    (document.activeElement as HTMLElement | null)?.blur();
+    const { prompt } = await createPrompt({ title: 'Sig', body: 'Regards' });
+    expect(await fake.sendToContent({ type: 'INSERT_PROMPT', id: prompt.id })).toEqual({
+      ok: false,
+      reason: 'no-field',
+    });
+  });
+
+  it('OPEN_BROWSE without a focused field opens browse in copy mode', async () => {
+    await seed();
+    startContentScript();
+    (document.activeElement as HTMLElement | null)?.blur();
+    expect(await fake.sendToContent({ type: 'OPEN_BROWSE' })).toEqual({ ok: true });
+    await waitFor(() => query('.pv-results .pv-item').length === 2);
+    shadow().querySelector<HTMLElement>('.pv-results .pv-item')!.click();
+    await waitFor(() => clipboard.written.length === 1);
+    expect(['Hello there!', 'Summarize this text.']).toContain(clipboard.written[0]);
+    await waitFor(() => types().includes('RECORD_USAGE'));
+  });
+
+  it('OPEN_BROWSE is refused on a blocked host', async () => {
+    await seed({ blocklist: [location.hostname] });
+    startContentScript();
+    expect(await fake.sendToContent({ type: 'OPEN_BROWSE' })).toEqual({
+      ok: false,
+      reason: 'blocked',
+    });
+  });
+
+  it('re-reads settings after the vault meta changes', async () => {
+    await seed();
+    startContentScript();
+    const el = textarea();
+    typeInto(el, 'a');
+    await waitFor(() => types().filter((t) => t === 'GET_SETTINGS').length === 1);
+    await fake.sync.set({ [STORAGE_KEYS.meta]: { bumped: Date.now() } });
+    typeInto(el, 'ab');
+    await waitFor(() => types().filter((t) => t === 'GET_SETTINGS').length === 2);
+  });
+});

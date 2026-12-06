@@ -7,31 +7,50 @@ import {
   pinIcon,
   slashMark,
   trashIcon,
-} from '../shared/ui/icons';
-import { categoryDotColor } from '../shared/ui/categoryColor';
-import { formatRelativeTime } from '../shared/relativeTime';
-import { copyPromptBody } from '../shared/clipboard';
-import { announce } from '../shared/ui/live';
-import type { Prompt } from '../shared/types';
+} from './icons';
+import { categoryDotColor } from './categoryColor';
+import { formatRelativeTime } from '../relativeTime';
+import { copyPromptBody } from '../clipboard';
+import { plural, t } from '../i18n';
+import { announce } from './live';
+import type { Prompt } from '../types';
 
-// Shared prompt-list row for the toolbar popup and the options page. Anatomy:
-//   line 1: title (+ pinned indicator), with the hover/focus-revealed action cluster (or the
-//           delete confirm) overlaid on the right
+// Shared prompt-list row for the toolbar popup, the side panel and the options page.
+//   line 1: title (+ pinned / shortcut / device-only markers) and the action cluster
 //   line 2: one-line body preview (omitted when it just repeats the title)
-//   line 3: quiet meta: category dot+name · usage (mono) · relative last-used time
+//   line 3: quiet meta: category · usage · relative last-used time
+//
+// The row itself is focusable: Enter runs the primary action (insert in the popup, open in
+// the options page). Deleting moves the prompt to the trash immediately; the caller offers Undo.
 
 export interface RowHandlers {
+  /** Primary action (row click / Enter). */
+  onOpen: (p: Prompt) => void;
   onEdit: (p: Prompt) => void;
   onDuplicate: (p: Prompt) => void;
   onTogglePin: (p: Prompt) => void;
-  onDeleteRequest: (p: Prompt) => void;
-  onDeleteConfirm: (p: Prompt) => void;
-  onDeleteCancel: () => void;
+  onDelete: (p: Prompt) => void;
+}
+
+export interface RowOptions {
+  categoryName: string;
+  now: number;
+  /** Matched title character indexes (search highlighting). */
+  titleMatches?: number[];
+  /** Visually selected (options two-pane). */
+  selected?: boolean;
+  /** Accessible description of the primary action, e.g. "Insert into page". */
+  openLabel: string;
+  /** Hide the edit button (when the primary action already edits). */
+  hideEdit?: boolean;
 }
 
 function firstLine(body: string): string {
-  const nl = body.indexOf('\n');
-  return (nl === -1 ? body : body.slice(0, nl)).trim();
+  for (const raw of body.split('\n')) {
+    const line = raw.trim();
+    if (line !== '') return line;
+  }
+  return '';
 }
 
 function iconButton(
@@ -42,69 +61,57 @@ function iconButton(
 ): HTMLButtonElement {
   const attrs: Record<string, string> = { type: 'button', 'aria-label': label, title: label };
   if (opts.pressed !== undefined) attrs['aria-pressed'] = String(opts.pressed);
-  return h(
+  const btn = h(
     'button',
-    {
-      class: opts.danger ? 'icon-btn danger-hover' : 'icon-btn',
-      attrs,
-      on: { click: onClick },
-    },
+    { class: opts.danger ? 'icon-btn danger-hover' : 'icon-btn', attrs },
     icon,
   );
+  btn.addEventListener('click', (e) => {
+    e.stopPropagation(); // never trigger the row's primary action
+    onClick();
+  });
+  return btn;
 }
 
 /**
- * Clipboard-copy button with self-contained inline feedback: on success the icon swaps to a
- * check for 1200ms (tooltip → "Copied", announced politely), on failure it flashes danger
- * ("Copy failed"). Copying never re-renders the list, so this button stays mounted through
- * the timeout. No usageCount/lastUsedAt change; copying is not insertion.
+ * Copy button with inline feedback: the icon swaps to a check for 1200ms (announced politely),
+ * or flashes danger on failure. Copying is not "usage" (usage means insertion).
  */
 function copyButton(p: Prompt): HTMLButtonElement {
+  const label = t('actionCopy');
   const btn = h(
     'button',
-    {
-      class: 'icon-btn',
-      attrs: { type: 'button', 'aria-label': 'Copy to clipboard', title: 'Copy to clipboard' },
-    },
+    { class: 'icon-btn', attrs: { type: 'button', 'aria-label': label, title: label } },
     clipboardIcon(document),
   );
-
   let timer: ReturnType<typeof setTimeout> | undefined;
   const reset = (): void => {
     btn.classList.remove('copied', 'copy-failed');
     btn.replaceChildren(clipboardIcon(document));
-    btn.setAttribute('aria-label', 'Copy to clipboard');
-    btn.setAttribute('title', 'Copy to clipboard');
+    btn.setAttribute('aria-label', label);
+    btn.setAttribute('title', label);
   };
-
-  btn.addEventListener('click', () => {
+  btn.addEventListener('click', (e) => {
+    e.stopPropagation();
     void (async () => {
       const { ok } = await copyPromptBody(p);
       clearTimeout(timer);
-      if (ok) {
-        btn.classList.remove('copy-failed');
-        btn.classList.add('copied');
-        btn.replaceChildren(checkIcon(document));
-        btn.setAttribute('aria-label', 'Copied');
-        btn.setAttribute('title', 'Copied');
-        announce('Copied');
-      } else {
-        btn.classList.remove('copied');
-        btn.classList.add('copy-failed');
-        btn.setAttribute('aria-label', 'Copy failed');
-        btn.setAttribute('title', 'Copy failed');
-      }
+      const text = ok ? t('toastCopied') : t('toastCopyFailed');
+      btn.classList.toggle('copied', ok);
+      btn.classList.toggle('copy-failed', !ok);
+      if (ok) btn.replaceChildren(checkIcon(document));
+      btn.setAttribute('aria-label', text);
+      btn.setAttribute('title', text);
+      announce(text);
       timer = setTimeout(reset, 1200);
     })();
   });
-
   return btn;
 }
 
 function metaLine(p: Prompt, categoryName: string, now: number): HTMLElement {
   const sep = (): HTMLElement =>
     h('span', { class: 'meta-sep', attrs: { 'aria-hidden': 'true' }, text: '·' });
-
   const category = h(
     'span',
     { class: 'meta-cat' },
@@ -114,137 +121,177 @@ function metaLine(p: Prompt, categoryName: string, now: number): HTMLElement {
     }),
     h('span', { text: categoryName }),
   );
-
-  const usage =
-    p.usageCount > 0
-      ? h(
-          'span',
-          {},
-          'used ',
-          h('span', { class: 'num', text: String(p.usageCount) }),
-          p.usageCount === 1 ? ' time' : ' times',
-        )
-      : h('span', { text: 'never used' });
-
+  const usage = h('span', {
+    text: p.usageCount > 0 ? plural('metaUsed', p.usageCount) : t('metaNeverUsed'),
+  });
   const lastUsed = h('span', { text: formatRelativeTime(p.lastUsedAt ?? p.createdAt, now) });
-
   return h('div', { class: 'row-meta' }, category, sep(), usage, sep(), lastUsed);
 }
 
-export function renderPromptRow(
-  p: Prompt,
-  categoryName: string,
-  deleting: boolean,
-  hnd: RowHandlers,
-  now: number,
-): HTMLElement {
-  const titleText = p.title || '(untitled)';
+function titleNode(text: string, matches: number[] | undefined): HTMLElement {
+  const el = h('div', { class: 'card-title', attrs: { title: text } });
+  const marks = new Set(matches ?? []);
+  if (marks.size === 0) {
+    el.textContent = text;
+    return el;
+  }
+  let run = '';
+  let marked = false;
+  const flush = (): void => {
+    if (!run) return;
+    el.append(marked ? h('mark', { text: run }) : document.createTextNode(run));
+    run = '';
+  };
+  for (let i = 0; i < text.length; i++) {
+    const m = marks.has(i);
+    if (m !== marked) {
+      flush();
+      marked = m;
+    }
+    run += text[i];
+  }
+  flush();
+  return el;
+}
 
+export function renderPromptRow(p: Prompt, hnd: RowHandlers, opts: RowOptions): HTMLElement {
+  const titleText = p.title || t('untitled');
   const titleWrap = h(
     'div',
     { class: 'row-title-wrap' },
-    // Native tooltip carries the full title so a single-line-ellipsis truncation is recoverable.
-    h('div', { class: 'card-title', text: titleText, attrs: { title: titleText } }),
+    titleNode(titleText, p.title ? opts.titleMatches : undefined),
   );
   if (p.pinned) {
-    titleWrap.appendChild(
+    titleWrap.append(
       h(
         'span',
-        { class: 'pin-indicator', attrs: { 'aria-label': 'pinned', title: 'Pinned' } },
+        {
+          class: 'pin-indicator',
+          attrs: { role: 'img', 'aria-label': t('pinnedLabel'), title: t('pinnedLabel') },
+        },
         pinIcon(document, true),
       ),
     );
   }
+  if (p.shortcut) {
+    titleWrap.append(
+      h('span', {
+        class: 'badge mono',
+        text: p.shortcut,
+        attrs: { title: t('shortcutBadgeTitle') },
+      }),
+    );
+  }
+  if (p.localOnly) {
+    titleWrap.append(
+      h('span', {
+        class: 'badge',
+        text: t('badgeDeviceOnly'),
+        attrs: { title: t('localOnlyHelp') },
+      }),
+    );
+  }
 
-  const right = deleting
-    ? h(
-        'div',
-        { class: 'row-confirm' },
-        h('span', { class: 'confirm-text', text: 'Delete?' }),
-        h(
-          'button',
-          {
-            class: 'confirm-btn danger',
-            attrs: { type: 'button' },
-            on: { click: () => hnd.onDeleteConfirm(p) },
-          },
-          'Delete',
-        ),
-        h(
-          'button',
-          {
-            class: 'confirm-btn',
-            attrs: { type: 'button' },
-            on: { click: () => hnd.onDeleteCancel() },
-          },
-          'Cancel',
-        ),
-      )
-    : h(
-        'div',
-        { class: 'row-actions' },
-        copyButton(p),
-        iconButton(
-          pinIcon(document, p.pinned),
-          p.pinned ? 'Unpin prompt' : 'Pin prompt',
-          () => hnd.onTogglePin(p),
-          { pressed: p.pinned },
-        ),
-        iconButton(pencilIcon(document), 'Edit prompt', () => hnd.onEdit(p)),
-        iconButton(duplicateIcon(document), 'Duplicate prompt', () => hnd.onDuplicate(p)),
-        iconButton(trashIcon(document), 'Delete prompt', () => hnd.onDeleteRequest(p), {
-          danger: true,
-        }),
-      );
+  const actions = h(
+    'div',
+    { class: 'row-actions' },
+    copyButton(p),
+    iconButton(
+      pinIcon(document, p.pinned),
+      p.pinned ? t('actionUnpin') : t('actionPin'),
+      () => hnd.onTogglePin(p),
+      { pressed: p.pinned },
+    ),
+    opts.hideEdit ? null : iconButton(pencilIcon(document), t('actionEdit'), () => hnd.onEdit(p)),
+    iconButton(duplicateIcon(document), t('actionDuplicate'), () => hnd.onDuplicate(p)),
+    iconButton(trashIcon(document), t('actionDelete'), () => hnd.onDelete(p), { danger: true }),
+  );
 
   const head = h(
     'div',
     { class: 'row-head' },
     titleWrap,
     h('span', { class: 'row-spacer' }),
-    right,
+    actions,
   );
-
-  const card = h('div', { class: 'card' }, head);
+  const card = h('div', {
+    class: opts.selected ? 'card selected' : 'card',
+    attrs: {
+      tabindex: '-1',
+      role: 'listitem',
+      'aria-label': `${titleText}. ${opts.openLabel}`,
+      'data-id': p.id,
+    },
+  });
+  if (opts.selected) card.setAttribute('aria-current', 'true');
+  card.append(head);
 
   const previewText = firstLine(p.body);
-  if (previewText && previewText !== titleText) {
-    card.appendChild(h('div', { class: 'preview', text: previewText }));
-  }
-  card.appendChild(metaLine(p, categoryName, now));
+  if (previewText && previewText !== titleText)
+    card.append(h('div', { class: 'preview', text: previewText }));
+  card.append(metaLine(p, opts.categoryName, opts.now));
 
+  card.addEventListener('click', (e) => {
+    if ((e.target as HTMLElement).closest('button')) return;
+    hnd.onOpen(p);
+  });
+  card.addEventListener('keydown', (e) => {
+    if (e.target !== card) return;
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      hnd.onOpen(p);
+    } else if (e.key === 'Delete') {
+      e.preventDefault();
+      hnd.onDelete(p);
+    } else if (e.key.toLowerCase() === 'e' && !opts.hideEdit && !e.ctrlKey && !e.metaKey) {
+      e.preventDefault();
+      hnd.onEdit(p);
+    }
+  });
   return card;
 }
 
-/** Signature-mark empty state (no results / empty vault). */
-export function renderEmpty(message: string): HTMLElement {
+/**
+ * Roving focus for a list of rows: ArrowUp/Down/Home/End move between rows. `fromSearch`
+ * lets a search box hand focus to the first row on ArrowDown.
+ */
+export function enableRovingFocus(list: HTMLElement, onEscapeTop?: () => void): void {
+  list.addEventListener('keydown', (e) => {
+    const rows = [...list.querySelectorAll<HTMLElement>('.card')];
+    const current = (e.target as HTMLElement).closest<HTMLElement>('.card');
+    if (!current || e.target !== current) return;
+    const i = rows.indexOf(current);
+    let next: HTMLElement | undefined;
+    if (e.key === 'ArrowDown') next = rows[i + 1];
+    else if (e.key === 'ArrowUp') {
+      if (i === 0 && onEscapeTop) {
+        e.preventDefault();
+        onEscapeTop();
+        return;
+      }
+      next = rows[i - 1];
+    } else if (e.key === 'Home') next = rows[0];
+    else if (e.key === 'End') next = rows[rows.length - 1];
+    if (next) {
+      e.preventDefault();
+      next.focus();
+      next.scrollIntoView({ block: 'nearest' });
+    }
+  });
+}
+
+/** Signature-mark empty state, with an optional call to action. */
+export function renderEmpty(
+  message: string,
+  action?: HTMLElement | null,
+  hint?: string,
+): HTMLElement {
   return h(
     'div',
     { class: 'empty' },
     h('div', { class: 'empty-mark', attrs: { 'aria-hidden': 'true' } }, slashMark(document)),
-    h('div', { text: message }),
+    h('div', { class: 'empty-text', text: message }),
+    hint ? h('div', { class: 'empty-hint', text: hint }) : null,
+    action ?? null,
   );
-}
-
-/**
- * While a delete confirm is showing, Escape or a pointer-down outside the confirm cancels it.
- * Returns a cleanup function; the caller must call it when the confirm is dismissed or replaced.
- */
-export function armConfirmDismiss(onDismiss: () => void): () => void {
-  const onKey = (e: KeyboardEvent): void => {
-    if (e.key === 'Escape') {
-      e.preventDefault();
-      onDismiss();
-    }
-  };
-  const onDown = (e: Event): void => {
-    const target = e.target as HTMLElement | null;
-    if (!target?.closest?.('.row-confirm')) onDismiss();
-  };
-  document.addEventListener('keydown', onKey, true);
-  document.addEventListener('pointerdown', onDown, true);
-  return () => {
-    document.removeEventListener('keydown', onKey, true);
-    document.removeEventListener('pointerdown', onDown, true);
-  };
 }

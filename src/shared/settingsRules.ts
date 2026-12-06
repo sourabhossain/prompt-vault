@@ -1,28 +1,31 @@
 // Pure validation/normalization for settings inputs. No DOM, no chrome — unit-testable.
 
 import { DEFAULT_FOCUS_ICON_ALLOWLIST, DEFAULT_SETTINGS } from './constants';
-import type { FocusIconMode, Settings } from './types';
+import type { FocusIconMode, ManagedPolicy, Settings } from './types';
 
 const COMMON_SINGLE = new Set(['/', '@', '#', '.', ',', ';', ':', '-', '_', '!', '?']);
 
+export type TriggerError = 'empty' | 'whitespace' | 'length';
+
+/**
+ * Result codes, not sentences: this module stays pure (no chrome.i18n), and each surface maps
+ * the code to a localized message.
+ */
 export interface TriggerValidation {
   ok: boolean;
-  error?: string;
-  /** Non-blocking caution (e.g. a single common char likely to fire accidentally). */
-  warning?: string;
+  error?: TriggerError;
+  /** Non-blocking caution: a single common char likely to fire accidentally. */
+  warning?: 'common-single';
 }
 
 /** Trigger must be 1–3 visible characters, no whitespace, non-empty. */
 export function validateTriggerSequence(sequence: string): TriggerValidation {
-  if (sequence.length === 0) return { ok: false, error: 'Trigger cannot be empty.' };
-  if (/\s/.test(sequence)) return { ok: false, error: 'Trigger cannot contain whitespace.' };
+  if (sequence.length === 0) return { ok: false, error: 'empty' };
+  if (/\s/.test(sequence)) return { ok: false, error: 'whitespace' };
   const codePoints = [...sequence];
-  if (codePoints.length > 3) return { ok: false, error: 'Trigger must be 1–3 characters.' };
+  if (codePoints.length > 3) return { ok: false, error: 'length' };
   if (codePoints.length === 1 && COMMON_SINGLE.has(codePoints[0]!)) {
-    return {
-      ok: true,
-      warning: `"${sequence}" is a single common character and may fire while you type normally.`,
-    };
+    return { ok: true, warning: 'common-single' };
   }
   return { ok: true };
 }
@@ -78,6 +81,25 @@ export function hostnameInAllowlist(hostname: string, allowlist: readonly string
   return allowlist.some((entry) => hostnameMatchesEntry(hostname, entry));
 }
 
+/**
+ * Whether Prompt Vault is disabled on this frame. Uses the SAME host-or-subdomain rule as the
+ * allowlist (so blocking `google.com` also blocks `mail.google.com`), and checks the top-level
+ * page too, so an editor embedded in an iframe on a blocked site is blocked as well.
+ */
+export function isHostBlocked(
+  blocklist: readonly string[],
+  hostname: string,
+  topHostname: string | null = null,
+): boolean {
+  if (hostnameInAllowlist(hostname, blocklist)) return true;
+  return topHostname !== null && topHostname !== '' && hostnameInAllowlist(topHostname, blocklist);
+}
+
+/** The effective blocklist: the user's entries plus any admin-forced entries. */
+export function effectiveBlocklist(settings: Settings, policy: ManagedPolicy): string[] {
+  return normalizeHostList([...settings.blocklist, ...(policy.forcedBlocklist ?? [])]);
+}
+
 /** Whether the floating focus icon should appear on `hostname` given the mode + allowlist. */
 export function focusIconAllowsHost(
   mode: FocusIconMode,
@@ -100,10 +122,25 @@ export function focusIconAllowsHost(
  */
 export function normalizeSettings(raw: Partial<Settings> | undefined): Settings {
   const s = raw ?? {};
+  const pick = <T extends string>(value: unknown, allowed: readonly T[], fallback: T): T =>
+    allowed.includes(value as T) ? (value as T) : fallback;
   return {
     ...DEFAULT_SETTINGS,
     ...s,
     focusIconMode: s.focusIconMode ?? (s.showFocusIcon === false ? 'off' : 'all'),
     focusIconAllowlist: s.focusIconAllowlist ?? [...DEFAULT_FOCUS_ICON_ALLOWLIST],
+    blocklist: Array.isArray(s.blocklist) ? s.blocklist : [],
+    acceptKeys: pick(s.acceptKeys, ['enter-tab', 'tab'] as const, DEFAULT_SETTINGS.acceptKeys),
+    theme: pick(s.theme, ['auto', 'light', 'dark'] as const, DEFAULT_SETTINGS.theme),
+    density: pick(s.density, ['compact', 'comfortable'] as const, DEFAULT_SETTINGS.density),
+  };
+}
+
+/** Apply the admin policy on top of user settings (what the content script actually obeys). */
+export function effectiveSettings(settings: Settings, policy: ManagedPolicy): Settings {
+  return {
+    ...settings,
+    blocklist: effectiveBlocklist(settings, policy),
+    rememberValues: settings.rememberValues && policy.disableRememberValues !== true,
   };
 }

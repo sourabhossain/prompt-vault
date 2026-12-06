@@ -1,9 +1,19 @@
-import { SCHEMA_VERSION } from '../shared/constants';
-import type { Message, MessageResponse } from '../shared/messages';
-import { incrementUsage, readVault, saveDraft, setPinned } from '../shared/storage';
+import { UNINSTALL_SURVEY_URL } from '../shared/constants';
+import { t } from '../shared/i18n';
+import { clearWhatsNew, setWhatsNew } from '../shared/localData';
+import type { Message, TabMessage, TabResponse } from '../shared/messages';
+import { saveDraft } from '../shared/storage';
 import { runMigrations } from './migrations';
-import { ONBOARDING_PATH, shouldOpenOnboarding } from './onboarding';
-import { enqueue } from './queue';
+import { ONBOARDING_PATH, shouldOpenOnboarding, shouldAnnounceUpdate } from './onboarding';
+import { handleMessage, invalidateVaultCache } from './router';
+
+// Background service worker. MV3 workers are ephemeral — they spin up for an event and are
+// torn down when idle — so all work here is minimal and idempotent; the only in-memory state
+// is the router's read cache, which is invalidated on every storage change.
+//
+// Entry filename note: this file is intentionally NOT named index.ts. Two entries that
+// share the basename `index.ts` collide in crxjs's manifest mapping and can wire the SW
+// to the wrong chunk. Enforced by scripts/verify-sw-dom.mjs (see README).
 
 const SAVE_SELECTION_ID = 'pv-save-selection';
 
@@ -12,109 +22,81 @@ function registerContextMenu(): void {
   chrome.contextMenus.removeAll(() => {
     chrome.contextMenus.create({
       id: SAVE_SELECTION_ID,
-      title: 'Save selection to Prompt Vault',
+      title: t('contextMenuSaveSelection'),
       contexts: ['selection'],
     });
   });
 }
 
-// Background service worker. MV3 workers are ephemeral — they spin up for an event and
-// are torn down when idle — so all work here is minimal, idempotent, and holds no
-// long-lived in-memory state. This worker is the ONLY writer to chrome.storage on
-// behalf of content scripts, and it serializes writes through enqueue().
-//
-// Entry filename note: this file is intentionally NOT named index.ts. Two entries that
-// share the basename `index.ts` collide in crxjs's manifest mapping and can wire the SW
-// to the wrong chunk. Enforced by scripts/verify-sw-dom.mjs (see README).
-
 chrome.runtime.onInstalled.addListener((details) => {
-  void runMigrations().then((outcome) => {
-    if (outcome.ran.length > 0) {
-      console.debug(`[Prompt Vault] migrated storage ${outcome.from} -> ${outcome.to}`);
-    } else if (details.reason === 'install') {
-      console.debug('[Prompt Vault] initialized storage');
-    }
-  });
-
+  void runMigrations().catch(() => undefined);
   registerContextMenu();
 
-  // Open the onboarding page on fresh install only. chrome.tabs.create needs no permission.
   if (shouldOpenOnboarding(details.reason)) {
+    // chrome.tabs.create needs no permission.
     void chrome.tabs.create({ url: chrome.runtime.getURL(ONBOARDING_PATH) });
   }
+
+  const version = chrome.runtime.getManifest().version;
+  if (shouldAnnounceUpdate(details.reason, details.previousVersion, version)) {
+    // A quiet badge instead of a tab: the popup shows "What's new" and clears it.
+    void setWhatsNew(version);
+    void chrome.action.setBadgeBackgroundColor({ color: '#b45309' });
+    void chrome.action.setBadgeText({ text: t('badgeNew') });
+  } else if (details.reason === 'install') {
+    void clearWhatsNew();
+  }
+
+  if (UNINSTALL_SURVEY_URL) void chrome.runtime.setUninstallURL(UNINSTALL_SURVEY_URL);
 });
 
 // The SW is ephemeral; re-register the menu on each startup (removeAll makes it safe).
 chrome.runtime.onStartup.addListener(registerContextMenu);
 
-/**
- * Save selected text as a pending draft, then open the options editor prefilled.
- * The single path shared by the context-menu item and the browse-mode save row.
- */
-function saveSelectionAsDraft(text: string): void {
-  if (text.trim() === '') return;
-  void saveDraft(text).then(() => chrome.runtime.openOptionsPage());
-}
-
 chrome.contextMenus.onClicked.addListener((info) => {
   if (info.menuItemId !== SAVE_SELECTION_ID) return;
-  saveSelectionAsDraft(info.selectionText ?? '');
+  const text = info.selectionText ?? '';
+  if (text.trim() === '') return;
+  void saveDraft(text).then(() => chrome.runtime.openOptionsPage());
 });
 
-function errorMessage(err: unknown): string {
-  // Never include prompt contents; only the error's own message.
-  return err instanceof Error ? err.message : 'unknown error';
+/**
+ * Send a message to every frame of the active tab; only the frame that owns focus answers.
+ * Returns true when a frame handled it.
+ */
+async function sendToActiveTab(message: TabMessage): Promise<boolean> {
+  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  if (tab?.id === undefined) return false;
+  try {
+    const res = (await chrome.tabs.sendMessage(tab.id, message)) as TabResponse | undefined;
+    return res?.ok === true;
+  } catch {
+    return false; // restricted page (chrome://, Web Store, PDF viewer) — no content script
+  }
 }
 
-// Typed message handling. Synchronous cases return false; async cases return true to
-// keep the sendResponse channel open until the promise settles.
-chrome.runtime.onMessage.addListener(
-  (message: Message, _sender, sendResponse: (response: MessageResponse) => void) => {
-    switch (message.type) {
-      case 'PING':
-        sendResponse({ type: 'PONG' });
-        return false;
+// Global shortcuts (remappable at chrome://extensions/shortcuts). The commands API needs no
+// permission. On pages where content scripts cannot run, fall back to the toolbar popup.
+chrome.commands.onCommand.addListener((command) => {
+  if (command === 'open-browse') {
+    void sendToActiveTab({ type: 'OPEN_BROWSE' }).then((delivered) => {
+      if (!delivered) void chrome.action.openPopup?.().catch(() => undefined);
+    });
+  } else if (command === 'save-selection') {
+    void sendToActiveTab({ type: 'SAVE_SELECTION_COMMAND' });
+  }
+});
 
-      case 'GET_SCHEMA_VERSION':
-        sendResponse({ type: 'SCHEMA_VERSION', version: SCHEMA_VERSION });
-        return false;
+// Any Prompt Vault key changing (from this worker, a page, or another device via sync)
+// invalidates the read cache.
+chrome.storage.onChanged.addListener((changes) => {
+  if (Object.keys(changes).some((k) => k.startsWith('pv:'))) invalidateVaultCache();
+});
 
-      case 'GET_PROMPTS':
-        readVault()
-          .then(({ data }) => sendResponse({ type: 'PROMPTS', prompts: data.prompts }))
-          .catch((err: unknown) => sendResponse({ type: 'ERROR', message: errorMessage(err) }));
-        return true;
-
-      case 'GET_SETTINGS':
-        readVault()
-          .then(({ data }) => sendResponse({ type: 'SETTINGS', settings: data.settings }))
-          .catch((err: unknown) => sendResponse({ type: 'ERROR', message: errorMessage(err) }));
-        return true;
-
-      case 'INCREMENT_USAGE':
-        // Writes are serialized through the queue so simultaneous bumps don't clobber.
-        enqueue(() => incrementUsage(message.id))
-          .then(() => sendResponse({ type: 'OK' }))
-          .catch((err: unknown) => sendResponse({ type: 'ERROR', message: errorMessage(err) }));
-        return true;
-
-      case 'SET_PINNED':
-        enqueue(() => setPinned(message.id, message.pinned))
-          .then(() => sendResponse({ type: 'OK' }))
-          .catch((err: unknown) => sendResponse({ type: 'ERROR', message: errorMessage(err) }));
-        return true;
-
-      case 'SAVE_SELECTION':
-        // Reuse the same draft flow as the context menu (no duplicate logic).
-        saveSelectionAsDraft(message.text);
-        sendResponse({ type: 'OK' });
-        return false;
-
-      default: {
-        const _exhaustive: never = message;
-        void _exhaustive;
-        return false;
-      }
-    }
-  },
-);
+// Typed message handling. Only our own extension's contexts can reach this listener (no
+// externally_connectable), and we verify the sender anyway as defense in depth.
+chrome.runtime.onMessage.addListener((message: Message, sender, sendResponse) => {
+  if (sender.id !== chrome.runtime.id) return false;
+  void handleMessage(message).then(sendResponse);
+  return true; // keep the channel open for the async response
+});
