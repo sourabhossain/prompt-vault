@@ -16,6 +16,29 @@ export function signature(el: HTMLElement): string {
   return el.textContent ?? '';
 }
 
+/** Editors add or drop spacing and invisible characters (nbsp, zero-width, BOM) around blocks. */
+function compact(s: string): string {
+  return s.replace(/[\s\u00a0\u200b-\u200d\u2060\ufeff]+/g, '');
+}
+
+function occurrences(haystack: string, needle: string): number {
+  let n = 0;
+  for (let i = haystack.indexOf(needle); i !== -1; i = haystack.indexOf(needle, i + needle.length))
+    n++;
+  return n;
+}
+
+/**
+ * Whether one more whole copy of `text` is in the editor than before the insert (spacing and
+ * invisible characters ignored). Counting copies keeps a repeated insert of the same prompt, or
+ * a prompt whose text was already on the page, from looking inserted when it was not.
+ */
+export function insertedWhole(el: HTMLElement, before: string, text: string): boolean {
+  const want = compact(text);
+  if (want === '') return true;
+  return occurrences(compact(signature(el)), want) > occurrences(compact(before), want);
+}
+
 /** execCommand with a record of whether the editor reported an input (covers a no-op diff). */
 function execCommandChanged(el: HTMLElement, text: string, before: string): boolean {
   let inputSeen = false;
@@ -70,27 +93,36 @@ function prefersPasteAlways(el: HTMLElement): boolean {
 }
 
 /**
- * Offer `text` as a plain-text paste. Returns true if the editor handled (canceled) it.
+ * Offer `text` as a plain-text paste: 'taken' if the editor canceled it, 'offered' if it saw the
+ * paste but did not cancel it, 'unavailable' if no paste could be made (nothing was dispatched).
  * Draft reads its selection from React's onSelect, which Chrome's own selectionchange only
  * delivers in a later task; without the synchronous event below, Draft pasted at the old caret
  * and left the typed trigger in place (seen on draftjs.org).
  */
-export function dispatchPlainPaste(el: HTMLElement, text: string): boolean {
+export function dispatchPlainPaste(
+  el: HTMLElement,
+  text: string,
+): 'taken' | 'offered' | 'unavailable' {
   const win = el.ownerDocument.defaultView;
   if (!win || typeof win.ClipboardEvent !== 'function' || typeof win.DataTransfer !== 'function')
-    return false;
+    return 'unavailable';
+  let ev: ClipboardEvent;
   try {
     el.ownerDocument.dispatchEvent(new win.Event('selectionchange'));
     const data = new win.DataTransfer();
     data.setData('text/plain', text);
-    const ev = new win.ClipboardEvent('paste', {
+    ev = new win.ClipboardEvent('paste', {
       clipboardData: data,
       bubbles: true,
       cancelable: true,
     });
-    return !el.dispatchEvent(ev) || ev.defaultPrevented;
   } catch {
-    return false;
+    return 'unavailable';
+  }
+  try {
+    return !el.dispatchEvent(ev) || ev.defaultPrevented ? 'taken' : 'offered';
+  } catch {
+    return 'offered'; // a page handler threw: it may have inserted part of it
   }
 }
 
@@ -148,23 +180,35 @@ export function insertIntoContentEditable(
   trySelection(el, range);
 
   // Draft.js or Lexical and multi-line text, or any text in CKEditor 5: let the editor insert it
-  // through its own paste handling. If it does not take the paste, continue with the normal chain
-  // (nothing changed).
+  // through its own paste handling. Once the paste reached the editor, no other path ever
+  // inserts: an editor that inserted it without canceling (at once or a frame later) got a
+  // second copy from the chain below (local fixture). Whether the prompt arrived is decided
+  // from the content once the editor has settled; if it never does, it goes to the clipboard.
   const viaPaste = prefersPasteAlways(el) || (text.includes('\n') && prefersPasteForLines(el));
-  if (viaPaste && dispatchPlainPaste(el, text)) {
-    return signature(el) !== before
-      ? { ok: true, tier: 1, verified: true }
-      : {
-          ok: true,
-          tier: 1,
-          verified: false,
-          frameworkCanceledNoChange: true,
-          signatureBefore: before,
-        };
+  if (viaPaste) {
+    const outcome = dispatchPlainPaste(el, text);
+    if (signature(el) !== before) {
+      return { ok: true, tier: 1, verified: true, editorApplied: true, signatureBefore: before };
+    }
+    if (outcome !== 'unavailable') {
+      return {
+        ok: true,
+        tier: 1,
+        verified: false,
+        frameworkCanceledNoChange: true,
+        signatureBefore: before,
+        editorApplied: true,
+      };
+    }
   }
 
   // Tier 1: beforeinput probe. Cancellation ALWAYS stops escalation (avoids double-insert).
-  if (!dispatchBeforeInput(el, text)) {
+  const notCanceled = dispatchBeforeInput(el, text);
+  if (notCanceled && signature(el) !== before) {
+    // The editor changed the content on a beforeinput it did not cancel: never insert again.
+    return { ok: true, tier: 1, verified: true, editorApplied: true, signatureBefore: before };
+  }
+  if (!notCanceled) {
     const changed = signature(el) !== before;
     return changed
       ? { ok: true, tier: 1, verified: true }

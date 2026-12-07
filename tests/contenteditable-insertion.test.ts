@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { pickStrategy } from '../src/content/insertion';
 import {
   dispatchBeforeInput,
+  insertedWhole,
   insertIntoContentEditable,
   manualInsertRange,
 } from '../src/content/insertion/contentEditable';
@@ -116,6 +117,36 @@ describe('insertIntoContentEditable tiers', () => {
     expect(host.textContent).toBe('hiX');
     expect(inputType).toBe('insertText');
   });
+
+  it('never inserts again after an editor changed the content on a beforeinput it did not cancel', () => {
+    // A second copy came from the next tier before (same class as the paste duplicate).
+    const host = ce('hi');
+    host.addEventListener('beforeinput', (e) => {
+      host.textContent = `hi${(e as InputEvent).data ?? ''}`; // inserts, does not cancel
+    });
+    let inputs = 0;
+    host.addEventListener('input', () => inputs++);
+
+    const result = insertIntoContentEditable(host, caretAtEnd(host), 'X');
+    expect(result).toMatchObject({ ok: true, tier: 1, editorApplied: true, signatureBefore: 'hi' });
+    expect(host.textContent).toBe('hiX');
+    expect(inputs).toBe(0); // neither execCommand nor the manual tier ran
+  });
+});
+
+describe('insertedWhole', () => {
+  it('confirms a whole prompt, ignoring spacing and invisible characters editors add', () => {
+    const host = ce('Hi\u00a0Line one\u200b\n\nLine two');
+    expect(insertedWhole(host, 'Hi', 'Line one\nLine two')).toBe(true);
+  });
+
+  it('reports a partial insert and a prompt that was already on the page', () => {
+    const host = ce('Hi Line one');
+    expect(insertedWhole(host, 'Hi', 'Line one\nLine two')).toBe(false);
+    const again = ce('Line one Line one');
+    expect(insertedWhole(again, 'Line one', 'Line one')).toBe(true); // one more copy
+    expect(insertedWhole(again, 'Line one Line one', 'Line one')).toBe(false); // none added
+  });
 });
 
 describe('manualInsertRange', () => {
@@ -199,7 +230,7 @@ describe('Draft.js multi-line insertion', () => {
     range.setEnd(host.firstChild!, 23);
 
     const result = insertIntoContentEditable(host, range, 'First line\nSecond line\n');
-    expect(result).toEqual({ ok: true, tier: 1, verified: true });
+    expect(result).toMatchObject({ ok: true, tier: 1, verified: true, editorApplied: true });
     expect(host.textContent).toBe('Existing words. First line\nSecond line\n');
     expect(seen).toEqual({ paste: 1, beforeinput: 0, input: 0 });
     // Draft must learn the new selection (the typed trigger) before the paste arrives.
@@ -207,13 +238,47 @@ describe('Draft.js multi-line insertion', () => {
     document.removeEventListener('selectionchange', onSelChange);
   });
 
-  it('falls back to the normal chain when Draft does not take the paste', () => {
+  it('inserts nothing else when Draft sees the paste but does not take it', () => {
+    // It may still insert it later; a second path could add a second copy. The controller
+    // decides from the content once the editor settles (clipboard if nothing arrives).
+    const host = draft('hi');
+    const seen = track(host);
+    const result = insertIntoContentEditable(host, caretAtEnd(host), 'a\nb');
+    expect(result).toMatchObject({
+      ok: true,
+      frameworkCanceledNoChange: true,
+      editorApplied: true,
+    });
+    expect(host.textContent).toBe('hi');
+    expect(seen).toEqual({ paste: 1, beforeinput: 0, input: 0 });
+  });
+
+  it('uses the normal chain when no paste can be made at all', () => {
+    const win = window as unknown as Record<string, unknown>;
+    win.ClipboardEvent = undefined;
     const host = draft('hi');
     const seen = track(host);
     const result = insertIntoContentEditable(host, caretAtEnd(host), 'a\nb');
     expect(result).toEqual({ ok: true, tier: 3, verified: false });
     expect(host.textContent).toBe('hia\nb');
-    expect(seen).toEqual({ paste: 1, beforeinput: 1, input: 1 });
+    expect(seen).toEqual({ paste: 0, beforeinput: 1, input: 1 });
+  });
+
+  it('never inserts twice when an editor inserts the paste a frame later without canceling', () => {
+    // Local fixture: the chain inserted at once, then the editor's late insert added a copy.
+    const root = ce('hi');
+    root.setAttribute('data-lexical-editor', 'true');
+    const seen = track(root);
+    let late: (() => void) | null = null;
+    root.addEventListener('paste', (e) => {
+      const pasted = (e as FakeClipboardEvent).clipboardData?.getData('text/plain') ?? '';
+      late = () => (root.textContent += pasted);
+    });
+    insertIntoContentEditable(root, caretAtEnd(root), 'a\nb');
+    expect(root.textContent).toBe('hi'); // nothing inserted by us
+    late!();
+    expect(root.textContent).toBe('hia\nb'); // the editor's own copy is the only one
+    expect(seen).toEqual({ paste: 1, beforeinput: 0, input: 0 });
   });
 
   it('hands multi-line text to Lexical as a paste too', () => {
@@ -232,7 +297,7 @@ describe('Draft.js multi-line insertion', () => {
     range.collapse(true);
 
     const result = insertIntoContentEditable(root, range, 'Line one\nLine two');
-    expect(result).toEqual({ ok: true, tier: 1, verified: true });
+    expect(result).toMatchObject({ ok: true, tier: 1, verified: true, editorApplied: true });
     expect(root.textContent).toBe('AAALine one\nLine two BBB');
     expect(seen).toEqual({ paste: 1, beforeinput: 0, input: 0 });
   });
@@ -254,21 +319,63 @@ describe('Draft.js multi-line insertion', () => {
       range.setEnd(root.firstChild!, 7);
 
       const result = insertIntoContentEditable(root, range, text);
-      expect(result).toEqual({ ok: true, tier: 1, verified: true });
+      expect(result).toMatchObject({ ok: true, tier: 1, verified: true, editorApplied: true });
       expect(root.textContent).toBe(`AAA ${text} BBB`);
       expect(seen).toEqual({ paste: 1, beforeinput: 0, input: 0 });
     }
   });
 
-  it('falls back to the normal chain when CKEditor 5 does not take the paste', () => {
+  it('inserts nothing else when CKEditor 5 sees the paste but does not take it', () => {
     const root = ce('hi');
     root.className = 'ck ck-content ck-editor__editable';
     const seen = track(root);
     const result = insertIntoContentEditable(root, caretAtEnd(root), ' there');
-    expect(seen.paste).toBe(1);
-    expect(seen.beforeinput).toBe(1);
-    expect(result.ok).toBe(true);
-    expect(root.textContent).toBe('hi there');
+    expect(result).toMatchObject({
+      ok: true,
+      frameworkCanceledNoChange: true,
+      editorApplied: true,
+    });
+    expect(seen).toEqual({ paste: 1, beforeinput: 0, input: 0 });
+    expect(root.textContent).toBe('hi');
+  });
+
+  it('never inserts a second copy when an editor inserts the paste without canceling it', () => {
+    // Local fixture: the prompt landed twice (paste, then the normal chain).
+    const root = ce('AAA //q BBB');
+    root.setAttribute('data-lexical-editor', 'true');
+    const seen = track(root);
+    root.addEventListener('paste', (e) => {
+      const pasted = (e as FakeClipboardEvent).clipboardData?.getData('text/plain') ?? '';
+      root.textContent = `AAA ${pasted} BBB`; // inserted, not canceled
+    });
+    const range = document.createRange();
+    range.setStart(root.firstChild!, 4);
+    range.setEnd(root.firstChild!, 7);
+
+    const result = insertIntoContentEditable(root, range, 'Line one\nLine two');
+    expect(result).toMatchObject({ ok: true, tier: 1, editorApplied: true });
+    expect(root.textContent).toBe('AAA Line one\nLine two BBB');
+    expect(seen).toEqual({ paste: 1, beforeinput: 0, input: 0 });
+  });
+
+  it('reports a canceled paste with no change for the deferred check, inserting nothing', () => {
+    const root = ce('AAA //q BBB');
+    root.className = 'ck ck-content ck-editor__editable';
+    const seen = track(root);
+    root.addEventListener('paste', (e) => e.preventDefault()); // accepted, nothing inserted
+    const range = document.createRange();
+    range.setStart(root.firstChild!, 4);
+    range.setEnd(root.firstChild!, 7);
+
+    const result = insertIntoContentEditable(root, range, 'বাংলা ক্ষ 🙂');
+    expect(result).toMatchObject({
+      ok: true,
+      frameworkCanceledNoChange: true,
+      editorApplied: true,
+      signatureBefore: 'AAA //q BBB',
+    });
+    expect(root.textContent).toBe('AAA //q BBB');
+    expect(seen).toEqual({ paste: 1, beforeinput: 0, input: 0 });
   });
 
   it('keeps single-line text and other editors on the normal chain', () => {

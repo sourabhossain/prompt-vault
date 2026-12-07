@@ -18,6 +18,12 @@ export type InsertionResult =
       frameworkCanceledNoChange?: boolean;
       /** Content signature taken before the insert, for a deferred (next-frame) re-check. */
       signatureBefore?: string;
+      /**
+       * The editor changed the content itself (it handled a paste, or reacted to a beforeinput it
+       * did not cancel). Nothing else was inserted, so the prompt can never land twice; whether
+       * the whole prompt arrived is confirmed once the editor has settled.
+       */
+      editorApplied?: boolean;
     }
   | { ok: false; reason: 'unsupported' | 'detached' };
 

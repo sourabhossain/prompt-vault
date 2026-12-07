@@ -389,6 +389,202 @@ describe('typed trigger', () => {
     }
   });
 
+  // Insertion safety: never twice, never a false success, never a stale caret move.
+  function layoutForRanges(): void {
+    const proto = Range.prototype as unknown as Record<string, unknown>;
+    proto.getBoundingClientRect = () => new DOMRect(10, 100, 0, 16);
+    proto.getClientRects = () => [new DOMRect(10, 100, 0, 16)];
+  }
+  const fallbackLogged = (detail: string): boolean =>
+    fake.sent.some(
+      (m) =>
+        m.type === 'LOG' &&
+        (m as { event?: string }).event === 'insert-fallback-copy' &&
+        (m as { detail?: string }).detail === detail,
+    );
+
+  async function insertWith(body: string, editor: (ce: HTMLElement) => void): Promise<HTMLElement> {
+    layoutForRanges();
+    await updateSettings({ focusIconMode: 'off' });
+    await createPrompt({ title: 'Safety', body });
+    startContentScript();
+    const ce = typeIntoCE('x //');
+    editor(ce);
+    await waitFor(() => items().length === 1);
+    fake.sent.length = 0;
+    key('Tab');
+    return ce;
+  }
+
+  it('an editor that inserts without canceling gets the prompt once, reported as inserted', async () => {
+    const ce = await insertWith('বাংলা ক্ষ 🙂\nLine two', (el) => {
+      el.addEventListener('beforeinput', (e) => {
+        el.textContent = `x ${(e as InputEvent).data ?? ''}`; // inserts, does not cancel
+      });
+    });
+    await waitFor(() => types().includes('RECORD_USAGE'));
+    expect(ce.textContent).toBe('x বাংলা ক্ষ 🙂\nLine two');
+    expect(types()).not.toContain('LOG');
+  });
+
+  it('a partial insert by the editor is not reported as inserted: the whole prompt is copied', async () => {
+    const ce = await insertWith('Line one\nLine two', (el) => {
+      el.addEventListener('beforeinput', () => {
+        el.textContent = 'x Line one'; // keeps only the first line, does not cancel
+      });
+    });
+    await waitFor(() => fallbackLogged('incomplete'));
+    expect(clipboard.written).toEqual(['Line one\nLine two']);
+    expect(ce.textContent).toBe('x Line one'); // nothing undone, nothing inserted again
+    expect(types()).not.toContain('RECORD_USAGE');
+  });
+
+  it('a canceled insert that shows up late is reported as inserted, not as failed', async () => {
+    // Before: "didn't accept the text, copied" after two frames, then the text appeared too.
+    const ce = await insertWith('Late text', (el) => {
+      el.addEventListener('beforeinput', (e) => {
+        e.preventDefault();
+        const data = (e as InputEvent).data ?? '';
+        setTimeout(() => (el.textContent = `x ${data}`), 200);
+      });
+    });
+    await waitFor(() => types().includes('RECORD_USAGE'), 2000);
+    expect(ce.textContent).toBe('x Late text');
+    expect(fallbackLogged('canceled')).toBe(false);
+    expect(clipboard.written).toEqual([]);
+  });
+
+  it('a canceled insert that never shows up is copied, not inserted, and the field is untouched', async () => {
+    const ce = await insertWith('Never', (el) => {
+      el.addEventListener('beforeinput', (e) => e.preventDefault());
+    });
+    await waitFor(() => fallbackLogged('canceled'), 2000);
+    expect(clipboard.written).toEqual(['Never']);
+    expect(ce.textContent).toBe('x //');
+    expect(types()).not.toContain('RECORD_USAGE');
+  });
+
+  function spyCaretMoves(): { log: string[]; restore: () => void } {
+    const log: string[] = [];
+    const selProto = Selection.prototype as unknown as Record<string, unknown>;
+    const had = 'modify' in selProto;
+    const original = selProto.modify;
+    selProto.modify = () => void log.push('modify');
+    return {
+      log,
+      restore: () => {
+        if (had) selProto.modify = original;
+        else delete selProto.modify;
+      },
+    };
+  }
+
+  it('a key pressed before the editor settles cancels the delayed {{cursor}} move', async () => {
+    const spy = spyCaretMoves();
+    try {
+      const ce = await insertWith('Hello {{cursor}}world', () => undefined);
+      await waitFor(() => ce.textContent === 'x Hello world');
+      key('a'); // the user is already typing
+      await waitFor(() => types().includes('RECORD_USAGE'));
+      await tick(80);
+      expect(spy.log).toEqual([]);
+    } finally {
+      spy.restore();
+    }
+  });
+
+  it('an editor removed before it settles gets no delayed {{cursor}} move', async () => {
+    const spy = spyCaretMoves();
+    try {
+      const ce = await insertWith('Hello {{cursor}}world', () => undefined);
+      await waitFor(() => ce.textContent === 'x Hello world');
+      ce.remove(); // re-rendered away or the page moved on
+      await waitFor(() => types().includes('RECORD_USAGE'));
+      await tick(80);
+      expect(spy.log).toEqual([]);
+    } finally {
+      spy.restore();
+    }
+  });
+
+  it('a caret moved to another editor before it settles is left alone', async () => {
+    const spy = spyCaretMoves();
+    try {
+      const ce = await insertWith('Hello {{cursor}}world', () => undefined);
+      await waitFor(() => ce.textContent === 'x Hello world');
+      const other = document.createElement('div');
+      other.setAttribute('contenteditable', 'true');
+      other.textContent = 'other';
+      document.body.appendChild(other);
+      const r = document.createRange();
+      r.setStart(other.firstChild!, 2);
+      r.collapse(true);
+      getSelection()!.removeAllRanges();
+      getSelection()!.addRange(r);
+      await waitFor(() => types().includes('RECORD_USAGE'));
+      await tick(80);
+      expect(spy.log).toEqual([]);
+    } finally {
+      spy.restore();
+    }
+  });
+
+  // Slate cancels beforeinput and renders the character itself: no input event follows.
+  function slateLike(slate: boolean): HTMLElement {
+    const ce = document.createElement('div');
+    ce.setAttribute('contenteditable', 'true');
+    if (slate) ce.setAttribute('data-slate-editor', 'true');
+    ce.textContent = 'hello ';
+    document.body.appendChild(ce);
+    ce.focus();
+    const r = document.createRange();
+    r.setStart(ce.firstChild!, 6);
+    r.collapse(true);
+    getSelection()!.removeAllRanges();
+    getSelection()!.addRange(r);
+    ce.addEventListener('beforeinput', (e) => {
+      e.preventDefault();
+      ce.textContent += (e as InputEvent).data ?? '';
+      const end = document.createRange();
+      end.setStart(ce.firstChild!, ce.textContent!.length);
+      end.collapse(true);
+      getSelection()!.removeAllRanges();
+      getSelection()!.addRange(end);
+    });
+    return ce;
+  }
+  const typeChar = (el: HTMLElement, ch: string): void =>
+    void el.dispatchEvent(
+      new InputEvent('beforeinput', {
+        inputType: 'insertText',
+        data: ch,
+        bubbles: true,
+        cancelable: true,
+      }),
+    );
+
+  it('opens the list right after the trigger in a Slate editor (no input event)', async () => {
+    layoutForRanges();
+    await seed();
+    startContentScript();
+    const ce = slateLike(true);
+    typeChar(ce, '/');
+    typeChar(ce, '/');
+    expect(ce.textContent).toBe('hello //');
+    await waitFor(() => items().length === 2);
+  });
+
+  it('keeps every other editor on the input-event path', async () => {
+    layoutForRanges();
+    await seed();
+    startContentScript();
+    const ce = slateLike(false);
+    typeChar(ce, '/');
+    typeChar(ce, '/');
+    await tick(120);
+    expect(types()).not.toContain('SEARCH');
+  });
+
   it('ignores contenteditable surfaces when the CE switch is off', async () => {
     await seed({ contentEditableEnabled: false });
     startContentScript();

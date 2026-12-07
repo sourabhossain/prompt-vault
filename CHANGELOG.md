@@ -100,6 +100,11 @@ account, no server, no analytics, and no new permissions.
   selected no longer replaces the selection.
 - In Lexical and Slate editors, the caret now lands on `{{cursor}}` instead of at the end of the
   prompt.
+- A prompt is never inserted twice, even by an editor that handles the paste in an unusual way. If
+  an editor takes only part of a prompt, or none of it, the whole prompt goes to the clipboard and
+  the message says so.
+- Typing or moving the caret right after inserting is never overridden by the `{{cursor}}` move.
+- In Slate editors, the list opens right after `//`.
 - Bangla wording is consistent across the extension (one term for each idea).
 
 ### Known limitations

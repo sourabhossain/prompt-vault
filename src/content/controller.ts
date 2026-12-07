@@ -7,7 +7,7 @@ import type { Prompt, PromptSummary, Settings } from '../shared/types';
 import { countGraphemes, fillVariables, parseVariables } from '../shared/variables';
 import { call, isOrphaned, onOrphaned, send } from './bridge';
 import { insertText } from './insertion';
-import { signature } from './insertion/contentEditable';
+import { insertedWhole, signature } from './insertion/contentEditable';
 import {
   buildAnchor,
   currentRect,
@@ -341,6 +341,28 @@ async function onInput(ev: Event): Promise<void> {
   const target = eventTarget(ev);
   if (!isEditableTarget(target)) return;
   if (state.popup?.contains(ev)) return; // typing inside our own UI
+  await onEditableChange(target);
+}
+
+/**
+ * Slate cancels beforeinput and renders typed characters itself, so Chrome sends no input event
+ * for them (slatejs.org, measured without the extension) and the list opened only at the next
+ * letter after the trigger. For Slate editors only, a real insert that Slate canceled counts as
+ * input. Every other site keeps the input-event path.
+ */
+function onBeforeInput(ev: Event): void {
+  if (!isUserEvent(ev) || (ev as InputEvent).isComposing) return;
+  if (!(ev as InputEvent).inputType?.startsWith('insert')) return;
+  const target = eventTarget(ev);
+  if (!(target instanceof Element) || !target.closest('[data-slate-editor="true"]')) return;
+  if (!isEditableTarget(target) || state.popup?.contains(ev)) return;
+  // Slate's own listener runs after this one; look once the event is over.
+  window.setTimeout(() => {
+    if (ev.defaultPrevented) void onEditableChange(target);
+  }, 0);
+}
+
+async function onEditableChange(target: EventTarget | null): Promise<void> {
   // A dismissal only exists once initialized, so this runs synchronously, in the event's own
   // turn, before anything is awaited and before the next keystroke can change the field.
   if (state.dismissed) {
@@ -532,11 +554,16 @@ function finish(
   // Rich editors re-render after an insert (whether they took the input over or reacted to the
   // DOM change) and set their own caret a frame later, which undid an earlier {{cursor}} move
   // (playground.lexical.dev, slatejs.org). Move the caret once the editor has settled, and only
-  // while the caret is still in that editor. Text fields have no such re-render.
+  // if this is still the latest insert, the user has not typed or clicked since, and the caret is
+  // still in that editor. Text fields have no such re-render.
   const settles = surface.kind !== 'textfield';
+  if (settles) watchUserActions();
+  const seq = ++insertSeq;
+  const insertedAt = performance.now();
   const placeCursor = (): void => {
     if (cursorOffset === undefined) return;
     if (surface.kind === 'contenteditable') {
+      if (seq !== insertSeq || lastUserActionAt > insertedAt || !el.isConnected) return;
       const sel = selectionFor(surface.host);
       if (!sel?.focusNode || !surface.host.contains(sel.focusNode)) return;
     }
@@ -549,24 +576,64 @@ function finish(
     state.popup?.announce(t('srInserted'));
     send('RECORD_USAGE', { id: prompt.id, host: pageHostname(), chars: text.length });
   };
+  const afterFrames = (fn: () => void): void => {
+    requestAnimationFrame(() => requestAnimationFrame(fn));
+  };
+  const before = result.signatureBefore;
+  // The editor inserted the prompt itself: report success only when the whole prompt is there.
+  // Otherwise nothing is inserted again and nothing is undone: the prompt goes to the clipboard.
+  const confirm = (): void => {
+    if (result.editorApplied && before !== undefined && !insertedWhole(el, before, text)) {
+      void fallbackCopy(text, el, 'incomplete');
+      return;
+    }
+    placeCursor();
+    succeed();
+  };
 
-  if (result.frameworkCanceledNoChange && result.signatureBefore !== undefined) {
-    // An editor took over the input (canceled beforeinput). Async editors apply the change a
-    // frame later, so re-check before concluding anything.
-    const before = result.signatureBefore;
-    requestAnimationFrame(() =>
-      requestAnimationFrame(() => {
-        if (signature(el) !== before) {
-          placeCursor();
-          succeed();
-        } else void fallbackCopy(text, el, 'canceled');
-      }),
-    );
+  if (result.frameworkCanceledNoChange && before !== undefined) {
+    // An editor took over the input (canceled it) with no change yet. Async editors apply it a
+    // frame, or a little, later; only then is "not inserted" reported.
+    afterFrames(() => {
+      if (signature(el) !== before) {
+        confirm();
+        return;
+      }
+      window.setTimeout(() => {
+        if (insertedWhole(el, before, text)) confirm();
+        else void fallbackCopy(text, el, 'canceled');
+      }, LATE_INSERT_MS);
+    });
     return;
   }
-  if (settles) requestAnimationFrame(() => requestAnimationFrame(placeCursor));
+  if (result.editorApplied) {
+    afterFrames(confirm);
+    return;
+  }
+  if (settles) afterFrames(placeCursor);
   if (result.tier === 3) send('LOG', { event: 'insert-manual-tier' });
   succeed();
+}
+
+/** How long a canceled insert may take to show up before it is reported as not inserted. */
+const LATE_INSERT_MS = 500;
+
+// Delayed {{cursor}} moves belong to one insert. A later insert, or any key or click by the user
+// in between, makes them stale: they must never move a caret the user has moved since.
+let insertSeq = 0;
+let lastUserActionAt = 0;
+let watchingUserActions = false;
+
+function noteUserAction(ev: Event): void {
+  if (isUserEvent(ev)) lastUserActionAt = performance.now();
+}
+
+function watchUserActions(): void {
+  if (watchingUserActions) return;
+  watchingUserActions = true;
+  for (const type of ['keydown', 'pointerdown', 'mousedown', 'compositionstart']) {
+    document.addEventListener(type, noteUserAction, { capture: true, passive: true });
+  }
 }
 
 async function copyText(text: string): Promise<boolean> {
@@ -993,6 +1060,7 @@ function detachGuard(): void {
 // --- Start ---------------------------------------------------------------------------------------
 
 const onInputListener = (ev: Event): void => void onInput(ev);
+const onBeforeInputListener = (ev: Event): void => onBeforeInput(ev);
 const onFocusListener = (ev: Event): void => void onFocusIn(ev as FocusEvent);
 const onCompositionListener = (ev: Event): void => void onCompositionEnd(ev);
 
@@ -1004,6 +1072,7 @@ export function startContentScript(): void {
   started = true;
   attachGuard();
   document.addEventListener('input', onInputListener, { passive: true, capture: true });
+  document.addEventListener('beforeinput', onBeforeInputListener, { passive: true, capture: true });
   document.addEventListener('focusin', onFocusListener, { passive: true, capture: true });
   document.addEventListener('compositionend', onCompositionListener, {
     passive: true,
@@ -1027,9 +1096,17 @@ export function stopContentScript(): void {
   window.clearTimeout(state.iconBlurTimer);
   detachGuard();
   document.removeEventListener('input', onInputListener, { capture: true });
+  document.removeEventListener('beforeinput', onBeforeInputListener, { capture: true });
   document.removeEventListener('focusin', onFocusListener, { capture: true });
   document.removeEventListener('compositionend', onCompositionListener, { capture: true });
   detachPopupListeners();
+  insertSeq++; // pending {{cursor}} moves are stale
+  if (watchingUserActions) {
+    watchingUserActions = false;
+    for (const type of ['keydown', 'pointerdown', 'mousedown', 'compositionstart']) {
+      document.removeEventListener(type, noteUserAction, { capture: true });
+    }
+  }
   try {
     chrome.runtime?.onMessage?.removeListener(onTabMessage);
     chrome.storage?.onChanged?.removeListener(onStorageChanged);
@@ -1055,4 +1132,5 @@ export function resetContentStateForTests(): void {
   state.busy = false;
   state.refreshing = false;
   lastOutsidePointer = -Infinity;
+  lastUserActionAt = 0;
 }
