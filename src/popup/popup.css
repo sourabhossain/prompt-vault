@@ -270,3 +270,36 @@ body[data-surface='sidepanel'] .brand {
   overflow-y: auto;
   padding: 14px 14px 0;
 }
+
+/* The current site: one quiet line with a pause/resume switch. */
+.site-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 28px;
+  padding: 0 2px 0 12px;
+  border-radius: var(--pv-radius-control);
+  font-size: var(--pv-fs-meta);
+  color: var(--pv-fg-muted);
+  background: var(--pv-surface);
+}
+
+.site-strip.paused {
+  color: var(--pv-warn-fg);
+  background: var(--pv-warn-bg);
+}
+
+.site-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.footer-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex: none;
+}

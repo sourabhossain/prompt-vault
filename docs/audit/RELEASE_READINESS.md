@@ -1,3 +1,86 @@
+# Release Readiness: Prompt Vault 1.2.0 (with the 1.1.0 assessment)
+
+## 1.2.0 (2026-12-06)
+
+**Verdict: READY WITH DOCUMENTED LIMITATIONS**
+
+No P0, P1 or P2 issue is open (15 found in 1.2: 10 fixed, 5 documented). Every automated gate
+passes on `dist/` and on the packaged zip. Permissions are unchanged and nothing makes a network
+request. The limits are coverage limits: several new flows are unit-tested only, and no real
+third-party site, second device, other OS or screen reader was tested.
+
+The extension was **not** published, uploaded or committed. Publishing needs the owner's approval.
+
+### Release gates
+
+| Gate                                                                          | Result                                                                                |
+| ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| No open P0, P1 or P2                                                          | Met (1 P2 found, fixed and verified: PV-040)                                          |
+| Typecheck, lint, no em dash, formatting                                       | Met                                                                                   |
+| Unit and integration tests                                                    | Met: 464 / 464 in 34 files                                                            |
+| Real-Chrome smoke E2E on `dist/` and on the package                           | Met: 39 / 39 each                                                                     |
+| Real-Chrome deep audit on `dist/` and on the package                          | Met: 30 / 30 each                                                                     |
+| Accessibility scan (axe, WCAG 2.2 AA tags)                                    | Met: 42 runs, 0 violations (some views scanned empty)                                 |
+| No new permission, network call, `eval`, telemetry or external service        | Met (manifest diff; source scan; CSP `connect-src 'self'`)                            |
+| Device-only blocks and variable values never in sync or packs                 | Met (unit tests)                                                                      |
+| Store listing, privacy policy and screenshots match 1.2                       | Met (STORE_LISTING.md and PRIVACY.md updated; screenshots regenerated from the build) |
+| Quick Capture, bulk actions, CSV and pack import, workflows in a real browser | **Not met: unit tests only**                                                          |
+| Mixed 1.1 and 1.2 devices on one Chrome Sync account                          | **Not met: Not Tested** (PV-050 documented)                                           |
+| Real third-party sites, second device, Windows and macOS, screen reader       | **Not met: Not Tested**                                                               |
+| Native-speaker review of the Bangla templates and strings                     | **Not met: Not Tested**                                                               |
+
+### Scores (out of 10, with evidence)
+
+| Category                                       |     1.1 |     1.2 | Basis                                                                                                                               |
+| ---------------------------------------------- | ------: | ------: | ----------------------------------------------------------------------------------------------------------------------------------- |
+| Feature completeness                           |     n/a |     8.0 | Every requested area built; Undo, on-device AI and the dashboard are partial; no Markdown import (FEATURE_IMPLEMENTATION_STATUS.md) |
+| Core functionality                             |     8.5 |     8.0 | Core flows pass in real Chrome; the new flows listed above are unit-tested only                                                     |
+| Insertion engine                               |     8.0 |     8.0 | Unchanged except the per-site trigger and pause, both E2E-tested                                                                    |
+| Template engine (fields, blocks, conditionals) |     8.5 |     8.0 | Broad unit coverage and a health check; more syntax means more edge cases                                                           |
+| Data integrity and sync                        |     8.0 |     7.5 | Second chunked record with hash and last-known-good copy; mixed-version sync not tested (PV-050)                                    |
+| Backup and recovery                            |     9.0 |     8.5 | Backups include the workspace data; CSV and packs unit-tested, not driven in a browser                                              |
+| Security                                       |     8.5 |     8.5 | No new permission or network code; CSV formula protection; validated messages; no external pen test                                 |
+| Privacy                                        |     9.0 |     9.0 | Privacy page with Clear for every item; source URL stripped; packs exclude personal data; drafts gap fixed (PV-041)                 |
+| Performance                                    |     8.5 |     8.0 | Runtime unchanged within noise; content script +7.5 %, zip +26 %                                                                    |
+| Accessibility (WCAG 2.2 AA)                    |     7.0 |     7.0 | axe clean on 42 runs; no screen reader; input border contrast (PV-036)                                                              |
+| UI and microcopy                               |     8.0 |     7.5 | 11 new views reviewed by screenshot; no user testing                                                                                |
+| Bangla                                         |     n/a |     7.0 | Every string translated (E2E check); 25 Bangla templates; no native review; AI does not support Bangla                              |
+| Compatibility                                  |     6.0 |     6.0 | Local pages only; 0 real sites tested                                                                                               |
+| Code quality and tests                         |     9.0 |     8.5 | 86 new tests, regression test per fixed defect; new flows lack E2E                                                                  |
+| Store and docs accuracy                        |     8.5 |     8.5 | Listing, privacy policy, user guide and docs checked against the UI strings                                                         |
+| **Overall**                                    | **8.2** | **7.9** | Weighted by user risk; capped by untested real sites and unit-only coverage of new flows                                            |
+
+No category is 10: each has an untested dimension listed above. The overall score is lower than
+1.1 because the product is much larger while real-browser coverage grew less.
+
+### Known limitations shipped (disclosed)
+
+1. The 1.1 limitations below still apply (real sites, PV-035 to PV-037, PV-S01 to PV-S04).
+2. The options Undo stack is cleared when the page reloads (PV-046).
+3. On-device AI cannot read or write Bangla; translation is not implemented (PV-047).
+4. A device still on 1.1 that rewrites settings resets the five new settings (PV-050).
+5. Global variables are not encrypted (PV-045); the UI and PRIVACY.md say so.
+6. A subdomain paused by a parent-domain rule can only be changed on the Sites page (PV-048).
+
+### Before uploading
+
+1. Run MANUAL_TESTING.md sections 1 to 4 on the packaged zip in a normal Chrome on ChatGPT,
+   Claude, Gemini and Gmail.
+2. By hand, once: Quick Capture from the right-click menu, a bulk move with Undo, a CSV import
+   with mapping, a pack import, and one workflow run.
+3. If any device on the account still runs 1.1, update it, or recheck the five new settings
+   afterwards.
+4. Ask a native Bangla editor to review the Bangla templates and the new strings.
+5. Upload `prompt-vault-1.2.0.zip` (below) and the regenerated `store-assets/`.
+6. Do not upload `prompt-vault-1.1.0.zip` from the working folder: it was overwritten by an
+   interim 1.2 build before the version bump, so it is not the audited 1.1.0 package and its
+   hash does not match the one in the 1.1.0 section.
+
+Package: `prompt-vault-1.2.0.zip`, 458,075 bytes, 39 files, SHA-256
+`6888ba0856c89a36202cd504de6660252b9f71263c61e9e4355f16229b57203a`.
+
+---
+
 # Release Readiness: Prompt Vault 1.1.0
 
 **Verdict: READY WITH DOCUMENTED LIMITATIONS**

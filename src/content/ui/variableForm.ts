@@ -1,12 +1,13 @@
 import { humanizeLabel } from '../../shared/humanize';
 import { t } from '../../shared/i18n';
-import type { VariableField } from '../../shared/variables';
+import { isTruthy, type VariableField } from '../../shared/variables';
 
 // The fill-in form shown (inside the popup's closed Shadow DOM) when a chosen prompt contains
 // {{variables}}. Built as a real <form> so Enter/submit behavior is native and testable.
 //
-// Field kinds: text (<input>), long (<textarea>; Ctrl/Cmd+Enter inserts) and choice
-// (<select>). Each field starts from the value the user typed last time (when remembering is
+// Field kinds: text (<input>), long (<textarea>; Ctrl/Cmd+Enter inserts), choice (<select>),
+// bool (checkbox: inserts "yes" or nothing), number and date (native inputs). Required fields
+// ({{name!}}) block Insert until filled, with the reason shown next to the field. Each field starts from the value the user typed last time (when remembering is
 // on), else the template's default.
 
 export interface VariableFormOptions {
@@ -74,6 +75,12 @@ export function buildVariableForm(
     const humanized = humanizeLabel(field.name);
     caption.textContent = humanized;
     row.appendChild(caption);
+    if (field.required) {
+      const req = doc.createElement('span');
+      req.className = 'pv-field-required';
+      req.textContent = t('formRequired');
+      row.appendChild(req);
+    }
 
     // Show the raw variable only when the label is more than a re-cased copy of it
     // ("yesterday" → "Yesterday" needs no hint; "q3_rev" → "Q3 rev" might).
@@ -102,6 +109,24 @@ export function buildVariableForm(
       }
       select.value = field.options.includes(initial) ? initial : field.default;
       control = select;
+    } else if (field.kind === 'bool') {
+      const box = doc.createElement('input');
+      box.type = 'checkbox';
+      box.className = 'pv-field-check';
+      box.checked = isTruthy(initial);
+      row.classList.add('pv-field-inline');
+      control = box;
+    } else if (field.kind === 'number' || field.kind === 'date') {
+      const input = doc.createElement('input');
+      input.type = field.kind;
+      input.className = 'pv-field-input';
+      input.autocomplete = 'off';
+      if (field.kind === 'number') {
+        input.step = 'any';
+        input.inputMode = 'decimal';
+      }
+      input.value = initial;
+      control = input;
     } else if (field.kind === 'long') {
       const area = doc.createElement('textarea');
       area.className = 'pv-field-input pv-field-area';
@@ -119,8 +144,14 @@ export function buildVariableForm(
     }
     control.name = field.name;
     control.id = `pv-field-${index}`;
+    if (field.required) control.setAttribute('aria-required', 'true');
     controls.set(field.name, control);
     row.appendChild(control);
+    const error = doc.createElement('span');
+    error.className = 'pv-field-error';
+    error.id = `pv-field-error-${index}`;
+    error.hidden = true;
+    row.appendChild(error);
     form.appendChild(row);
   });
 
@@ -152,15 +183,49 @@ export function buildVariableForm(
   function collect(): Record<string, string> {
     // Null prototype: assigning values['__proto__'] must store the typed text, not be dropped.
     const values: Record<string, string> = Object.create(null) as Record<string, string>;
-    for (const [name, control] of controls) values[name] = control.value;
+    for (const [name, control] of controls)
+      values[name] =
+        control instanceof HTMLInputElement && control.type === 'checkbox'
+          ? control.checked
+            ? 'yes'
+            : ''
+          : control.value;
     return values;
+  }
+
+  /** Required fields still empty get an inline message; the first one takes focus. */
+  function validate(values: Record<string, string>): boolean {
+    let first: FieldControl | null = null;
+    fields.forEach((field) => {
+      const control = controls.get(field.name);
+      const error = control?.parentElement?.querySelector<HTMLElement>('.pv-field-error');
+      if (!control || !error) return;
+      const missing = field.required === true && (values[field.name] ?? '').trim() === '';
+      error.hidden = !missing;
+      error.textContent = missing ? t('formRequiredMissing') : '';
+      if (missing) {
+        control.setAttribute('aria-invalid', 'true');
+        control.setAttribute('aria-describedby', error.id);
+        first ??= control;
+      } else {
+        control.removeAttribute('aria-invalid');
+        control.removeAttribute('aria-describedby');
+      }
+    });
+    if (first) (first as FieldControl).focus();
+    return first === null;
+  }
+
+  function submitIfValid(): void {
+    const values = collect();
+    if (validate(values)) options.onSubmit(values);
   }
 
   // Submit must reach OUR handler only, never a host-page form ancestor.
   form.addEventListener('submit', (e) => {
     e.preventDefault();
     e.stopPropagation();
-    options.onSubmit(collect());
+    submitIfValid();
   });
 
   function handleKeydown(e: KeyboardEvent, target: Element | null): void {
@@ -177,7 +242,7 @@ export function buildVariableForm(
       if (target instanceof HTMLTextAreaElement && !(e.ctrlKey || e.metaKey)) return; // newline
       e.preventDefault();
       e.stopPropagation();
-      options.onSubmit(collect());
+      submitIfValid();
       return;
     }
     if (e.key === 'Tab') {
@@ -204,7 +269,10 @@ export function buildVariableForm(
       const first = controls.values().next().value;
       if (first) {
         first.focus();
-        if (first instanceof HTMLInputElement || first instanceof HTMLTextAreaElement)
+        if (
+          (first instanceof HTMLInputElement && first.type === 'text') ||
+          first instanceof HTMLTextAreaElement
+        )
           first.select();
       } else {
         submit.focus();

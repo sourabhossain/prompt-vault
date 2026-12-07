@@ -1,5 +1,11 @@
-import { MAX_DIAGNOSTICS, MAX_HISTORY_VERSIONS, STORAGE_KEYS } from './constants';
-import type { Prompt, PromptVersion, UsageStat } from './types';
+import {
+  MAX_DIAGNOSTICS,
+  MAX_HISTORY_VERSIONS,
+  MAX_RECENT_SEARCHES,
+  MAX_USAGE_HISTORY,
+  STORAGE_KEYS,
+} from './constants';
+import type { HistoryEntry, Prompt, PromptVersion, UsageStat } from './types';
 
 // Device-local data that must NEVER enter Chrome Sync: usage statistics, earlier versions,
 // remembered form values, weekly insights, the editor autosave draft, diagnostics and the
@@ -140,6 +146,79 @@ export async function readInsights(now = Date.now()): Promise<{
   return { thisWeek: { inserts: current.n, chars: current.c }, total: { inserts, chars } };
 }
 
+// --- Usage history (id + time only; retention and an off switch in Settings) ----------------
+
+const DAY_MS = 86_400_000;
+
+function cleanHistory(v: unknown, days: number, now: number): HistoryEntry[] {
+  if (!Array.isArray(v)) return [];
+  const cutoff = now - Math.max(1, days) * DAY_MS;
+  return v
+    .filter(
+      (e): e is HistoryEntry =>
+        typeof e === 'object' &&
+        e !== null &&
+        typeof (e as HistoryEntry).id === 'string' &&
+        typeof (e as HistoryEntry).at === 'number' &&
+        (e as HistoryEntry).at >= cutoff,
+    )
+    .slice(0, MAX_USAGE_HISTORY);
+}
+
+/** Add one use (newest first). Entries older than `days` are dropped on every write. */
+export async function recordUsageHistory(
+  id: string,
+  days: number,
+  now = Date.now(),
+): Promise<void> {
+  await withLocalLock(async () => {
+    const list = cleanHistory(await getLocal<unknown>(STORAGE_KEYS.usageHistory, []), days, now);
+    list.unshift({ id, at: now });
+    await chrome.storage.local.set({
+      [STORAGE_KEYS.usageHistory]: list.slice(0, MAX_USAGE_HISTORY),
+    });
+  });
+}
+
+export async function readUsageHistory(days: number, now = Date.now()): Promise<HistoryEntry[]> {
+  return cleanHistory(await getLocal<unknown>(STORAGE_KEYS.usageHistory, []), days, now);
+}
+
+export async function clearUsageHistory(): Promise<void> {
+  await withLocalLock(() => chrome.storage.local.remove(STORAGE_KEYS.usageHistory));
+}
+
+/** Drop usage statistics and weekly insights (Privacy: "Clear statistics"). */
+export async function clearUsageStats(): Promise<void> {
+  await withLocalLock(() =>
+    chrome.storage.local.remove([STORAGE_KEYS.stats, STORAGE_KEYS.insights]),
+  );
+}
+
+// --- Recent library searches (device-local, follow the history switch) ---------------------
+
+export async function readRecentSearches(): Promise<string[]> {
+  const v = await getLocal<unknown>(STORAGE_KEYS.recentSearches, []);
+  return Array.isArray(v)
+    ? v.filter((x): x is string => typeof x === 'string').slice(0, MAX_RECENT_SEARCHES)
+    : [];
+}
+
+export async function pushRecentSearch(query: string): Promise<void> {
+  const q = query.trim().slice(0, 200);
+  if (q.length < 2) return;
+  await withLocalLock(async () => {
+    const list = (await readRecentSearches()).filter((x) => x !== q);
+    await chrome.storage.local.set({
+      [STORAGE_KEYS.recentSearches]: [q, ...list].slice(0, MAX_RECENT_SEARCHES),
+    });
+  });
+}
+
+export async function clearRecentSearches(): Promise<void> {
+  await withLocalLock(() => chrome.storage.local.remove(STORAGE_KEYS.recentSearches));
+}
+
 // --- History -------------------------------------------------------------------------------
 
 type HistoryMap = Record<string, PromptVersion[]>;
@@ -187,11 +266,13 @@ export async function clearLastValues(): Promise<void> {
 export async function forgetPromptLocalData(ids: string[]): Promise<void> {
   if (ids.length === 0) return;
   await withLocalLock(async () => {
-    const [stats, history, values] = await Promise.all([
+    const [stats, history, values, uses] = await Promise.all([
       readUsageStats(),
       getLocal<HistoryMap>(STORAGE_KEYS.history, {}),
       getLocal<ValuesMap>(STORAGE_KEYS.lastValues, {}),
+      getLocal<unknown>(STORAGE_KEYS.usageHistory, []),
     ]);
+    const gone = new Set(ids);
     for (const id of ids) {
       delete stats[id];
       delete history[id];
@@ -201,11 +282,14 @@ export async function forgetPromptLocalData(ids: string[]): Promise<void> {
       [STORAGE_KEYS.stats]: stats,
       [STORAGE_KEYS.history]: history,
       [STORAGE_KEYS.lastValues]: values,
+      [STORAGE_KEYS.usageHistory]: Array.isArray(uses)
+        ? uses.filter((e: unknown) => !gone.has((e as HistoryEntry | null)?.id ?? ''))
+        : [],
     });
   });
 }
 
-// --- Editor autosave (session) -----------------------------------------------------------------
+// --- Editor autosave (device-local; survives closing the popup and a browser restart) ----------
 
 export interface EditorDraft {
   /** The prompt being edited, or null for a new prompt. */
@@ -216,15 +300,16 @@ export interface EditorDraft {
   category: string;
   shortcut: string;
   localOnly: boolean;
+  workspace?: string;
   savedAt: number;
 }
 
 export async function saveEditorDraft(draft: EditorDraft): Promise<void> {
-  await sessionArea().set({ [STORAGE_KEYS.editorDraft]: draft });
+  await chrome.storage.local.set({ [STORAGE_KEYS.editorDraft]: draft });
 }
 
 export async function readEditorDraft(): Promise<EditorDraft | null> {
-  const res = await sessionArea().get(STORAGE_KEYS.editorDraft);
+  const res = await chrome.storage.local.get(STORAGE_KEYS.editorDraft);
   const value = res[STORAGE_KEYS.editorDraft] as Partial<EditorDraft> | undefined;
   if (!value || typeof value !== 'object') return null;
   return {
@@ -237,12 +322,15 @@ export async function readEditorDraft(): Promise<EditorDraft | null> {
     category: typeof value.category === 'string' ? value.category : 'general',
     shortcut: typeof value.shortcut === 'string' ? value.shortcut : '',
     localOnly: value.localOnly === true,
+    ...(typeof value.workspace === 'string' && value.workspace !== ''
+      ? { workspace: value.workspace }
+      : {}),
     savedAt: typeof value.savedAt === 'number' ? value.savedAt : 0,
   };
 }
 
 export async function clearEditorDraft(): Promise<void> {
-  await sessionArea().remove(STORAGE_KEYS.editorDraft);
+  await chrome.storage.local.remove(STORAGE_KEYS.editorDraft);
 }
 
 // --- Diagnostics (session ring buffer; event names and codes only, never prompt content) -----

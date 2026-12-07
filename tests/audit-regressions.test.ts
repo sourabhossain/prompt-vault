@@ -51,6 +51,11 @@ const settings: Settings = {
   density: 'compact',
   rememberValues: true,
   ratePromptDismissed: false,
+  contextRanking: true,
+  historyEnabled: true,
+  historyDays: 30,
+  statsEnabled: true,
+  defaultSort: 'recent',
 };
 
 let fake: FakeChrome;

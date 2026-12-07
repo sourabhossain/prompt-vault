@@ -1,7 +1,7 @@
-# Chrome Web Store Submission Sheet: Prompt Vault 1.1.0
+# Chrome Web Store Submission Sheet: Prompt Vault 1.2.0
 
 Everything the reviewer form asks for. Copy fields verbatim, and capture the assets from the
-real packaged build (`prompt-vault-1.1.0.zip`). The listing is provided in **English** and
+real packaged build (`prompt-vault-1.2.0.zip`). The listing is provided in **English** and
 **Bangla (বাংলা)**. The extension itself is localized in both languages (`default_locale: en`).
 
 ---
@@ -40,8 +40,17 @@ Prompt Vault keeps your best prompts one keystroke away, in almost any text box,
 
 - Fill-in fields with defaults, multi-line notes and choices: `{{name}}`, `{{tone:formal|casual}}`.
 - `{{clipboard}}`, `{{cursor}}`, today's date, the page title and the page URL.
-- Live preview, version history and optional on-device AI to improve a prompt or suggest a
-  title.
+- Required fields, checkboxes, dates and conditional text, plus reusable blocks such as a
+  signature and your own variables (name, company) in separate profiles.
+- Live preview, a playground, version history and optional on-device AI to improve a prompt,
+  suggest a variation or suggest a title.
+
+**Your prompt workspace**
+
+- Save selected text from any page with Quick Capture, with a duplicate check.
+- Workspaces, smart collections, saved searches and bulk actions with Undo.
+- 68 ready-made templates in English and Bangla, step-by-step workflows, and a health check.
+- Pause suggestions or change the trigger on any site.
 
 **Organize and stay safe**
 
@@ -49,7 +58,9 @@ Prompt Vault keeps your best prompts one keystroke away, in almost any text box,
 - Deleting moves a prompt to the Trash, with Undo.
 - A warning before you save something that looks like a card number, API key or password,
   with the option to keep that prompt on this device only.
-- Plain or passphrase-encrypted backups, an import preview, share codes and starter packs.
+- Plain or passphrase-encrypted backups, an import preview, CSV and Markdown export, share
+  codes and prompt packs.
+- A Privacy page that shows everything stored and clears it.
 
 **Private by design**
 
@@ -75,7 +86,16 @@ Prompt Vault আপনার প্রিয় প্রম্পটগুল�
 
 - ডিফল্ট মানসহ ঘর, বড় নোট ও অপশন: `{{নাম}}`, `{{tone:formal|casual}}`।
 - `{{clipboard}}`, `{{cursor}}`, আজকের তারিখ, পেজের শিরোনাম ও ঠিকানা।
-- লাইভ প্রিভিউ, সংস্করণের ইতিহাস, এবং ডিভাইসেই চলা ঐচ্ছিক এআই।
+- আবশ্যিক ঘর, চেকবক্স, তারিখ ও শর্তসাপেক্ষ লেখা; সিগনেচারের মতো বারবার ব্যবহারের ব্লক, আর আলাদা
+  প্রোফাইলে নিজের নাম বা কোম্পানির মতো ভ্যারিয়েবল।
+- লাইভ প্রিভিউ, প্লেগ্রাউন্ড, সংস্করণের ইতিহাস, এবং ডিভাইসেই চলা ঐচ্ছিক এআই (এখনো বাংলা লেখায় নয়)।
+
+**আপনার প্রম্পট ওয়ার্কস্পেস**
+
+- Quick Capture দিয়ে যেকোনো পেজের নির্বাচিত লেখা সংরক্ষণ করুন, একই লেখা আগে থাকলে জানিয়ে দেয়।
+- ওয়ার্কস্পেস, স্মার্ট কালেকশন, সংরক্ষিত সার্চ, আর একসঙ্গে অনেক প্রম্পটে কাজ (Undo সহ)।
+- ইংরেজি ও বাংলায় ৬৮টি তৈরি টেমপ্লেট, ধাপে ধাপে ওয়ার্কফ্লো, আর হেলথ চেক।
+- যেকোনো সাইটে সাজেশন থামিয়ে রাখুন বা ট্রিগার বদলে নিন।
 
 **গোছানো ও নিরাপদ**
 
@@ -83,7 +103,9 @@ Prompt Vault আপনার প্রিয় প্রম্পটগুল�
 - মুছলে প্রম্পট ট্র্যাশে যায়, Undo-ও করা যায়।
 - কার্ড নম্বর, API key বা পাসওয়ার্ডের মতো কিছু থাকলে সংরক্ষণের আগে সতর্ক করে, আর শুধু এই
   ডিভাইসে রাখার সুযোগ দেয়।
-- সাধারণ বা পাসফ্রেজ দিয়ে এনক্রিপ্ট করা ব্যাকআপ, ইমপোর্টের আগে প্রিভিউ, শেয়ার কোড ও স্টার্টার প্যাক।
+- সাধারণ বা পাসফ্রেজ দিয়ে এনক্রিপ্ট করা ব্যাকআপ, ইমপোর্টের আগে প্রিভিউ, CSV ও Markdown এক্সপোর্ট, শেয়ার
+  কোড ও প্রম্পট প্যাক।
+- প্রাইভেসি পেজে দেখা যায় কী কী সংরক্ষিত আছে, আর চাইলে মুছে ফেলা যায়।
 
 **গোপনীয়তা সবার আগে**
 
@@ -99,8 +121,10 @@ _ChatGPT, Claude, Gemini, Gmail, Notion ও LinkedIn তাদের নিজ �
 
 **storage.** Stores the prompt library, categories and settings in Chrome's extension storage
 (`storage.sync`, falling back reversibly to `storage.local` when the sync quota is full).
-Device-local data (usage counts, version history, remembered form values) uses `storage.local`.
-An unsaved editor draft uses `storage.session`. Nothing is transmitted off the device. An
+Blocks, workspaces, variable profiles, workflows and site rules are stored the same way.
+Device-local data (usage counts and usage history, version history, remembered form values,
+unsaved drafts and pending Quick Capture text) uses `storage.local`. Nothing is transmitted off
+the device. An
 optional `storage.managed` schema lets administrators restrict features.
 
 **Host access to all sites (`<all_urls>`).** The core feature is a typed trigger that must work
@@ -113,7 +137,9 @@ insufficient because insertion is triggered by keystrokes and must work without 
 the toolbar icon on each page. Users can block any site in Settings.
 
 **contextMenus.** Adds a single right-click item, “Save selection to Prompt Vault,” shown only
-when text is selected. It stores the selected text as a local draft for a new prompt.
+when text is selected. It opens a small extension window (Quick Capture) with the selected
+text, held on the device in `storage.local` until the user saves or discards it. It becomes
+a prompt only when the user saves it.
 
 **sidePanel.** Lets users keep their library open in Chrome's side panel while they work, and
 insert a prompt into the page with one click. The panel opens only when the user opens it,
@@ -125,7 +151,9 @@ open, so the trigger works there immediately instead of after a manual reload. N
 dynamically built code is ever executed.
 
 **Commands (no permission). `Alt+Shift+P` (changeable at `chrome://extensions/shortcuts`)
-opens search on the current page. A second, unbound command saves the selected text.
+opens search on the current page. Three unbound commands, which the user can assign, save the
+selected text, insert the last used prompt, and open the side panel. Opening the Quick Capture
+window uses `chrome.windows.create`, which needs no permission.
 
 _(Clipboard copy and the `{{clipboard}}` variable use `navigator.clipboard` during a user
 action, which requires no permission. On-device AI uses Chrome's built-in Prompt API, with no

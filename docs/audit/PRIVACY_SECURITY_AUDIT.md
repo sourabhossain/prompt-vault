@@ -1,3 +1,54 @@
+# Privacy and Security Audit: Prompt Vault 1.2.0 (with the 1.1.0 baseline)
+
+## 1.2.0 update (2026-12-06)
+
+Scope: the 1.2 changes (Quick Capture, workspace extras, packs, CSV, usage history, per-site
+rules, new template syntax, popup changes). Same method as the 1.1 audit below: source review,
+unit tests against a fake `chrome.storage` that enforces Chrome's quotas, and real-Chrome runs
+on local pages with synthetic data only. No real site, account or user data was used.
+
+### Permissions, network and code execution
+
+| Check          | Result                                                                                                                                                                                    |
+| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Permissions    | Unchanged: `storage`, `contextMenus`, `sidePanel`, `scripting`, `<all_urls>`. Two new keyboard commands need no permission. Quick Capture uses `chrome.windows.create`, which needs none. |
+| Network        | No `fetch`, `XMLHttpRequest`, `WebSocket` or `sendBeacon` in `src/` (source scan). Extension-page CSP still `connect-src 'self'`.                                                         |
+| Code execution | No `eval` or `new Function`. Templates are filled by a parser; conditionals and filters are a fixed list, not expressions.                                                                |
+| HTML injection | All new views build DOM with `h()` and `textContent`. Insight bar widths are set through CSSOM, not markup.                                                                               |
+| Telemetry      | None. Usage history and counts are local and each has an off switch.                                                                                                                      |
+
+### New data and how it is protected
+
+| Data                               | Control                                                                                                                                                        | Evidence                                                             |
+| ---------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
+| Quick Capture source page          | Off by default; when on, only `origin + path` of an http(s) URL, max 500 characters, no credentials, query or fragment                                         | `sanitizeSourceUrl` unit test (token in the query string is dropped) |
+| `{{@selection}}`                   | Read from the page only when the prompt being inserted contains it, at insert time, max 20,000 characters                                                      | `src/content/controller.ts` (`SELECTION_MAX`)                        |
+| Usage history                      | Prompt id and time only; 7 to 365 days, at most 300 entries; off switch; Clear                                                                                 | Unit tests for retention and clearing                                |
+| Global variables                   | Device-only keys never reach sync; secret-looking values trigger a warning; the UI states plainly that values are not encrypted and are not a password manager | Unit test reads raw fake sync storage                                |
+| Device-only blocks                 | Never synced, never put in a pack                                                                                                                              | Unit tests for extras split and `buildPack`                          |
+| Prompt packs                       | Leave out device-only prompts and blocks, usage, history and variable values (names only)                                                                      | `buildPack` unit test checks the serialized pack                     |
+| CSV export                         | Formula-injection neutralized with a leading apostrophe for cells starting `= + - @`, tab, CR                                                                  | Unit test, round trip                                                |
+| Imports (CSV, pack, backup extras) | Size limit 5 MB, row cap 20,001, strict per-field validation, prototype-named ids rejected, merges never overwrite existing ids or block keys                  | Unit tests for `parsePack` and `mergeExtras`                         |
+| Drafts                             | Editor and capture drafts now in local storage (survive a restart); listed on the Privacy page with Clear                                                      | Privacy page inventory                                               |
+
+### Findings
+
+| Id     | Severity | Finding                                                                                            | Status                                              |
+| ------ | -------- | -------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
+| PV-041 | P3       | Drafts (editor, Quick Capture) were stored but not listed on the new Privacy page                  | Fixed: inventory row with Clear                     |
+| PV-045 | P4       | Variables can hold secrets if a user ignores the warning; they are stored unencrypted like prompts | Documented in the UI, PRIVACY.md and the user guide |
+
+Org guidance check (SSL Wireless): no real card numbers, tokens or credentials appear in code,
+templates, tests or documents; the support templates tell the model never to ask for passwords
+or full card details. Nothing here collects or transmits payment data.
+
+### Not tested in 1.2
+
+Fuzzing of the CSV parser and pack parser beyond the unit cases; real hostile pages beyond the
+synthetic-event checks in the smoke test.
+
+---
+
 # Security and Privacy Audit: Prompt Vault 1.1.0
 
 Scope: the built extension (`dist/`, the packaged zip), its source, and its documentation. All

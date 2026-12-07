@@ -2,7 +2,8 @@ import { BRAND_ACCENT, UNINSTALL_SURVEY_URL } from '../shared/constants';
 import { t } from '../shared/i18n';
 import { clearWhatsNew, setWhatsNew } from '../shared/localData';
 import type { Message, TabMessage, TabResponse } from '../shared/messages';
-import { purgeExpiredTrashNow, saveDraft } from '../shared/storage';
+import { purgeExpiredTrashNow } from '../shared/storage';
+import { openCaptureWindow } from './captureWindow';
 import { runMigrations } from './migrations';
 import { ONBOARDING_PATH, shouldOpenOnboarding, shouldAnnounceUpdate } from './onboarding';
 import { injectIntoOpenTabs, shouldInjectIntoOpenTabs } from './injectOpenTabs';
@@ -62,12 +63,35 @@ chrome.runtime.onStartup.addListener(() => {
   void purgeExpiredTrashNow().catch(() => undefined);
 });
 
-chrome.contextMenus.onClicked.addListener((info) => {
+// Right-click "Save selection": opens Quick Capture with the selected text. The page address
+// is passed along but only stored if the user turns on "Keep the page it came from".
+chrome.contextMenus.onClicked.addListener((info, tab) => {
   if (info.menuItemId !== SAVE_SELECTION_ID) return;
   const text = info.selectionText ?? '';
   if (text.trim() === '') return;
-  void saveDraft(text).then(() => chrome.runtime.openOptionsPage());
+  void openCaptureWindow({
+    text,
+    url: info.frameUrl ?? info.pageUrl,
+    pageTitle: tab?.title,
+    at: Date.now(),
+  });
 });
+
+/** Quick Capture shortcut: ask the focused frame for its selection (only now), then open. */
+async function quickCapture(): Promise<void> {
+  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  let text = '';
+  if (tab?.id !== undefined) {
+    try {
+      const res = (await chrome.tabs.sendMessage(tab.id, { type: 'GET_SELECTION' })) as
+        TabResponse | undefined;
+      if (res?.ok) text = res.selection ?? '';
+    } catch {
+      // A page without the content script (chrome://, the Web Store): capture starts empty.
+    }
+  }
+  await openCaptureWindow({ text, url: tab?.url, pageTitle: tab?.title, at: Date.now() });
+}
 
 /**
  * Send a message to every frame of the active tab; only the frame that owns focus answers.
@@ -92,7 +116,17 @@ chrome.commands.onCommand.addListener((command) => {
       if (!delivered) void chrome.action.openPopup?.().catch(() => undefined);
     });
   } else if (command === 'save-selection') {
-    void sendToActiveTab({ type: 'SAVE_SELECTION_COMMAND' });
+    void quickCapture();
+  } else if (command === 'reuse-last') {
+    void sendToActiveTab({ type: 'REUSE_LAST' }).then((delivered) => {
+      if (!delivered) void chrome.action.openPopup?.().catch(() => undefined);
+    });
+  } else if (command === 'open-side-panel') {
+    // A keyboard shortcut is a user gesture, which sidePanel.open requires.
+    void chrome.windows
+      .getCurrent()
+      .then((w) => (w.id === undefined ? undefined : chrome.sidePanel.open({ windowId: w.id })))
+      .catch(() => undefined);
   }
 });
 

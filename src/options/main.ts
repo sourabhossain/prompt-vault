@@ -2,7 +2,8 @@ import '../shared/ui/app.css';
 import '../shared/ui/controls.css';
 import '../shared/ui/rows.css';
 import './options.css';
-import { DEFAULT_SETTINGS } from '../shared/constants';
+import { DEFAULT_SETTINGS, STORAGE_KEYS } from '../shared/constants';
+import { emptyExtras, readActiveContext, readExtras, setActiveContext } from '../shared/extras';
 import { applyDocumentLocale, t } from '../shared/i18n';
 import {
   getSyncStatus,
@@ -13,17 +14,26 @@ import {
   type StorageWarning,
 } from '../shared/storage';
 import { confirmDialog } from '../shared/ui/dialog';
-import { button, clear, h } from '../shared/ui/dom';
+import { button, clear, h, selectEl } from '../shared/ui/dom';
 import {
+  blockIcon,
+  bracesIcon,
+  chartIcon,
   dashedCircleIcon,
+  globeIcon,
+  healthIcon,
   infoIcon,
   layersIcon,
   pinIcon,
+  playIcon,
   settingsIcon,
+  shieldIcon,
   slashMark,
   syncIcon,
   tagIcon,
+  templateIcon,
   trashIcon,
+  workflowIcon,
 } from '../shared/ui/icons';
 import { syncPill, warningText, warningTone } from '../shared/ui/status';
 import { applyAppearance, injectTokens } from '../shared/ui/tokens';
@@ -32,6 +42,16 @@ import type { OptionsContext, OptionsState, View } from './context';
 import { buildData } from './data';
 import { buildLibrary, consumePendingDraft } from './library';
 import { buildCategories, buildSettings } from './settings';
+import { buildBlocks } from './blocks';
+import { buildVariables } from './variablesView';
+import { buildWorkflows } from './workflows';
+import { buildTemplates } from './templates';
+import { buildPlayground } from './playground';
+import { buildHealth } from './healthView';
+import { buildInsights } from './insights';
+import { buildSites } from './sites';
+import { buildPrivacy } from './privacy';
+import { undoLast } from './undo';
 
 // Options page shell: sidebar navigation (hash-routed, so links like #data deep-link), a
 // localized two-pane library, settings, data & sync, and about. Re-reads the vault whenever
@@ -45,9 +65,18 @@ const VIEWS: View[] = [
   'pinned',
   'unused',
   'trash',
+  'templates',
+  'blocks',
+  'variables',
+  'workflows',
+  'playground',
+  'health',
+  'insights',
   'categories',
+  'sites',
   'settings',
   'data',
+  'privacy',
   'about',
 ];
 
@@ -62,6 +91,12 @@ const state: OptionsState = {
   sort: 'recent',
   categoryFilter: 'all',
   tagFilter: null,
+  workspaceFilter: 'all',
+  collection: 'all',
+  selecting: false,
+  selection: new Set<string>(),
+  extras: emptyExtras(),
+  active: { workspaceId: null, profileId: null },
   selectedId: null,
   creating: false,
   editorDirty: () => false,
@@ -71,16 +106,32 @@ const state: OptionsState = {
 };
 
 function viewFromHash(): View {
-  const v = location.hash.replace('#', '') as View;
+  const v = location.hash.replace('#', '').split('?')[0] as View;
   return VIEWS.includes(v) ? v : 'library';
 }
 
+/** `#library?id=<prompt>` (Quick Capture's "Open", health check links) opens that prompt. */
+function idFromHash(): string | null {
+  const q = location.hash.split('?')[1];
+  return q ? new URLSearchParams(q).get('id') : null;
+}
+
+let sortInitialized = false;
+
 async function reload(): Promise<void> {
-  const [read, policy, sync] = await Promise.all([
+  const [read, policy, sync, extras, active] = await Promise.all([
     readVault(),
     readManagedPolicy(),
     getSyncStatus().catch(() => null),
+    readExtras().catch(() => emptyExtras()),
+    readActiveContext(),
   ]);
+  state.extras = extras;
+  state.active = active;
+  if (!sortInitialized) {
+    state.sort = read.data.settings.defaultSort;
+    sortInitialized = true;
+  }
   state.all = read.data.prompts;
   state.categories = read.data.categories;
   state.settings = read.data.settings;
@@ -101,6 +152,15 @@ function dropStaleFilters(): void {
     state.categoryFilter = 'all';
   const tag = state.tagFilter;
   if (tag && !state.all.some((p) => isActive(p) && p.tags.includes(tag))) state.tagFilter = null;
+  const ws = state.workspaceFilter;
+  if (ws !== 'all' && ws !== 'none' && !state.extras.workspaces.some((w) => w.id === ws))
+    state.workspaceFilter = 'all';
+  const col = state.collection;
+  if (col.startsWith('saved:') && !state.extras.savedSearches.some((s) => `saved:${s.id}` === col))
+    state.collection = 'all';
+  // A selected prompt that was deleted elsewhere must not stay in a bulk action.
+  const live = new Set(state.all.map((p) => p.id));
+  for (const id of state.selection) if (!live.has(id)) state.selection.delete(id);
 }
 
 const ctx: OptionsContext = {
@@ -134,6 +194,38 @@ function navItem(view: View, icon: SVGSVGElement, label: string, count?: number)
   return a;
 }
 
+/** The active workspace (per device): ranks its prompts first and picks its variable profile. */
+function workspaceSwitcher(): HTMLElement | null {
+  const list = state.extras.workspaces;
+  if (list.length === 0) return null;
+  const select = selectEl(
+    [{ value: '', label: t('workspaceAll') }, ...list.map((w) => ({ value: w.id, label: w.name }))],
+    state.active.workspaceId ?? '',
+    (v) =>
+      void setActiveContext({ workspaceId: v || null }).then(async () => {
+        state.workspaceFilter = v || 'all';
+        await reload();
+        render();
+      }),
+  );
+  select.setAttribute('aria-label', t('workspaceActive'));
+  return h(
+    'div',
+    { class: 'workspace-switch' },
+    h('span', { class: 'nav-heading', text: t('workspaceActive') }),
+    select,
+  );
+}
+
+function navGroup(label: string, ...items: HTMLElement[]): HTMLElement {
+  return h(
+    'div',
+    { class: 'nav-group', attrs: { role: 'group', 'aria-label': label } },
+    h('span', { class: 'nav-heading', text: label, attrs: { 'aria-hidden': 'true' } }),
+    ...items,
+  );
+}
+
 function sidebar(): HTMLElement {
   const active = state.all.filter((p) => isActive(p));
   const trashed = state.all.filter((p) => isRestorable(p)).length;
@@ -146,9 +238,9 @@ function sidebar(): HTMLElement {
       h('span', { class: 'brand-mark', attrs: { 'aria-hidden': 'true' } }, slashMark(document)),
       h('span', { class: 'brand-name', text: t('extName') }),
     ),
-    h(
-      'div',
-      { class: 'nav-group' },
+    workspaceSwitcher(),
+    navGroup(
+      t('navGroupPrompts'),
       navItem('library', layersIcon(document), t('navLibrary'), active.length),
       navItem('pinned', pinIcon(document), t('navPinned'), active.filter((p) => p.pinned).length),
       navItem(
@@ -159,12 +251,31 @@ function sidebar(): HTMLElement {
       ),
       navItem('trash', trashIcon(document), t('navTrash'), trashed),
     ),
-    h(
-      'div',
-      { class: 'nav-group' },
-      navItem('categories', tagIcon(document), t('navCategories')),
+    navGroup(
+      t('navGroupBuild'),
+      navItem('templates', templateIcon(document), t('navTemplates')),
+      navItem('blocks', blockIcon(document), t('navBlocks'), state.extras.blocks.length),
+      navItem('variables', bracesIcon(document), t('navVariables')),
+      navItem(
+        'workflows',
+        workflowIcon(document),
+        t('navWorkflows'),
+        state.extras.workflows.length,
+      ),
+      navItem('playground', playIcon(document), t('navPlayground')),
+    ),
+    navGroup(
+      t('navGroupReview'),
+      navItem('health', healthIcon(document), t('navHealth')),
+      navItem('insights', chartIcon(document), t('navInsights')),
+    ),
+    navGroup(
+      t('navGroupSetup'),
+      navItem('categories', tagIcon(document), t('navOrganize')),
+      navItem('sites', globeIcon(document), t('navSites')),
       navItem('settings', settingsIcon(document), t('navSettings')),
       navItem('data', syncIcon(document), t('navData')),
+      navItem('privacy', shieldIcon(document), t('navPrivacy')),
       navItem('about', infoIcon(document), t('navAbout')),
     ),
     state.sync
@@ -199,6 +310,24 @@ function content(): HTMLElement {
     case 'unused':
     case 'trash':
       return buildLibrary(ctx);
+    case 'templates':
+      return buildTemplates(ctx);
+    case 'blocks':
+      return buildBlocks(ctx);
+    case 'variables':
+      return buildVariables(ctx);
+    case 'workflows':
+      return buildWorkflows(ctx);
+    case 'playground':
+      return buildPlayground(ctx);
+    case 'health':
+      return buildHealth(ctx);
+    case 'insights':
+      return buildInsights(ctx);
+    case 'sites':
+      return buildSites(ctx);
+    case 'privacy':
+      return buildPrivacy(ctx);
     case 'categories':
       return buildCategories(ctx);
     case 'settings':
@@ -296,6 +425,11 @@ function render(): void {
 let askingToLeave = false;
 window.addEventListener('hashchange', () => {
   const next = viewFromHash();
+  const id = idFromHash();
+  if (id && next === 'library' && !state.editorDirty()) {
+    openById(id);
+    return;
+  }
   if (next === state.view || askingToLeave) return;
   if (!state.editorDirty()) {
     showView(next);
@@ -321,10 +455,24 @@ window.addEventListener('hashchange', () => {
     });
 });
 
+function openById(id: string): void {
+  const p = state.all.find((x) => x.id === id && isActive(x));
+  state.view = 'library';
+  state.selectedId = p ? p.id : null;
+  state.creating = false;
+  state.editorDirty = () => false;
+  history.replaceState(null, '', '#library');
+  render();
+}
+
 function showView(next: View): void {
+  // "Customize first" in the gallery opens the library with a new prompt prefilled.
+  const carry = next === 'library' && state.creating && state.initial !== null;
   state.view = next;
   state.selectedId = null;
-  state.creating = false;
+  state.selecting = false;
+  state.selection.clear();
+  state.creating = carry;
   state.editorDirty = () => false;
   render();
   document.getElementById('main')?.focus({ preventScroll: true });
@@ -342,7 +490,16 @@ chrome.storage.onChanged.addListener((changes, area) => {
   const keys = Object.keys(changes);
   const relevant =
     area === 'managed' ||
-    keys.some((k) => k === 'pv:meta' || k === 'pv:local' || k === 'pv:stats' || k === 'pv:draft');
+    keys.some(
+      (k) =>
+        k === 'pv:meta' ||
+        k === 'pv:local' ||
+        k === 'pv:stats' ||
+        k === 'pv:draft' ||
+        k === STORAGE_KEYS.extrasMeta ||
+        k === STORAGE_KEYS.extrasLocal ||
+        k === STORAGE_KEYS.activeContext,
+    );
   if (!relevant) return;
   window.clearTimeout(refreshTimer);
   refreshTimer = window.setTimeout(() => {
@@ -361,7 +518,24 @@ async function init(): Promise<void> {
   state.view = viewFromHash();
   await reload();
   await consumePendingDraft(ctx);
-  render();
+  const id = idFromHash();
+  if (id) openById(id);
+  else render();
 }
+
+// Ctrl/Cmd+Z outside text fields undoes the last library action (text fields keep their own).
+document.addEventListener('keydown', (e) => {
+  if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey || e.key.toLowerCase() !== 'z') return;
+  const a = document.activeElement;
+  if (
+    a instanceof HTMLTextAreaElement ||
+    (a instanceof HTMLInputElement && !['checkbox', 'radio', 'button'].includes(a.type)) ||
+    (a instanceof HTMLElement && a.isContentEditable) ||
+    document.querySelector('dialog[open]')
+  )
+    return;
+  e.preventDefault();
+  void undoLast();
+});
 
 void init();

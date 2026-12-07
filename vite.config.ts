@@ -19,6 +19,7 @@ export default defineConfig({
       input: {
         onboarding: 'src/onboarding/index.html',
         sidepanel: 'src/sidepanel/index.html',
+        capture: 'src/capture/index.html',
       },
     },
   },

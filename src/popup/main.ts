@@ -2,7 +2,14 @@ import '../shared/ui/app.css';
 import '../shared/ui/controls.css';
 import '../shared/ui/rows.css';
 import './popup.css';
-import { DEFAULT_SETTINGS, RATE_PROMPT_AFTER_INSERTS } from '../shared/constants';
+import { openCaptureWindow } from '../background/captureWindow';
+import { DEFAULT_SETTINGS, RATE_PROMPT_AFTER_INSERTS, STORAGE_KEYS } from '../shared/constants';
+import { cleanSiteRule, mutateExtras } from '../shared/extras';
+import { loadResolveEnv, resolvePrompt, siteRuleFor, type ResolveEnv } from '../shared/resolve';
+import { normalizeHostname } from '../shared/settingsRules';
+import { readRuns } from '../shared/workflowRuns';
+import { confirmDialog } from '../shared/ui/dialog';
+import { editorSupport } from '../shared/ui/editorSupport';
 import { applyDocumentLocale, formatNumber, plural, t } from '../shared/i18n';
 import {
   clearEditorDraft,
@@ -29,11 +36,19 @@ import {
   updateSettings,
   type StorageWarning,
 } from '../shared/storage';
-import type { Category, Prompt, Settings, SyncStatus } from '../shared/types';
+import type { Category, Prompt, Settings, SyncStatus, WorkflowRun } from '../shared/types';
 import { copyPromptBody } from '../shared/clipboard';
 import { button, clear, h, kbd, selectEl, slot, withSlots } from '../shared/ui/dom';
 import { renderEditor, type EditorHandle, type EditorSaveData } from '../shared/ui/editor';
-import { panelIcon, plusIcon, searchIcon, settingsIcon, slashMark } from '../shared/ui/icons';
+import {
+  captureIcon,
+  panelIcon,
+  plusIcon,
+  replayIcon,
+  searchIcon,
+  settingsIcon,
+  slashMark,
+} from '../shared/ui/icons';
 import {
   enableRovingFocus,
   renderEmpty,
@@ -70,6 +85,11 @@ interface State {
     thisWeek: { inserts: number; chars: number };
     total: { inserts: number; chars: number };
   } | null;
+  /** Blocks, profiles and workspaces: what copy and insert expand. */
+  env: ResolveEnv | null;
+  /** Hostname of the active tab (http/https only), for the per-site switch. */
+  host: string | null;
+  runs: Record<string, WorkflowRun>;
 }
 
 const state: State = {
@@ -85,6 +105,9 @@ const state: State = {
   whatsNew: null,
   pendingDraft: null,
   insights: null,
+  env: null,
+  host: null,
+  runs: {},
 };
 
 let resultsHost: HTMLElement | null = null;
@@ -93,7 +116,8 @@ let editor: EditorHandle | null = null;
 let searchDebounce: number | undefined;
 
 async function reload(): Promise<void> {
-  const read = await readVault();
+  const [read, env] = await Promise.all([readVault(), loadResolveEnv().catch(() => null)]);
+  state.env = env;
   state.prompts = read.data.prompts.filter(isActive);
   state.categories = read.data.categories;
   state.settings = read.data.settings;
@@ -121,8 +145,11 @@ function visible(): Array<{ prompt: Prompt; titleMatches?: number[] }> {
   if (state.categoryFilter !== 'all')
     list = list.filter((p) => p.category === state.categoryFilter);
   if (state.query.trim() !== '') {
+    const workspaces = state.env?.extras.workspaces ?? [];
+    const workspaceName = (id: string): string | undefined =>
+      workspaces.find((w) => w.id === id)?.name;
     return pinnedFirst(
-      searchWithMatches(list, state.query).map((hit) => ({
+      searchWithMatches(list, state.query, { categoryName, workspaceName }).map((hit) => ({
         prompt: hit.prompt,
         titleMatches: hit.titlePositions,
         pinned: hit.prompt.pinned,
@@ -151,7 +178,7 @@ async function insertIntoPage(p: Prompt): Promise<void> {
     return;
   }
   // Never a dead end: fall back to the clipboard.
-  const { ok } = await copyPromptBody(p);
+  const { ok } = await copyPromptBody(resolved(p));
   const reason = response && !response.ok ? response.reason : 'no-field';
   const message =
     reason === 'blocked'
@@ -160,6 +187,77 @@ async function insertIntoPage(p: Prompt): Promise<void> {
         ? t('toastInsertFailedCopied')
         : t('toastNoFieldCopied');
   toast(ok ? message : t('toastCopyFailed'), { tone: ok ? 'info' : 'error' });
+}
+
+/** The prompt as an insert would use it: reusable blocks and profile variables expanded. */
+function resolved(p: Prompt): Prompt {
+  return state.env ? resolvePrompt(p, state.env) : p;
+}
+
+async function activeTab(): Promise<chrome.tabs.Tab | undefined> {
+  try {
+    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    return tab;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Insert the most recently used prompt into the focused field on the page. */
+async function reuseLast(): Promise<void> {
+  const tab = await activeTab();
+  let response: TabResponse | undefined;
+  try {
+    if (tab?.id !== undefined)
+      response = (await chrome.tabs.sendMessage(tab.id, { type: 'REUSE_LAST' })) as
+        TabResponse | undefined;
+  } catch {
+    response = undefined;
+  }
+  if (response?.ok) {
+    if (surface === 'popup') window.close();
+    else toast(t('toastSentToPage'), { tone: 'ok' });
+    return;
+  }
+  const reason = response && !response.ok ? response.reason : 'no-field';
+  toast(reason === 'empty' ? t('toastNothingToReuse') : t('toastReuseNoField'), { tone: 'info' });
+}
+
+/** Quick Capture from the toolbar: the page's selection (if any) opens in the capture window. */
+async function captureSelection(): Promise<void> {
+  const tab = await activeTab();
+  let text = '';
+  try {
+    if (tab?.id !== undefined) {
+      const res = (await chrome.tabs.sendMessage(tab.id, { type: 'GET_SELECTION' })) as
+        TabResponse | undefined;
+      if (res?.ok) text = res.selection ?? '';
+    }
+  } catch {
+    // No content script on this page (chrome://, the Web Store): capture starts empty.
+  }
+  await openCaptureWindow({ text, url: tab?.url, pageTitle: tab?.title, at: Date.now() });
+  if (surface === 'popup') window.close();
+}
+
+/** Pause or resume inline suggestions on the active tab's site. Only the hostname is stored. */
+async function setSitePaused(host: string, paused: boolean): Promise<void> {
+  await mutateExtras((x) => {
+    const i = x.siteRules.findIndex((r) => r.host === host);
+    if (i >= 0) {
+      const next = cleanSiteRule({ ...x.siteRules[i], paused });
+      if (next && (next.paused || next.trigger || next.workspace || next.categories?.length))
+        x.siteRules[i] = next;
+      else x.siteRules.splice(i, 1);
+    } else if (paused) {
+      const rule = cleanSiteRule({ host, paused: true });
+      if (rule) x.siteRules.push(rule);
+    } else return { value: null, write: false };
+    return { value: null };
+  });
+  await reload();
+  render();
+  toast(paused ? t('toastSitePaused', host) : t('toastSiteResumed', host), { tone: 'ok' });
 }
 
 // --- Row actions ---------------------------------------------------------------------------
@@ -240,6 +338,7 @@ function updateResults(): void {
       titleMatches,
       openLabel: t('rowOpenInsert'),
       trigger: state.settings.triggerSequence,
+      resolve: resolved,
     });
     if (i === 0) row.tabIndex = 0;
     list.append(row);
@@ -269,6 +368,7 @@ async function saveFromEditor(prompt: Prompt | null, data: EditorSaveData): Prom
     tags: data.tags,
     shortcut: data.shortcut ?? '',
     localOnly: data.localOnly,
+    workspace: data.workspace,
   };
   const res = prompt ? await updatePrompt(prompt.id, fields) : await createPrompt(fields);
   noteWarning(res.warning);
@@ -289,6 +389,16 @@ function buildEditorView(
       .filter((p) => p.id !== prompt?.id && p.shortcut)
       .map((p) => shortcutKey(p.shortcut!)),
   );
+  const env = state.env;
+  const support = env
+    ? editorSupport({
+        prompts: state.prompts,
+        categories: state.categories,
+        env,
+        selfId: prompt?.id ?? null,
+      })
+    : null;
+  const newWorkspace = env?.active.workspaceId ?? undefined;
   editor = renderEditor({
     prompt,
     trigger: state.settings.triggerSequence,
@@ -300,11 +410,53 @@ function buildEditorView(
           tags: draft.tags,
           shortcut: draft.shortcut,
           localOnly: draft.localOnly,
+          workspace: draft.workspace ?? (prompt ? undefined : newWorkspace),
         }
-      : undefined,
+      : prompt
+        ? undefined
+        : { workspace: newWorkspace },
     categories: state.categories,
     takenShortcuts: taken,
     compact: true,
+    ...(support
+      ? {
+          workspaces: support.workspaces,
+          health: support.health,
+          compose: support.compose,
+          insertables: support.insertables,
+          duplicates: {
+            find: support.findDuplicates,
+            open: (id: string) => {
+              void chrome.tabs.create({
+                url: `${chrome.runtime.getURL('src/options/index.html')}#library?id=${encodeURIComponent(id)}`,
+              });
+              if (surface === 'popup') window.close();
+            },
+            // Replacing another prompt's text is only offered while creating, and always asks.
+            ...(prompt
+              ? {}
+              : {
+                  replace: async (id: string, d: EditorSaveData) => {
+                    const existing = state.prompts.find((p) => p.id === id);
+                    const ok = await confirmDialog({
+                      title: t('dupReplaceTitle'),
+                      message: t('dupReplaceMessage', existing?.title || t('untitled')),
+                      confirmLabel: t('dupReplace'),
+                    });
+                    if (!ok) return;
+                    const res = await updatePrompt(id, { body: d.body });
+                    noteWarning(res.warning);
+                    await clearEditorDraft();
+                    state.pendingDraft = null;
+                    state.view = { mode: 'list' };
+                    await reload();
+                    render();
+                    toast(t('toastSaved'), { tone: 'ok' });
+                  },
+                }),
+          },
+        }
+      : {}),
     onCancel: () => {
       void clearEditorDraft();
       state.pendingDraft = null;
@@ -322,6 +474,7 @@ function buildEditorView(
         category: data.category,
         shortcut: data.shortcut ?? '',
         localOnly: data.localOnly,
+        workspace: data.workspace,
         savedAt: Date.now(),
       }),
   });
@@ -380,8 +533,62 @@ function header(): HTMLElement {
   );
 }
 
+/** A workflow the user is part-way through, so the next step is one click away. */
+function workflowCard(): HTMLElement | null {
+  const workflows = state.env?.extras.workflows ?? [];
+  const current = Object.values(state.runs)
+    .map((run) => ({ run, w: workflows.find((w) => w.id === run.workflowId) }))
+    .filter(
+      (x): x is { run: WorkflowRun; w: NonNullable<typeof x.w> } =>
+        !!x.w && x.run.step < x.w.steps.length,
+    )
+    .sort((a, b) => b.run.updatedAt - a.run.updatedAt)[0];
+  if (!current) return null;
+  return h(
+    'div',
+    { class: 'card-note quiet' },
+    h('span', {
+      class: 'banner-text',
+      text: t('workflowCard', current.w.name, current.run.step + 1, current.w.steps.length),
+    }),
+    button(t('workflowContinue'), {
+      class: 'btn tiny',
+      onClick: () => {
+        void chrome.tabs.create({ url: chrome.runtime.getURL('src/options/index.html#workflows') });
+        if (surface === 'popup') window.close();
+      },
+    }),
+  );
+}
+
+/** The current site: pause or resume inline suggestions there, without opening settings. */
+function siteStrip(): HTMLElement | null {
+  const host = state.host;
+  if (!host || !state.env) return null;
+  const rule = siteRuleFor(state.env.extras.siteRules, host);
+  const paused = rule?.paused === true;
+  // A parent-domain rule (example.com) covers this subdomain; change it in Sites instead.
+  const own = rule?.host === host || !rule;
+  return h(
+    'div',
+    { class: `site-strip${paused ? ' paused' : ''}` },
+    h('span', {
+      class: 'site-text',
+      text: paused ? t('popupSitePaused', rule!.host) : t('popupSiteOn', host),
+    }),
+    own
+      ? button(paused ? t('actionResumeHere') : t('actionPauseHere'), {
+          class: 'btn tiny ghost',
+          onClick: guarded(() => setSitePaused(host, !paused)),
+        })
+      : null,
+  );
+}
+
 function cards(): HTMLElement[] {
   const out: HTMLElement[] = [];
+  const wf = workflowCard();
+  if (wf) out.push(wf);
   if (state.pendingDraft) {
     const draft = state.pendingDraft;
     out.push(
@@ -587,7 +794,24 @@ function buildListView(): HTMLElement {
     },
   });
   optionsBtn.append(h('span', { text: t('actionOptions') }));
-  const footer = h('div', { class: 'popup-footer' }, hint, optionsBtn);
+  const captureBtn = button(captureIcon(document), {
+    class: 'btn ghost tiny icon',
+    title: t('actionCaptureSelection'),
+    onClick: guarded(captureSelection),
+  });
+  captureBtn.setAttribute('aria-label', t('actionCaptureSelection'));
+  const reuseBtn = button(replayIcon(document), {
+    class: 'btn ghost tiny icon',
+    title: t('actionReuseLast'),
+    onClick: guarded(reuseLast),
+  });
+  reuseBtn.setAttribute('aria-label', t('actionReuseLast'));
+  const footer = h(
+    'div',
+    { class: 'popup-footer' },
+    hint,
+    h('div', { class: 'footer-actions' }, reuseBtn, captureBtn, optionsBtn),
+  );
   const trigger = state.settings.triggerSequence;
   hint.append(withSlots(t('triggerHint', slot(0)), [kbd(trigger)]));
   void chrome.commands?.getAll?.().then((commands) => {
@@ -603,6 +827,7 @@ function buildListView(): HTMLElement {
       'div',
       { class: 'header' },
       header(),
+      siteStrip(),
       ...cards(),
       searchWrap,
       h('div', { class: 'controls' }, sortSelect, categorySelect),
@@ -651,7 +876,14 @@ let refreshTimer: number | undefined;
 chrome.storage.onChanged.addListener((changes) => {
   if (
     !Object.keys(changes).some(
-      (k) => k === 'pv:meta' || k.startsWith('pv:chunk') || k === 'pv:local' || k === 'pv:stats',
+      (k) =>
+        k === 'pv:meta' ||
+        k.startsWith('pv:chunk') ||
+        k === 'pv:local' ||
+        k === 'pv:stats' ||
+        k === STORAGE_KEYS.extrasMeta ||
+        k === STORAGE_KEYS.extrasLocal ||
+        k === STORAGE_KEYS.activeContext,
     )
   )
     return;
@@ -685,17 +917,47 @@ async function init(): Promise<void> {
   applyDocumentLocale();
   document.title = t('extName');
   await reload();
-  const [sync, whatsNew, draft, insights] = await Promise.all([
+  const [sync, whatsNew, draft, insights, runs, tab] = await Promise.all([
     getSyncStatus().catch(() => null),
     readWhatsNew().catch(() => null),
     readEditorDraft().catch(() => null),
     readInsights().catch(() => null),
+    readRuns().catch(() => ({})),
+    activeTab(),
   ]);
+  state.runs = runs;
+  state.host = pageHost(tab?.url);
   state.sync = sync;
   state.whatsNew = whatsNew;
   state.pendingDraft = draft && (draft.title.trim() || draft.body.trim()) ? draft : null;
   state.insights = insights;
   render();
+}
+
+// The side panel stays open while the user switches tabs: keep the site line current.
+if (surface === 'sidepanel') {
+  const refreshHost = (): void => {
+    void activeTab().then((tab) => {
+      const host = pageHost(tab?.url);
+      if (host === state.host) return;
+      state.host = host;
+      if (state.view.mode === 'list') render();
+    });
+  };
+  chrome.tabs?.onActivated?.addListener(refreshHost);
+  chrome.tabs?.onUpdated?.addListener((_id, info, tab) => {
+    if (info.url && tab.active) refreshHost();
+  });
+}
+
+function pageHost(url: string | undefined): string | null {
+  if (!url) return null;
+  try {
+    const u = new URL(url);
+    return u.protocol === 'http:' || u.protocol === 'https:' ? normalizeHostname(u.hostname) : null;
+  } catch {
+    return null;
+  }
 }
 
 void init();

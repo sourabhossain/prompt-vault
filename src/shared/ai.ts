@@ -48,7 +48,16 @@ export async function aiAvailable(): Promise<boolean> {
   }
 }
 
-export type AiTask = 'improve' | 'title' | 'tags';
+export type AiTask = 'improve' | 'variation' | 'title' | 'tags';
+
+/**
+ * Chrome's on-device model reads and writes English, Spanish, Japanese, German and French. Text
+ * in Bangla (Bengali script) is not supported yet, so the editor explains that instead of
+ * returning a poor result.
+ */
+export function aiUnsupportedText(text: string): boolean {
+  return /[\u0980-\u09FF]/.test(text);
+}
 
 const SYSTEM =
   'You help users write reusable text templates ("prompts"). Never add commentary. ' +
@@ -58,6 +67,8 @@ function instruction(task: AiTask, title: string, body: string): string {
   switch (task) {
     case 'improve':
       return `Rewrite this template to be clearer and more effective. Keep the same language, intent and every {{placeholder}}. Reply with only the rewritten template.\n\n${body}`;
+    case 'variation':
+      return `Write one alternative version of this template that reaches the same goal with a different structure or wording. Keep the same language and every {{placeholder}}. Reply with only the new template.\n\n${body}`;
     case 'title':
       return `Suggest a short title (max 6 words) for this template. Reply with only the title, no quotes.\n\n${body}`;
     case 'tags':

@@ -2,6 +2,74 @@
 
 All notable changes to Prompt Vault. Versions follow [Semantic Versioning](https://semver.org).
 
+## 1.2.0 (2026-12-06)
+
+Prompt Vault becomes a full local prompt workspace. Everything still stays in your browser: no
+account, no server, no analytics, and no new permissions.
+
+### Added
+
+- **Quick Capture:** save selected text from a page (right-click, shortcut or the popup's capture
+  button) in a small window with a suggested title and a duplicate check: keep both, save as a
+  variation, or open the existing prompt. The page address is kept only if you choose, and never
+  with anything after `?` or `#`.
+- **Blocks:** write a signature, tone guide or disclaimer once and use it anywhere as
+  `{{block:key}}`. Renaming a block updates the prompts that use it.
+- **Global variables and profiles:** `{{profile.company}}` with sets such as Work and Personal.
+  Values are not encrypted, and the page says so.
+- **Richer fill-in fields:** required fields (`{{topic!}}`), checkbox, number and date fields,
+  conditionals (`{{#if urgent}}...{{else}}...{{/if}}`), filters (`{{name|upper}}`) and
+  `{{@selection}}`.
+- **Visual Builder** in the editor: sections you can switch off and reorder, with Move up and
+  Move down buttons as well as drag.
+- **Playground:** try a prompt with test values and see exactly what would be inserted. Nothing is
+  saved and no AI is used.
+- **Health check:** missing blocks, unclosed conditions, duplicate shortcuts and similar problems.
+  It never changes anything itself.
+- **Workspaces**, **smart collections** (such as "Used 3 times or more" and "Need attention") and
+  **saved and recent searches**. Search also matches category and workspace names.
+- **Bulk actions:** select many prompts to pin, move, tag, export or trash, with a confirmation,
+  a report of anything skipped, and Undo. Ctrl+Z (Cmd+Z) undoes the last action while the page is
+  open.
+- **Duplicate detection** when saving. Prompts are never merged automatically.
+- **Manual workflows:** a checklist of prompts used in order. Each step is shown for you to copy
+  or insert; nothing is sent for you.
+- **Per-site controls:** pause suggestions, use a different trigger (such as `;;`), or prefer a
+  workspace or categories on a site. The popup shows a **Pause here** switch for the current site.
+- **Context ranking:** prompts that fit the site and the active workspace come first. It can be
+  switched off.
+- **Template gallery:** 68 templates in English and Bangla. **Add to library** or **Customize
+  first**.
+- **Prompt packs** for sharing, without device-only prompts, usage data, history or variable
+  values.
+- **CSV import and export** with a column-mapping preview; exported cells that start with `=`,
+  `+`, `-` or `@` are protected from running as formulas. **Markdown and text export.**
+- **Usage history and Insights**, kept on this device, with a retention period (7 to 365 days),
+  an off switch and Clear.
+- **Privacy page:** everything Prompt Vault keeps, where it is stored, and a Clear action for
+  each item.
+- **Insert the last used prompt** from the popup or a keyboard shortcut you assign.
+- **On-device AI:** new **Suggest a variation**. Chrome's model does not support Bangla, so the
+  AI buttons are turned off for Bangla text with a note saying why.
+- Options navigation regrouped into Prompts, Build, Review and Setup, with a workspace switcher.
+- Onboarding shows the new field types, blocks and variables, and links to the new views.
+
+### Changed
+
+- The unsaved editor draft now survives a browser restart (it moved from session to local
+  storage) and appears on the Privacy page.
+- Copy from the popup, side panel and library rows gives the same text an insert would, with
+  blocks and variables filled in.
+
+### Known limitations
+
+- The options page Undo stack is cleared when the page reloads.
+- On-device AI cannot read or write Bangla; translation is not implemented.
+- A device still on 1.1 that rewrites settings resets the five new settings to their defaults.
+- Quick Capture, bulk actions, CSV and pack import and workflows are covered by unit tests but
+  were not driven end to end in a real browser. Real third-party sites were not tested.
+- The Bangla templates and strings have not been reviewed by a native editor.
+
 ## 1.1.0 (2026-12-06)
 
 A major quality release: safer typing in every language, a faster and more private core, and a

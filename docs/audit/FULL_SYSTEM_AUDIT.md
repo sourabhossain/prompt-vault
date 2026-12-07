@@ -1,7 +1,35 @@
+# Full System Audit: Prompt Vault 1.2.0 (with the 1.1.0 audit)
+
+## 1.2.0 addendum (2026-12-06)
+
+1.2 turns Prompt Vault into a full local prompt workspace (see
+../FEATURE_IMPLEMENTATION_STATUS.md). The 1.1 audit below still describes the core (insertion,
+sync, storage, backups); this section covers what 1.2 changed.
+
+**What changed:** a second chunked storage record for workspace extras (`pv:x:*`), a resolve
+step (blocks and profile variables) shared by every surface, new template syntax, 11 new options
+views, a Quick Capture window, per-site rules, usage history, packs and CSV.
+
+**How it was checked:** typecheck, lint, formatting; 464 unit and integration tests (86 more than 1.1);
+real-Chrome smoke 39 / 39 and deep audit 30 / 30 on the built extension; axe 42 runs with no
+violations; before and after performance on the same machine; screenshot review of the new
+views; source scan for network calls, `eval` and new permissions.
+
+**Findings:** 15 confirmed issues (1 P2, 9 P3, 5 P4), 10 fixed, 5 documented, none open at P0 to
+P2. The P2 (PV-040) was copy producing raw block and variable tokens. Details in
+ISSUE_TRACKER.md.
+
+**Residual risk:** the new flows that only unit tests cover (Quick Capture window, bulk actions,
+CSV and pack import, workflows) have not been driven in a real browser; real sites and a mixed
+1.1 and 1.2 sync setup were not tested; the Bangla templates and strings were not reviewed by a
+native editor; on-device AI could not be exercised headless.
+
+---
+
 # Full System Audit: Prompt Vault 1.1.0
 
 Date: 2026-12-06. Base: commit `ab1fd6c` on `feat/world-class-v1.1`, plus uncommitted fixes.
-Companion reports in this folder: ISSUE_TRACKER.md, TEST_REPORT.md, SECURITY_PRIVACY_AUDIT.md,
+Companion reports in this folder: ISSUE_TRACKER.md, TEST_REPORT.md, PRIVACY_SECURITY_AUDIT.md,
 PERFORMANCE_REPORT.md, COMPATIBILITY_REPORT.md, RELEASE_READINESS.md.
 
 ## 1. Executive summary

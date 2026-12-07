@@ -36,6 +36,11 @@ function baseVault(schemaVersion = 1): VaultData {
       density: 'compact',
       rememberValues: true,
       ratePromptDismissed: false,
+      contextRanking: true,
+      historyEnabled: true,
+      historyDays: 30,
+      statsEnabled: true,
+      defaultSort: 'recent',
     },
   };
 }

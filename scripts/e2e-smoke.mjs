@@ -480,6 +480,47 @@ async function flows({ extId, ps, pg, op }) {
   );
   await key(pg, 'Escape', 'Escape', 27);
 
+  // 9b. Per-site pause (Sites view): adding the site pauses inline suggestions there at once;
+  // clearing the checkbox brings them back. Only the hostname is stored.
+  await evaluate(op, `location.hash = '#sites', true`);
+  await waitEval(op, `!!document.querySelector('.sites input[type="text"]')`);
+  await evaluate(
+    op,
+    `(() => { const i = document.querySelector('.sites input[type="text"]'); i.value = '127.0.0.1'; i.dispatchEvent(new Event('input', { bubbles: true })); [...document.querySelectorAll('.sites button')].find(b => b.textContent.trim() === 'Add site').click(); return true; })()`,
+  );
+  const ruleShown = await waitEval(
+    op,
+    `!!document.querySelector('.sites input[type="checkbox"][aria-label="Pause suggestions on 127.0.0.1"]')`,
+  );
+  await sleep(700);
+  await send('Page.bringToFront', {}, pg);
+  await resetField(pg);
+  await typeText(pg, '//smo');
+  await sleep(600);
+  const sitePaused = (await mode(pg)) !== 'list';
+  check(
+    'sites: pausing a site silences the trigger there',
+    ruleShown === true && sitePaused,
+    String(await mode(pg)),
+  );
+  await evaluate(
+    op,
+    `(() => { const c = document.querySelector('.sites input[type="checkbox"][aria-label="Pause suggestions on 127.0.0.1"]'); c.click(); return true; })()`,
+  );
+  await sleep(900);
+  await send('Page.bringToFront', {}, pg);
+  await resetField(pg);
+  await typeText(pg, '//smo');
+  const siteBack = await waitEval(
+    pg,
+    `document.querySelector('[data-prompt-vault-host]')?.dataset.pvMode === 'list'`,
+    3000,
+  );
+  check('sites: un-pausing brings the trigger back', siteBack === true, String(await mode(pg)));
+  await key(pg, 'Escape', 'Escape', 27);
+  await evaluate(op, `location.hash = '#settings', true`);
+  await waitEval(op, `!!document.querySelector('.trigger-input')`);
+
   // 10. Appearance: forcing the dark theme applies to the popup.
   await evaluate(
     op,
@@ -805,7 +846,25 @@ try {
   });
   const op = await attach(opTarget);
   await waitEval(op, `document.readyState === 'complete'`);
-  const views = ['library', 'pinned', 'unused', 'trash', 'categories', 'settings', 'data', 'about'];
+  const views = [
+    'library',
+    'pinned',
+    'unused',
+    'trash',
+    'templates',
+    'blocks',
+    'variables',
+    'workflows',
+    'playground',
+    'health',
+    'insights',
+    'categories',
+    'sites',
+    'settings',
+    'data',
+    'privacy',
+    'about',
+  ];
   const errors = [];
   for (const v of views) {
     await evaluate(op, `location.hash = '#${v}', true`);

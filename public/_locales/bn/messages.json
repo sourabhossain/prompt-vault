@@ -15,7 +15,7 @@
     "message": "প্রম্পট খুঁজুন ও বসান"
   },
   "commandSaveSelection": {
-    "message": "নির্বাচিত লেখা প্রম্পট হিসেবে সংরক্ষণ"
+    "message": "দ্রুত সংরক্ষণ: সিলেক্ট করা লেখা প্রম্পট হিসেবে সেভ করুন"
   },
   "contextMenuSaveSelection": {
     "message": "নির্বাচিত লেখা Prompt Vault-এ সংরক্ষণ করুন"
@@ -915,7 +915,7 @@
     "message": "ইমপোর্ট"
   },
   "dataImportHelp": {
-    "message": "Prompt Vault ব্যাকআপ থেকে প্রম্পট আনুন। কিছু সংরক্ষণের আগেই ঠিক কী বদলাবে তা দেখতে পাবেন।"
+    "message": "Prompt Vault ব্যাকআপ, শেয়ার করা প্যাক বা CSV ফাইল থেকে প্রম্পট আনুন। কিছু সংরক্ষণের আগে ঠিক কী বদলাবে তা দেখতে পাবেন।"
   },
   "importEncryptedTitle": {
     "message": "এনক্রিপ্টেড ব্যাকআপ"
@@ -1211,5 +1211,1325 @@
   "syncPending": {
     "message": "সিঙ্ক বাকি",
     "description": "Status pill: the last write to Chrome Sync failed or was repaired; changes will sync on the next successful save."
+  },
+  "formRequired": {
+    "message": "আবশ্যক"
+  },
+  "formRequiredMissing": {
+    "message": "বসাতে হলে এটি পূরণ করুন।"
+  },
+  "secRole": {
+    "message": "ভূমিকা"
+  },
+  "secObjective": {
+    "message": "উদ্দেশ্য"
+  },
+  "secTask": {
+    "message": "কাজ"
+  },
+  "secContext": {
+    "message": "প্রেক্ষাপট"
+  },
+  "secBackground": {
+    "message": "পটভূমি"
+  },
+  "secInstructions": {
+    "message": "নির্দেশনা"
+  },
+  "secRequirements": {
+    "message": "প্রয়োজনীয়তা"
+  },
+  "secConstraints": {
+    "message": "সীমাবদ্ধতা"
+  },
+  "secExamples": {
+    "message": "উদাহরণ"
+  },
+  "secReference": {
+    "message": "রেফারেন্স"
+  },
+  "secOutput": {
+    "message": "আউটপুটের ধরন"
+  },
+  "secTone": {
+    "message": "ভঙ্গি ও ধরন"
+  },
+  "secLanguage": {
+    "message": "ভাষা"
+  },
+  "secQuality": {
+    "message": "মান যাচাই"
+  },
+  "secCustom": {
+    "message": "নিজস্ব অংশ"
+  },
+  "builderSections": {
+    "message": "প্রম্পটের অংশসমূহ"
+  },
+  "builderAddKind": {
+    "message": "যে ধরনের অংশ যোগ হবে"
+  },
+  "builderAdd": {
+    "message": "অংশ যোগ করুন"
+  },
+  "builderMoved": {
+    "message": "{1}টির মধ্যে {0} নম্বর অবস্থানে সরানো হয়েছে"
+  },
+  "builderRemoved": {
+    "message": "অংশটি সরানো হয়েছে"
+  },
+  "builderHeading": {
+    "message": "{0} নম্বর অংশের শিরোনাম"
+  },
+  "builderNoHeading": {
+    "message": "শিরোনাম নেই (শুরুর লেখা)"
+  },
+  "builderBody": {
+    "message": "{0}-এর লেখা"
+  },
+  "builderInclude": {
+    "message": "{0} রাখুন"
+  },
+  "builderMoveUp": {
+    "message": "অংশটি ওপরে নিন"
+  },
+  "builderMoveDown": {
+    "message": "অংশটি নিচে নিন"
+  },
+  "builderDrag": {
+    "message": "ক্রম বদলাতে টেনে আনুন"
+  },
+  "builderRawNote": {
+    "message": "লেখাটি না বদলে অংশে ভাগ করা যায় না, তাই একটি অংশ হিসেবে দেখানো হচ্ছে। আপনার লেখা অপরিবর্তিত আছে।"
+  },
+  "editorBuilder": {
+    "message": "বিল্ডার"
+  },
+  "editorInsertLibrary": {
+    "message": "ব্লক ও গ্লোবাল ভ্যারিয়েবল"
+  },
+  "editorWorkspace": {
+    "message": "ওয়ার্কস্পেস"
+  },
+  "workspaceNone": {
+    "message": "কোনো ওয়ার্কস্পেস নয়"
+  },
+  "varRequired": {
+    "message": "আবশ্যক ঘর"
+  },
+  "varBool": {
+    "message": "হ্যাঁ/না সুইচ"
+  },
+  "varNumber": {
+    "message": "সংখ্যা"
+  },
+  "varDatePicker": {
+    "message": "তারিখ বাছাই"
+  },
+  "varIf": {
+    "message": "সুইচ চালু থাকলেই শুধু লেখা"
+  },
+  "varFilter": {
+    "message": "বড় হাতের অক্ষরসহ ঘর"
+  },
+  "varSelection": {
+    "message": "পেজে সিলেক্ট করা লেখা"
+  },
+  "varLanguage": {
+    "message": "ব্রাউজারের ভাষা"
+  },
+  "healthEmptyBody": {
+    "message": "প্রম্পটে কোনো লেখা নেই।"
+  },
+  "healthEmptyTitle": {
+    "message": "প্রম্পটের শিরোনাম নেই, তাই খুঁজে পাওয়া কঠিন।"
+  },
+  "healthUnbalancedBraces": {
+    "message": "খোলা ও বন্ধ ব্র্যাকেটের সংখ্যা মিলছে না।"
+  },
+  "healthUnknownFieldType": {
+    "message": "অজানা ঘরের ধরন; এটি যেমন লেখা তেমনই বসবে। long, bool, number বা date বোঝাতে চেয়েছিলেন?"
+  },
+  "healthUnknownBuiltin": {
+    "message": "অজানা বিল্ট-ইন মান; এটি যেমন লেখা তেমনই বসবে।"
+  },
+  "healthBadReference": {
+    "message": "এই ব্লক বা ভ্যারিয়েবলের নামে অননুমোদিত অক্ষর আছে।"
+  },
+  "healthUnbalancedConditional": {
+    "message": "একটি if/unless অংশ বন্ধ করা হয়নি, তাই শর্তগুলো উপেক্ষা করা হবে।"
+  },
+  "healthMissingBlock": {
+    "message": "এই ব্লকটি নেই; রেফারেন্সটি যেমন লেখা তেমনই বসবে।"
+  },
+  "healthCircularBlock": {
+    "message": "এই ব্লকগুলো চক্রাকারে একে অপরকে যুক্ত করছে।"
+  },
+  "healthTooDeep": {
+    "message": "ব্লকগুলো খুব বেশি স্তরে একটির ভেতরে আরেকটি।"
+  },
+  "healthMissingVariable": {
+    "message": "সক্রিয় প্রোফাইলে এই গ্লোবাল ভ্যারিয়েবলের কোনো মান নেই।"
+  },
+  "healthDuplicateShortcut": {
+    "message": "অন্য একটি প্রম্পট এই শর্টকাট ব্যবহার করছে।"
+  },
+  "healthNearLimit": {
+    "message": "লেখাটি দৈর্ঘ্যের সীমার কাছাকাছি।"
+  },
+  "healthMissingCategory": {
+    "message": "এর বিভাগটি আর নেই।"
+  },
+  "healthMissingWorkspace": {
+    "message": "এর ওয়ার্কস্পেসটি আর নেই।"
+  },
+  "dupHeading": {
+    "message": "এটি আপনার আগে থেকে থাকা একটি প্রম্পটের মতো"
+  },
+  "dupExact": {
+    "message": "একই লেখা"
+  },
+  "dupShortcut": {
+    "message": "একই শর্টকাট"
+  },
+  "dupSimilar": {
+    "message": "{0}% মিল"
+  },
+  "dupTitle": {
+    "message": "একই শিরোনাম"
+  },
+  "dupOpen": {
+    "message": "খুলুন"
+  },
+  "dupReplace": {
+    "message": "এর লেখা বদলে দিন"
+  },
+  "dupKeepBoth": {
+    "message": "দুটোই রাখুন"
+  },
+  "dupVariation": {
+    "message": "ভিন্ন সংস্করণ হিসেবে সেভ করুন"
+  },
+  "dupVariationTitle": {
+    "message": "{0} (ভিন্ন সংস্করণ)"
+  },
+  "historyCompare": {
+    "message": "বর্তমানের সঙ্গে তুলনা"
+  },
+  "historyDiffStats": {
+    "message": "{0}টি শব্দ যোগ হয়েছে, {1}টি বাদ গেছে"
+  },
+  "captureTitle": {
+    "message": "দ্রুত সংরক্ষণ"
+  },
+  "capturePin": {
+    "message": "ওপরে পিন করুন"
+  },
+  "captureKeepSource": {
+    "message": "যে পেজ থেকে এসেছে তা রাখুন"
+  },
+  "captureKeepSourceHelp": {
+    "message": "{0} হিসেবে সেভ হবে (? বা #-এর পরের অংশ ছাড়া, কারণ সেখানে প্রায়ই ব্যক্তিগত তথ্য থাকে)।"
+  },
+  "captureNoSelection": {
+    "message": "কোনো লেখা সিলেক্ট করা ছিল না। নিচে প্রম্পটটি লিখুন বা পেস্ট করুন।"
+  },
+  "captureSaved": {
+    "message": "আপনার লাইব্রেরিতে সেভ হয়েছে।"
+  },
+  "captureReplaced": {
+    "message": "আগের প্রম্পটে এখন এই লেখা আছে। আগের সংস্করণটি তার ইতিহাসে আছে।"
+  },
+  "captureUndone": {
+    "message": "আবার সরানো হয়েছে।"
+  },
+  "captureOpenLibrary": {
+    "message": "লাইব্রেরি খুলুন"
+  },
+  "captureClose": {
+    "message": "বন্ধ করুন"
+  },
+  "captureAutoClose": {
+    "message": "ব্যবহার না করলে কয়েক সেকেন্ডের মধ্যে এই উইন্ডো বন্ধ হয়ে যাবে।"
+  },
+  "dupReplaceTitle": {
+    "message": "আগের প্রম্পটের লেখা বদলে দেবেন?"
+  },
+  "dupReplaceMessage": {
+    "message": "\"{0}\" এই লেখা পাবে। এর বর্তমান লেখা সংস্করণ ইতিহাসে থাকবে, তাই ফিরিয়ে আনা যাবে।"
+  },
+  "insertBlock": {
+    "message": "ব্লক: {0}"
+  },
+  "insertVariable": {
+    "message": "গ্লোবাল ভ্যারিয়েবল: {0}"
+  },
+  "commandReuseLast": {
+    "message": "সর্বশেষ ব্যবহৃত প্রম্পটটি বসান"
+  },
+  "commandOpenSidePanel": {
+    "message": "সাইড প্যানেল খুলুন"
+  },
+  "blockBody": {
+    "message": "ব্লকের লেখা"
+  },
+  "blockConvertAndDelete": {
+    "message": "প্রম্পটে লেখা বসিয়ে মুছুন"
+  },
+  "blockCreate": {
+    "message": "ব্লক তৈরি করুন"
+  },
+  "blockDeleted": {
+    "message": "\"{0}\" ব্লক মুছে ফেলা হয়েছে"
+  },
+  "blockDeleteLeaveRefs": {
+    "message": "মুছুন, {0} যেমন আছে থাকুক"
+  },
+  "blockDeleteMessage": {
+    "message": "\"{0}\" ব্লকটি মুছবেন? মোছার পরপরই Undo করতে পারবেন।"
+  },
+  "blockDeleteTitle": {
+    "message": "ব্লক মুছবেন?"
+  },
+  "blockDeleteUsedMessage": {
+    "message": "{0} ব্যবহার হচ্ছে {1}টি প্রম্পট ও {2}টি ব্লকে। চাইলে আগে ব্লকের লেখা সেগুলোতে বসিয়ে দিতে পারেন, তাতে সেগুলো আগের মতোই কাজ করবে। অথবা reference রেখে মুছে দিতে পারেন (তখন সেটি অনুপস্থিত ব্লক হিসেবে দেখাবে)।"
+  },
+  "blockDeleteUsedTitle": {
+    "message": "এই ব্লকটি ব্যবহার হচ্ছে"
+  },
+  "blockKey": {
+    "message": "Key"
+  },
+  "blockKeyInvalid": {
+    "message": "অক্ষর বা সংখ্যা দিয়ে শুরু করে ১ থেকে ৪৮টি ছোট হাতের ইংরেজি অক্ষর, সংখ্যা বা ড্যাশ দিন।"
+  },
+  "blockKeyTaken": {
+    "message": "এই key অন্য একটি ব্লকে ব্যবহার হচ্ছে।"
+  },
+  "blockKeyUse": {
+    "message": "প্রম্পটে এভাবে লিখুন: {0}"
+  },
+  "blockLocalHelp": {
+    "message": "ব্লকটি শুধু এই ব্রাউজারে থাকবে, সিঙ্ক বা প্যাকে export হবে না। অন্য ডিভাইসে যে প্রম্পট এটি ব্যবহার করে, সেখানে এটি অনুপস্থিত দেখাবে।"
+  },
+  "blockNeedBody": {
+    "message": "আগে ব্লকের লেখা দিন।"
+  },
+  "blockNew": {
+    "message": "নতুন ব্লক"
+  },
+  "blockRefCopied": {
+    "message": "ব্লকের reference কপি হয়েছে"
+  },
+  "blockRenameConfirm": {
+    "message": "Reference আপডেট করুন"
+  },
+  "blockRenameMessage": {
+    "message": "যে {2}টি প্রম্পট ও ব্লকে {0} আছে, সেগুলোতে {1} বসাবেন? প্রতিটি পরিবর্তিত প্রম্পটের আগের সংস্করণ history-তে থেকে যাবে।"
+  },
+  "blockRenameTitle": {
+    "message": "নতুন key অনুযায়ী reference আপডেট করবেন?"
+  },
+  "blockSaved": {
+    "message": "\"{0}\" ব্লক সংরক্ষিত হয়েছে"
+  },
+  "blocksEmpty": {
+    "message": "এখনো কোনো ব্লক নেই"
+  },
+  "blocksEmptyHint": {
+    "message": "ব্লক হলো একবার লিখে অনেক প্রম্পটে বারবার ব্যবহারের লেখা, যেমন সিগনেচার, লেখার ধরন বা নির্দিষ্ট disclaimer।"
+  },
+  "blocksHelp": {
+    "message": "একবার লিখে যেকোনো প্রম্পটে {{block:key}} দিয়ে ব্যবহার করুন। ব্লক বদলালে যেসব প্রম্পটে এটি আছে, সবগুলোতেই বদল দেখাবে।"
+  },
+  "blockTitle": {
+    "message": "নাম"
+  },
+  "blockUsage": {
+    "message": "{0}টি প্রম্পটে ব্যবহৃত"
+  },
+  "blockUsedBy": {
+    "message": "{0}টি প্রম্পট ও {1}টি ব্লকে ব্যবহৃত। এখানে বদলালে সবগুলোতেই বদল দেখাবে।"
+  },
+  "blocksCount_one": {
+    "message": "{0}টি ব্লক"
+  },
+  "blocksCount_other": {
+    "message": "{0}টি ব্লক"
+  },
+  "bulkAddTag": {
+    "message": "ট্যাগ যোগ করুন"
+  },
+  "bulkDeviceOnly": {
+    "message": "শুধু এই ডিভাইসে রাখুন"
+  },
+  "bulkDone": {
+    "message": "শেষ"
+  },
+  "bulkExport": {
+    "message": "Export"
+  },
+  "bulkMoveCategory": {
+    "message": "ক্যাটাগরিতে সরান"
+  },
+  "bulkMoveWorkspace": {
+    "message": "Workspace-এ সরান"
+  },
+  "bulkRemoveTag": {
+    "message": "ট্যাগ সরান"
+  },
+  "bulkResultPartial": {
+    "message": "{0}টি বদলেছে, {1}টি বাদ পড়েছে"
+  },
+  "bulkResult_one": {
+    "message": "{0}টি প্রম্পট বদলেছে"
+  },
+  "bulkResult_other": {
+    "message": "{0}টি প্রম্পট বদলেছে"
+  },
+  "bulkCount_one": {
+    "message": "{0}টি নির্বাচিত"
+  },
+  "bulkCount_other": {
+    "message": "{0}টি নির্বাচিত"
+  },
+  "bulkSelect": {
+    "message": "নির্বাচন করুন"
+  },
+  "bulkSelectAll": {
+    "message": "সব {0}টি নির্বাচন করুন"
+  },
+  "bulkSelectNone": {
+    "message": "নির্বাচন বাতিল করুন"
+  },
+  "bulkSelectOne": {
+    "message": "{0} নির্বাচন করুন"
+  },
+  "bulkShortcutsDropped": {
+    "message": "এই শর্টকাটগুলো সরানো হয়েছে, কারণ সিঙ্ক হওয়া প্রম্পটে এগুলো আগে থেকেই আছে: {0}"
+  },
+  "bulkSyncAgain": {
+    "message": "আবার সিঙ্ক করুন"
+  },
+  "bulkSyncAgainTitle": {
+    "message": "এই প্রম্পটগুলো আবার সিঙ্ক করবেন?"
+  },
+  "bulkSyncAgainMessage_one": {
+    "message": "শুধু এই ডিভাইসে রাখা {0}টি প্রম্পট সিঙ্ক স্টোরেজে যাবে এবং আপনার অন্য সাইন-ইন করা ব্রাউজারেও পৌঁছাবে।"
+  },
+  "bulkSyncAgainMessage_other": {
+    "message": "শুধু এই ডিভাইসে রাখা {0}টি প্রম্পট সিঙ্ক স্টোরেজে যাবে এবং আপনার অন্য সাইন-ইন করা ব্রাউজারেও পৌঁছাবে।"
+  },
+  "bulkTagPlaceholder": {
+    "message": "ট্যাগের নাম"
+  },
+  "bulkToolbar": {
+    "message": "নির্বাচিত প্রম্পটের কাজ"
+  },
+  "bulkTrashTitle": {
+    "message": "ট্র্যাশে সরাবেন?"
+  },
+  "bulkTrashMessage_one": {
+    "message": "{0}টি প্রম্পট ট্র্যাশে যাবে। সেখান থেকে ফিরিয়ে আনতে পারবেন।"
+  },
+  "bulkTrashMessage_other": {
+    "message": "{0}টি প্রম্পট ট্র্যাশে যাবে। সেখান থেকে ফিরিয়ে আনতে পারবেন।"
+  },
+  "collectionAll": {
+    "message": "সব প্রম্পট"
+  },
+  "collectionLabel": {
+    "message": "কালেকশন"
+  },
+  "collectionSaved": {
+    "message": "সংরক্ষিত: {0}"
+  },
+  "colRecent": {
+    "message": "গত ৩০ দিনে ব্যবহৃত"
+  },
+  "colFrequent": {
+    "message": "৩ বা তার বেশিবার ব্যবহৃত"
+  },
+  "colEdited": {
+    "message": "গত ৩০ দিনে সম্পাদিত"
+  },
+  "colUntagged": {
+    "message": "ট্যাগ নেই"
+  },
+  "colNoShortcut": {
+    "message": "শর্টকাট নেই"
+  },
+  "colDeviceOnly": {
+    "message": "শুধু এই ডিভাইসে"
+  },
+  "colDynamic": {
+    "message": "ভেরিয়েবল বা ব্লকসহ"
+  },
+  "colBroken": {
+    "message": "মনোযোগ দরকার"
+  },
+  "colCaptured": {
+    "message": "পেজ থেকে সংরক্ষিত"
+  },
+  "exportTitle": {
+    "message": "প্রম্পট Export করুন"
+  },
+  "exportCount_one": {
+    "message": "{0}টি প্রম্পট"
+  },
+  "exportCount_other": {
+    "message": "{0}টি প্রম্পট"
+  },
+  "formatCsv": {
+    "message": "CSV স্প্রেডশিট"
+  },
+  "formatCsvHelp": {
+    "message": "Excel বা Sheets-এ খোলা যায়। =, +, - বা @ দিয়ে শুরু হওয়া ঘরের সামনে একটি apostrophe বসে, যাতে সেগুলো formula হিসেবে চলতে না পারে।"
+  },
+  "formatJson": {
+    "message": "Prompt Vault ব্যাকআপ (JSON)"
+  },
+  "formatJsonHelp": {
+    "message": "History সহ, এই প্রম্পটগুলো আবার import করার জন্য যা লাগে সব।"
+  },
+  "formatMarkdown": {
+    "message": "Markdown"
+  },
+  "formatMarkdownHelp": {
+    "message": "প্রতিটি প্রম্পটের জন্য একটি শিরোনাম। নোট অ্যাপ বা ডকুমেন্টেশনের জন্য ভালো।"
+  },
+  "formatPack": {
+    "message": "শেয়ারযোগ্য প্যাক"
+  },
+  "formatPackHelp": {
+    "message": "অন্যকে দেওয়ার জন্য। শুধু-এই-ডিভাইসের প্রম্পট, ব্যবহারের তথ্য, history ও ভেরিয়েবলের মান বাদ যায়।"
+  },
+  "formatText": {
+    "message": "সাধারণ লেখা"
+  },
+  "formatTextHelp": {
+    "message": "শুধু শিরোনাম ও প্রম্পটের লেখা।"
+  },
+  "packDefaultName": {
+    "message": "আমার প্রম্পট প্যাক"
+  },
+  "packSkipped": {
+    "message": "প্যাকে রাখা হয়নি: শুধু-এই-ডিভাইসের {0}টি প্রম্পট; শুধু-এই-ডিভাইসের ব্লক: {1}"
+  },
+  "guideAccept": {
+    "message": "হাইলাইট করা প্রম্পট বসাতে Enter বা Tab চাপুন। তালিকা বন্ধ করতে Esc।"
+  },
+  "guideBrowse": {
+    "message": "যেকোনো টেক্সট বক্স থেকে সব প্রম্পট খুঁজতে browse শর্টকাট চাপুন।"
+  },
+  "guideSyntax": {
+    "message": "শর্টকাটে যেকোনো ভাষার অক্ষর, সংখ্যা, ডট, ড্যাশ ও আন্ডারস্কোর চলে (৩২টি পর্যন্ত); বড় বা ছোট হাতের অক্ষরে পার্থক্য ধরা হয় না।"
+  },
+  "guideTrigger": {
+    "message": "সাজেশন দেখতে {0} লিখে এরপর শর্টকাট বা শিরোনামের কয়েকটি শব্দ লিখুন।"
+  },
+  "healthClean": {
+    "message": "কোনো সমস্যা পাওয়া যায়নি"
+  },
+  "healthError": {
+    "message": "ত্রুটি"
+  },
+  "healthWarning": {
+    "message": "সতর্কতা"
+  },
+  "healthMethod": {
+    "message": "এই ডিভাইসেই যাচাই করা হয়: অনুপস্থিত বা লুপে পড়া ব্লক, বন্ধ না করা {{#if}}, অসম্পূর্ণ বন্ধনী, অজানা ভেরিয়েবল ও ঘরের ধরন, অনুপস্থিত ক্যাটাগরি বা workspace, একই শর্টকাট একাধিকবার, এবং আকারের সীমার কাছাকাছি প্রম্পট। নিজে থেকে কিছু বদলানো হয় না।"
+  },
+  "healthShow": {
+    "message": "দেখান"
+  },
+  "healthShowAll": {
+    "message": "ত্রুটি ও সতর্কতা"
+  },
+  "healthShowErrors": {
+    "message": "শুধু ত্রুটি"
+  },
+  "healthSummary": {
+    "message": "{2}টি প্রম্পটে {0}টি ত্রুটি ও {1}টি সতর্কতা"
+  },
+  "healthPromptsWithIssues_one": {
+    "message": "{0}টি প্রম্পটে মনোযোগ দরকার"
+  },
+  "healthPromptsWithIssues_other": {
+    "message": "{0}টি প্রম্পটে মনোযোগ দরকার"
+  },
+  "insightCategories": {
+    "message": "ব্যবহার অনুযায়ী ক্যাটাগরি"
+  },
+  "insightHours": {
+    "message": "{0} ঘণ্টা"
+  },
+  "insightMinutes": {
+    "message": "{0} মিনিট"
+  },
+  "insightMethod": {
+    "message": "সময় বাঁচানোর হিসাবটি আনুমানিক: বসানো অক্ষরের সংখ্যাকে মিনিটে {0} অক্ষর টাইপ করার গতি দিয়ে ভাগ করা হয়েছে। সংখ্যাগুলো শুধু এই ব্রাউজার থেকে আসে, বাইরে কোথাও যায় না।"
+  },
+  "insightMethodTitle": {
+    "message": "কীভাবে গোনা হয়"
+  },
+  "insightNoUse": {
+    "message": "এখনো কোনো ব্যবহার রেকর্ড হয়নি।"
+  },
+  "insightSaved": {
+    "message": "টাইপিংয়ে বাঁচানো সময় (আনুমানিক)"
+  },
+  "insightSites": {
+    "message": "সাইট"
+  },
+  "insightSitesHelp": {
+    "message": "শুধু সাইটের নাম রাখা হয়, পেজের ঠিকানা বা আপনি কী লিখেছেন তা কখনো নয়।"
+  },
+  "insightsOff": {
+    "message": "Insights বন্ধ আছে"
+  },
+  "insightsOffHint": {
+    "message": "কোন প্রম্পট বেশি ব্যবহার করেন দেখতে Privacy থেকে ব্যবহারের হিসাব চালু করুন। হিসাব এই ডিভাইসেই থাকে।"
+  },
+  "insightThisWeek": {
+    "message": "গত ৭ দিনে ব্যবহার"
+  },
+  "insightTop": {
+    "message": "সবচেয়ে বেশি ব্যবহৃত প্রম্পট"
+  },
+  "insightTotal": {
+    "message": "মোট ব্যবহার"
+  },
+  "insightUnused": {
+    "message": "কখনো ব্যবহার হয়নি"
+  },
+  "limitReached": {
+    "message": "সীমা পূর্ণ ({0})। আগে একটি সরান।"
+  },
+  "loading": {
+    "message": "লোড হচ্ছে"
+  },
+  "navBlocks": {
+    "message": "ব্লক"
+  },
+  "navGroupBuild": {
+    "message": "তৈরি"
+  },
+  "navGroupPrompts": {
+    "message": "প্রম্পট"
+  },
+  "navGroupReview": {
+    "message": "পর্যালোচনা"
+  },
+  "navGroupSetup": {
+    "message": "সেটআপ"
+  },
+  "navHealth": {
+    "message": "স্বাস্থ্য পরীক্ষা"
+  },
+  "navInsights": {
+    "message": "Insights"
+  },
+  "navOrganize": {
+    "message": "ক্যাটাগরি ও workspace"
+  },
+  "navPlayground": {
+    "message": "Playground"
+  },
+  "navPrivacy": {
+    "message": "গোপনীয়তা"
+  },
+  "navSites": {
+    "message": "সাইট ও শর্টকাট"
+  },
+  "navTemplates": {
+    "message": "টেমপ্লেট"
+  },
+  "navVariables": {
+    "message": "ভেরিয়েবল"
+  },
+  "navWorkflows": {
+    "message": "Workflow"
+  },
+  "playContext": {
+    "message": "পেজের তথ্য"
+  },
+  "playIntro": {
+    "message": "পরীক্ষামূলক মান দিয়ে টেমপ্লেট চালিয়ে দেখুন ঠিক কী বসবে। শুধু এই পেজেই চলে: কোনো AI নেই, নেটওয়ার্ক নেই, কিছুই সংরক্ষিত হয় না।"
+  },
+  "playMissingRequired": {
+    "message": "আবশ্যক কিন্তু এখনো খালি: {0}"
+  },
+  "playNoFields": {
+    "message": "এই টেমপ্লেটে পূরণ করার কোনো ঘর নেই।"
+  },
+  "playOwnText": {
+    "message": "নিজের লেখা"
+  },
+  "playResult": {
+    "message": "ফলাফল"
+  },
+  "playSource": {
+    "message": "যেখান থেকে শুরু"
+  },
+  "playTemplate": {
+    "message": "টেমপ্লেট"
+  },
+  "playTestValues": {
+    "message": "পরীক্ষামূলক মান"
+  },
+  "playTestValuesHelp": {
+    "message": "শুধু এখানেই ব্যবহার হয়। সংরক্ষিত হয় না, আপনার প্রম্পটও বদলায় না।"
+  },
+  "privacyAmount": {
+    "message": "পরিমাণ"
+  },
+  "privacyBytes": {
+    "message": "{0} KB"
+  },
+  "privacyClear": {
+    "message": "মুছুন"
+  },
+  "privacyCleared": {
+    "message": "{0} মুছে ফেলা হয়েছে"
+  },
+  "privacyClearMessage": {
+    "message": "এটি আর ফেরানো যাবে না। আপনার প্রম্পটে কোনো প্রভাব পড়বে না।"
+  },
+  "privacyClearTitle": {
+    "message": "{0} মুছবেন?"
+  },
+  "privacyControls": {
+    "message": "Prompt Vault কী রেকর্ড করে"
+  },
+  "privacyDays": {
+    "message": "{0} দিন"
+  },
+  "privacyDeviceExtras": {
+    "message": "শুধু-এই-ডিভাইসের ব্লক ও ভেরিয়েবলের মান"
+  },
+  "privacyDevicePrompts": {
+    "message": "শুধু-এই-ডিভাইসের প্রম্পট"
+  },
+  "privacyDiagnostics": {
+    "message": "ত্রুটির লগ"
+  },
+  "privacyExtras": {
+    "message": "ব্লক, ভেরিয়েবল, workspace, workflow"
+  },
+  "privacyHistory": {
+    "message": "ব্যবহারের history"
+  },
+  "privacyHistoryHelp": {
+    "message": "কোন প্রম্পট কখন ব্যবহার হয়েছে তা রাখে, সাম্প্রতিক তালিকা ও স্মার্ট কালেকশনের জন্য। আপনি কী লিখেছেন বা কোন পেজে, তা কখনো রাখে না।"
+  },
+  "privacyHistoryToggle": {
+    "message": "ব্যবহারের history ও সাম্প্রতিক সার্চ রাখুন"
+  },
+  "privacyInventory": {
+    "message": "আপনার ডেটা কোথায় থাকে"
+  },
+  "privacyInventoryHelp": {
+    "message": "নিচের সবকিছু আপনার ব্রাউজারে সংরক্ষিত। Prompt Vault-এর কোনো সার্ভার নেই।"
+  },
+  "privacyNetwork": {
+    "message": "Prompt Vault নিজে কোনো নেটওয়ার্ক request পাঠায় না, কোনো analytics বা telemetry নেই। সিঙ্ক চালু করলে আপনার ব্রাউজার নিজের অ্যাকাউন্টের মাধ্যমে ডেটা সিঙ্ক করে।"
+  },
+  "privacyNetworkTitle": {
+    "message": "নেটওয়ার্ক"
+  },
+  "privacyNotVaultTitle": {
+    "message": "পাসওয়ার্ড ম্যানেজার নয়"
+  },
+  "privacyPromise": {
+    "message": "আপনার প্রম্পট আপনার ব্রাউজারেই থাকে। আমাদের কাছে বা কোনো AI সার্ভিসে কিছুই পাঠানো হয় না।"
+  },
+  "privacyPrompts": {
+    "message": "প্রম্পট"
+  },
+  "privacyRecent": {
+    "message": "সাম্প্রতিক সার্চ"
+  },
+  "privacyRetention": {
+    "message": "History কতদিন রাখবেন"
+  },
+  "privacyRuns": {
+    "message": "Workflow-এর অগ্রগতি"
+  },
+  "privacyStats": {
+    "message": "ব্যবহারের হিসাব"
+  },
+  "privacyStatsHelp": {
+    "message": "প্রতিটি প্রম্পট কতবার ব্যবহার হয়েছে তা গোনে, সাজানো ও Insights-এর জন্য।"
+  },
+  "privacyStatsToggle": {
+    "message": "প্রম্পট ব্যবহার গুনুন"
+  },
+  "privacyValues": {
+    "message": "ঘরে সর্বশেষ লেখা মান"
+  },
+  "privacyWhat": {
+    "message": "ডেটা"
+  },
+  "privacyWhere": {
+    "message": "কোথায় থাকে"
+  },
+  "privacyWhereSession": {
+    "message": "এই ব্রাউজারে, বন্ধ করা পর্যন্ত"
+  },
+  "privacyWhereSync": {
+    "message": "ব্রাউজার সিঙ্ক"
+  },
+  "privacyWhereThisDevice": {
+    "message": "এই ডিভাইস"
+  },
+  "profileActiveBadge": {
+    "message": "এই ডিভাইসে ব্যবহৃত"
+  },
+  "profileActiveNow": {
+    "message": "এখন এই ডিভাইসে {0} ব্যবহার হচ্ছে"
+  },
+  "profileAdd": {
+    "message": "প্রোফাইল যোগ করুন"
+  },
+  "profileDelete": {
+    "message": "প্রোফাইল মুছুন"
+  },
+  "profileDeleted": {
+    "message": "\"{0}\" প্রোফাইল মুছে ফেলা হয়েছে"
+  },
+  "profileDeleteMessage": {
+    "message": "\"{0}\" ও এর মানগুলো মুছবেন? প্রম্পট কাজ করবে, তবে এই ভেরিয়েবলগুলো খালি দেখাবে।"
+  },
+  "profileDeleteTitle": {
+    "message": "প্রোফাইল মুছবেন?"
+  },
+  "profileNewPlaceholder": {
+    "message": "নতুন প্রোফাইলের নাম, যেমন অফিস"
+  },
+  "profilesHelp": {
+    "message": "প্রোফাইল হলো এক সেট মান, যেমন অফিস ও ব্যক্তিগত। প্রতিটি ডিভাইস আলাদা প্রোফাইল ব্যবহার করতে পারে, workspace-ও নিজেরটা বেছে নিতে পারে।"
+  },
+  "profileShown": {
+    "message": "দেখানো প্রোফাইল"
+  },
+  "profilesTitle": {
+    "message": "প্রোফাইল"
+  },
+  "profileUseHere": {
+    "message": "এই ডিভাইসে ব্যবহার করুন"
+  },
+  "savedSearchDefault": {
+    "message": "সংরক্ষিত সার্চ"
+  },
+  "savedSearchDelete": {
+    "message": "সংরক্ষিত সার্চ মুছুন"
+  },
+  "savedSearchDeleted": {
+    "message": "\"{0}\" সংরক্ষিত সার্চ মুছে ফেলা হয়েছে"
+  },
+  "savedSearchSave": {
+    "message": "সার্চ সংরক্ষণ করুন"
+  },
+  "savedSearchSaved": {
+    "message": "\"{0}\" নামে সার্চ সংরক্ষিত হয়েছে"
+  },
+  "settingsContextRanking": {
+    "message": "বর্তমান সাইট ও workspace অনুযায়ী সাজান"
+  },
+  "settingsContextRankingHelp": {
+    "message": "কোনো সাইটে যে প্রম্পট ব্যবহার করেন এবং সক্রিয় workspace-এর প্রম্পট সাজেশনে একটু উপরে দেখাবে। হিসাবটি শুধু এই ডিভাইসেই হয়।"
+  },
+  "settingsDefaultSort": {
+    "message": "লাইব্রেরিতে ডিফল্ট সাজানো"
+  },
+  "shortcutClash": {
+    "message": "একাধিক প্রম্পটে ব্যবহৃত"
+  },
+  "shortcutsCommands": {
+    "message": "কিবোর্ড কমান্ড"
+  },
+  "shortcutsCommandsHelp": {
+    "message": "এই key-গুলো ব্রাউজার নিয়ন্ত্রণ করে। ব্রাউজারের extension shortcuts পেজ থেকে বদলাতে পারেন।"
+  },
+  "shortcutsExpander": {
+    "message": "প্রম্পট শর্টকাট"
+  },
+  "shortcutsExpanderHelp": {
+    "message": "যেকোনো টেক্সট বক্সে {0} ও শর্টকাট লিখে প্রম্পট বসান।"
+  },
+  "shortcutsGuide": {
+    "message": "টাইপ করে কীভাবে কাজ করে"
+  },
+  "shortcutsNone": {
+    "message": "এখনো কোনো প্রম্পটে শর্টকাট নেই। এডিটরে যোগ করুন।"
+  },
+  "shortcutsStatus": {
+    "message": "অবস্থা"
+  },
+  "shortcutsTyped": {
+    "message": "আপনি লিখবেন"
+  },
+  "siteAdd": {
+    "message": "সাইট যোগ করুন"
+  },
+  "siteCategory": {
+    "message": "পছন্দের ক্যাটাগরি"
+  },
+  "siteCategoryFor": {
+    "message": "{0}-এ পছন্দের ক্যাটাগরি"
+  },
+  "siteExists": {
+    "message": "{0}-এর জন্য নিয়ম আগে থেকেই আছে"
+  },
+  "siteHost": {
+    "message": "সাইট"
+  },
+  "siteHostPlaceholder": {
+    "message": "সাইট, যেমন chatgpt.com"
+  },
+  "siteNoCategory": {
+    "message": "কোনো পছন্দ নেই"
+  },
+  "sitePaused": {
+    "message": "বন্ধ"
+  },
+  "sitePausedFor": {
+    "message": "{0}-এ সাজেশন বন্ধ রাখুন"
+  },
+  "siteRemoved": {
+    "message": "{0}-এর নিয়ম সরানো হয়েছে"
+  },
+  "sitesEmpty": {
+    "message": "এখনো কোনো সাইটের নিয়ম নেই। সব সাইটে সাধারণ সেটিংস চলছে।"
+  },
+  "sitesHelp": {
+    "message": "নির্দিষ্ট সাইটে সাজেশন বন্ধ রাখুন, ট্রিগার বদলান, বা কোনো workspace বা ক্যাটাগরিকে অগ্রাধিকার দিন। নিয়মটি সাবডোমেইনেও খাটে। বন্ধ রাখা সাইটেও সরাসরি কমান্ড কাজ করবে।"
+  },
+  "sitesReset": {
+    "message": "সব সাইটের নিয়ম সরান"
+  },
+  "sitesResetDone": {
+    "message": "সব সাইটের নিয়ম সরানো হয়েছে"
+  },
+  "sitesResetTitle": {
+    "message": "সব সাইটের নিয়ম সরাবেন?"
+  },
+  "sitesResetMessage_one": {
+    "message": "{0}টি নিয়ম সরানো হবে। সব সাইটে সাধারণ সেটিংস চলবে।"
+  },
+  "sitesResetMessage_other": {
+    "message": "{0}টি নিয়ম সরানো হবে। সব সাইটে সাধারণ সেটিংস চলবে।"
+  },
+  "sitesTitle": {
+    "message": "সাইটভিত্তিক নিয়ম"
+  },
+  "siteTrigger": {
+    "message": "ট্রিগার"
+  },
+  "siteTriggerFor": {
+    "message": "{0}-এ ট্রিগার (খালি রাখলে ডিফল্ট)"
+  },
+  "siteWorkspaceFor": {
+    "message": "{0}-এ পছন্দের workspace"
+  },
+  "stepAdd": {
+    "message": "ধাপ যোগ করুন"
+  },
+  "stepDefaultTitle": {
+    "message": "ধাপ"
+  },
+  "stepInlineText": {
+    "message": "এখানে লেখা টেক্সট"
+  },
+  "stepMoveDownN": {
+    "message": "ধাপ {0} নিচে সরান"
+  },
+  "stepMoveUpN": {
+    "message": "ধাপ {0} উপরে সরান"
+  },
+  "stepNotesN": {
+    "message": "ধাপ {0}-এর নোট"
+  },
+  "stepNotesPlaceholder": {
+    "message": "পরের ধাপে যাওয়ার আগে কী দেখবেন (ঐচ্ছিক)"
+  },
+  "stepOptional": {
+    "message": "ঐচ্ছিক ধাপ"
+  },
+  "stepSourceN": {
+    "message": "ধাপ {0}-এর প্রম্পট"
+  },
+  "stepTextN": {
+    "message": "ধাপ {0}-এর লেখা"
+  },
+  "stepTitleN": {
+    "message": "ধাপ {0}-এর শিরোনাম"
+  },
+  "stepTitlePlaceholder": {
+    "message": "ধাপের শিরোনাম"
+  },
+  "tplAdd": {
+    "message": "লাইব্রেরিতে যোগ করুন"
+  },
+  "tplAdded": {
+    "message": "আপনার লাইব্রেরিতে আছে"
+  },
+  "tplAddedToast": {
+    "message": "\"{0}\" আপনার লাইব্রেরিতে যোগ হয়েছে"
+  },
+  "tplAllLanguages": {
+    "message": "সব ভাষা"
+  },
+  "tplCount_one": {
+    "message": "{0}টি টেমপ্লেট"
+  },
+  "tplCount_other": {
+    "message": "{0}টি টেমপ্লেট"
+  },
+  "tplCustomize": {
+    "message": "আগে নিজের মতো করুন"
+  },
+  "tplHide": {
+    "message": "লুকান"
+  },
+  "tplIntro": {
+    "message": "অফলাইনে চলে এমন তৈরি প্রম্পট। যোগ করলে এটি আপনার লাইব্রেরিতে কপি হয়, তারপর এটি আপনার নিজের, ইচ্ছামতো বদলাতে পারবেন।"
+  },
+  "tplLanguage": {
+    "message": "ভাষা"
+  },
+  "tplNone": {
+    "message": "মিলে যায় এমন কোনো টেমপ্লেট নেই"
+  },
+  "tplPreview": {
+    "message": "দেখুন"
+  },
+  "tplSearch": {
+    "message": "টেমপ্লেট খুঁজুন"
+  },
+  "undoDone": {
+    "message": "Undo হয়েছে: {0}"
+  },
+  "undoNothing": {
+    "message": "Undo করার মতো কিছু নেই"
+  },
+  "variableActions": {
+    "message": "কাজ"
+  },
+  "variableAdd": {
+    "message": "ভেরিয়েবল যোগ করুন"
+  },
+  "variableDeleted": {
+    "message": "{0} ভেরিয়েবল সরানো হয়েছে"
+  },
+  "variableDeleteMessage": {
+    "message": "সব প্রোফাইল থেকে {0} সরাবেন? যেসব প্রম্পটে এটি আছে, সেখানে এটি খালি দেখাবে।"
+  },
+  "variableDeleteTitle": {
+    "message": "ভেরিয়েবল সরাবেন?"
+  },
+  "variableDeviceOnlyFor": {
+    "message": "{0} শুধু এই ডিভাইসে রাখুন"
+  },
+  "variableKey": {
+    "message": "ভেরিয়েবল"
+  },
+  "variableKeyInvalid": {
+    "message": "অক্ষর বা সংখ্যা দিয়ে শুরু করে ১ থেকে ৪০টি ছোট হাতের ইংরেজি অক্ষর, সংখ্যা, ড্যাশ বা আন্ডারস্কোর দিন।"
+  },
+  "variableKeyPlaceholder": {
+    "message": "নাম, যেমন company"
+  },
+  "variableSecretWarn": {
+    "message": "এটি পাসওয়ার্ড বা key-এর মতো দেখাচ্ছে। ভেরিয়েবল এনক্রিপ্ট করা থাকে না; এটিকে শুধু-এই-ডিভাইসে রাখুন, অথবা Prompt Vault-এ রাখবেন না।"
+  },
+  "variablesEmpty": {
+    "message": "এখনো কোনো ভেরিয়েবল নেই।"
+  },
+  "variablesHelp": {
+    "message": "যেকোনো প্রম্পটে {{profile.name}} লিখে ভেরিয়েবল ব্যবহার করুন। মান আসে সক্রিয় প্রোফাইল থেকে।"
+  },
+  "variablesNeedProfile": {
+    "message": "আগে একটি প্রোফাইল যোগ করুন, যেমন অফিস।"
+  },
+  "variablesNotVault": {
+    "message": "ভেরিয়েবল বারবার লেখা টেক্সটের জন্য, যেমন আপনার নাম বা প্রতিষ্ঠান। এগুলো এনক্রিপ্ট করা থাকে না, তাই এখানে পাসওয়ার্ড, API key বা কার্ড নম্বর রাখবেন না।"
+  },
+  "variablesTitle": {
+    "message": "ভেরিয়েবল"
+  },
+  "variableValueFor": {
+    "message": "{1}-এ {0}-এর মান"
+  },
+  "variableValueIn": {
+    "message": "{0}-এ মান"
+  },
+  "variableValuePlaceholder": {
+    "message": "মান"
+  },
+  "workflowBack": {
+    "message": "পেছনে"
+  },
+  "workflowClose": {
+    "message": "বন্ধ করুন"
+  },
+  "workflowContinue": {
+    "message": "চালিয়ে যান"
+  },
+  "workflowDeleted": {
+    "message": "\"{0}\" workflow মুছে ফেলা হয়েছে"
+  },
+  "workflowDeleteMessage": {
+    "message": "\"{0}\" মুছবেন? এতে ব্যবহৃত প্রম্পটগুলোতে কোনো প্রভাব পড়বে না।"
+  },
+  "workflowDeleteTitle": {
+    "message": "Workflow মুছবেন?"
+  },
+  "workflowDescription": {
+    "message": "বর্ণনা"
+  },
+  "workflowFinished": {
+    "message": "সব ধাপ শেষ।"
+  },
+  "workflowInProgress": {
+    "message": "চলছে, ধাপ {0}"
+  },
+  "workflowMarkDone": {
+    "message": "শেষ হিসেবে চিহ্নিত করুন"
+  },
+  "workflowMissing_one": {
+    "message": "{0}টি ধাপ এমন প্রম্পট দেখায় যা আর নেই"
+  },
+  "workflowMissing_other": {
+    "message": "{0}টি ধাপ এমন প্রম্পট দেখায় যা আর নেই"
+  },
+  "workflowName": {
+    "message": "নাম"
+  },
+  "workflowNeedName": {
+    "message": "Workflow-এর একটি নাম দিন।"
+  },
+  "workflowNew": {
+    "message": "নতুন workflow"
+  },
+  "workflowNoAutoSend": {
+    "message": "Prompt Vault নিজে থেকে কিছুই পাঠায় না। প্রতিটি ধাপ কপি করে দরকারি জায়গায় পেস্ট করুন, তারপর শেষ হিসেবে চিহ্নিত করুন।"
+  },
+  "workflowProgress": {
+    "message": "{1}টির মধ্যে ধাপ {0}। শেষ {2}টি, বাদ {3}টি।"
+  },
+  "workflowReset": {
+    "message": "রিসেট"
+  },
+  "workflowRestart": {
+    "message": "আবার শুরু করুন"
+  },
+  "workflowSaved": {
+    "message": "\"{0}\" workflow সংরক্ষিত হয়েছে"
+  },
+  "workflowsEmpty": {
+    "message": "এখনো কোনো workflow নেই"
+  },
+  "workflowsEmptyHint": {
+    "message": "Workflow হলো ক্রমানুসারে ব্যবহার করা প্রম্পটের চেকলিস্ট, যেমন গবেষণা, খসড়া, তারপর পর্যালোচনা।"
+  },
+  "workflowsHelp": {
+    "message": "একেকটি ধাপে প্রম্পট চালান। অগ্রগতি এই ডিভাইসে থাকে, তাই পরে ফিরে এসে চালিয়ে যেতে পারবেন।"
+  },
+  "workflowSkip": {
+    "message": "বাদ দিন"
+  },
+  "workflowStart": {
+    "message": "শুরু করুন"
+  },
+  "workflowSteps_one": {
+    "message": "{0}টি ধাপ"
+  },
+  "workflowSteps_other": {
+    "message": "{0}টি ধাপ"
+  },
+  "workflowStepText": {
+    "message": "এই ধাপের লেখা"
+  },
+  "workspaceActive": {
+    "message": "সক্রিয় workspace"
+  },
+  "workspaceAdded": {
+    "message": "\"{0}\" workspace যোগ হয়েছে"
+  },
+  "workspaceAll": {
+    "message": "সব workspace"
+  },
+  "workspaceDeleted": {
+    "message": "\"{0}\" workspace মুছে ফেলা হয়েছে"
+  },
+  "workspaceDeleteTitle": {
+    "message": "Workspace মুছবেন?"
+  },
+  "workspaceDeleteMessage_one": {
+    "message": "\"{1}\"-এর {0}টি প্রম্পট workspace ছাড়া লাইব্রেরিতে থেকে যাবে।"
+  },
+  "workspaceDeleteMessage_other": {
+    "message": "\"{1}\"-এর {0}টি প্রম্পট workspace ছাড়া লাইব্রেরিতে থেকে যাবে।"
+  },
+  "workspaceFilterLabel": {
+    "message": "Workspace"
+  },
+  "workspaceNameTaken": {
+    "message": "\"{0}\" নামে workspace আগে থেকেই আছে"
+  },
+  "workspaceNewPlaceholder": {
+    "message": "নতুন workspace, যেমন ক্লায়েন্ট ক"
+  },
+  "workspaceProfileDefault": {
+    "message": "ডিভাইসের প্রোফাইল"
+  },
+  "workspaceProfileFor": {
+    "message": "{0}-এর প্রোফাইল"
+  },
+  "workspaceRenameNamed": {
+    "message": "{0}-এর নাম বদলান"
+  },
+  "workspacesEmpty": {
+    "message": "এখনো কোনো workspace নেই। Workspace ছাড়া প্রম্পট সব জায়গায় দেখায়।"
+  },
+  "workspacesHelp": {
+    "message": "আলাদা ক্লায়েন্ট, কাজ বা প্রজেক্টের প্রম্পট আলাদা রাখুন। Workspace বাছলে লাইব্রেরি ফিল্টার হয় এবং সাজেশনে এর প্রম্পট আগে আসে।"
+  },
+  "workspacesTitle": {
+    "message": "Workspace"
+  },
+  "actionExportFormats": {
+    "message": "CSV, Markdown বা প্যাক হিসেবে Export করুন"
+  },
+  "csvColumnN": {
+    "message": "কলাম {0}"
+  },
+  "csvColumnNone": {
+    "message": "এই ফাইলে নেই"
+  },
+  "csvDone": {
+    "message": "{0}টি প্রম্পট যোগ হয়েছে, {1}টি বাদ পড়েছে"
+  },
+  "csvEmpty": {
+    "message": "CSV ফাইলে একটি header সারি ও অন্তত একটি প্রম্পটের সারি থাকতে হবে।"
+  },
+  "csvMapHelp": {
+    "message": "প্রতিটি ঘরের সাথে আপনার ফাইলের একটি কলাম মেলান। Import চাপার আগে কিছুই সংরক্ষিত হবে না।"
+  },
+  "csvNeedBody": {
+    "message": "যে কলামে প্রম্পটের লেখা আছে সেটি বেছে নিন।"
+  },
+  "csvSkipDuplicates": {
+    "message": "যে সারির লেখা আগে থেকেই লাইব্রেরিতে আছে, সেটি বাদ দিন"
+  },
+  "csvColTitle": {
+    "message": "শিরোনাম"
+  },
+  "csvColBody": {
+    "message": "প্রম্পটের লেখা"
+  },
+  "csvColCategory": {
+    "message": "ক্যাটাগরি"
+  },
+  "csvColTags": {
+    "message": "ট্যাগ (কমা দিয়ে আলাদা)"
+  },
+  "csvColShortcut": {
+    "message": "শর্টকাট"
+  },
+  "csvColPinned": {
+    "message": "পিন করা (yes বা no)"
+  },
+  "csvColWorkspace": {
+    "message": "Workspace"
+  },
+  "csvRowCount_one": {
+    "message": "{0}টি সারি"
+  },
+  "csvRowCount_other": {
+    "message": "{0}টি সারি"
+  },
+  "csvWillAdd_one": {
+    "message": "{0}টি প্রম্পট যোগ করার জন্য প্রস্তুত"
+  },
+  "csvWillAdd_other": {
+    "message": "{0}টি প্রম্পট যোগ করার জন্য প্রস্তুত"
+  },
+  "importExtrasNote_one": {
+    "message": "এই ব্যাকআপে {0}টি ব্লক, প্রোফাইল, workspace, workflow বা সাইটের নিয়মও আছে। নতুনগুলো যোগ হবে; আপনার যেগুলো আগে থেকে আছে সেগুলো যেমন আছে তেমনই থাকবে।"
+  },
+  "importExtrasNote_other": {
+    "message": "এই ব্যাকআপে {0}টি ব্লক, প্রোফাইল, workspace, workflow বা সাইটের নিয়মও আছে। নতুনগুলো যোগ হবে; আপনার যেগুলো আগে থেকে আছে সেগুলো যেমন আছে তেমনই থাকবে।"
+  },
+  "packBlockClash": {
+    "message": "এই key-গুলোর ব্লক আপনার আগে থেকেই আছে, তাই আপনারগুলোই রাখা হয়েছে: {0}"
+  },
+  "packBlocksNote_one": {
+    "message": "প্যাকটি {0}টি ব্লকও যোগ করবে।"
+  },
+  "packBlocksNote_other": {
+    "message": "প্যাকটি {0}টি ব্লকও যোগ করবে।"
+  },
+  "packVariablesNote": {
+    "message": "এই প্রম্পটগুলোতে এমন ভেরিয়েবল আছে যা আপনি এখনো সেট করেননি: {0}। Variables-এ গিয়ে যোগ করুন।"
+  },
+  "actionCaptureSelection": {
+    "message": "নির্বাচিত লেখা প্রম্পট হিসেবে সংরক্ষণ করুন"
+  },
+  "actionReuseLast": {
+    "message": "সর্বশেষ ব্যবহৃত প্রম্পট বসান"
+  },
+  "actionPauseHere": {
+    "message": "এখানে বন্ধ রাখুন"
+  },
+  "actionResumeHere": {
+    "message": "এখানে চালু করুন"
+  },
+  "popupSiteOn": {
+    "message": "{0}-এ সাজেশন চালু আছে"
+  },
+  "popupSitePaused": {
+    "message": "{0}-এ সাজেশন বন্ধ আছে"
+  },
+  "toastSitePaused": {
+    "message": "{0}-এ সাজেশন বন্ধ করা হয়েছে"
+  },
+  "toastSiteResumed": {
+    "message": "{0}-এ সাজেশন আবার চালু হয়েছে"
+  },
+  "toastNothingToReuse": {
+    "message": "এখনো কোনো প্রম্পট বসানো হয়নি।"
+  },
+  "toastReuseNoField": {
+    "message": "আগে পেজের কোনো টেক্সট বক্সে ক্লিক করুন, তারপর আবার চেষ্টা করুন।"
+  },
+  "workflowCard": {
+    "message": "{0}: {2}টির মধ্যে ধাপ {1}"
+  },
+  "aiVariation": {
+    "message": "বিকল্প সংস্করণ দেখান"
+  },
+  "aiNoBangla": {
+    "message": "On-device AI ইংরেজি, স্প্যানিশ, জাপানি, জার্মান ও ফরাসিতে কাজ করে। বাংলা এখনো সমর্থিত নয়।"
+  },
+  "onbVarRequired": {
+    "message": "যে ঘর পূরণ না করলে প্রম্পট বসানো যাবে না"
+  },
+  "onbVarBlock": {
+    "message": "একবার সংরক্ষণ করা পুনর্ব্যবহারযোগ্য ব্লকের লেখা"
+  },
+  "onbVarProfile": {
+    "message": "সক্রিয় প্রোফাইলের একটি মান, যেমন আপনার প্রতিষ্ঠানের নাম"
+  },
+  "onbMoreTitle": {
+    "message": "আরও কিছু চাইলে"
+  },
+  "onbMoreBody": {
+    "message": "তৈরি টেমপ্লেট থেকে শুরু করুন, পুনর্ব্যবহারযোগ্য ব্লক লিখুন, workspace দিয়ে কাজ আলাদা রাখুন, অথবা যেসব সাইটে সাজেশন চান না সেখানে বন্ধ রাখুন।"
+  },
+  "privacyDrafts": {
+    "message": "সংরক্ষণ না করা খসড়া (এডিটর ও Quick Capture)"
   }
 }

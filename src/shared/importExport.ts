@@ -229,6 +229,11 @@ function sanitizeIncoming(p: Prompt): Prompt {
   // A shortcut the editor would reject is dropped (the prompt itself still imports).
   const shortcut = normalizeShortcut(p.shortcut);
   if (shortcut) out.shortcut = shortcut;
+  // Optional v1.2 fields: kept only when well-formed (older backups simply lack them).
+  if (typeof p.workspace === 'string' && p.workspace.trim() !== '' && p.workspace.length <= 128)
+    out.workspace = p.workspace;
+  if (typeof p.sourceUrl === 'string' && /^https?:\/\//.test(p.sourceUrl))
+    out.sourceUrl = p.sourceUrl.replace(/[?#].*$/, '').slice(0, 500);
   return out; // deletedAt intentionally dropped: imports arrive active
 }
 

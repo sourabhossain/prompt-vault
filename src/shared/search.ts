@@ -4,7 +4,14 @@ import type { Prompt } from './types';
 export type SortMode = 'recent' | 'most-used' | 'alphabetical' | 'created';
 
 /** Relative weights when scoring a prompt against one query token. */
-const WEIGHTS = { title: 3, tags: 2, body: 5, shortcutExact: 60, shortcutPrefix: 20 } as const;
+const WEIGHTS = {
+  title: 3,
+  tags: 2,
+  body: 5,
+  group: 2,
+  shortcutExact: 60,
+  shortcutPrefix: 20,
+} as const;
 
 export interface SearchHit {
   prompt: Prompt;
@@ -16,6 +23,7 @@ export interface SearchHit {
 /** Split a query into lowercase tokens (whitespace-separated, all must match). */
 export function queryTokens(query: string): string[] {
   return query
+    .normalize('NFC')
     .trim()
     .toLowerCase()
     .split(/\s+/)
@@ -32,7 +40,22 @@ function tieBreak(a: Prompt, b: Prompt): number {
  * Results are sorted by relevance; ties go to the more used, then more recently used prompt.
  * An empty/whitespace query returns every prompt with score 0 in the input order.
  */
-export function searchWithMatches(prompts: Prompt[], query: string): SearchHit[] {
+export interface SearchOptions {
+  /** Category and workspace names, so "marketing" finds prompts filed under Marketing. */
+  categoryName?: (id: string) => string | undefined;
+  workspaceName?: (id: string) => string | undefined;
+  /**
+   * Small bonus for prompts that fit the current context (workspace, site rule). It only
+   * breaks near-ties: it never lifts a weaker match above a clearly better one.
+   */
+  contextBoost?: (p: Prompt) => number;
+}
+
+export function searchWithMatches(
+  prompts: Prompt[],
+  query: string,
+  options: SearchOptions = {},
+): SearchHit[] {
   const tokens = queryTokens(query);
   if (tokens.length === 0)
     return prompts.map((prompt) => ({ prompt, score: 0, titlePositions: [] }));
@@ -42,7 +65,13 @@ export function searchWithMatches(prompts: Prompt[], query: string): SearchHit[]
     let total = 0;
     const titlePositions = new Set<number>();
     let allMatched = true;
-    const body = prompt.body.toLowerCase();
+    const body = prompt.body.normalize('NFC').toLowerCase();
+    const groupNames = [
+      prompt.category ? options.categoryName?.(prompt.category) : undefined,
+      prompt.workspace ? options.workspaceName?.(prompt.workspace) : undefined,
+    ]
+      .filter((n): n is string => !!n)
+      .map((n) => n.normalize('NFC').toLowerCase());
     const shortcut = prompt.shortcut?.toLowerCase();
 
     for (const token of tokens) {
@@ -63,6 +92,7 @@ export function searchWithMatches(prompts: Prompt[], query: string): SearchHit[]
         else if (shortcut.startsWith(token)) score += WEIGHTS.shortcutPrefix;
       }
       if (body.includes(token)) score += WEIGHTS.body;
+      if (groupNames.some((n) => n.includes(token))) score += WEIGHTS.group;
       if (score <= 0) {
         allMatched = false;
         break;
@@ -72,7 +102,7 @@ export function searchWithMatches(prompts: Prompt[], query: string): SearchHit[]
     if (allMatched) {
       hits.push({
         prompt,
-        score: total,
+        score: total + Math.min(1, Math.max(0, options.contextBoost?.(prompt) ?? 0)),
         titlePositions: [...titlePositions].sort((a, b) => a - b),
       });
     }
@@ -124,7 +154,15 @@ const HOUR = 60 * 60 * 1000;
  * Empty-query ordering for the in-page list: most recently used first, with a bounded boost
  * for prompts this device has used on the current site (local, per-device learning).
  */
-export function rankForSite(prompts: Prompt[], hostUses: (id: string) => number): Prompt[] {
-  const key = (p: Prompt): number => p.lastUsedAt + Math.min(hostUses(p.id), 10) * 12 * HOUR;
+export function rankForSite(
+  prompts: Prompt[],
+  hostUses: (id: string) => number,
+  /** 0..1: how well the prompt fits the active workspace / site rule (bounded boost). */
+  contextFit: (p: Prompt) => number = () => 0,
+): Prompt[] {
+  const key = (p: Prompt): number =>
+    p.lastUsedAt +
+    Math.min(hostUses(p.id), 10) * 12 * HOUR +
+    Math.min(1, Math.max(0, contextFit(p))) * 7 * 24 * HOUR;
   return prompts.slice().sort((a, b) => key(b) - key(a));
 }

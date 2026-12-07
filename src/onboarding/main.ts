@@ -168,6 +168,35 @@ async function render(): Promise<void> {
         ...variable('{{clipboard}}', t('onbVarClipboard')),
         ...variable('{{cursor}}', t('onbVarCursor')),
         ...variable('{{@date}}', t('onbVarDate')),
+        ...variable('{{topic!}}', t('onbVarRequired')),
+        ...variable('{{block:signature}}', t('onbVarBlock')),
+        ...variable('{{profile.company}}', t('onbVarProfile')),
+      ),
+    ),
+    h(
+      'section',
+      { class: 'panel' },
+      h('h2', { text: t('onbMoreTitle') }),
+      h('p', { class: 'panel-desc', text: t('onbMoreBody') }),
+      h(
+        'div',
+        { class: 'row gap wrap' },
+        ...(
+          [
+            ['templates', 'navTemplates'],
+            ['blocks', 'navBlocks'],
+            ['categories', 'navOrganize'],
+            ['sites', 'navSites'],
+          ] as const
+        ).map(([hash, key]) =>
+          button(t(key), {
+            class: 'btn tiny',
+            onClick: () =>
+              void chrome.tabs.create({
+                url: chrome.runtime.getURL(`src/options/index.html#${hash}`),
+              }),
+          }),
+        ),
       ),
     ),
     h(

@@ -16,6 +16,21 @@ import {
   tagIcon,
   slashMark,
   trashIcon,
+  templateIcon,
+  blockIcon,
+  bracesIcon,
+  workflowIcon,
+  playIcon,
+  healthIcon,
+  chartIcon,
+  globeIcon,
+  shieldIcon,
+  folderIcon,
+  chevronUpIcon,
+  chevronDownIcon,
+  gripIcon,
+  captureIcon,
+  replayIcon,
 } from '../src/shared/ui/icons';
 
 // The icon set is the ONLY source of iconography. These assertions lock in that every icon
@@ -40,6 +55,21 @@ const icons = {
   tag: () => tagIcon(document),
   sync: () => syncIcon(document),
   info: () => infoIcon(document),
+  template: () => templateIcon(document),
+  block: () => blockIcon(document),
+  braces: () => bracesIcon(document),
+  workflow: () => workflowIcon(document),
+  play: () => playIcon(document),
+  health: () => healthIcon(document),
+  chart: () => chartIcon(document),
+  globe: () => globeIcon(document),
+  shield: () => shieldIcon(document),
+  folder: () => folderIcon(document),
+  'chevron-up': () => chevronUpIcon(document),
+  'chevron-down': () => chevronDownIcon(document),
+  grip: () => gripIcon(document),
+  capture: () => captureIcon(document),
+  replay: () => replayIcon(document),
 };
 
 // The SVG markup for these icons is pure ASCII; any codepoint >= 128 is a unicode symbol /

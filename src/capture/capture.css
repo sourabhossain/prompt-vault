@@ -1,0 +1,58 @@
+/* Quick Capture window: one narrow column, the editor in its compact layout. */
+body {
+  margin: 0;
+  background: var(--pv-bg);
+  color: var(--pv-fg);
+  font-family: var(--pv-font);
+}
+
+.capture {
+  max-width: 560px;
+  margin: 0 auto;
+  padding: var(--pv-space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--pv-space-3);
+}
+
+.capture-head {
+  display: flex;
+  align-items: center;
+  gap: var(--pv-space-2);
+}
+
+.capture-head h1 {
+  margin: 0;
+  font-size: var(--pv-fs-title);
+  font-weight: 650;
+}
+
+.capture-head .brand-mark {
+  display: inline-flex;
+  width: 22px;
+  height: 22px;
+  color: var(--pv-accent);
+}
+
+.capture .editor-heading {
+  display: none;
+}
+
+.capture-extras {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pv-space-2);
+}
+
+.capture-done {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pv-space-3);
+  padding: var(--pv-space-6) 0;
+}
+
+.capture-done-text {
+  margin: 0;
+  font-size: var(--pv-fs-title);
+  font-weight: 600;
+}

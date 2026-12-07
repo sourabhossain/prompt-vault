@@ -62,8 +62,16 @@ export default defineManifest((env) => ({
       suggested_key: { default: 'Alt+Shift+P', mac: 'Alt+Shift+P' },
       description: '__MSG_commandOpenBrowse__',
     },
+    // Unbound by default (users pick keys at chrome://extensions/shortcuts): Chrome allows only
+    // four suggested keys and common combinations clash with sites.
     'save-selection': {
       description: '__MSG_commandSaveSelection__',
+    },
+    'reuse-last': {
+      description: '__MSG_commandReuseLast__',
+    },
+    'open-side-panel': {
+      description: '__MSG_commandOpenSidePanel__',
     },
   },
 

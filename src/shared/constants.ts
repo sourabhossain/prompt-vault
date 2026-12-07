@@ -38,10 +38,29 @@ export const STORAGE_KEYS = {
   insights: `${NS}:insights`,
   /** local: set to the new version on update; the popup shows "What's new" until dismissed. */
   whatsNew: `${NS}:whats-new`,
-  /** session: autosaved, unsaved editor draft (popup closes on blur). */
+  /** local: autosaved, unsaved editor draft (survives closing the popup and a restart). */
   editorDraft: `${NS}:editor-draft`,
   /** session: diagnostics ring buffer (no prompt content, ever). */
   diagnostics: `${NS}:diag`,
+  /** sync | local: the workspace extras record (blocks, workflows, ...), chunked like the library. */
+  extrasMeta: `${NS}:x:meta`,
+  extrasChunkPrefix: `${NS}:x:chunk:`,
+  /** local: `true` when the extras record has fallen back to local storage (sync quota). */
+  extrasFallback: `${NS}:x:fallback`,
+  /** local: last good copy of the extras record. */
+  extrasLkg: `${NS}:x:lkg`,
+  /** local: device-only blocks and device-only global variable values. */
+  extrasLocal: `${NS}:x:local`,
+  /** local: this device's active workspace and variable profile. */
+  activeContext: `${NS}:x:active`,
+  /** local: workflow progress, Record<workflowId, WorkflowRun>. */
+  workflowRuns: `${NS}:x:runs`,
+  /** local: recently used prompts, HistoryEntry[] (newest first). */
+  usageHistory: `${NS}:hist`,
+  /** local: recent library searches (newest first). */
+  recentSearches: `${NS}:recent-q`,
+  /** local: the pending Quick Capture (selected text and, if the user keeps it, the page). */
+  capture: `${NS}:capture`,
 } as const;
 
 /** Max characters kept from a captured selection (context-menu save); longer is truncated. */
@@ -49,6 +68,12 @@ export const MAX_DRAFT_LENGTH = 8000;
 
 /** Trashed prompts are purged automatically after this many days. */
 export const TRASH_RETENTION_DAYS = 30;
+
+/** Usage-history entries kept at most (id + time only), whatever the retention days. */
+export const MAX_USAGE_HISTORY = 300;
+
+/** Recent library searches kept. */
+export const MAX_RECENT_SEARCHES = 8;
 
 /** Earlier versions kept per prompt. */
 export const MAX_HISTORY_VERSIONS = 10;
@@ -137,6 +162,11 @@ export const DEFAULT_SETTINGS: Settings = {
   rememberValues: true,
   backupHintDismissed: false,
   ratePromptDismissed: false,
+  contextRanking: true,
+  historyEnabled: true,
+  historyDays: 30,
+  statsEnabled: true,
+  defaultSort: 'recent',
 };
 
 /** Brand green: the light theme's accent and the toolbar badge (the worker has no CSS). */

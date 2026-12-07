@@ -754,11 +754,30 @@ export interface CreatePromptInput {
   tags?: string[];
   localOnly?: boolean;
   shortcut?: string;
+  pinned?: boolean;
+  workspace?: string;
+  /** Page the text was captured from; reduced to origin + path before it is stored. */
+  sourceUrl?: string;
 }
 
 export type UpdatePromptPatch = Partial<
-  Pick<Prompt, 'title' | 'body' | 'category' | 'tags' | 'localOnly' | 'shortcut'>
+  Pick<Prompt, 'title' | 'body' | 'category' | 'tags' | 'localOnly' | 'shortcut' | 'workspace'>
 >;
+
+/**
+ * A captured page address without its query string, fragment or credentials (they often carry
+ * session tokens, emails or search terms). Only http(s) is kept; anything else returns "".
+ */
+export function sanitizeSourceUrl(raw: string | undefined): string {
+  if (!raw) return '';
+  try {
+    const u = new URL(raw);
+    if (u.protocol !== 'https:' && u.protocol !== 'http:') return '';
+    return `${u.protocol}//${u.host}${u.pathname}`.slice(0, 500);
+  } catch {
+    return '';
+  }
+}
 
 /** Not in the trash. */
 export function isActive(p: Prompt): boolean {
@@ -827,8 +846,12 @@ export async function createPrompt(
     usageCount: 0,
   };
   if (input.localOnly) prompt.localOnly = true;
+  if (input.pinned) prompt.pinned = true;
   const shortcut = cleanShortcut(input.shortcut);
   if (shortcut) prompt.shortcut = shortcut;
+  if (input.workspace) prompt.workspace = input.workspace.slice(0, 128);
+  const source = sanitizeSourceUrl(input.sourceUrl);
+  if (source) prompt.sourceUrl = source;
   const { warning } = await mutate((data) => {
     data.prompts.push(prompt);
     return { value: undefined };
@@ -858,6 +881,7 @@ export async function updatePrompt(
       else delete updated.shortcut;
     }
     if ('localOnly' in patch && !patch.localOnly) delete updated.localOnly;
+    if ('workspace' in patch && !patch.workspace) delete updated.workspace;
     data.prompts[idx] = updated;
     return { value: updated };
   });
@@ -1085,4 +1109,195 @@ export async function importData(
     };
   });
   return warning ? { ...value, warning } : value;
+}
+
+// --- Bulk actions (one atomic write; the caller keeps the returned snapshot for Undo) --------
+
+export type BulkOp =
+  | { kind: 'trash' }
+  | { kind: 'restore' }
+  | { kind: 'pin'; pinned: boolean }
+  | { kind: 'category'; category: string }
+  | { kind: 'workspace'; workspace: string | null }
+  | { kind: 'add-tag'; tag: string }
+  | { kind: 'remove-tag'; tag: string }
+  | { kind: 'device-only'; localOnly: boolean };
+
+export interface BulkResult {
+  /** Prompts the operation changed. */
+  changed: number;
+  /** Selected prompts it did not apply to (already in that state, or gone). */
+  skipped: number;
+  /** The changed prompts exactly as they were before, for Undo. */
+  before: Prompt[];
+  /** restore only: shortcuts given up because an active prompt now uses them. */
+  shortcutsDropped?: string[];
+  warning?: StorageWarning;
+}
+
+export async function bulkUpdate(ids: readonly string[], op: BulkOp): Promise<BulkResult> {
+  const wanted = new Set(ids);
+  const before: Prompt[] = [];
+  const dropped: string[] = [];
+  const { value, warning } = await mutate((data) => {
+    const now = Date.now();
+    let changed = 0;
+    let skipped = 0;
+    if (op.kind === 'category' && !data.categories.some((c) => c.id === op.category))
+      return { value: { changed: 0, skipped: wanted.size }, write: false };
+    const found = new Set<string>();
+    for (const p of data.prompts) {
+      if (!wanted.has(p.id)) continue;
+      found.add(p.id);
+      const snapshot: Prompt = { ...p, tags: [...p.tags] };
+      let did = false;
+      switch (op.kind) {
+        case 'trash':
+          if (isActive(p)) {
+            p.deletedAt = now;
+            did = true;
+          }
+          break;
+        case 'restore':
+          if (isRestorable(p, now)) {
+            delete p.deletedAt;
+            const key = p.shortcut ? shortcutKey(p.shortcut) : '';
+            if (
+              key &&
+              data.prompts.some(
+                (o) => o !== p && isActive(o) && !!o.shortcut && shortcutKey(o.shortcut) === key,
+              )
+            ) {
+              dropped.push(p.shortcut!);
+              delete p.shortcut;
+            }
+            if (!data.categories.some((c) => c.id === p.category)) p.category = DEFAULT_CATEGORY.id;
+            did = true;
+          }
+          break;
+        case 'pin':
+          if (isActive(p) && p.pinned !== op.pinned) {
+            p.pinned = op.pinned;
+            did = true;
+          }
+          break;
+        case 'category':
+          if (isActive(p) && p.category !== op.category) {
+            p.category = op.category;
+            did = true;
+          }
+          break;
+        case 'workspace':
+          if (isActive(p) && (p.workspace ?? null) !== op.workspace) {
+            if (op.workspace) p.workspace = op.workspace;
+            else delete p.workspace;
+            did = true;
+          }
+          break;
+        case 'add-tag': {
+          const tag = op.tag.trim().slice(0, 50);
+          if (isActive(p) && tag && !p.tags.includes(tag) && p.tags.length < 20) {
+            p.tags = [...p.tags, tag];
+            did = true;
+          }
+          break;
+        }
+        case 'remove-tag':
+          if (isActive(p) && p.tags.includes(op.tag)) {
+            p.tags = p.tags.filter((tg) => tg !== op.tag);
+            did = true;
+          }
+          break;
+        case 'device-only':
+          if (isActive(p) && !!p.localOnly !== op.localOnly) {
+            if (op.localOnly) p.localOnly = true;
+            else delete p.localOnly;
+            did = true;
+          }
+          break;
+      }
+      if (did) {
+        if (op.kind !== 'trash' && op.kind !== 'restore') p.updatedAt = now;
+        before.push(snapshot);
+        changed++;
+      } else skipped++;
+    }
+    skipped += wanted.size - found.size;
+    return { value: { changed, skipped }, write: changed > 0 };
+  });
+  const res: BulkResult = { ...value, before };
+  if (dropped.length > 0) res.shortcutsDropped = dropped;
+  return warning ? { ...res, warning } : res;
+}
+
+/**
+ * Undo: put prompts back exactly as snapshotted (by id). A prompt purged since then is added
+ * back. Shortcuts that another prompt has taken in the meantime are dropped, never duplicated.
+ */
+export async function restoreSnapshot(
+  snapshot: readonly Prompt[],
+): Promise<{ restored: number; warning?: StorageWarning }> {
+  const { value, warning } = await mutate((data) => {
+    const index = new Map(data.prompts.map((p, i) => [p.id, i]));
+    const ids = new Set(snapshot.map((p) => p.id));
+    for (const snap of snapshot) {
+      const copy: Prompt = { ...snap, tags: [...snap.tags] };
+      const key = copy.shortcut ? shortcutKey(copy.shortcut) : '';
+      if (
+        key &&
+        copy.deletedAt === undefined &&
+        data.prompts.some(
+          (o) => !ids.has(o.id) && isActive(o) && !!o.shortcut && shortcutKey(o.shortcut) === key,
+        )
+      )
+        delete copy.shortcut;
+      if (!data.categories.some((c) => c.id === copy.category)) copy.category = DEFAULT_CATEGORY.id;
+      const at = index.get(copy.id);
+      if (at === undefined) data.prompts.push(copy);
+      else data.prompts[at] = copy;
+    }
+    return { value: snapshot.length, write: snapshot.length > 0 };
+  });
+  return warning ? { restored: value, warning } : { restored: value };
+}
+
+/** Remove a prompt that was just created (Undo of Save / Quick Capture). */
+export async function undoCreate(id: string): Promise<void> {
+  const { value } = await mutate((data) => {
+    const before = data.prompts.length;
+    data.prompts = data.prompts.filter((p) => p.id !== id);
+    return { value: data.prompts.length !== before, write: data.prompts.length !== before };
+  });
+  if (value) await forgetPromptLocalData([id]);
+}
+
+/**
+ * Rewrite several prompt bodies in one write (block rename, "convert to static text"). Each
+ * changed prompt's previous text goes to its version history, so the change can be reverted.
+ */
+export async function updateBodies(
+  updates: ReadonlyArray<{ id: string; body: string }>,
+): Promise<{ changed: number; warning?: StorageWarning }> {
+  const wanted = new Map(updates.map((u) => [u.id, u.body]));
+  const previous: Prompt[] = [];
+  const { value, warning } = await mutate((data) => {
+    const now = Date.now();
+    let changed = 0;
+    for (const p of data.prompts) {
+      const body = wanted.get(p.id);
+      if (body === undefined || body === p.body) continue;
+      previous.push({ ...p });
+      p.body = body;
+      p.updatedAt = now;
+      changed++;
+    }
+    return { value: changed, write: changed > 0 };
+  });
+  for (const prev of previous)
+    await pushHistoryVersion(prev.id, {
+      title: prev.title,
+      body: prev.body,
+      savedAt: prev.updatedAt,
+    });
+  return warning ? { changed: value, warning } : { changed: value };
 }

@@ -9,17 +9,23 @@ to us, and contains no analytics or third-party code.**
 
 ## What the extension stores, and where
 
-| Data                                                                                          | Where it lives                                                    | Leaves this device?                                                                                                              |
-| --------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| Prompts, categories, settings                                                                 | `chrome.storage.sync` (or `chrome.storage.local` if sync is full) | Only through **your own** Chrome Sync, to your own signed-in devices, if you have Chrome Sync turned on. Never to us.            |
-| Prompts marked **Keep on this device only**                                                   | `chrome.storage.local`                                            | **No.** Never written to sync.                                                                                                   |
-| Usage counts, per-site ranking, weekly insert totals                                          | `chrome.storage.local`                                            | No.                                                                                                                              |
-| Earlier versions of edited prompts (history)                                                  | `chrome.storage.local`                                            | No.                                                                                                                              |
-| Last values typed into a prompt's fill-in form (if **Remember values** is on)                 | `chrome.storage.local`                                            | No. You can turn this off and clear it in Settings.                                                                              |
-| A last-good copy of the whole library, used to repair an interrupted sync write               | `chrome.storage.local`                                            | No. Replaced on every save.                                                                                                      |
-| Selected text you chose to save as a new prompt (draft)                                       | `chrome.storage.local`                                            | No. Removed once you open it in the editor.                                                                                      |
-| Unsaved editor draft, a small error log (event names only, never prompt text or page content) | `chrome.storage.session`                                          | No. Cleared when the browser closes.                                                                                             |
-| Trash                                                                                         | Same place as the prompt                                          | Same as the prompt. Items in the Trash are permanently deleted after 30 days, or immediately when you choose **Delete forever**. |
+| Data                                                                                         | Where it lives                                                    | Leaves this device?                                                                                                              |
+| -------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| Prompts, categories, settings                                                                | `chrome.storage.sync` (or `chrome.storage.local` if sync is full) | Only through **your own** Chrome Sync, to your own signed-in devices, if you have Chrome Sync turned on. Never to us.            |
+| Prompts marked **Keep on this device only**                                                  | `chrome.storage.local`                                            | **No.** Never written to sync.                                                                                                   |
+| Usage counts, per-site ranking, weekly insert totals                                         | `chrome.storage.local`                                            | No.                                                                                                                              |
+| Earlier versions of edited prompts (history)                                                 | `chrome.storage.local`                                            | No.                                                                                                                              |
+| Last values typed into a prompt's fill-in form (if **Remember values** is on)                | `chrome.storage.local`                                            | No. You can turn this off and clear it in Settings.                                                                              |
+| A last-good copy of the whole library, used to repair an interrupted sync write              | `chrome.storage.local`                                            | No. Replaced on every save.                                                                                                      |
+| Selected text you chose to save as a new prompt (draft)                                      | `chrome.storage.local`                                            | No. Removed once you open it in the editor.                                                                                      |
+| Unsaved editor draft and pending Quick Capture text                                          | `chrome.storage.local`                                            | No. Kept until you save or discard it, so a restart does not lose it. Listed on the Privacy page with **Clear**.                 |
+| A small error log (event names only, never prompt text or page content)                      | `chrome.storage.session`                                          | No. Cleared when the browser closes.                                                                                             |
+| Blocks, workspaces, variable profiles, workflows, saved searches, site rules                 | Same place as your prompts (sync, or local if sync is full)       | Only through **your own** Chrome Sync, like prompts. Never to us.                                                                |
+| Blocks and variable values marked **Keep on this device only**                               | `chrome.storage.local`                                            | **No.** Never written to sync and never included in a prompt pack.                                                               |
+| Usage history (which prompt, and when; never what you typed or the page) and recent searches | `chrome.storage.local`                                            | No. Kept 7 to 365 days (you choose). Can be switched off and cleared on the Privacy page.                                        |
+| Workflow progress, this device's active workspace and profile                                | `chrome.storage.local`                                            | No.                                                                                                                              |
+| Site rules store a hostname only (for example `example.com`)                                 | With the extras above                                             | Only through your own Chrome Sync.                                                                                               |
+| Trash                                                                                        | Same place as the prompt                                          | Same as the prompt. Items in the Trash are permanently deleted after 30 days, or immediately when you choose **Delete forever**. |
 
 ## What the extension does NOT do
 
@@ -53,12 +59,22 @@ to us, and contains no analytics or third-party code.**
   never watches the clipboard in the background. Because the read happens in the page you are
   typing in, Chrome may ask whether _that site_ can see copied text; if you block it, the
   placeholder stays empty.
-- **Selected text.** **Save selection to Prompt Vault** (right-click menu or keyboard shortcut)
-  stores the selected text locally as a draft for a new prompt, only when you choose it.
+- **Selected text.** **Save selection to Prompt Vault** (right-click menu, keyboard shortcut or
+  the popup's capture button) opens Quick Capture with the selected text, only when you choose
+  it. The page address is saved with the prompt only if you switch on **Keep the page it came
+  from**, and then without anything after `?` or `#`, which often carry tokens. A prompt that
+  contains `{{@selection}}` reads the selected text on the page at the moment you insert it.
+- **Global variables are not a password manager.** Values such as your name or company are
+  stored like prompts, unencrypted. Prompt Vault warns you if a value looks like a password or
+  key. Never store passwords, API keys or card numbers there.
+- **Prompt packs** are for sharing and leave out device-only prompts and blocks, usage data,
+  history and variable values.
+- **CSV export** puts an apostrophe before cells that start with `=`, `+`, `-` or `@`, so a
+  spreadsheet cannot run them as formulas.
 
 ## Optional features
 
-- **On-device AI (Improve, Suggest title, Suggest tags).** These buttons use Chrome's built-in
+- **On-device AI (Improve, Suggest a variation, Suggest title, Suggest tags).** These buttons use Chrome's built-in
   AI model (the Prompt API), which runs **locally on your device**. They appear only where
   Chrome provides that model, and run only when you click one. Prompt Vault sends no text to
   any online AI service.

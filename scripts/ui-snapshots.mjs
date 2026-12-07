@@ -207,7 +207,23 @@ try {
     await shot(sp.sessionId, `sidepanel-${scheme}`);
     await close(sp.targetId);
 
-    for (const view of ['library', 'trash', 'categories', 'settings', 'data', 'about']) {
+    for (const view of [
+      'library',
+      'trash',
+      'templates',
+      'blocks',
+      'variables',
+      'workflows',
+      'playground',
+      'health',
+      'insights',
+      'categories',
+      'sites',
+      'settings',
+      'data',
+      'privacy',
+      'about',
+    ]) {
       const o = await open(ext(`src/options/index.html#${view}`), {
         width: 1280,
         height: 860,

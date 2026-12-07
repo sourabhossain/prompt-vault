@@ -12,8 +12,14 @@ export interface Rpc {
   GET_SCHEMA_VERSION: { req: Record<string, never>; res: { version: number } };
   /** Effective settings (user settings with the admin policy applied). */
   GET_SETTINGS: {
-    req: Record<string, never>;
-    res: { settings: Settings; clipboardDisabled: boolean };
+    /** The page's hostname, so per-site rules (pause, trigger) apply. Optional for callers. */
+    req: { host?: string };
+    res: {
+      settings: Settings;
+      clipboardDisabled: boolean;
+      /** Inline suggestions paused on this site by the user (the toolbar still works). */
+      sitePaused?: boolean;
+    };
   };
   /** Ranked summaries for the typed trigger / browse mode. */
   SEARCH: {
@@ -41,6 +47,11 @@ export interface Rpc {
   /** Diagnostics breadcrumb (event codes only, never prompt content). */
   LOG: { req: { event: string; detail?: string }; res: Record<string, never> };
   GET_SYNC_STATUS: { req: Record<string, never>; res: { status: SyncStatus } };
+  /** "Reuse last prompt": the most recently used prompt on this device (usage history). */
+  GET_LAST_USED: {
+    req: Record<string, never>;
+    res: { prompt: Prompt | null; lastValues: Record<string, string> };
+  };
 }
 
 export type MessageType = keyof Rpc;
@@ -70,6 +81,12 @@ export type TabMessage =
   /** Keyboard shortcut (unbound by default): save the current selection as a prompt. */
   | { type: 'SAVE_SELECTION_COMMAND' }
   /** Popup / side panel: insert this prompt into the page's last focused field. */
-  | { type: 'INSERT_PROMPT'; id: string };
+  | { type: 'INSERT_PROMPT'; id: string }
+  /** Keyboard shortcut: insert the most recently used prompt into the focused field. */
+  | { type: 'REUSE_LAST' }
+  /** Quick Capture shortcut: report the page's selected text (only on this explicit request). */
+  | { type: 'GET_SELECTION' };
 
-export type TabResponse = { ok: true } | { ok: false; reason: 'no-field' | 'blocked' | 'failed' };
+export type TabResponse =
+  | { ok: true; selection?: string }
+  | { ok: false; reason: 'no-field' | 'blocked' | 'failed' | 'empty' };

@@ -3,10 +3,14 @@ import type { Envelope, Message, MessageType, ResponseOf } from '../shared/messa
 import {
   appendDiagnostic,
   readLastValues,
+  readUsageHistory,
   readUsageStats,
   recordUsage,
+  recordUsageHistory,
   saveLastValues,
 } from '../shared/localData';
+import { openCaptureWindow } from './captureWindow';
+import { loadResolveEnv, resolvePrompt, siteRuleFor, type ResolveEnv } from '../shared/resolve';
 import { pinnedFirst, rankForSite, searchWithMatches } from '../shared/search';
 import { effectiveSettings } from '../shared/settingsRules';
 import {
@@ -29,9 +33,29 @@ import { shortcutKey } from '../shared/shortcut';
 // burst of messages from many tabs costs one storage read instead of one per message.
 
 let cached: Promise<ReadResult> | null = null;
+let cachedEnv: Promise<ResolveEnv> | null = null;
 
 export function invalidateVaultCache(): void {
   cached = null;
+  cachedEnv = null;
+}
+
+/** Workspace extras + this device's active workspace/profile, cached like the library. */
+function resolveEnv(): Promise<ResolveEnv> {
+  if (!cachedEnv) {
+    const pending = loadResolveEnv();
+    cachedEnv = pending;
+    pending.catch(() => {
+      if (cachedEnv === pending) cachedEnv = null;
+    });
+  }
+  return cachedEnv;
+}
+
+/** The prompt as it should be inserted: blocks and global variables expanded. */
+async function forUse(prompt: Prompt | null): Promise<Prompt | null> {
+  if (!prompt) return null;
+  return resolvePrompt(prompt, await resolveEnv());
 }
 
 function vault(): Promise<ReadResult> {
@@ -72,10 +96,13 @@ function summarize(p: Prompt, titleMatches?: number[]): PromptSummary {
 /** Side effects the router needs from the browser, injectable for tests. */
 export interface RouterEnv {
   openOptionsPage(): Promise<void> | void;
+  /** Open the Quick Capture window with this text (absent: fall back to the options page). */
+  openCapture?(text: string): Promise<void>;
 }
 
 const defaultEnv: RouterEnv = {
   openOptionsPage: () => chrome.runtime.openOptionsPage(),
+  openCapture: (text) => openCaptureWindow({ text, at: Date.now() }),
 };
 
 type Handler<K extends MessageType> = (
@@ -88,32 +115,57 @@ const handlers: { [K in MessageType]: Handler<K> } = {
 
   GET_SCHEMA_VERSION: async () => ({ version: SCHEMA_VERSION }),
 
-  GET_SETTINGS: async () => {
-    const [{ data }, policy] = await Promise.all([vault(), readManagedPolicy()]);
+  GET_SETTINGS: async (message) => {
+    const [{ data }, policy, env] = await Promise.all([vault(), readManagedPolicy(), resolveEnv()]);
+    const settings = effectiveSettings(data.settings, policy);
+    const rule = message.host ? siteRuleFor(env.extras.siteRules, message.host) : null;
+    if (rule?.trigger) settings.triggerSequence = rule.trigger;
     return {
-      settings: effectiveSettings(data.settings, policy),
+      settings,
       clipboardDisabled: policy.disableClipboardVariable === true,
+      ...(rule?.paused ? { sitePaused: true } : {}),
     };
   },
 
   SEARCH: async (message) => {
-    const { data } = await vault();
+    const [{ data }, env] = await Promise.all([vault(), resolveEnv()]);
     const active = data.prompts.filter(isActive);
     const limit = Math.max(1, Math.min(message.limit, 500));
+    const host = message.host.toLowerCase();
+    // Context: the active workspace and this site's rule. Off switch in Settings.
+    const rule = siteRuleFor(env.extras.siteRules, host);
+    const workspaces = new Set(
+      [env.active.workspaceId, rule?.workspace].filter((w): w is string => !!w),
+    );
+    const categories = new Set(rule?.categories ?? []);
+    const contextFit = (p: Prompt): number =>
+      !data.settings.contextRanking
+        ? 0
+        : (p.workspace && workspaces.has(p.workspace) ? 0.7 : 0) +
+          (categories.has(p.category) ? 0.3 : 0);
     let rows: PromptSummary[];
     if (message.query.trim() !== '') {
+      const catNames = new Map(data.categories.map((c) => [c.id, c.name]));
+      const wsNames = new Map(env.extras.workspaces.map((w) => [w.id, w.name]));
       rows = pinnedFirst(
-        searchWithMatches(active, message.query).map((h) => ({
+        searchWithMatches(active, message.query, {
+          categoryName: (id) => catNames.get(id),
+          workspaceName: (id) => wsNames.get(id),
+          contextBoost: contextFit,
+        }).map((h) => ({
           ...summarize(h.prompt, h.titlePositions),
           pinned: h.prompt.pinned,
         })),
       );
     } else {
-      const stats = await readUsageStats();
-      const host = message.host.toLowerCase();
-      rows = pinnedFirst(rankForSite(active, (id) => stats[id]?.h?.[host] ?? 0)).map((p) =>
-        summarize(p),
-      );
+      const stats = data.settings.statsEnabled ? await readUsageStats() : {};
+      rows = pinnedFirst(
+        rankForSite(
+          active,
+          (id) => (data.settings.contextRanking ? (stats[id]?.h?.[host] ?? 0) : 0),
+          contextFit,
+        ),
+      ).map((p) => summarize(p));
     }
     return {
       results: rows.slice(0, limit),
@@ -128,7 +180,7 @@ const handlers: { [K in MessageType]: Handler<K> } = {
     const prompt = data.prompts.find((p) => p.id === message.id && isActive(p)) ?? null;
     const remember = effectiveSettings(data.settings, policy).rememberValues;
     const lastValues = prompt && remember ? await readLastValues(prompt.id) : {};
-    return { prompt, lastValues };
+    return { prompt: await forUse(prompt), lastValues };
   },
 
   GET_BY_SHORTCUT: async (message) => {
@@ -139,18 +191,42 @@ const handlers: { [K in MessageType]: Handler<K> } = {
       null;
     const remember = effectiveSettings(data.settings, policy).rememberValues;
     const lastValues = prompt && remember ? await readLastValues(prompt.id) : {};
-    return { prompt, lastValues };
+    return { prompt: await forUse(prompt), lastValues };
+  },
+
+  GET_LAST_USED: async () => {
+    const [{ data }, policy] = await Promise.all([vault(), readManagedPolicy()]);
+    const settings = effectiveSettings(data.settings, policy);
+    const active = data.prompts.filter(isActive);
+    let prompt: Prompt | null = null;
+    if (settings.historyEnabled) {
+      const history = await readUsageHistory(settings.historyDays);
+      const byId = new Map(active.map((p) => [p.id, p]));
+      prompt = history.map((e) => byId.get(e.id)).find((p) => p !== undefined) ?? null;
+    } else if (settings.statsEnabled) {
+      // No history kept: the usage counters still know which prompt was inserted last.
+      prompt =
+        active.filter((p) => p.usageCount > 0).sort((a, b) => b.lastUsedAt - a.lastUsedAt)[0] ??
+        null;
+    }
+    const lastValues = prompt && settings.rememberValues ? await readLastValues(prompt.id) : {};
+    return { prompt: await forUse(prompt), lastValues };
   },
 
   RECORD_USAGE: async (message) => {
     const { data } = await vault();
     const prompt = data.prompts.find((p) => p.id === message.id);
     if (prompt) {
-      await recordUsage(
-        prompt.id,
-        { usageCount: prompt.usageCount, lastUsedAt: prompt.lastUsedAt },
-        { host: message.host, chars: message.chars },
-      );
+      // Statistics and history each have their own off switch (Settings > Privacy).
+      if (data.settings.statsEnabled) {
+        await recordUsage(
+          prompt.id,
+          { usageCount: prompt.usageCount, lastUsedAt: prompt.lastUsedAt },
+          { host: message.host, chars: message.chars },
+        );
+      }
+      if (data.settings.historyEnabled)
+        await recordUsageHistory(prompt.id, data.settings.historyDays);
     }
     return {};
   },
@@ -172,6 +248,10 @@ const handlers: { [K in MessageType]: Handler<K> } = {
 
   SAVE_SELECTION: async (message, env) => {
     if (message.text.trim() === '') return {};
+    if (env.openCapture) {
+      await env.openCapture(message.text);
+      return {};
+    }
     await saveDraft(message.text);
     await env.openOptionsPage();
     return {};
@@ -230,7 +310,7 @@ const L = REQUEST_LIMITS;
 const validators: { [K in MessageType]: (m: Record<string, unknown>) => boolean } = {
   PING: () => true,
   GET_SCHEMA_VERSION: () => true,
-  GET_SETTINGS: () => true,
+  GET_SETTINGS: (m) => m.host === undefined || isStr(m.host, L.HOST_CHARS),
   SEARCH: (m) => isStr(m.query, L.QUERY_CHARS) && isCount(m.limit) && isStr(m.host, L.HOST_CHARS),
   GET_PROMPT: (m) => isStr(m.id, L.ID_CHARS),
   GET_BY_SHORTCUT: (m) => isStr(m.shortcut, L.SHORTCUT_CHARS),
@@ -242,6 +322,7 @@ const validators: { [K in MessageType]: (m: Record<string, unknown>) => boolean 
   LOG: (m) =>
     typeof m.event === 'string' && (m.detail === undefined || typeof m.detail === 'string'),
   GET_SYNC_STATUS: () => true,
+  GET_LAST_USED: () => true,
 };
 
 /** True when the message has a known type and every field has the right type and size. */

@@ -408,6 +408,22 @@ ${tokensCss(':host')}
 .pv-field-area { height: auto; min-height: 72px; padding: 6px 10px; resize: vertical; line-height: 1.5; }
 .pv-field-select { padding-right: var(--pv-space-1); }
 
+.pv-field-required {
+  align-self: flex-start;
+  font-size: var(--pv-fs-meta);
+  font-weight: 560;
+  color: var(--pv-fg-muted);
+}
+.pv-field-inline { flex-direction: row; flex-wrap: wrap; align-items: center; gap: var(--pv-space-2); }
+.pv-field-check { width: 18px; height: 18px; margin: 0; accent-color: var(--pv-accent); order: -1; }
+.pv-field-check:focus-visible { outline: 2px solid var(--pv-accent); outline-offset: 2px; }
+.pv-field-error {
+  font-size: var(--pv-fs-meta);
+  font-weight: 560;
+  color: var(--pv-danger);
+}
+.pv-field-input[aria-invalid='true'] { border-color: var(--pv-danger); }
+
 .pv-link {
   all: initial;
   font-family: var(--pv-font);

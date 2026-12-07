@@ -42,7 +42,28 @@ English and Bangla (বাংলা) UI.
   what will be added, updated or moved to the Trash before anything changes.
 - Share codes to hand a prompt to someone without a server, plus English and Bangla starter
   packs.
-- Optional on-device AI (Chrome's built-in model): improve a prompt, or suggest a title and tags.
+- Optional on-device AI (Chrome's built-in model): improve a prompt, suggest a variation, or
+  suggest a title and tags. The model does not support Bangla yet, so these buttons are off for
+  Bangla text.
+
+**Workspace (1.2)**
+
+- Quick Capture: save selected text from any page in a small window with a suggested title and
+  a duplicate check. The page address is kept only if you choose, without `?` or `#` parts.
+- Reusable blocks (`{{block:signature}}`), global variables and profiles
+  (`{{profile.company}}`), required fields (`{{topic!}}`), checkbox, number and date fields,
+  conditionals (`{{#if urgent}}...{{/if}}`) and filters (`{{name|upper}}`).
+- Visual Builder, a Playground that previews exactly what would be inserted, and a Health check
+  that lists broken blocks, unclosed conditions and duplicate shortcuts.
+- Workspaces, smart collections, saved and recent searches, and bulk actions (pin, move, tag,
+  export, trash) with Undo.
+- Manual workflows: a checklist of prompts used in order. Nothing is sent for you.
+- Per-site controls: pause suggestions, a different trigger, or a preferred workspace per site,
+  plus a **Pause here** switch in the popup.
+- A gallery of 68 templates in English and Bangla, prompt packs for sharing, CSV import and
+  export (with formula protection), Markdown and text export.
+- Usage history and Insights, both local, with a retention period, an off switch and Clear.
+- A Privacy page that lists everything stored, where, and clears each item.
 
 **Respectful by design**
 

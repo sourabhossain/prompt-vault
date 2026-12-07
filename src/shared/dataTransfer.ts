@@ -5,12 +5,38 @@
 
 import { buildExport, IMPORT_LIMITS, validateImport } from './importExport';
 import { decryptJson, encryptJson, isEncryptedEnvelope, type EncryptedEnvelope } from './crypto';
-import type { Category, Prompt, Settings } from './types';
+import { normalizeExtras } from './extras';
+import type { Category, Extras, Prompt, Settings } from './types';
 
-type ExportData = { prompts: Prompt[]; categories: Category[]; settings: Settings };
+type ExportData = {
+  prompts: Prompt[];
+  categories: Category[];
+  settings: Settings;
+  /** Workspaces, blocks, profiles, workflows, saved searches and site rules (v1.2+). */
+  extras?: Extras;
+};
 
-function triggerDownload(content: string, filename: string, doc: Document): void {
-  const blob = new Blob([content], { type: 'application/json' });
+/** Download any text file (CSV, Markdown, plain text, packs). */
+export function downloadText(
+  content: string,
+  filename: string,
+  mime = 'text/plain;charset=utf-8',
+  doc: Document = document,
+): void {
+  triggerDownload(content, filename, doc, mime);
+}
+
+export function fileStamp(): string {
+  return new Date().toISOString().slice(0, 10);
+}
+
+function triggerDownload(
+  content: string,
+  filename: string,
+  doc: Document,
+  mime = 'application/json',
+): void {
+  const blob = new Blob([content], { type: mime });
   const url = URL.createObjectURL(blob);
   const a = doc.createElement('a');
   a.href = url;
@@ -22,13 +48,18 @@ function triggerDownload(content: string, filename: string, doc: Document): void
   setTimeout(() => URL.revokeObjectURL(url), 1_000);
 }
 
-function stamp(): string {
-  return new Date().toISOString().slice(0, 10);
+const stamp = fileStamp;
+
+/** The backup file: the library, plus the workspace extras when given. */
+function withExtras(data: ExportData): object {
+  const file = buildExport(data, new Date().toISOString());
+  // Older versions ignore the extra key, so a 1.2 backup still restores prompts there.
+  return data.extras ? { ...file, extras: data.extras } : file;
 }
 
 /** Serialize the library to a pretty JSON file and trigger a browser download. */
 export function downloadExport(data: ExportData, doc: Document = document): void {
-  const file = buildExport(data, new Date().toISOString());
+  const file = withExtras(data);
   triggerDownload(JSON.stringify(file, null, 2), `prompt-vault-export-${stamp()}.json`, doc);
 }
 
@@ -38,13 +69,16 @@ export async function downloadEncryptedExport(
   passphrase: string,
   doc: Document = document,
 ): Promise<void> {
-  const file = buildExport(data, new Date().toISOString());
+  const file = withExtras(data);
   const envelope = await encryptJson(file, passphrase);
   triggerDownload(JSON.stringify(envelope), `prompt-vault-export-${stamp()}.encrypted.json`, doc);
 }
 
 export type ImportParse =
-  | { ok: true; data: { prompts: Prompt[]; categories: Category[]; settings: Settings } }
+  | {
+      ok: true;
+      data: { prompts: Prompt[]; categories: Category[]; settings: Settings; extras?: Extras };
+    }
   /** The file is a valid encrypted backup; call decryptImport with the passphrase. */
   | { ok: false; kind: 'encrypted'; envelope: EncryptedEnvelope; error: string }
   // `kind` lets each surface phrase the distinct failures in its own words.
@@ -53,7 +87,10 @@ export type ImportParse =
 function validated(raw: unknown): ImportParse {
   const result = validateImport(raw);
   if (!result.ok) return { ok: false, kind: 'invalid-data', error: result.error };
-  return { ok: true, data: result.data };
+  const extrasRaw = (raw as { extras?: unknown }).extras;
+  return extrasRaw && typeof extrasRaw === 'object'
+    ? { ok: true, data: { ...result.data, extras: normalizeExtras(extrasRaw) } }
+    : { ok: true, data: result.data };
 }
 
 /** Read a picked file, parse JSON, and run the strict whole-file validation. */

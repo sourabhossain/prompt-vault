@@ -46,6 +46,8 @@ type Target = { kind: 'field'; surface: Surface; match: TriggerMatch } | { kind:
 
 interface State {
   disabled: boolean;
+  /** The user paused inline suggestions on this site: no trigger, no icon (commands still work). */
+  sitePaused: boolean;
   settings: Settings | null;
   clipboardDisabled: boolean;
   initPromise: Promise<boolean> | null;
@@ -73,6 +75,7 @@ interface State {
 
 const state: State = {
   disabled: false,
+  sitePaused: false,
   settings: null,
   clipboardDisabled: false,
   initPromise: null,
@@ -98,11 +101,13 @@ const state: State = {
 const SETTINGS_RETRY_MS = 150;
 
 async function loadSettings(): Promise<boolean> {
-  let res = await call('GET_SETTINGS', {});
+  const ruleHost = pageHostname() || topHostname() || '';
+  const request = ruleHost ? { host: ruleHost } : {};
+  let res = await call('GET_SETTINGS', request);
   // A worker that is starting (or restarting after an update) can miss the first request.
   if (!res && !isOrphaned()) {
     await new Promise((r) => setTimeout(r, SETTINGS_RETRY_MS));
-    res = await call('GET_SETTINGS', {});
+    res = await call('GET_SETTINGS', request);
   }
   if (!res) {
     // Fail closed and ask again on the next keystroke. Falling back to defaults would ignore
@@ -112,6 +117,7 @@ async function loadSettings(): Promise<boolean> {
   }
   const settings = normalizeSettings(res.settings);
   state.clipboardDisabled = res.clipboardDisabled;
+  state.sitePaused = res.sitePaused === true;
   state.settings = settings;
   const host = pageHostname();
   // A frame nothing identifies (an opaque about:blank window) could belong to a blocked site.
@@ -130,7 +136,8 @@ function ensureInitialized(): Promise<boolean> {
 
 /** Settings or the library changed (any device / any page): re-read lazily on next use. */
 function onStorageChanged(changes: Record<string, unknown>, area: string): void {
-  if (area === 'managed' || STORAGE_KEYS.meta in changes) {
+  // Site rules (pause, trigger) live in the workspace extras record.
+  if (area === 'managed' || STORAGE_KEYS.meta in changes || STORAGE_KEYS.extrasMeta in changes) {
     state.initPromise = null;
     state.shortcuts = null;
   }
@@ -340,7 +347,7 @@ async function onInput(ev: Event): Promise<void> {
     const now = resolveSurface(target, ceEnabled());
     if (now) forgetDismissedIfGone(now);
   }
-  if (!(await ensureInitialized())) return;
+  if (!(await ensureInitialized()) || state.sitePaused) return;
   const surface = resolveSurface(target, ceEnabled());
   if (surface) scheduleUpdate(surface);
 }
@@ -363,7 +370,7 @@ async function onCompositionEnd(ev: Event): Promise<void> {
   if (!isUserEvent(ev)) return;
   const target = eventTarget(ev);
   if (!isEditableTarget(target) || state.popup?.contains(ev)) return;
-  if (!(await ensureInitialized())) return;
+  if (!(await ensureInitialized()) || state.sitePaused) return;
   const surface = resolveSurface(target, ceEnabled());
   if (surface) scheduleUpdate(surface);
 }
@@ -395,11 +402,19 @@ async function readClipboard(): Promise<{ text: string; denied: boolean }> {
   }
 }
 
+/** Longest page selection {{@selection}} inserts (a huge selection is cut, never refused). */
+const SELECTION_MAX = 20_000;
+
 async function resolveAndInsert(
   prompt: Prompt,
   lastValues: Record<string, string>,
   target: Target,
 ): Promise<void> {
+  // {{@selection}}: read once, now, because the form and insertion change the selection. Only
+  // read when the prompt asks for it.
+  const selection = /\{\{\s*@selection\s*\}\}/.test(prompt.body)
+    ? currentSelectionText().slice(0, SELECTION_MAX)
+    : '';
   const parsed = parseVariables(prompt.body);
   let clipboard = '';
   let note: string | null = null;
@@ -411,7 +426,7 @@ async function resolveAndInsert(
   }
 
   if (parsed.fields.length === 0 && note === null) {
-    finish(prompt, target, { clipboard });
+    finish(prompt, target, { clipboard, selection });
     return;
   }
 
@@ -429,7 +444,7 @@ async function resolveAndInsert(
         if (parsed.fields.length > 0 && state.settings?.rememberValues) {
           send('SAVE_VALUES', { id: prompt.id, values });
         }
-        finish(prompt, target, { values, clipboard });
+        finish(prompt, target, { values, clipboard, selection });
       },
       onCancel: () => {
         restoreAnchor();
@@ -443,11 +458,18 @@ async function resolveAndInsert(
 function finish(
   prompt: Prompt,
   target: Target,
-  fill: { values?: Record<string, string>; clipboard?: string },
+  fill: { values?: Record<string, string>; clipboard?: string; selection?: string },
 ): void {
+  const { selection, ...rest } = fill;
   const filled = fillVariables(prompt.body, {
-    ...fill,
-    context: { url: location.href, title: document.title, locale: uiLocale() },
+    ...rest,
+    context: {
+      url: location.href,
+      title: document.title,
+      locale: uiLocale(),
+      selection: selection ?? '',
+      language: navigator.language,
+    },
   });
   let { text, cursorOffset } = filled;
   // Fields store "\n"; a "\r" (Windows line endings from an import) would add stray characters
@@ -792,7 +814,7 @@ async function onFocusIn(ev: FocusEvent): Promise<void> {
   const target = eventTarget(ev);
   if (state.popup?.contains(ev)) return;
   if (!isEditableTarget(target)) return;
-  if (!(await ensureInitialized())) return;
+  if (!(await ensureInitialized()) || state.sitePaused) return;
   if (!focusIconEnabledHere()) return;
   if (state.popup?.isOpen) return;
   const surface = resolveSurface(target, ceEnabled());
@@ -844,7 +866,18 @@ function onTabMessage(
     return false;
   }
 
-  if (message?.type === 'INSERT_PROMPT') {
+  if (message?.type === 'GET_SELECTION') {
+    // Quick Capture asked explicitly (the user pressed its shortcut): only the focused frame
+    // answers, with the selected text and nothing else from the page.
+    if (!frameHasFocus()) return false;
+    const text = currentSelectionText().slice(0, 100_000);
+    sendResponse(
+      text.trim() === '' ? { ok: false, reason: 'empty' } : { ok: true, selection: text },
+    );
+    return false;
+  }
+
+  if (message?.type === 'INSERT_PROMPT' || message?.type === 'REUSE_LAST') {
     const active = deepActiveElement();
     if (active instanceof HTMLIFrameElement) return false; // the child frame answers
     void ensureInitialized().then(async (ok) => {
@@ -858,9 +891,12 @@ function onTabMessage(
         if (window.top === window) sendResponse({ ok: false, reason: 'no-field' });
         return;
       }
-      const res = await call('GET_PROMPT', { id: message.id });
+      const res =
+        message.type === 'INSERT_PROMPT'
+          ? await call('GET_PROMPT', { id: message.id })
+          : await call('GET_LAST_USED', {});
       if (!res?.prompt) {
-        sendResponse({ ok: false, reason: 'failed' });
+        sendResponse({ ok: false, reason: message.type === 'REUSE_LAST' ? 'empty' : 'failed' });
         return;
       }
       sendResponse({ ok: true });
@@ -986,6 +1022,7 @@ export function stopContentScript(): void {
 export function resetContentStateForTests(): void {
   stopContentScript();
   state.disabled = false;
+  state.sitePaused = false;
   state.settings = null;
   state.clipboardDisabled = false;
   state.initPromise = null;

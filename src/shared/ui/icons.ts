@@ -235,3 +235,174 @@ export function infoIcon(doc: Document = document): SVGSVGElement {
   svg.append(circle(doc, 12, 12, 10), path(doc, 'M12 16v-4'), path(doc, 'M12 8h.01'));
   return svg;
 }
+
+/** Layout template (Lucide "layout-template"): the template gallery. */
+export function templateIcon(doc: Document = document): SVGSVGElement {
+  const svg = frame(doc);
+  svg.append(rect(doc, 3, 3, 18, 7, 1), rect(doc, 3, 14, 9, 7, 1), rect(doc, 16, 14, 5, 7, 1));
+  return svg;
+}
+
+/** Puzzle piece (Lucide "puzzle"): reusable blocks. */
+export function blockIcon(doc: Document = document): SVGSVGElement {
+  const svg = frame(doc);
+  svg.append(
+    path(
+      doc,
+      'M15.39 4.39a1 1 0 0 0 1.68-.474 2.5 2.5 0 1 1 3.014 3.015 1 1 0 0 0-.474 1.68l1.683 1.682a2.414 2.414 0 0 1 0 3.414L19.61 15.39a1 1 0 0 1-1.68-.474 2.5 2.5 0 1 0-3.014 3.015 1 1 0 0 1 .474 1.68l-1.683 1.682a2.414 2.414 0 0 1-3.414 0L8.61 19.61a1 1 0 0 0-1.68.474 2.5 2.5 0 1 1-3.014-3.015 1 1 0 0 0 .474-1.68l-1.683-1.682a2.414 2.414 0 0 1 0-3.414L4.39 8.61a1 1 0 0 1 1.68.474 2.5 2.5 0 1 0 3.014-3.015 1 1 0 0 1-.474-1.68l1.683-1.682a2.414 2.414 0 0 1 3.414 0z',
+    ),
+  );
+  return svg;
+}
+
+/** Braces (Lucide "braces"): global variables. */
+export function bracesIcon(doc: Document = document): SVGSVGElement {
+  const svg = frame(doc);
+  svg.append(
+    path(doc, 'M8 3H7a2 2 0 0 0-2 2v5a2 2 0 0 1-2 2 2 2 0 0 1 2 2v5c0 1.1.9 2 2 2h1'),
+    path(doc, 'M16 21h1a2 2 0 0 0 2-2v-5c0-1.1.9-2 2-2a2 2 0 0 1-2-2V5a2 2 0 0 0-2-2h-1'),
+  );
+  return svg;
+}
+
+/** List with order (Lucide "list-ordered"): workflows. */
+export function workflowIcon(doc: Document = document): SVGSVGElement {
+  const svg = frame(doc);
+  svg.append(
+    line(doc, 10, 12, 21, 12),
+    line(doc, 10, 18, 21, 18),
+    line(doc, 10, 6, 21, 6),
+    path(doc, 'M4 10h2'),
+    path(doc, 'M4 6h1v4'),
+    path(doc, 'M6 18H4c0-1 2-2 2-3s-1-1.5-2-1'),
+  );
+  return svg;
+}
+
+/** Play in a square (Lucide "square-play"): the playground. */
+export function playIcon(doc: Document = document): SVGSVGElement {
+  const svg = frame(doc);
+  svg.append(
+    rect(doc, 3, 3, 18, 18, 2),
+    path(doc, 'M9 8.5v7a.5.5 0 0 0 .75.43l6-3.5a.5.5 0 0 0 0-.86l-6-3.5A.5.5 0 0 0 9 8.5z'),
+  );
+  return svg;
+}
+
+/** Heart pulse (Lucide "activity"): the health check. */
+export function healthIcon(doc: Document = document): SVGSVGElement {
+  const svg = frame(doc);
+  svg.append(
+    path(
+      doc,
+      'M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2',
+    ),
+  );
+  return svg;
+}
+
+/** Bar chart (Lucide "chart-column"): insights. */
+export function chartIcon(doc: Document = document): SVGSVGElement {
+  const svg = frame(doc);
+  svg.append(
+    path(doc, 'M3 3v16a2 2 0 0 0 2 2h16'),
+    path(doc, 'M18 17V9'),
+    path(doc, 'M13 17V5'),
+    path(doc, 'M8 17v-3'),
+  );
+  return svg;
+}
+
+/** Globe (Lucide "globe"): sites and shortcuts. */
+export function globeIcon(doc: Document = document): SVGSVGElement {
+  const svg = frame(doc);
+  svg.append(
+    circle(doc, 12, 12, 10),
+    path(doc, 'M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20'),
+    path(doc, 'M2 12h20'),
+  );
+  return svg;
+}
+
+/** Shield (Lucide "shield"): privacy. */
+export function shieldIcon(doc: Document = document): SVGSVGElement {
+  const svg = frame(doc);
+  svg.append(
+    path(
+      doc,
+      'M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z',
+    ),
+  );
+  return svg;
+}
+
+/** Folder (Lucide "folder"): workspaces. */
+export function folderIcon(doc: Document = document): SVGSVGElement {
+  const svg = frame(doc);
+  svg.append(
+    path(
+      doc,
+      'M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z',
+    ),
+  );
+  return svg;
+}
+
+/** Chevron up (Lucide "chevron-up"): move up. */
+export function chevronUpIcon(doc: Document = document): SVGSVGElement {
+  const svg = frame(doc);
+  svg.append(path(doc, 'm18 15-6-6-6 6'));
+  return svg;
+}
+
+/** Chevron down (Lucide "chevron-down"): move down. */
+export function chevronDownIcon(doc: Document = document): SVGSVGElement {
+  const svg = frame(doc);
+  svg.append(path(doc, 'm6 9 6 6 6-6'));
+  return svg;
+}
+
+/** Grip (Lucide "grip-vertical"): drag handle. */
+export function gripIcon(doc: Document = document): SVGSVGElement {
+  const svg = frame(doc);
+  for (const [cx, cy] of [
+    [9, 12],
+    [9, 5],
+    [9, 19],
+    [15, 12],
+    [15, 5],
+    [15, 19],
+  ] as const)
+    svg.append(circle(doc, cx, cy, 1));
+  return svg;
+}
+
+/** Text cursor in a dashed frame (Lucide "text-select" style): Quick Capture of a selection. */
+export function captureIcon(doc: Document = document): SVGSVGElement {
+  const svg = frame(doc);
+  svg.append(
+    path(doc, 'M5 3a2 2 0 0 0-2 2'),
+    path(doc, 'M19 3a2 2 0 0 1 2 2'),
+    path(doc, 'M21 19a2 2 0 0 1-2 2'),
+    path(doc, 'M5 21a2 2 0 0 1-2-2'),
+    path(doc, 'M9 3h1'),
+    path(doc, 'M9 21h1'),
+    path(doc, 'M14 3h1'),
+    path(doc, 'M14 21h1'),
+    path(doc, 'M3 9v1'),
+    path(doc, 'M21 9v1'),
+    path(doc, 'M3 14v1'),
+    path(doc, 'M21 14v1'),
+    path(doc, 'M7 8h10'),
+    path(doc, 'M7 12h10'),
+    path(doc, 'M7 16h6'),
+  );
+  return svg;
+}
+
+/** Counter-clockwise arrow (Lucide "rotate-ccw"): insert the last used prompt again. */
+export function replayIcon(doc: Document = document): SVGSVGElement {
+  const svg = frame(doc);
+  svg.append(path(doc, 'M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8'), path(doc, 'M3 3v5h5'));
+  return svg;
+}

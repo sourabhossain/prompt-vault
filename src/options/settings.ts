@@ -20,6 +20,7 @@ import { button, field, h, section, selectEl, toggle } from '../shared/ui/dom';
 import { toast } from '../shared/ui/toast';
 import { actionButton, guarded } from '../shared/ui/actions';
 import type { OptionsContext } from './context';
+import { workspacesSection } from './workspaces';
 
 // Settings and Categories views.
 
@@ -29,11 +30,11 @@ const TRIGGER_ERRORS = {
   length: 'triggerErrorLength',
 } as const;
 
-function triggerErrorText(result: TriggerValidation): string {
+export function triggerErrorText(result: TriggerValidation): string {
   return result.error ? t(TRIGGER_ERRORS[result.error]) : '';
 }
 
-async function apply(
+export async function apply(
   ctx: OptionsContext,
   patch: Partial<Settings>,
   message = t('toastSettingsSaved'),
@@ -123,6 +124,21 @@ function hostList(
       ? h('ul', { class: 'hosts' }, ...rows)
       : h('div', { class: 'subtle', text: emptyText }),
   );
+}
+
+export function commandLabel(name: string): string {
+  switch (name) {
+    case 'open-browse':
+      return t('cmdOpenBrowse');
+    case 'save-selection':
+      return t('commandSaveSelection');
+    case 'reuse-last':
+      return t('commandReuseLast');
+    case 'open-side-panel':
+      return t('commandOpenSidePanel');
+    default:
+      return name;
+  }
 }
 
 export function buildSettings(ctx: OptionsContext): HTMLElement {
@@ -215,7 +231,7 @@ export function buildSettings(ctx: OptionsContext): HTMLElement {
   void chrome.commands?.getAll?.().then((cmds) => {
     shortcutText.replaceChildren(
       ...cmds
-        .filter((c) => c.name === 'open-browse' || c.name === 'save-selection')
+        .filter((c) => c.name && c.name !== '_execute_action')
         .map((c) =>
           h(
             'div',
@@ -223,9 +239,7 @@ export function buildSettings(ctx: OptionsContext): HTMLElement {
             c.shortcut
               ? h('kbd', { text: c.shortcut })
               : h('span', { class: 'key key-unset', text: t('shortcutUnset') }),
-            h('span', {
-              text: c.name === 'open-browse' ? t('cmdOpenBrowse') : t('cmdSaveSelection'),
-            }),
+            h('span', { text: commandLabel(c.name ?? '') }),
           ),
         ),
     );
@@ -247,6 +261,12 @@ export function buildSettings(ctx: OptionsContext): HTMLElement {
         {
           help: t('settingsExpanderHelp', s.triggerSequence),
         },
+      ),
+      toggle(
+        t('settingsContextRanking'),
+        s.contextRanking,
+        (v) => void apply(ctx, { contextRanking: v }),
+        { help: t('settingsContextRankingHelp') },
       ),
       toggle(
         t('settingsRichEditors'),
@@ -340,6 +360,20 @@ export function buildSettings(ctx: OptionsContext): HTMLElement {
             ],
             s.density,
             (v) => void apply(ctx, { density: v as Settings['density'] }),
+            'input',
+          ),
+        ),
+        field(
+          t('settingsDefaultSort'),
+          selectEl(
+            [
+              { value: 'recent', label: t('sortRecent') },
+              { value: 'most-used', label: t('sortMostUsed') },
+              { value: 'alphabetical', label: t('sortAlpha') },
+              { value: 'created', label: t('sortCreated') },
+            ],
+            s.defaultSort,
+            (v) => void apply(ctx, { defaultSort: v as Settings['defaultSort'] }),
             'input',
           ),
         ),
@@ -448,12 +482,13 @@ export function buildCategories(ctx: OptionsContext): HTMLElement {
   return h(
     'div',
     { class: 'categories' },
-    h('header', { class: 'page-head' }, h('h1', { text: t('navCategories') })),
+    h('header', { class: 'page-head' }, h('h1', { text: t('navOrganize') })),
     section(
       t('navCategories'),
       t('categoriesHelp'),
       h('div', { class: 'row gap' }, input, button(t('actionAdd'), { class: 'btn', onClick: add })),
       h('ul', { class: 'cat-list' }, ...rows),
     ),
+    workspacesSection(ctx),
   );
 }

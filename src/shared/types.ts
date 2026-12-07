@@ -30,6 +30,13 @@ export interface Prompt {
    * the prompt immediately, without choosing it from the list.
    */
   shortcut?: string;
+  /** Optional project/working context (Workspace.id). Absent means "no workspace". */
+  workspace?: string;
+  /**
+   * Optional page the text was captured from (Quick Capture, user opt-in). Stored without its
+   * query string and fragment, which often carry tokens.
+   */
+  sourceUrl?: string;
 }
 
 /** A user-defined grouping. The default "General" category is always present. */
@@ -96,6 +103,16 @@ export interface Settings {
   backupHintDismissed: boolean;
   /** Whether the one-time "rate Prompt Vault" card was dismissed or acted on. */
   ratePromptDismissed: boolean;
+  /** Rank the in-page list by the current site, workspace and site rules. Default true. */
+  contextRanking: boolean;
+  /** Keep a device-local list of recently used prompts (id + time only). Default true. */
+  historyEnabled: boolean;
+  /** Days a usage-history entry is kept. Default 30. */
+  historyDays: number;
+  /** Keep device-local usage statistics (counts, characters, time saved). Default true. */
+  statsEnabled: boolean;
+  /** The interface opens the library in this sort order. */
+  defaultSort: 'recent' | 'most-used' | 'alphabetical' | 'created';
 }
 
 /**
@@ -204,4 +221,115 @@ export interface SyncStatus {
   /** Approximate bytes the library occupies in chrome.storage.sync. */
   bytes: number;
   quota: number;
+}
+
+// --- Workspace extras (v1.2) -------------------------------------------------------------
+// Stored in their own chunked record (pv:x:*), separate from the prompt library, so devices
+// still on an older version never read, rewrite or drop them.
+
+/** A project or working context. Prompts, blocks and workflows may belong to one. */
+export interface Workspace {
+  id: string;
+  name: string;
+  createdAt: number;
+  /** Variable profile used while this workspace is active (overrides the device default). */
+  profileId?: string;
+}
+
+/** A reusable piece of text inserted into prompts with {{block:key}}. */
+export interface Block {
+  id: string;
+  /** Reference key: lowercase letters, digits and "-" (e.g. "writing-style"). Unique. */
+  key: string;
+  title: string;
+  body: string;
+  workspace?: string;
+  /** Kept on this device only (never synced or shared). */
+  localOnly?: boolean;
+  createdAt: number;
+  updatedAt: number;
+}
+
+/** A named set of global variable values ({{profile.key}}). */
+export interface VariableProfile {
+  id: string;
+  name: string;
+  /** Synced values. Keys listed in Extras.localKeys are kept in local storage instead. */
+  values: Record<string, string>;
+}
+
+export interface WorkflowStep {
+  id: string;
+  title: string;
+  /** A library prompt used as this step's text. */
+  promptId?: string;
+  /** Inline text when the step is not a library prompt. */
+  text?: string;
+  optional?: boolean;
+  notes?: string;
+}
+
+/** An ordered, user-driven sequence of prompts. Nothing runs or sends on its own. */
+export interface Workflow {
+  id: string;
+  name: string;
+  description?: string;
+  workspace?: string;
+  steps: WorkflowStep[];
+  createdAt: number;
+  updatedAt: number;
+}
+
+/** A saved library filter (a smart collection the user defined). */
+export interface SavedSearch {
+  id: string;
+  name: string;
+  query: string;
+  category?: string;
+  tag?: string;
+  workspace?: string;
+  createdAt: number;
+}
+
+/** Per-site behaviour. Only the hostname is stored, never page content or history. */
+export interface SiteRule {
+  host: string;
+  /** Inline suggestions paused on this site (the toolbar and side panel still work). */
+  paused?: boolean;
+  /** A different trigger on this site (e.g. ";;" where "//" is common). */
+  trigger?: string;
+  /** Workspace whose prompts rank first here. */
+  workspace?: string;
+  /** Categories whose prompts rank first here. */
+  categories?: string[];
+}
+
+export interface Extras {
+  v: 1;
+  workspaces: Workspace[];
+  blocks: Block[];
+  profiles: VariableProfile[];
+  /** Global variable keys whose values never leave this device. */
+  localKeys: string[];
+  workflows: Workflow[];
+  savedSearches: SavedSearch[];
+  siteRules: SiteRule[];
+  updatedAt: number;
+}
+
+/** Progress through one workflow on this device (local only). */
+export interface WorkflowRun {
+  workflowId: string;
+  /** Index of the current step. */
+  step: number;
+  done: string[];
+  skipped: string[];
+  startedAt: number;
+  updatedAt: number;
+}
+
+/** One entry of the device-local usage history (prompt id and time only). */
+export interface HistoryEntry {
+  id: string;
+  at: number;
 }

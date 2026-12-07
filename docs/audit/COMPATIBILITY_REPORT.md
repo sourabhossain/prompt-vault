@@ -1,3 +1,25 @@
+# Compatibility Report: Prompt Vault 1.2.0 (with the 1.1.0 baseline)
+
+## 1.2.0 update (2026-12-06)
+
+Nothing below is claimed beyond what was run. Environment unchanged: Chrome 158 headless, Linux.
+
+| Item                                                                    | Status                                                                                               |
+| ----------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| Per-site pause on a local page (trigger silenced, then restored)        | Passed (E2E)                                                                                         |
+| All 17 options views render without errors                              | Passed (E2E)                                                                                         |
+| Popup, side panel, onboarding with 1.2 changes                          | Passed (E2E smoke 39 / 39)                                                                           |
+| Restart, backup and restore, 1,001-prompt scale, service-worker restart | Passed (audit 30 / 30)                                                                               |
+| Quick Capture window (context menu, command, popup button)              | Not Tested in a real browser (unit tests only)                                                       |
+| New fill-in field kinds (checkbox, number, date, required)              | Passed (jsdom tests); not driven on a real page                                                      |
+| On-device AI (Gemini Nano) variation                                    | Not Tested: the model is not available in headless Chrome                                            |
+| Chrome 116 (minimum): APIs used by 1.2                                  | Not Tested. `chrome.sidePanel.open` needs 116, `chrome.windows.create` and `Object.hasOwn` are older |
+| A 1.1 device and a 1.2 device on the same Chrome Sync                   | Not Tested (design in MIGRATION_STRATEGY.md)                                                         |
+| Real sites (ChatGPT, Claude, Gemini, Gmail, Docs, Notion, Slack, ...)   | Not Tested, same as 1.1                                                                              |
+| Windows, macOS, ChromeOS, Edge, Brave                                   | Not Tested                                                                                           |
+
+---
+
 # Compatibility Report: Prompt Vault 1.1.0
 
 Status values: **Passed** (tested here, works), **Passed (simulated)** (a local page that imitates

@@ -122,3 +122,45 @@ describe('buildVariableForm', () => {
     document.removeEventListener('keydown', docKeydown);
   });
 });
+
+describe('buildVariableForm: v1.2 field kinds', () => {
+  it('renders checkbox, number and date controls and submits their values', () => {
+    const onSubmit = vi.fn();
+    const { element } = buildVariableForm(
+      document,
+      [
+        { name: 'urgent', kind: 'bool', default: '', options: [] },
+        { name: 'count', kind: 'number', default: '3', options: [] },
+        { name: 'due', kind: 'date', default: '', options: [] },
+      ],
+      { onSubmit, onCancel: () => undefined },
+    );
+    document.body.appendChild(element);
+    const box = element.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
+    const num = element.querySelector<HTMLInputElement>('input[type="number"]')!;
+    const date = element.querySelector<HTMLInputElement>('input[type="date"]')!;
+    expect(num.value).toBe('3');
+    box.checked = true;
+    date.value = '2026-12-31';
+    element.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    expect(onSubmit).toHaveBeenCalledWith({ urgent: 'yes', count: '3', due: '2026-12-31' });
+  });
+
+  it('blocks submit while a required field is empty and explains why', () => {
+    const onSubmit = vi.fn();
+    const { element } = buildVariableForm(
+      document,
+      [{ name: 'topic', kind: 'text', default: '', options: [], required: true }],
+      { onSubmit, onCancel: () => undefined },
+    );
+    document.body.appendChild(element);
+    const input = element.querySelector('input')!;
+    expect(input.getAttribute('aria-required')).toBe('true');
+    element.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    expect(onSubmit).not.toHaveBeenCalled();
+    expect(element.querySelector('.pv-field-error')?.textContent ?? '').not.toBe('');
+    input.value = 'Pricing';
+    element.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    expect(onSubmit).toHaveBeenCalledWith({ topic: 'Pricing' });
+  });
+});

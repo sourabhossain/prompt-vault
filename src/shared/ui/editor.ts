@@ -1,11 +1,15 @@
-import { aiAvailable, parseTags, runAi, type AiTask } from '../ai';
+import { aiAvailable, aiUnsupportedText, parseTags, runAi, type AiTask } from '../ai';
 import { IMPORT_LIMITS } from '../importExport';
 import { formatRelativeTime } from '../relativeTime';
-import { formatNumber, t } from '../i18n';
+import { formatNumber, t, type MessageKey } from '../i18n';
 import { isValidShortcut, shortcutKey } from '../shortcut';
 import { detectSecrets, type SecretKind } from '../secrets';
-import type { Category, Prompt, PromptVersion } from '../types';
+import { diffStats, diffWords } from '../diff';
+import type { DuplicateMatch } from '../duplicates';
+import type { HealthCode, HealthIssue } from '../health';
+import type { Category, Prompt, PromptVersion, Workspace } from '../types';
 import { fillVariables, parseVariables, tokenizeTemplate } from '../variables';
+import { renderBuilder } from './builderView';
 import { button, field, h, selectEl, toggle } from './dom';
 
 // The one prompt editor, shared by the popup, side panel and options page.
@@ -26,6 +30,8 @@ export interface EditorSaveData {
   tags: string[];
   shortcut?: string;
   localOnly: boolean;
+  /** Workspace id ('' or absent: none). */
+  workspace?: string;
 }
 
 export interface EditorInitial {
@@ -35,6 +41,15 @@ export interface EditorInitial {
   tags?: string[];
   shortcut?: string;
   localOnly?: boolean;
+  workspace?: string;
+}
+
+/** Duplicate handling the page offers next to a match (never automatic). */
+export interface DuplicateActions {
+  find(data: EditorSaveData): DuplicateMatch[];
+  open?(id: string): void;
+  /** Replace the existing prompt's text with this one (the caller confirms first). */
+  replace?(id: string, data: EditorSaveData): void | Promise<void>;
 }
 
 export interface EditorProps {
@@ -55,6 +70,16 @@ export interface EditorProps {
   notice?: string | null;
   /** The user's trigger, shown as a fixed prefix in the shortcut field. Defaults to "//". */
   trigger?: string;
+  /** Workspaces to file the prompt under (the select is hidden when there are none). */
+  workspaces?: Workspace[];
+  /** Duplicate detection while typing (new prompts and Quick Capture). */
+  duplicates?: DuplicateActions;
+  /** Local health check of the body (placeholders, blocks, variables). */
+  health?: (body: string) => HealthIssue[];
+  /** Expand blocks and global variables for the preview. */
+  compose?: (body: string) => string;
+  /** Extra entries for the insert menu (blocks, global variables). */
+  insertables?: Array<{ token: string; label: string }>;
 }
 
 export interface EditorHandle {
@@ -67,8 +92,16 @@ const NEW_CATEGORY = '__new__';
 
 const INSERTABLE: Array<{ token: string; label: () => string }> = [
   { token: '{{name}}', label: () => t('varText') },
+  { token: '{{name!}}', label: () => t('varRequired') },
   { token: '{{details:long}}', label: () => t('varLong') },
   { token: '{{tone:formal|friendly}}', label: () => t('varChoice') },
+  { token: '{{formal:bool}}', label: () => t('varBool') },
+  { token: '{{count:number=3}}', label: () => t('varNumber') },
+  { token: '{{deadline:date}}', label: () => t('varDatePicker') },
+  { token: '{{#if formal}}{{/if}}', label: () => t('varIf') },
+  { token: '{{name|capitalize}}', label: () => t('varFilter') },
+  { token: '{{@selection}}', label: () => t('varSelection') },
+  { token: '{{@language}}', label: () => t('varLanguage') },
   { token: '{{clipboard}}', label: () => t('varClipboard') },
   { token: '{{cursor}}', label: () => t('varCursor') },
   { token: '{{@date}}', label: () => t('varDate') },
@@ -76,6 +109,41 @@ const INSERTABLE: Array<{ token: string; label: () => string }> = [
   { token: '{{@url}}', label: () => t('varUrl') },
   { token: '{{@title}}', label: () => t('varPageTitle') },
 ];
+
+/** Plain-language text for a health issue (the raw placeholder is shown verbatim after it). */
+export function healthText(code: HealthCode): string {
+  const keys: Record<HealthCode, MessageKey> = {
+    'empty-body': 'healthEmptyBody',
+    'empty-title': 'healthEmptyTitle',
+    'unbalanced-braces': 'healthUnbalancedBraces',
+    'unknown-field-type': 'healthUnknownFieldType',
+    'unknown-builtin': 'healthUnknownBuiltin',
+    'bad-reference': 'healthBadReference',
+    'unbalanced-conditional': 'healthUnbalancedConditional',
+    'missing-block': 'healthMissingBlock',
+    'circular-block': 'healthCircularBlock',
+    'too-deep': 'healthTooDeep',
+    'missing-variable': 'healthMissingVariable',
+    'duplicate-shortcut': 'healthDuplicateShortcut',
+    'near-length-limit': 'healthNearLimit',
+    'missing-category': 'healthMissingCategory',
+    'missing-workspace': 'healthMissingWorkspace',
+  };
+  return t(keys[code]);
+}
+
+function duplicateReason(m: DuplicateMatch): string {
+  switch (m.reason) {
+    case 'exact':
+      return t('dupExact');
+    case 'shortcut':
+      return t('dupShortcut');
+    case 'similar':
+      return t('dupSimilar', Math.round(m.similarity * 100));
+    case 'title':
+      return t('dupTitle');
+  }
+}
 
 function secretLabel(kind: SecretKind): string {
   switch (kind) {
@@ -101,6 +169,7 @@ export function renderEditor(props: EditorProps): EditorHandle {
     tags: props.initial?.tags ?? p?.tags ?? [],
     shortcut: props.initial?.shortcut ?? p?.shortcut ?? '',
     localOnly: props.initial?.localOnly ?? p?.localOnly ?? false,
+    workspace: props.initial?.workspace ?? p?.workspace ?? '',
   };
   const original = {
     title: p?.title ?? '',
@@ -109,6 +178,7 @@ export function renderEditor(props: EditorProps): EditorHandle {
     tags: (p?.tags ?? []).join(', '),
     shortcut: p?.shortcut ?? '',
     localOnly: p?.localOnly ?? false,
+    workspace: p?.workspace ?? '',
   };
 
   // --- Controls -------------------------------------------------------------------------
@@ -152,6 +222,14 @@ export function renderEditor(props: EditorProps): EditorHandle {
       h('option', { text: `${item.label()}  ${item.token}`, attrs: { value: item.token } }),
     );
   }
+  if (props.insertables && props.insertables.length > 0) {
+    const group = h('optgroup', { attrs: { label: t('editorInsertLibrary') } });
+    for (const item of props.insertables)
+      group.append(
+        h('option', { text: `${item.label}  ${item.token}`, attrs: { value: item.token } }),
+      );
+    insertMenu.append(group);
+  }
   insertMenu.addEventListener('change', () => {
     const token = insertMenu.value;
     insertMenu.value = '';
@@ -161,8 +239,8 @@ export function renderEditor(props: EditorProps): EditorHandle {
     const end = bodyInput.selectionEnd;
     bodyInput.setRangeText(token, start, end, 'end');
     // Select the placeholder name so the user can type over it.
-    const nameMatch = /^\{\{([^:=}@]+)/.exec(token);
-    if (nameMatch && !['clipboard', 'cursor'].includes(nameMatch[1]!)) {
+    const nameMatch = /^\{\{([^:=}@!|#.]+)/.exec(token);
+    if (nameMatch && !['clipboard', 'cursor', 'block', 'profile'].includes(nameMatch[1]!)) {
       bodyInput.setSelectionRange(start + 2, start + 2 + nameMatch[1]!.length);
     }
     bodyInput.dispatchEvent(new Event('input', { bubbles: true }));
@@ -228,6 +306,43 @@ export function renderEditor(props: EditorProps): EditorHandle {
     { help: t('localOnlyHelp') },
   );
 
+  const workspaces = props.workspaces ?? [];
+  const workspaceSelect = selectEl(
+    [
+      { value: '', label: t('workspaceNone') },
+      ...workspaces.map((w) => ({ value: w.id, label: w.name })),
+    ],
+    workspaces.some((w) => w.id === init.workspace) ? init.workspace : '',
+    undefined,
+    'input',
+  );
+  workspaceSelect.id = 'pv-ws';
+
+  const healthBox = h('ul', { class: 'health-list hidden', attrs: { 'aria-live': 'polite' } });
+  const dupBox = h('div', { class: 'dup-box hidden', attrs: { role: 'status' } });
+  let dupDismissed = false;
+
+  // Visual builder: edits the same text as the textarea (lossless both ways).
+  let builderOn = false;
+  const builder = renderBuilder((text) => {
+    bodyInput.value = text;
+    changed();
+  });
+  builder.element.classList.add('hidden');
+  const builderBtn = button(t('editorBuilder'), {
+    class: 'btn tiny',
+    onClick: () => {
+      builderOn = !builderOn;
+      builderBtn.setAttribute('aria-pressed', String(builderOn));
+      if (builderOn) builder.load(bodyInput.value);
+      builder.element.classList.toggle('hidden', !builderOn);
+      bodyWrap.classList.toggle('hidden', builderOn);
+      if (builderOn) builder.element.querySelector<HTMLElement>('textarea, input, button')?.focus();
+      else bodyInput.focus();
+    },
+  });
+  builderBtn.setAttribute('aria-pressed', 'false');
+
   const error = h('div', { class: 'inline-error hidden', attrs: { role: 'alert' } });
 
   // --- AI assist (feature-detected) -----------------------------------------------------
@@ -236,18 +351,33 @@ export function renderEditor(props: EditorProps): EditorHandle {
   let aiAbort: AbortController | null = null;
   const aiButton = (task: AiTask, label: string): HTMLButtonElement =>
     button(label, { class: 'btn tiny', onClick: () => void runTask(task) });
-  aiRow.append(
-    h('span', { class: 'ai-label', text: t('aiLabel') }),
+  const aiButtons = [
     aiButton('improve', t('aiImprove')),
+    aiButton('variation', t('aiVariation')),
     aiButton('title', t('aiTitle')),
     aiButton('tags', t('aiTags')),
-  );
-  void aiAvailable().then((ok) => aiRow.classList.toggle('hidden', !ok));
+  ];
+  const aiLangNote = h('span', { class: 'subtle hidden', text: t('aiNoBangla') });
+  aiRow.append(h('span', { class: 'ai-label', text: t('aiLabel') }), ...aiButtons, aiLangNote);
+  /** Bangla text: the buttons are disabled and the note says why. */
+  const syncAiLanguage = (): void => {
+    const unsupported = aiUnsupportedText(`${titleInput.value}\n${bodyInput.value}`);
+    for (const b of aiButtons) b.disabled = unsupported;
+    aiLangNote.classList.toggle('hidden', !unsupported);
+  };
+  void aiAvailable().then((ok) => {
+    aiRow.classList.toggle('hidden', !ok);
+    if (ok) syncAiLanguage();
+  });
 
   async function runTask(task: AiTask): Promise<void> {
     const body = bodyInput.value;
     if (body.trim() === '') {
       fail(t('aiNeedsBody'));
+      return;
+    }
+    if (aiUnsupportedText(`${titleInput.value}\n${body}`)) {
+      syncAiLanguage();
       return;
     }
     aiAbort?.abort();
@@ -310,18 +440,53 @@ export function renderEditor(props: EditorProps): EditorHandle {
             h('span', { class: 'muted', text: formatRelativeTime(v.savedAt, now) }),
           ),
           h('div', { class: 'history-body', text: v.body.slice(0, 280) }),
-          button(t('historyRestore'), {
-            class: 'btn tiny',
-            onClick: () => {
-              titleInput.value = v.title;
-              bodyInput.value = v.body;
-              changed();
-              bodyInput.focus();
-            },
-          }),
+          h(
+            'div',
+            { class: 'row gap' },
+            button(t('historyCompare'), {
+              class: 'btn tiny',
+              onClick: () => toggleDiff(v),
+            }),
+            button(t('historyRestore'), {
+              class: 'btn tiny',
+              onClick: () => {
+                titleInput.value = v.title;
+                bodyInput.value = v.body;
+                if (builderOn) builder.load(v.body);
+                changed();
+                bodyInput.focus();
+              },
+            }),
+          ),
+          h('div', { class: 'diff hidden', dataset: { at: String(v.savedAt) } }),
         ),
       ),
     );
+  }
+
+  /** Word diff from an earlier version to the current text (removed struck, added marked). */
+  function toggleDiff(v: PromptVersion): void {
+    const box = historyEl?.querySelector<HTMLElement>(`.diff[data-at="${v.savedAt}"]`);
+    if (!box) return;
+    if (!box.classList.contains('hidden')) {
+      box.classList.add('hidden');
+      return;
+    }
+    const parts = diffWords(v.body, bodyInput.value);
+    const st = diffStats(parts);
+    box.replaceChildren(
+      h('div', { class: 'muted', text: t('historyDiffStats', st.added, st.removed) }),
+      h(
+        'div',
+        { class: 'diff-body' },
+        ...parts.map((part) =>
+          part.type === 'same'
+            ? document.createTextNode(part.text)
+            : h(part.type === 'added' ? 'ins' : 'del', { text: part.text }),
+        ),
+      ),
+    );
+    box.classList.remove('hidden');
   }
 
   // --- Behaviour ----------------------------------------------------------------------------
@@ -399,25 +564,124 @@ export function renderEditor(props: EditorProps): EditorHandle {
     const parsed = parseVariables(bodyInput.value);
     const values: Record<string, string> = {};
     for (const f of parsed.fields) values[f.name] = f.default || `[${f.name}]`;
-    const { text } = fillVariables(bodyInput.value, {
+    const composed = props.compose ? props.compose(bodyInput.value) : bodyInput.value;
+    const parsedComposed = parseVariables(composed);
+    for (const f of parsedComposed.fields) values[f.name] ??= f.default || `[${f.name}]`;
+    const { text } = fillVariables(composed, {
       values,
       clipboard: `[${t('varClipboard')}]`,
       context: {
         url: 'https://example.com/page',
         title: t('previewPageTitle'),
         locale: navigator.language,
+        selection: `[${t('varSelection')}]`,
+        language: navigator.language,
       },
     });
     previewBox.textContent = text || t('previewNothing');
   }
 
+  let checkTimer: ReturnType<typeof setTimeout> | undefined;
+  function scheduleChecks(): void {
+    clearTimeout(checkTimer);
+    checkTimer = setTimeout(() => {
+      renderHealth();
+      renderDuplicates();
+    }, 300);
+  }
+
+  function renderHealth(): void {
+    if (!props.health) return;
+    const body = bodyInput.value;
+    // An empty body is the normal starting state, not a problem to point at.
+    const issues = body.trim() === '' ? [] : props.health(body);
+    healthBox.replaceChildren(
+      ...issues.map((i) =>
+        h(
+          'li',
+          { class: i.severity === 'error' ? 'health-item error' : 'health-item' },
+          h('span', { text: healthText(i.code) }),
+          i.detail ? h('code', { text: i.detail }) : null,
+        ),
+      ),
+    );
+    healthBox.classList.toggle('hidden', issues.length === 0);
+  }
+
+  function renderDuplicates(): void {
+    const dups = props.duplicates;
+    if (!dups || dupDismissed) return;
+    const matches = bodyInput.value.trim() === '' ? [] : dups.find(collect());
+    if (matches.length === 0) {
+      dupBox.classList.add('hidden');
+      dupBox.replaceChildren();
+      return;
+    }
+    dupBox.replaceChildren(
+      h('div', { class: 'dup-head', text: t('dupHeading') }),
+      h(
+        'ul',
+        { class: 'dup-list' },
+        ...matches.map((m) =>
+          h(
+            'li',
+            { class: 'dup-item' },
+            h('span', { class: 'dup-title', text: m.prompt.title || t('untitled') }),
+            h('span', { class: 'muted', text: duplicateReason(m) }),
+            h(
+              'span',
+              { class: 'row gap' },
+              dups.open
+                ? button(t('dupOpen'), {
+                    class: 'btn tiny',
+                    onClick: () => dups.open?.(m.prompt.id),
+                  })
+                : null,
+              dups.replace && m.reason !== 'shortcut'
+                ? button(t('dupReplace'), {
+                    class: 'btn tiny',
+                    onClick: () => void dups.replace?.(m.prompt.id, collect()),
+                  })
+                : null,
+            ),
+          ),
+        ),
+      ),
+      h(
+        'div',
+        { class: 'row gap' },
+        button(t('dupKeepBoth'), {
+          class: 'btn tiny',
+          onClick: () => {
+            dupDismissed = true;
+            dupBox.classList.add('hidden');
+          },
+        }),
+        button(t('dupVariation'), {
+          class: 'btn tiny',
+          onClick: () => {
+            const base = titleInput.value.trim() || matches[0]!.prompt.title;
+            titleInput.value = t('dupVariationTitle', base).slice(0, 500);
+            dupDismissed = true;
+            dupBox.classList.add('hidden');
+            changed();
+            titleInput.focus();
+          },
+        }),
+      ),
+    );
+    dupBox.classList.remove('hidden');
+  }
+
   let draftTimer: ReturnType<typeof setTimeout> | undefined;
   function changed(): void {
+    syncAiLanguage();
     renderBackdrop();
     renderChips();
     renderStats();
     renderPreview();
     scheduleSecretScan();
+    scheduleChecks();
     error.classList.add('hidden');
     if (props.onDraft) {
       clearTimeout(draftTimer);
@@ -436,6 +700,7 @@ export function renderEditor(props: EditorProps): EditorHandle {
     };
     if (shortcut) data.shortcut = shortcut;
     if (categorySelect.value === NEW_CATEGORY) data.newCategory = newCategoryInput.value.trim();
+    if (workspaceSelect.value) data.workspace = workspaceSelect.value;
     return data;
   }
 
@@ -460,6 +725,7 @@ export function renderEditor(props: EditorProps): EditorHandle {
    * saved or cancelled draft back as "Resume draft"). */
   function stopPendingWork(): void {
     clearTimeout(draftTimer);
+    clearTimeout(checkTimer);
     aiAbort?.abort();
   }
 
@@ -506,6 +772,7 @@ export function renderEditor(props: EditorProps): EditorHandle {
   titleInput.addEventListener('input', changed);
   tagsInput.addEventListener('input', changed);
   categorySelect.addEventListener('change', changed);
+  workspaceSelect.addEventListener('change', changed);
   newCategoryInput.addEventListener('input', changed);
   shortcutInput.addEventListener('input', () => {
     validateShortcut();
@@ -531,11 +798,14 @@ export function renderEditor(props: EditorProps): EditorHandle {
         'div',
         { class: 'row space' },
         h('label', { class: 'field-label', text: t('editorBody'), attrs: { for: 'pv-body' } }),
-        h('div', { class: 'row gap' }, insertMenu, previewBtn),
+        h('div', { class: 'row gap' }, insertMenu, builderBtn, previewBtn),
       ),
       bodyWrap,
+      builder.element,
       h('div', { class: 'row space' }, chips, stats),
       previewBox,
+      dupBox,
+      healthBox,
       secretWarn,
       aiRow,
       aiResult,
@@ -551,6 +821,7 @@ export function renderEditor(props: EditorProps): EditorHandle {
         newCategoryInput,
       ),
       field(t('editorTags'), tagsInput),
+      workspaces.length > 0 ? field(t('editorWorkspace'), workspaceSelect) : null,
     ),
     h(
       'div',
@@ -608,7 +879,8 @@ export function renderEditor(props: EditorProps): EditorHandle {
       (categorySelect.value === NEW_CATEGORY ? true : categorySelect.value !== original.category) ||
       currentTags().join(', ') !== original.tags ||
       shortcutInput.value.trim() !== original.shortcut ||
-      localOnly !== original.localOnly,
+      localOnly !== original.localOnly ||
+      (workspaces.length > 0 && workspaceSelect.value !== original.workspace),
     focus: () => {
       if (titleInput.value === '' && bodyInput.value !== '') titleInput.focus();
       else if (titleInput.value === '') titleInput.focus();

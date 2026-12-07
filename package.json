@@ -1,6 +1,6 @@
 {
   "name": "prompt-vault",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Save reusable text prompts and insert them into any editable field with a slash trigger.",
   "type": "module",
   "private": true,

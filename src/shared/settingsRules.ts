@@ -141,6 +141,18 @@ export function normalizeSettings(raw: Partial<Settings> | undefined): Settings 
     acceptKeys: pick(s.acceptKeys, ['enter-tab', 'tab'] as const, DEFAULT_SETTINGS.acceptKeys),
     theme: pick(s.theme, ['auto', 'light', 'dark'] as const, DEFAULT_SETTINGS.theme),
     density: pick(s.density, ['compact', 'comfortable'] as const, DEFAULT_SETTINGS.density),
+    defaultSort: pick(
+      s.defaultSort,
+      ['recent', 'most-used', 'alphabetical', 'created'] as const,
+      DEFAULT_SETTINGS.defaultSort,
+    ),
+    historyDays:
+      typeof s.historyDays === 'number' && Number.isFinite(s.historyDays)
+        ? Math.min(365, Math.max(1, Math.round(s.historyDays)))
+        : DEFAULT_SETTINGS.historyDays,
+    contextRanking: s.contextRanking !== false,
+    historyEnabled: s.historyEnabled !== false,
+    statsEnabled: s.statsEnabled !== false,
   };
 }
 

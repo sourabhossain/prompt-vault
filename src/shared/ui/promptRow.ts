@@ -55,6 +55,8 @@ export interface RowOptions {
   hideEdit?: boolean;
   /** The user's trigger, shown before the shortcut in its keycap. Defaults to "//". */
   trigger?: string;
+  /** Expand reusable blocks and profile variables before copying (what an insert would use). */
+  resolve?: (p: Prompt) => Prompt;
 }
 
 function firstLine(body: string): string {
@@ -89,7 +91,7 @@ function iconButton(
  * Copy button with inline feedback: the icon swaps to a check for 1200ms (announced politely),
  * or flashes danger on failure. Copying is not "usage" (usage means insertion).
  */
-function copyButton(p: Prompt): HTMLButtonElement {
+function copyButton(p: Prompt, resolve?: (p: Prompt) => Prompt): HTMLButtonElement {
   const label = t('actionCopy');
   const btn = h(
     'button',
@@ -106,7 +108,7 @@ function copyButton(p: Prompt): HTMLButtonElement {
   btn.addEventListener('click', (e) => {
     e.stopPropagation();
     void (async () => {
-      const { ok } = await copyPromptBody(p);
+      const { ok } = await copyPromptBody(resolve ? resolve(p) : p);
       clearTimeout(timer);
       const text = ok ? t('toastCopied') : t('toastCopyFailed');
       btn.classList.toggle('copied', ok);
@@ -209,7 +211,7 @@ export function renderPromptRow(p: Prompt, hnd: RowHandlers, opts: RowOptions): 
   const actions = h(
     'div',
     { class: 'row-actions' },
-    copyButton(p),
+    copyButton(p, opts.resolve),
     iconButton(
       pinIcon(document, p.pinned),
       p.pinned ? t('actionUnpin') : t('actionPin'),

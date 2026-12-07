@@ -1,3 +1,40 @@
+# Issue Tracker: Prompt Vault 1.2.0 (with the 1.1.0 audit)
+
+## 1.2.0 issues (2026-12-06)
+
+Found while building and verifying 1.2 (self-review, unit tests, real-Chrome runs, screenshots).
+Same severity and status rules as the 1.1 audit below.
+
+| Severity | Confirmed | Fixed (verified) | Documented | Open |
+| -------- | --------: | ---------------: | ---------: | ---: |
+| P0       |         0 |                0 |          0 |    0 |
+| P1       |         0 |                0 |          0 |    0 |
+| P2       |         1 |                1 |          0 |    0 |
+| P3       |         9 |                6 |          3 |    0 |
+| P4       |         5 |                3 |          2 |    0 |
+
+No P0, P1 or P2 issue is open.
+
+| Id     | Sev | Issue                                                                                                                                                                                | Status                                                                        | Evidence                                                                            |
+| ------ | --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| PV-040 | P2  | Copy from the popup, side panel and library rows (and the popup's clipboard fallback) copied raw `{{block:...}}` and `{{profile...}}` tokens instead of the text an insert would use | Fixed (verified): rows take a `resolve` option; popup resolves before copying | `tests/v12-features.test.ts` "copy from a prompt row..." fails before, passes after |
+| PV-041 | P3  | Editor and Quick Capture drafts were stored but missing from the Privacy inventory, so they could not be seen or cleared there                                                       | Fixed (verified): new row with Clear                                          | Screenshot review, source                                                           |
+| PV-042 | P3  | "Insert the last used prompt" found nothing when usage history was off, even with usage counts on                                                                                    | Fixed (verified): falls back to the counters                                  | Router test in `tests/v12-features.test.ts`                                         |
+| PV-043 | P3  | Renaming a block key rebuilt the whole prompt list once per prompt while finding changed bodies (quadratic)                                                                          | Fixed: computed once                                                          | Source review                                                                       |
+| PV-051 | P3  | Builder move controls used Unicode arrow and grip characters, breaking the icons-only rule                                                                                           | Fixed (verified): SVG icons; icon test extended                               | `tests/icons.test.ts`                                                               |
+| PV-052 | P3  | Dragging was enabled on the whole builder section, so selecting text inside a section started a drag                                                                                 | Fixed: only the grip is draggable                                             | Source review                                                                       |
+| PV-053 | P3  | "Customize first" in the template gallery opened an empty editor (the view switch reset the pending prompt)                                                                          | Fixed                                                                         | Source review (the view switch now carries the pending prompt)                      |
+| PV-046 | P3  | The options Undo stack is held in memory; reloading the page clears it                                                                                                               | Documented                                                                    | FEATURE_IMPLEMENTATION_STATUS.md, roadmap                                           |
+| PV-047 | P3  | On-device AI cannot read or write Bangla (Chrome's model supports en, es, ja, de, fr); translation not implemented                                                                   | Documented: buttons disabled with an explanation for Bangla text              | `aiUnsupportedText` unit test                                                       |
+| PV-050 | P3  | A device still on 1.1 that rewrites settings drops the five 1.2 settings, which then read as defaults on 1.2 devices                                                                 | Documented                                                                    | MIGRATION_STRATEGY.md                                                               |
+| PV-044 | P4  | A template's usage note was confusing ("Tick the short flag by adding a value to it")                                                                                                | Fixed                                                                         | Screenshot review                                                                   |
+| PV-049 | P4  | The E2E view check rendered 8 of 17 options views                                                                                                                                    | Fixed: all 17 checked                                                         | `scripts/e2e-smoke.mjs`                                                             |
+| PV-054 | P4  | New fill-in field styles referenced an undefined CSS token (`--pv-muted`)                                                                                                            | Fixed                                                                         | Source review                                                                       |
+| PV-045 | P4  | Global variables are stored unencrypted, like prompts                                                                                                                                | Documented in the UI (banner, secret warning), PRIVACY.md and the user guide  | n/a                                                                                 |
+| PV-048 | P4  | When a parent-domain rule (example.com) pauses a subdomain, the popup shows the state but no switch; it must be changed on the Sites page                                            | Documented (by design: the popup only edits the current host's own rule)      | Source                                                                              |
+
+---
+
 # Issue Tracker: Prompt Vault 1.1.0 pre-release audit
 
 Base commit `ab1fd6c` (branch `feat/world-class-v1.1`) plus the uncommitted audit fixes.

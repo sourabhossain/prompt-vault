@@ -1,10 +1,34 @@
 import type { SortMode } from '../shared/search';
 import type { StorageWarning } from '../shared/storage';
-import type { Category, ManagedPolicy, Prompt, Settings, SyncStatus } from '../shared/types';
+import type { ActiveContext } from '../shared/extras';
+import type {
+  Category,
+  Extras,
+  ManagedPolicy,
+  Prompt,
+  Settings,
+  SyncStatus,
+} from '../shared/types';
 import type { EditorInitial } from '../shared/ui/editor';
 
 export type View =
-  'library' | 'pinned' | 'unused' | 'trash' | 'categories' | 'settings' | 'data' | 'about';
+  | 'library'
+  | 'pinned'
+  | 'unused'
+  | 'trash'
+  | 'templates'
+  | 'blocks'
+  | 'variables'
+  | 'workflows'
+  | 'playground'
+  | 'health'
+  | 'insights'
+  | 'categories'
+  | 'sites'
+  | 'settings'
+  | 'data'
+  | 'privacy'
+  | 'about';
 
 export interface OptionsState {
   /** Every prompt, including trashed ones. */
@@ -18,6 +42,17 @@ export interface OptionsState {
   sort: SortMode;
   categoryFilter: string;
   tagFilter: string | null;
+  /** 'all', 'none' (no workspace) or a workspace id. */
+  workspaceFilter: string;
+  /** 'all', a smart collection id, or 'saved:<id>' for a saved search. */
+  collection: string;
+  /** Bulk selection mode and the selected prompt ids. */
+  selecting: boolean;
+  selection: Set<string>;
+  /** Workspace extras (blocks, profiles, workflows, ...) with this device's layer merged. */
+  extras: Extras;
+  /** This device's active workspace and variable profile. */
+  active: ActiveContext;
   /** The prompt open in the editor pane. */
   selectedId: string | null;
   /** The editor pane is creating a new prompt. */

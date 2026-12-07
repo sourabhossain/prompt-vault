@@ -1,3 +1,42 @@
+# Test Report: Prompt Vault 1.2.0 (with the 1.1.0 audit)
+
+## 1.2.0 run (2026-12-06)
+
+Uncommitted 1.2 work on top of commit `ac89939`. Same environment as below (Chrome 158 headless,
+Linux 6.8, Node 24, vitest 4 with jsdom). Every result in this section was produced by a command
+actually run on 2026-12-06.
+
+| Gate                              | Command                                                                      | Result                                                                                              |
+| --------------------------------- | ---------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| Typecheck                         | `npx tsc --noEmit`                                                           | Passed                                                                                              |
+| Lint and no em dash               | `npm run lint`                                                               | Passed (eslint clean; 0 em dashes in 194 files)                                                     |
+| Formatting                        | `npx prettier --check .`                                                     | Passed                                                                                              |
+| Unit and integration              | `npx vitest run`                                                             | Passed: 34 files, 464 tests (378 at the end of the 1.1 audit)                                       |
+| Build and package                 | `npm run package`                                                            | Passed: SW DOM-free, content script self-contained, no em dash in `dist/`, `prompt-vault-1.2.0.zip` |
+| Real-Chrome smoke on `dist/`      | `npm run test:e2e`                                                           | Passed: 39 / 39 (37 in 1.1; added per-site pause and un-pause; view check now covers all 17 views)  |
+| Real-Chrome deep audit on `dist/` | `node scripts/e2e-audit.mjs dist`                                            | Passed: 30 / 30                                                                                     |
+| Real-Chrome on the packaged zip   | `e2e-smoke.mjs` and `e2e-audit.mjs` on the unzipped `prompt-vault-1.2.0.zip` | Passed: smoke 39 / 39, deep audit 30 / 30 (run after the final package)                             |
+| Accessibility scan                | axe-core, 21 pages x 2 schemes                                               | Passed: 42 runs, 0 violations (see ACCESSIBILITY_REPORT.md for what the data state covered)         |
+| Visual review                     | `node scripts/ui-snapshots.mjs`                                              | Reviewed by eye: templates, privacy, popup and other new views render without overflow or clipping  |
+
+### New automated tests in 1.2
+
+| File                          |    Tests | Covers                                                                                                                                                                                                                                                                                                                       |
+| ----------------------------- | -------: | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `tests/v12-core.test.ts`      |       39 | compose and blocks, new variable syntax, health, duplicates, diff, CSV, builder, collections, extras normalize and split, device-only never in sync, last-good recovery, quota fallback and return, managed policy                                                                                                           |
+| `tests/v12-features.test.ts`  |       17 | packs, extras merge, CSV round trip, capture title, site rules, source URL sanitizing, AI language check, workflow runs, bulk actions with snapshot Undo, undoCreate, updateBodies history, usage history retention, recent searches, router site trigger and pause, reuse last with each privacy switch, row copy expansion |
+| `tests/templates.test.ts`     |       13 | template count, categories, ids, tags, syntax validity, no em dash, filtering                                                                                                                                                                                                                                                |
+| `tests/variable-form.test.ts` |       +2 | checkbox, number and date fields; required fields block submit                                                                                                                                                                                                                                                               |
+| `tests/icons.test.ts`         | extended | 15 new icons                                                                                                                                                                                                                                                                                                                 |
+
+### Not covered by automation in 1.2
+
+Quick Capture window flow, bulk actions in the UI, CSV import and pack import through the Data
+page, workflow runner, playground, template "Add to library" in the browser, on-device AI (model
+unavailable headless), real third-party sites, a second device, screen readers.
+
+---
+
 # Test Report: Prompt Vault 1.1.0 pre-release audit
 
 Base commit `ab1fd6c` plus the uncommitted audit fixes. Run on 2026-12-06.
