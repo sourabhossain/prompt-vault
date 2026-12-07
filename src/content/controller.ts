@@ -529,7 +529,20 @@ function finish(
     void fallbackCopy(text, el, result.reason);
     return;
   }
-  if (cursorOffset !== undefined) applyCursorOffset(surface, text, cursorOffset);
+  // Rich editors re-render after an insert (whether they took the input over or reacted to the
+  // DOM change) and set their own caret a frame later, which undid an earlier {{cursor}} move
+  // (playground.lexical.dev, slatejs.org). Move the caret once the editor has settled, and only
+  // while the caret is still in that editor. Text fields have no such re-render.
+  const settles = surface.kind !== 'textfield';
+  const placeCursor = (): void => {
+    if (cursorOffset === undefined) return;
+    if (surface.kind === 'contenteditable') {
+      const sel = selectionFor(surface.host);
+      if (!sel?.focusNode || !surface.host.contains(sel.focusNode)) return;
+    }
+    applyCursorOffset(surface, text, cursorOffset);
+  };
+  if (!settles) placeCursor();
 
   const succeed = (): void => {
     state.popup?.pulse(el.getBoundingClientRect());
@@ -543,12 +556,15 @@ function finish(
     const before = result.signatureBefore;
     requestAnimationFrame(() =>
       requestAnimationFrame(() => {
-        if (signature(el) !== before) succeed();
-        else void fallbackCopy(text, el, 'canceled');
+        if (signature(el) !== before) {
+          placeCursor();
+          succeed();
+        } else void fallbackCopy(text, el, 'canceled');
       }),
     );
     return;
   }
+  if (settles) requestAnimationFrame(() => requestAnimationFrame(placeCursor));
   if (result.tier === 3) send('LOG', { event: 'insert-manual-tier' });
   succeed();
 }

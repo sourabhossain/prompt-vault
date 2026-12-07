@@ -313,6 +313,82 @@ describe('typed trigger', () => {
     await waitFor(() => items().length === 2);
   });
 
+  it('moves the caret to {{cursor}} after an editor that took the input sets its own caret', async () => {
+    // Lexical and Slate cancel beforeinput, then set their own caret a frame later; a caret
+    // moved at once was put back at the end of the prompt (playground.lexical.dev, slatejs.org).
+    const proto = Range.prototype as unknown as Record<string, unknown>;
+    proto.getBoundingClientRect = () => new DOMRect(10, 100, 0, 16);
+    proto.getClientRects = () => [new DOMRect(10, 100, 0, 16)];
+    const log: string[] = [];
+    const selProto = Selection.prototype as unknown as Record<string, unknown>;
+    const hadModify = 'modify' in selProto;
+    const originalModify = selProto.modify;
+    selProto.modify = () => void log.push('modify');
+    try {
+      await updateSettings({ focusIconMode: 'off' });
+      await createPrompt({ title: 'Cursor', body: 'Hello {{cursor}}world' });
+      startContentScript();
+      const ce = typeIntoCE('x //');
+      ce.addEventListener('beforeinput', (e) => {
+        e.preventDefault();
+        ce.textContent = 'x Hello world';
+        requestAnimationFrame(() => {
+          const r = document.createRange();
+          r.setStart(ce.firstChild!, ce.textContent!.length);
+          r.collapse(true);
+          getSelection()!.removeAllRanges();
+          getSelection()!.addRange(r);
+          log.push('editor-caret');
+        });
+      });
+      await waitFor(() => items().length === 1);
+      key('Tab');
+      await waitFor(() => log.filter((s) => s === 'modify').length === 5);
+      expect(ce.textContent).toBe('x Hello world');
+      expect(log[0]).toBe('editor-caret');
+    } finally {
+      if (hadModify) selProto.modify = originalModify;
+      else delete selProto.modify;
+    }
+  });
+
+  it('also waits for an editor that reacts to the DOM change before moving to {{cursor}}', async () => {
+    // Lexical with one-line text does not cancel beforeinput: it reads the DOM change, then
+    // sets its own caret a frame later (playground.lexical.dev).
+    const proto = Range.prototype as unknown as Record<string, unknown>;
+    proto.getBoundingClientRect = () => new DOMRect(10, 100, 0, 16);
+    proto.getClientRects = () => [new DOMRect(10, 100, 0, 16)];
+    const log: string[] = [];
+    const selProto = Selection.prototype as unknown as Record<string, unknown>;
+    const hadModify = 'modify' in selProto;
+    const originalModify = selProto.modify;
+    selProto.modify = () => void log.push('modify');
+    try {
+      await updateSettings({ focusIconMode: 'off' });
+      await createPrompt({ title: 'Cursor', body: 'Hello {{cursor}}world' });
+      startContentScript();
+      const ce = typeIntoCE('x //');
+      await waitFor(() => items().length === 1);
+      ce.addEventListener('input', () => {
+        requestAnimationFrame(() => {
+          const r = document.createRange();
+          r.selectNodeContents(ce);
+          r.collapse(false);
+          getSelection()!.removeAllRanges();
+          getSelection()!.addRange(r);
+          log.push('editor-caret');
+        });
+      });
+      key('Tab');
+      await waitFor(() => log.filter((s) => s === 'modify').length === 5);
+      expect(ce.textContent).toBe('x Hello world');
+      expect(log[0]).toBe('editor-caret');
+    } finally {
+      if (hadModify) selProto.modify = originalModify;
+      else delete selProto.modify;
+    }
+  });
+
   it('ignores contenteditable surfaces when the CE switch is off', async () => {
     await seed({ contentEditableEnabled: false });
     startContentScript();

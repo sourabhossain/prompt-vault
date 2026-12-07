@@ -237,6 +237,40 @@ describe('Draft.js multi-line insertion', () => {
     expect(seen).toEqual({ paste: 1, beforeinput: 0, input: 0 });
   });
 
+  it('hands one-line and multi-line text to CKEditor 5 as a paste', () => {
+    // CKEditor 5 inserted at its own stale selection: the typed trigger stayed, and a selected
+    // word was replaced after browsing (ckeditor.com demo, reproduced without the extension).
+    for (const text of ['one line', 'Line one\nLine two']) {
+      const root = ce('AAA //q BBB');
+      root.className = 'ck ck-content ck-editor__editable';
+      const seen = track(root);
+      root.addEventListener('paste', (e) => {
+        e.preventDefault();
+        const pasted = (e as FakeClipboardEvent).clipboardData?.getData('text/plain') ?? '';
+        root.textContent = `AAA ${pasted} BBB`;
+      });
+      const range = document.createRange();
+      range.setStart(root.firstChild!, 4);
+      range.setEnd(root.firstChild!, 7);
+
+      const result = insertIntoContentEditable(root, range, text);
+      expect(result).toEqual({ ok: true, tier: 1, verified: true });
+      expect(root.textContent).toBe(`AAA ${text} BBB`);
+      expect(seen).toEqual({ paste: 1, beforeinput: 0, input: 0 });
+    }
+  });
+
+  it('falls back to the normal chain when CKEditor 5 does not take the paste', () => {
+    const root = ce('hi');
+    root.className = 'ck ck-content ck-editor__editable';
+    const seen = track(root);
+    const result = insertIntoContentEditable(root, caretAtEnd(root), ' there');
+    expect(seen.paste).toBe(1);
+    expect(seen.beforeinput).toBe(1);
+    expect(result.ok).toBe(true);
+    expect(root.textContent).toBe('hi there');
+  });
+
   it('keeps single-line text and other editors on the normal chain', () => {
     const draftHost = draft('hi');
     const draftSeen = track(draftHost);

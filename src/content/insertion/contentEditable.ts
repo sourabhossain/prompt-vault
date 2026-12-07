@@ -59,6 +59,17 @@ function prefersPasteForLines(el: HTMLElement): boolean {
 }
 
 /**
+ * CKEditor 5 ignores a synthetic beforeinput and turns an execCommand change into an insert at its
+ * own selection, which lags the DOM selection set just before. The typed trigger stayed in place
+ * and, after browsing with text selected, the selected text was replaced (ckeditor.com demo,
+ * reproduced without the extension). A plain-text paste after a synchronous selectionchange lands
+ * exactly on the given range, for one line or several.
+ */
+function prefersPasteAlways(el: HTMLElement): boolean {
+  return !!el.closest('.ck-editor__editable');
+}
+
+/**
  * Offer `text` as a plain-text paste. Returns true if the editor handled (canceled) it.
  * Draft reads its selection from React's onSelect, which Chrome's own selectionchange only
  * delivers in a later task; without the synchronous event below, Draft pasted at the old caret
@@ -136,9 +147,11 @@ export function insertIntoContentEditable(
   const before = signature(el);
   trySelection(el, range);
 
-  // Draft.js or Lexical and multi-line text: let the editor insert it through its own paste
-  // handling. If it does not take the paste, continue with the normal chain (nothing changed).
-  if (text.includes('\n') && prefersPasteForLines(el) && dispatchPlainPaste(el, text)) {
+  // Draft.js or Lexical and multi-line text, or any text in CKEditor 5: let the editor insert it
+  // through its own paste handling. If it does not take the paste, continue with the normal chain
+  // (nothing changed).
+  const viaPaste = prefersPasteAlways(el) || (text.includes('\n') && prefersPasteForLines(el));
+  if (viaPaste && dispatchPlainPaste(el, text)) {
     return signature(el) !== before
       ? { ok: true, tier: 1, verified: true }
       : {

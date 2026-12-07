@@ -50,6 +50,11 @@ describe('appendRows', () => {
   });
 
   it('End moves to the real last row even before the list has finished', () => {
+    // jsdom has no scrollIntoView (every browser does); without it the key handler threw after
+    // moving focus and Vitest reported an unhandled error, failing the run.
+    const proto = Element.prototype as unknown as Record<string, unknown>;
+    const had = 'scrollIntoView' in proto;
+    if (!had) proto.scrollIntoView = () => undefined;
     const list = document.createElement('div');
     document.body.append(list);
     appendRows(list, items, (i) => {
@@ -63,6 +68,7 @@ describe('appendRows', () => {
     first.dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true }));
     expect(document.activeElement?.textContent).toBe('row 999');
     list.remove();
+    if (!had) delete proto.scrollIntoView;
   });
 
   it('Ctrl+F (Cmd+F) builds the rest at once, so find-in-page sees every row', () => {

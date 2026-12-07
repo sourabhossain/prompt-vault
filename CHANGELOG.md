@@ -96,6 +96,10 @@ account, no server, no analytics, and no new permissions.
   already in the paragraph.
 - With text selected in a rich editor, Alt+Shift+P inserts the prompt right after the selection
   instead of at the start of the editor.
+- In CKEditor 5, the typed `//` trigger no longer stays in the text, and inserting with text
+  selected no longer replaces the selection.
+- In Lexical and Slate editors, the caret now lands on `{{cursor}}` instead of at the end of the
+  prompt.
 - Bangla wording is consistent across the extension (one term for each idea).
 
 ### Known limitations
