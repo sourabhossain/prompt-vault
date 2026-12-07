@@ -2,7 +2,7 @@
 
 All notable changes to Prompt Vault. Versions follow [Semantic Versioning](https://semver.org).
 
-## 1.2.0 (2026-12-06)
+## 1.2.0 (2026-12-07)
 
 Prompt Vault becomes a full local prompt workspace. Everything still stays in your browser: no
 account, no server, no analytics, and no new permissions.
@@ -61,13 +61,32 @@ account, no server, no analytics, and no new permissions.
 - Copy from the popup, side panel and library rows gives the same text an insert would, with
   blocks and variables filled in.
 
+### Fixed before release (final stabilization)
+
+- Undo never overwrites a change you made after the action: anything edited since is left as it
+  is and the message says so. Undo still works after reloading the options page (for 30
+  minutes; the list is kept in memory only and cleared when Chrome closes).
+- Undoing a block rename puts the prompts that use it back too, and leaves them alone if the
+  block was changed since. Undoing "Add" on a prompt you have since edited moves it to the
+  Trash instead of removing it.
+- Quick Capture from the popup button now picks up the selected text, and prefers the page's
+  own selection over one left in an embedded frame.
+- Importing a backup made by 1.0 or 1.1 keeps the workspace and source page of your prompts.
+- A damaged pack is refused with a message; the pack preview names blocks it cannot supply.
+- The editor says when the first on-device AI use will make Chrome download its model.
+- Form fields have clearer outlines (3:1 contrast). The skip link no longer switches views, and
+  keyboard focus returns to the button after a confirmation dialog.
+- Long libraries open faster: about 0.2 s at 1,000 prompts and 1 s at 5,000 (was 0.5 s and
+  2.8 s), and search no longer slows down with library size as it did in 1.2 before release.
+
 ### Known limitations
 
-- The options page Undo stack is cleared when the page reloads.
-- On-device AI cannot read or write Bangla; translation is not implemented.
-- A device still on 1.1 that rewrites settings resets the five new settings to their defaults.
-- Quick Capture, bulk actions, CSV and pack import and workflows are covered by unit tests but
-  were not driven end to end in a real browser. Real third-party sites were not tested.
+- On-device AI cannot read or write Bangla (Chrome's model does not support it); translation is
+  not implemented.
+- If any of your computers still runs 1.0 or 1.1, update it before importing a backup there:
+  the older versions clear the workspace of prompts they import.
+- Real third-party sites (ChatGPT, Claude, Gemini, Gmail), Windows, macOS and screen readers
+  were not tested for this release; local test pages in Chrome on Linux were.
 - The Bangla templates and strings have not been reviewed by a native editor.
 
 ## 1.1.0 (2026-12-06)

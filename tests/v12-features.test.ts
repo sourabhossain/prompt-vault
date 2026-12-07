@@ -79,6 +79,12 @@ describe('prompt packs', () => {
   it('parse strictly and import only the selected prompts with fresh usage', () => {
     expect(parsePack({ format: 'other' }).ok).toBe(false);
     expect(parsePack({ format: PACK_FORMAT, version: 2 }).ok).toBe(false);
+    // Nothing usable inside (damaged or hand-edited file): refused, not shown as an empty pack.
+    expect(parsePack({ format: PACK_FORMAT, version: 1, prompts: 'nope' })).toEqual({
+      ok: false,
+      error: 'empty',
+    });
+    expect(parsePack({ format: PACK_FORMAT, version: 1, prompts: [{ id: 1 }] }).ok).toBe(false);
     const parsed = parsePack({
       format: PACK_FORMAT,
       version: 1,

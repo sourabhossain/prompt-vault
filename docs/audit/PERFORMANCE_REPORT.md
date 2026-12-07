@@ -1,5 +1,123 @@
 # Performance Report: Prompt Vault 1.2.0 (with the 1.1.0 baseline)
 
+## Final stabilization: 1.1.0 and 1.2.0 side by side (2026-12-07)
+
+**Method.** `scripts/perf-bench.mjs` (`npm run bench`) loads each built extension into a fresh
+headless Chrome 158 profile on the same Linux machine, imports a library of the given size
+through the real Data page, then measures each surface 15 times (options and Quick Capture 8
+times, workflows 5) and reports the median and the 95th percentile. Timings are measured inside
+the page from navigation start until the first prompt row (or the field) exists. 1.1.0 is commit
+`ac89939` built from source; 1.2.0 is the final build. Raw data:
+`node_modules/.cache/perf-final.json`. Headless numbers on one machine are indicative; compare
+the two columns, not absolute values. During the final run, a few idle headless Chrome
+processes left over from earlier scratch scripts were still running. Both builds ran
+interleaved under the same conditions, so the comparison holds, but the absolute numbers may be
+slightly high.
+
+**Two problems found and fixed in this round.**
+
+- **PV-068 (regression against 1.1, fixed).** In the first benchmark run of this round the service-worker search was 11.1 ms median
+  at 5,000 prompts against 4.8 ms in 1.1: 1.2 normalized every prompt body to NFC on every
+  keystroke (needed for Bangla). The normalized text is now kept per prompt object and checked
+  against the raw text. After the fix: 4.4 ms.
+- **PV-067 (shared with 1.1, partially resolved).** The popup, side panel and options list laid
+  out every row before the first appeared: 2.8 s at 5,000 prompts. A profile showed most of the
+  time was layout forced by focusing the search box. Rows outside the visible area now use
+  `content-visibility: auto`. Result: about 1.0 s at 5,000 and 0.2 s at 1,000. Building the
+  rows (JavaScript) still takes most of the remaining time; rendering only the visible rows
+  would remove it but changes scroll and focus behaviour, so it was left for after the feature
+  freeze.
+
+**10 prompts**
+
+| Metric                                                 |     1.1.0 |     1.2.0 |
+| ------------------------------------------------------ | --------: | --------: |
+| Popup, first open (ms)                                 |        50 |        39 |
+| Popup, warm, median / p95 (ms)                         |   41 / 45 |   35 / 44 |
+| Side panel, warm, median / p95 (ms)                    |   42 / 50 |   36 / 47 |
+| Options library, median / p95 (ms)                     |   42 / 65 |   46 / 66 |
+| Library search incl. 90 ms debounce, median / p95 (ms) |   91 / 93 |   91 / 93 |
+| Service-worker SEARCH round trip, median / p95 (ms)    | 0.5 / 0.8 | 0.6 / 0.9 |
+| In-page `//` to list, median / p95 (ms)                |   47 / 69 |   53 / 71 |
+| Insertion (Tab to text in field), median / p95 (ms)    |    3 / 13 |     3 / 6 |
+| Quick Capture window ready, median / p95 (ms)          |       n/a |   38 / 69 |
+| Workflows view ready, median / p95 (ms)                |       n/a |   53 / 56 |
+| Options page JS heap                                   | 14,239 KB | 12,699 KB |
+| Web page JS heap with the content script               |  1,355 KB |  1,400 KB |
+
+**100 prompts**
+
+| Metric                                                 |     1.1.0 |     1.2.0 |
+| ------------------------------------------------------ | --------: | --------: |
+| Popup, first open (ms)                                 |        88 |        57 |
+| Popup, warm, median / p95 (ms)                         |   81 / 96 |   60 / 75 |
+| Side panel, warm, median / p95 (ms)                    |  84 / 112 |   56 / 66 |
+| Options library, median / p95 (ms)                     |  98 / 122 |   73 / 97 |
+| Library search incl. 90 ms debounce, median / p95 (ms) |  92 / 100 |  92 / 105 |
+| Service-worker SEARCH round trip, median / p95 (ms)    | 0.6 / 1.9 | 0.6 / 1.1 |
+| In-page `//` to list, median / p95 (ms)                |   51 / 83 |   53 / 68 |
+| Insertion (Tab to text in field), median / p95 (ms)    |    3 / 14 |    3 / 21 |
+| Quick Capture window ready, median / p95 (ms)          |       n/a |   40 / 65 |
+| Workflows view ready, median / p95 (ms)                |       n/a |   48 / 54 |
+| Options page JS heap                                   | 16,172 KB | 24,147 KB |
+| Web page JS heap with the content script               |  1,376 KB |  1,401 KB |
+
+**1,000 prompts**
+
+| Metric                                                 |     1.1.0 |     1.2.0 |
+| ------------------------------------------------------ | --------: | --------: |
+| Popup, first open (ms)                                 |       479 |       209 |
+| Popup, warm, median / p95 (ms)                         | 488 / 581 | 216 / 353 |
+| Side panel, warm, median / p95 (ms)                    | 489 / 675 | 224 / 275 |
+| Options library, median / p95 (ms)                     | 521 / 620 | 213 / 333 |
+| Library search incl. 90 ms debounce, median / p95 (ms) | 105 / 138 |  96 / 133 |
+| Service-worker SEARCH round trip, median / p95 (ms)    | 1.4 / 3.5 | 1.9 / 4.6 |
+| In-page `//` to list, median / p95 (ms)                |   68 / 86 |   62 / 69 |
+| Insertion (Tab to text in field), median / p95 (ms)    |     5 / 6 |    3 / 11 |
+| Quick Capture window ready, median / p95 (ms)          |       n/a |  50 / 114 |
+| Workflows view ready, median / p95 (ms)                |       n/a |   72 / 93 |
+| Options page JS heap                                   | 36,919 KB | 42,121 KB |
+| Web page JS heap with the content script               |  1,432 KB |  1,491 KB |
+
+**5,000 prompts**
+
+| Metric                                                 |       1.1.0 |       1.2.0 |
+| ------------------------------------------------------ | ----------: | ----------: |
+| Popup, first open (ms)                                 |        2186 |        1009 |
+| Popup, warm, median / p95 (ms)                         | 2371 / 2734 | 1037 / 1222 |
+| Side panel, warm, median / p95 (ms)                    | 2318 / 2692 |  987 / 1299 |
+| Options library, median / p95 (ms)                     | 2422 / 2811 |  958 / 1133 |
+| Library search incl. 90 ms debounce, median / p95 (ms) |   157 / 521 |   134 / 336 |
+| Service-worker SEARCH round trip, median / p95 (ms)    |  5.3 / 13.3 |  4.4 / 14.4 |
+| In-page `//` to list, median / p95 (ms)                |   112 / 187 |   104 / 134 |
+| Insertion (Tab to text in field), median / p95 (ms)    |      4 / 14 |      3 / 11 |
+| Quick Capture window ready, median / p95 (ms)          |         n/a |   103 / 277 |
+| Workflows view ready, median / p95 (ms)                |         n/a |   240 / 292 |
+| Options page JS heap                                   |   35,231 KB |   32,846 KB |
+| Web page JS heap with the content script               |    1,329 KB |    1,368 KB |
+
+**Reading.**
+
+- From 100 prompts up, every page-load measure is faster in 1.2 than in 1.1: popup, side
+  panel and options are about 2.2 times faster at 1,000 and 5,000 prompts.
+- At 10 prompts both are about 40 ms.
+- The in-page list (`//` to list) and insertion are equal within noise.
+- The service-worker search is 0.5 ms slower at 1,000 prompts (1.9 against 1.4 ms median) and
+  faster at 5,000. It sits behind a 90 ms typing debounce, so a user cannot see the difference.
+
+**Bundle.**
+
+| Item                                                        | 1.1.0             | 1.2.0             |
+| ----------------------------------------------------------- | ----------------- | ----------------- |
+| `dist/` without source maps                                 | 744,463 B         | 1,125,373 B       |
+| Content script (runs on every page)                         | 72,662 B          | 78,359 B          |
+| Web page JS heap with the content script (range over sizes) | 1,329 to 1,432 KB | 1,368 to 1,491 KB |
+
+**Not measured.** Service-worker memory (the worker was idle and not attached when sampled), CPU
+time per surface, real (non-headless) Chrome, other machines, and libraries above 5,000 prompts.
+
+---
+
 ## 1.2.0 before and after (2026-12-06)
 
 Same machine, Chrome 158 headless, `scripts/e2e-audit.mjs`, one run. "1.1.0" is the final

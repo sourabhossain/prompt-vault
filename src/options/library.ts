@@ -21,7 +21,6 @@ import {
   bulkUpdate,
   clearDraft,
   createCategory,
-  restoreSnapshot,
   type BulkOp,
   createPrompt,
   deletePrompt,
@@ -204,10 +203,9 @@ function rowHandlers(ctx: OptionsContext): RowHandlers {
       }
       await ctx.reload();
       ctx.render();
-      offerUndo(t('toastMovedToTrash', p.title || t('untitled')), async () => {
-        await restorePrompt(p.id);
-        await ctx.reload();
-        ctx.render();
+      void offerUndo(t('toastMovedToTrash', p.title || t('untitled')), {
+        kind: 'restore-prompt',
+        id: p.id,
       });
     },
   };
@@ -381,13 +379,9 @@ function listPane(ctx: OptionsContext): HTMLElement {
             ctx.render();
             if (removed) {
               const back = removed;
-              offerUndo(t('savedSearchDeleted', back.name), async () => {
-                await mutateExtras((x) => {
-                  x.savedSearches.push(back);
-                  return { value: null };
-                });
-                await ctx.reload();
-                ctx.render();
+              void offerUndo(t('savedSearchDeleted', back.name), {
+                kind: 'saved-search',
+                search: back,
               });
             }
           },
@@ -523,11 +517,7 @@ function bulkBar(ctx: OptionsContext, refill: () => void): HTMLElement | null {
       toast(message, { tone: 'info' });
       return;
     }
-    offerUndo(message, async () => {
-      await restoreSnapshot(res.before);
-      await ctx.reload();
-      ctx.render();
-    });
+    void offerUndo(message, { kind: 'prompts', before: res.before, after: res.after });
     if (res.shortcutsDropped?.length)
       toast(t('bulkShortcutsDropped', res.shortcutsDropped.join(', ')));
   }

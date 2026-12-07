@@ -394,12 +394,12 @@ ${tokensCss(':host')}
   padding: 0 10px;
   color: var(--pv-fg);
   background: var(--pv-elevated);
-  border: 1px solid var(--pv-border);
+  border: 1px solid var(--pv-field-edge);
   border-radius: var(--pv-radius-control);
   transition: border-color var(--pv-dur-fast) var(--pv-ease), box-shadow var(--pv-dur-fast) var(--pv-ease);
 }
 
-.pv-field-input:hover { border-color: var(--pv-border-strong); }
+.pv-field-input:hover { border-color: var(--pv-field-edge-hover); }
 .pv-field-input:focus {
   outline: none;
   border-color: var(--pv-accent);

@@ -238,6 +238,24 @@ function sanitizeIncoming(p: Prompt): Prompt {
 }
 
 /**
+ * Fields added in 1.2 (workspace, source page). A backup made by 1.1 or earlier has no such
+ * field at all, which means "unknown", not "none": overwriting a prompt from it must keep the
+ * value this library already has. A 1.2 backup (it carries `extras`) records both fields, so
+ * there a missing field does mean "none", and a field the file carries always wins.
+ */
+function keepFieldsTheFileLacks(
+  raw: Prompt,
+  current: Prompt,
+  next: Prompt,
+  recordsWorkspaces: boolean,
+): void {
+  if (recordsWorkspaces) return;
+  const has = (k: string): boolean => Object.prototype.hasOwnProperty.call(raw, k);
+  if (!has('workspace') && current.workspace) next.workspace = current.workspace;
+  if (!has('sourceUrl') && current.sourceUrl) next.sourceUrl = current.sourceUrl;
+}
+
+/**
  * Merge incoming prompts/categories into existing ones (pure; the caller persists).
  *  - merge:   add new ids, never overwrite.
  *  - update:  add new ids; overwrite an existing prompt when the incoming copy is newer.
@@ -247,10 +265,11 @@ function sanitizeIncoming(p: Prompt): Prompt {
  */
 export function mergeImport(
   existing: { prompts: Prompt[]; categories: Category[] },
-  incoming: { prompts: Prompt[]; categories: Category[] },
+  incoming: { prompts: Prompt[]; categories: Category[]; recordsWorkspaces?: boolean },
   mode: ImportMode = 'merge',
   now: number = Date.now(),
 ): MergeResult {
+  const recordsWorkspaces = incoming.recordsWorkspaces === true;
   const categories = existing.categories.slice();
   const categoryIds = new Set(categories.map((c) => c.id));
   let categoriesAdded = 0;
@@ -297,6 +316,7 @@ export function mergeImport(
         lastUsedAt: Math.max(next.lastUsedAt, current.lastUsedAt),
       };
       if (current.localOnly || next.localOnly) prompts[at].localOnly = true;
+      keepFieldsTheFileLacks(raw, current, prompts[at], recordsWorkspaces);
       touched.add(next.id);
       imported += 1;
       continue;
@@ -308,6 +328,7 @@ export function mergeImport(
         usageCount: Math.max(next.usageCount, current.usageCount),
         lastUsedAt: Math.max(next.lastUsedAt, current.lastUsedAt),
       };
+      keepFieldsTheFileLacks(raw, current, prompts[at], recordsWorkspaces);
       // Device-only is a privacy choice made on this device: an older backup (or one from a
       // device where the prompt still synced) must never push the prompt back into Chrome Sync.
       if (current.localOnly || next.localOnly) prompts[at].localOnly = true;

@@ -17,6 +17,7 @@ import { field, h, section, selectEl, toggle } from '../shared/ui/dom';
 import { toast } from '../shared/ui/toast';
 import type { OptionsContext } from './context';
 import { apply } from './settings';
+import { clearUndo, undoCount } from './undo';
 
 // Privacy dashboard: what Prompt Vault keeps, where, and the switches to stop or clear it.
 // Counts come from this browser's own storage; nothing is sent anywhere.
@@ -28,6 +29,7 @@ interface LocalCounts {
   recent: number;
   runs: number;
   drafts: number;
+  undo: number;
   diagnostics: number;
   extrasLocal: boolean;
   extrasBytes: number;
@@ -58,6 +60,7 @@ async function load(): Promise<LocalCounts> {
     recent: len(res[STORAGE_KEYS.recentSearches]),
     runs: len(res[STORAGE_KEYS.workflowRuns]),
     drafts: (res[STORAGE_KEYS.editorDraft] ? 1 : 0) + (res[STORAGE_KEYS.capture] ? 1 : 0),
+    undo: await undoCount(),
     diagnostics: len(diag[STORAGE_KEYS.diagnostics]),
     extrasLocal: status.local,
     extrasBytes: status.bytes,
@@ -180,6 +183,14 @@ export function buildPrivacy(ctx: OptionsContext): HTMLElement {
         n(c?.drafts),
         clearButton(ctx, t('privacyDrafts'), async () => {
           await Promise.all([clearEditorDraft(), clearCapture()]);
+        }),
+      ),
+      row(
+        t('privacyUndo'),
+        t('privacyWhereSession'),
+        n(c?.undo),
+        clearButton(ctx, t('privacyUndo'), async () => {
+          await clearUndo();
         }),
       ),
       row(t('privacyDiagnostics'), t('privacyWhereSession'), n(c?.diagnostics), null),

@@ -1,4 +1,4 @@
-import { aiAvailable, aiUnsupportedText, parseTags, runAi, type AiTask } from '../ai';
+import { aiStatus, aiUnsupportedText, parseTags, runAi, type AiTask } from '../ai';
 import { IMPORT_LIMITS } from '../importExport';
 import { formatRelativeTime } from '../relativeTime';
 import { formatNumber, t, type MessageKey } from '../i18n';
@@ -358,15 +358,27 @@ export function renderEditor(props: EditorProps): EditorHandle {
     aiButton('tags', t('aiTags')),
   ];
   const aiLangNote = h('span', { class: 'subtle hidden', text: t('aiNoBangla') });
-  aiRow.append(h('span', { class: 'ai-label', text: t('aiLabel') }), ...aiButtons, aiLangNote);
+  const aiDownloadNote = h('span', { class: 'subtle hidden', text: t('aiDownloadNote') });
+  aiRow.append(
+    h('span', { class: 'ai-label', text: t('aiLabel') }),
+    ...aiButtons,
+    aiLangNote,
+    aiDownloadNote,
+  );
   /** Bangla text: the buttons are disabled and the note says why. */
   const syncAiLanguage = (): void => {
     const unsupported = aiUnsupportedText(`${titleInput.value}\n${bodyInput.value}`);
     for (const b of aiButtons) b.disabled = unsupported;
     aiLangNote.classList.toggle('hidden', !unsupported);
   };
-  void aiAvailable().then((ok) => {
+  void aiStatus().then((status) => {
+    const ok = status !== 'unavailable';
     aiRow.classList.toggle('hidden', !ok);
+    // The model is not on this computer yet: the first click makes Chrome download it.
+    aiDownloadNote.classList.toggle(
+      'hidden',
+      status !== 'downloadable' && status !== 'downloading',
+    );
     if (ok) syncAiLanguage();
   });
 

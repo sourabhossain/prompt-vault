@@ -24,6 +24,16 @@ function findByLabel(label: string, root: ParentNode = document): HTMLButtonElem
 
 const titles = (): string[] =>
   [...document.querySelectorAll('.card-title')].map((e) => e.textContent ?? '');
+/** The pending Quick Capture, once the popup has stored it. */
+async function captured(): Promise<unknown> {
+  for (let i = 0; i < 200; i++) {
+    const value = (await chrome.storage.local.get('pv:capture'))['pv:capture'];
+    if (value) return value;
+    await new Promise((r) => setTimeout(r, 10));
+  }
+  return null;
+}
+
 const toastText = (): string => document.querySelector('.toast-text')?.textContent ?? '';
 
 beforeEach(() => {
@@ -148,6 +158,63 @@ describe('popup', () => {
     await waitFor(() => titles().includes('Hello'));
     document.querySelector<HTMLElement>('.card')!.click();
     await waitFor(() => clipboardWrites.length === 1);
+  });
+
+  it('Quick Capture takes the page selection over a stray one in an embedded frame', async () => {
+    const asked: unknown[] = [];
+    const c = globalThis.chrome as unknown as Record<string, Record<string, unknown>>;
+    // Broadcast: an ad frame with a leftover selection answers first. Top frame: the user's text.
+    c.tabs!.sendMessage = async (_id: number, _m: unknown, options?: { frameId?: number }) => {
+      asked.push(options?.frameId ?? 'all');
+      return options?.frameId === 0
+        ? { ok: true, selection: 'Text the user selected' }
+        : { ok: true, selection: 'Advert text' };
+    };
+    c.windows = { create: async () => ({}) };
+    await loadPopup();
+    findByLabel('Save selected text as a prompt').click();
+    const stored = (await captured()) as { text: string };
+    expect(stored.text).toBe('Text the user selected');
+    expect(asked[0]).toBe(0);
+  });
+
+  it('Quick Capture asks every frame when the top frame has no selection', async () => {
+    const c = globalThis.chrome as unknown as Record<string, Record<string, unknown>>;
+    c.tabs!.sendMessage = async (_id: number, _m: unknown, options?: { frameId?: number }) => {
+      if (options?.frameId === 0) throw new Error('The message port closed before a response.');
+      return { ok: true, selection: 'Text inside the editor frame' };
+    };
+    c.windows = { create: async () => ({}) };
+    await loadPopup();
+    findByLabel('Save selected text as a prompt').click();
+    const stored = (await captured()) as { text: string };
+    expect(stored.text).toBe('Text inside the editor frame');
+  });
+
+  it('says before first use that Chrome will download its on-device model', async () => {
+    const g = globalThis as { LanguageModel?: unknown };
+    for (const [state, shown] of [
+      ['downloadable', true],
+      ['available', false],
+    ] as const) {
+      g.LanguageModel = { availability: async () => state, create: async () => ({}) };
+      try {
+        vi.resetModules();
+        document.body.innerHTML = '<main id="app"></main>';
+        await loadPopup();
+        findButton('New prompt').click();
+        await waitFor(() => !!document.querySelector('.editor-view'));
+        await new Promise((r) => setTimeout(r, 20));
+        const text = document.querySelector('.editor-view')!.textContent ?? '';
+        expect(text.includes('Improve'), state).toBe(true);
+        const visibleNote = [...document.querySelectorAll('.editor-view span')].some(
+          (el) => (el.textContent ?? '').includes('one-time download') && !el.closest('.hidden'),
+        );
+        expect(visibleNote, state).toBe(shown);
+      } finally {
+        delete g.LanguageModel;
+      }
+    }
   });
 
   it('filters the list with the search box', async () => {

@@ -1,6 +1,6 @@
 import { EXTRAS_LIMITS, mutateExtras, newId, setActiveContext } from '../shared/extras';
 import { plural, t } from '../shared/i18n';
-import { bulkUpdate, isActive, restoreSnapshot } from '../shared/storage';
+import { bulkUpdate, isActive } from '../shared/storage';
 import type { Workspace } from '../shared/types';
 import { actionButton, guarded } from '../shared/ui/actions';
 import { confirmDialog } from '../shared/ui/dialog';
@@ -132,27 +132,27 @@ async function deleteWorkspace(ctx: OptionsContext, w: Workspace, used: number):
   // Prompts keep existing; they just stop belonging to the workspace.
   const res = ids.length > 0 ? await bulkUpdate(ids, { kind: 'workspace', workspace: null }) : null;
   let removed: Workspace | undefined;
+  const links = { blocks: [] as string[], workflows: [] as string[], siteRules: [] as string[] };
   await mutateExtras((x) => {
     removed = x.workspaces.find((y) => y.id === w.id);
+    links.blocks = x.blocks.filter((b) => b.workspace === w.id).map((b) => b.id);
+    links.workflows = x.workflows.filter((f) => f.workspace === w.id).map((f) => f.id);
+    links.siteRules = x.siteRules.filter((r) => r.workspace === w.id).map((r) => r.host);
     x.workspaces = x.workspaces.filter((y) => y.id !== w.id);
     for (const b of x.blocks) if (b.workspace === w.id) delete b.workspace;
     for (const f of x.workflows) if (f.workspace === w.id) delete f.workspace;
     for (const r of x.siteRules) if (r.workspace === w.id) delete r.workspace;
     return { value: null };
   });
-  if (ctx.state.active.workspaceId === w.id) await setActiveContext({ workspaceId: null });
+  const wasActive = ctx.state.active.workspaceId === w.id;
+  if (wasActive) await setActiveContext({ workspaceId: null });
   await ctx.reload();
   ctx.render();
-  offerUndo(t('workspaceDeleted', w.name), async () => {
-    if (removed) {
-      const back = removed;
-      await mutateExtras((x) => {
-        if (!x.workspaces.some((y) => y.id === back.id)) x.workspaces.push(back);
-        return { value: null };
-      });
-    }
-    if (res) await restoreSnapshot(res.before);
-    await ctx.reload();
-    ctx.render();
+  void offerUndo(t('workspaceDeleted', w.name), {
+    kind: 'workspace',
+    workspace: removed ?? w,
+    prompts: res ? { before: res.before, after: res.after } : null,
+    links,
+    wasActive,
   });
 }

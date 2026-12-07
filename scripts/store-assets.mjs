@@ -66,7 +66,7 @@ const COPY = bn
       ],
       popup: [
         'লাইব্রেরি থাকে এক ক্লিক দূরে',
-        'টুলবার বা সাইড প্যানেল থেকে খুঁজুন, পিন করুন, কপি করুন। ভুলে মুছলে Undo আছে।',
+        'টুলবার বা সাইড প্যানেল থেকে খুঁজুন, পিন করুন, কপি করুন। ভুলে মুছলে ট্র্যাশ থেকে ফিরিয়ে আনা যায়।',
       ],
       trust: [
         'আপনার প্রম্পট শুধু আপনার',
@@ -102,7 +102,7 @@ const COPY = bn
       ],
       popup: [
         'Your library, one click away',
-        'Search, pin and copy from the toolbar or the side panel. Undo brings back anything you delete.',
+        'Search, pin and copy from the toolbar or the side panel. Deleted prompts go to the Trash, and Undo brings them back.',
       ],
       trust: [
         'Your prompts stay yours',

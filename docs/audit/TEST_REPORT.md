@@ -1,5 +1,72 @@
 # Test Report: Prompt Vault 1.2.0 (with the 1.1.0 audit)
 
+## Final stabilization run (2026-12-07)
+
+Uncommitted work on top of commit `6d3ab8f`. Chrome 158 headless, Linux 6.8, Node 24, vitest 4
+with jsdom. Every result below comes from a command run on 2026-12-07 on the final code. No test
+was skipped, disabled or loosened to pass. One E2E check was changed and is listed below with the
+reason.
+
+| Gate                                       | Command                                                                        | Result                                                                                                                      |
+| ------------------------------------------ | ------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------- |
+| Typecheck                                  | `npm run typecheck`                                                            | Passed                                                                                                                      |
+| Lint and no em dash                        | `npm run lint`                                                                 | Passed (0 em dashes in 209 files)                                                                                           |
+| Formatting                                 | `npm run format:check`                                                         | Passed                                                                                                                      |
+| Unit and integration                       | `npx vitest run`                                                               | Passed: 37 files, 504 tests (464 in the previous 1.2 run)                                                                   |
+| Real-Chrome smoke on `dist/`               | `npm run test:e2e`                                                             | Passed: 39 / 39                                                                                                             |
+| Real-Chrome deep audit on `dist/`          | `node scripts/e2e-audit.mjs dist`                                              | Passed: 30 / 30                                                                                                             |
+| Real-Chrome 1.2 features on `dist/` (new)  | `npm run test:e2e:features`                                                    | Passed: 56 / 56                                                                                                             |
+| Real-Chrome accessibility on `dist/` (new) | `AXE_PATH=... npm run test:e2e:a11y`                                           | Passed: 31 / 31, axe 0 violations on 21 pages x 2 schemes                                                                   |
+| Performance comparison with 1.1 (new)      | `node scripts/perf-bench.mjs --build=... --build=...`                          | Run; see PERFORMANCE_REPORT.md                                                                                              |
+| Package and verification                   | `npm run package -- --replace`, `npm run verify:package`                       | Passed: 16 / 16 checks; reproducible (same SHA-256 on a second packaging); `--release` fails as expected (uncommitted tree) |
+| Real-Chrome on the packaged zip            | smoke, deep audit, features and a11y on the unzipped package in fresh profiles | Passed: smoke 39 / 39, deep audit 30 / 30, features 56 / 56 (see note), a11y 31 / 31                                        |
+
+### New and changed tests in this round
+
+| File                                | Tests | Covers                                                                                                                                                       |
+| ----------------------------------- | ----: | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `tests/cross-version.test.ts` (new) |    11 | The real 1.0.2 and 1.1.0 storage code (from git) writing to and reading a 1.2 library; older backups imported into 1.2                                       |
+| `tests/undo.test.ts` (new)          |    14 | Compare-and-set Undo, reload survival, time limit, run-once, 20-entry cap, block rename with bodies, honest outcomes                                         |
+| `tests/actions.test.ts` (new)       |     4 | Focus returns to an action button after its work (and after a dialog it opened closes)                                                                       |
+| `tests/tokens.test.ts`              |    +3 | Field outline 3:1 against every surface, both palettes; the outline is used by page, in-page and search fields                                               |
+| `tests/search.test.ts`              |    +3 | Search over the same objects after an in-place edit, Bangla NFC and NFD, names looked up once per search                                                     |
+| `tests/popup.test.ts`               |    +2 | Quick Capture prefers the top frame's selection; falls back to all frames                                                                                    |
+| `tests/content-integration.test.ts` |    +2 | GET_SELECTION with the page focused and with the popup open                                                                                                  |
+| `tests/v12-features.test.ts`        |    +2 | Empty and damaged packs refused                                                                                                                              |
+| `scripts/e2e-features.mjs` (new)    |    56 | Backup and restore, failure paths, encryption, Quick Capture, bulk actions, Undo across reload and a second tab, CSV, packs, workflows and a browser restart |
+| `scripts/e2e-a11y.mjs` (new)        |    31 | Keyboard walk, focus visibility, skip link, dialog focus, popup arrows, reflow, reduced motion, field contrast, axe                                          |
+| `scripts/perf-bench.mjs` (new)      |     - | Median and p95 timings for two builds at several library sizes                                                                                               |
+
+Every defect fixed in this round has a test that failed on the code before the fix (verified by
+running the test against the old code), except PV-072 (a document) and PV-075 (covered by the
+block Undo tests, which pass either way).
+
+### Features suite on the package: one intermittent failure, traced to the harness
+
+The first features run on the unzipped package failed "workflow: progress survives a browser
+restart" (stored progress read as empty) and stopped. The harness closed Chrome and slept 2.5
+seconds before relaunching on the same profile without waiting for the old process to exit. It
+now waits for the process to exit (`close({ keepProfile: true })` in `scripts/lib/cdp.mjs`).
+Afterwards three consecutive runs on the package passed 56 / 56. Real users' browsers close
+normally, so this is not counted as a product defect, but it was not reproduced on purpose
+either; it stays listed here.
+
+### One existing E2E check changed
+
+`e2e-smoke.mjs` "usage recorded through the service worker" reads the popup's visible text. It
+failed after list rows got `content-visibility: auto`, because the popup tab was in the
+background, where Chrome renders nothing and off-screen rows have no visible text. The check now
+brings the popup tab to the front first, as a user would see it, and still requires "used 3
+times" in the visible text. Observed: without the front-tab step the check fails with the new
+CSS and passes with the CSS removed; with the step it passes with the CSS.
+
+### Not run
+
+Real third-party sites, two real devices on one Chrome Sync account, Windows, macOS, Chrome 116,
+screen readers, and the on-device AI model: blocked by environment (COMPATIBILITY_REPORT.md).
+
+---
+
 ## 1.2.0 run (2026-12-06)
 
 Uncommitted 1.2 work on top of commit `ac89939`. Same environment as below (Chrome 158 headless,

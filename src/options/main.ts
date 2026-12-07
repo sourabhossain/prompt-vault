@@ -51,7 +51,7 @@ import { buildHealth } from './healthView';
 import { buildInsights } from './insights';
 import { buildSites } from './sites';
 import { buildPrivacy } from './privacy';
-import { undoLast } from './undo';
+import { setUndoHooks, undoLast } from './undo';
 
 // Options page shell: sidebar navigation (hash-routed, so links like #data deep-link), a
 // localized two-pane library, settings, data & sync, and about. Re-reads the vault whenever
@@ -413,11 +413,14 @@ function render(): void {
   const main = h('main', { class: 'content', attrs: { id: 'main', tabindex: '-1' } });
   if (state.warning) main.append(renderBanner(state.warning));
   main.append(content());
-  root!.append(
-    h('a', { class: 'skip-link', text: t('skipToContent'), attrs: { href: '#main' } }),
-    sidebar(),
-    main,
-  );
+  // The URL hash selects the view, so the skip link must not follow "#main" (that would read as
+  // an unknown view and open the library); it moves focus to the content instead.
+  const skip = h('a', { class: 'skip-link', text: t('skipToContent'), attrs: { href: '#main' } });
+  skip.addEventListener('click', (e) => {
+    e.preventDefault();
+    main.focus();
+  });
+  root!.append(skip, sidebar(), main);
   main.scrollTop = scroll;
   restoreFocus(focus);
 }
@@ -516,6 +519,13 @@ async function init(): Promise<void> {
   applyDocumentLocale();
   document.title = t('optionsTitle');
   state.view = viewFromHash();
+  setUndoHooks({
+    refresh: async () => {
+      await reload();
+      render();
+    },
+    warning: (w) => ctx.note(w),
+  });
   await reload();
   await consumePendingDraft(ctx);
   const id = idFromHash();

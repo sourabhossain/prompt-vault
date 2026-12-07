@@ -51,6 +51,19 @@ export interface SearchOptions {
   contextBoost?: (p: Prompt) => number;
 }
 
+// Searching runs on every keystroke over the same prompt objects (the service worker and each
+// page keep the library in memory), so each body's NFC-normalized, lowercased text is kept per
+// object. The raw text is compared on every use: an edited body is never matched stale.
+const foldedBodies = new WeakMap<Prompt, { raw: string; folded: string }>();
+
+function foldedBody(p: Prompt): string {
+  const hit = foldedBodies.get(p);
+  if (hit && hit.raw === p.body) return hit.folded;
+  const folded = p.body.normalize('NFC').toLowerCase();
+  foldedBodies.set(p, { raw: p.body, folded });
+  return folded;
+}
+
 export function searchWithMatches(
   prompts: Prompt[],
   query: string,
@@ -60,18 +73,27 @@ export function searchWithMatches(
   if (tokens.length === 0)
     return prompts.map((prompt) => ({ prompt, score: 0, titlePositions: [] }));
 
+  // Category and workspace names, folded once per search rather than once per prompt.
+  const folded = new Map<string, string | undefined>();
+  const groupName = (kind: 'c' | 'w', id: string): string | undefined => {
+    const key = `${kind}:${id}`;
+    if (!folded.has(key)) {
+      const name = kind === 'c' ? options.categoryName?.(id) : options.workspaceName?.(id);
+      folded.set(key, name ? name.normalize('NFC').toLowerCase() : undefined);
+    }
+    return folded.get(key);
+  };
+
   const hits: SearchHit[] = [];
   for (const prompt of prompts) {
     let total = 0;
     const titlePositions = new Set<number>();
     let allMatched = true;
-    const body = prompt.body.normalize('NFC').toLowerCase();
+    const body = foldedBody(prompt);
     const groupNames = [
-      prompt.category ? options.categoryName?.(prompt.category) : undefined,
-      prompt.workspace ? options.workspaceName?.(prompt.workspace) : undefined,
-    ]
-      .filter((n): n is string => !!n)
-      .map((n) => n.normalize('NFC').toLowerCase());
+      prompt.category ? groupName('c', prompt.category) : undefined,
+      prompt.workspace ? groupName('w', prompt.workspace) : undefined,
+    ].filter((n): n is string => !!n);
     const shortcut = prompt.shortcut?.toLowerCase();
 
     for (const token of tokens) {

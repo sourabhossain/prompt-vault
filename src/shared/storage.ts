@@ -829,9 +829,30 @@ export async function listCategories(): Promise<Category[]> {
   return (await readVault()).data.categories;
 }
 
+/**
+ * What the user can change about a prompt, as one comparable string. Undo compares the state an
+ * action left with the state now: a different fingerprint means someone edited the prompt since,
+ * so Undo leaves it alone. Usage (count, last used) is deliberately excluded: inserting a prompt
+ * is not an edit.
+ */
+export function promptFingerprint(p: Prompt): string {
+  return JSON.stringify([
+    p.title,
+    p.body,
+    p.category,
+    p.tags,
+    !!p.pinned,
+    p.shortcut ?? '',
+    p.workspace ?? '',
+    !!p.localOnly,
+    p.deletedAt ?? 0,
+    p.sourceUrl ?? '',
+  ]);
+}
+
 export async function createPrompt(
   input: CreatePromptInput,
-): Promise<{ prompt: Prompt; warning?: StorageWarning }> {
+): Promise<{ prompt: Prompt; fingerprint: string; warning?: StorageWarning }> {
   const now = Date.now();
   const prompt: Prompt = {
     id: uuid(),
@@ -856,7 +877,8 @@ export async function createPrompt(
     data.prompts.push(prompt);
     return { value: undefined };
   });
-  return warning ? { prompt, warning } : { prompt };
+  const fingerprint = promptFingerprint(prompt);
+  return warning ? { prompt, fingerprint, warning } : { prompt, fingerprint };
 }
 
 export async function updatePrompt(
@@ -1085,7 +1107,7 @@ export async function updateSettings(
  *  - "replace": move every current prompt to the Trash (restorable), then import.
  */
 export async function importData(
-  incoming: { prompts: Prompt[]; categories: Category[] },
+  incoming: { prompts: Prompt[]; categories: Category[]; recordsWorkspaces?: boolean },
   mode: ImportMode = 'merge',
 ): Promise<{
   imported: number;
@@ -1130,6 +1152,8 @@ export interface BulkResult {
   skipped: number;
   /** The changed prompts exactly as they were before, for Undo. */
   before: Prompt[];
+  /** Fingerprint of each changed prompt right after the action (see promptFingerprint). */
+  after: Record<string, string>;
   /** restore only: shortcuts given up because an active prompt now uses them. */
   shortcutsDropped?: string[];
   warning?: StorageWarning;
@@ -1138,10 +1162,15 @@ export interface BulkResult {
 export async function bulkUpdate(ids: readonly string[], op: BulkOp): Promise<BulkResult> {
   const wanted = new Set(ids);
   const before: Prompt[] = [];
+  const after: Record<string, string> = {};
   const dropped: string[] = [];
   const { value, warning } = await mutate((data) => {
     const now = Date.now();
     let changed = 0;
+    // mutate() may re-run this on a write conflict: start each run clean.
+    before.length = 0;
+    dropped.length = 0;
+    for (const k of Object.keys(after)) delete after[k];
     let skipped = 0;
     if (op.kind === 'category' && !data.categories.some((c) => c.id === op.category))
       return { value: { changed: 0, skipped: wanted.size }, write: false };
@@ -1219,29 +1248,48 @@ export async function bulkUpdate(ids: readonly string[], op: BulkOp): Promise<Bu
       if (did) {
         if (op.kind !== 'trash' && op.kind !== 'restore') p.updatedAt = now;
         before.push(snapshot);
+        after[p.id] = promptFingerprint(p);
         changed++;
       } else skipped++;
     }
     skipped += wanted.size - found.size;
     return { value: { changed, skipped }, write: changed > 0 };
   });
-  const res: BulkResult = { ...value, before };
+  const res: BulkResult = { ...value, before, after };
   if (dropped.length > 0) res.shortcutsDropped = dropped;
   return warning ? { ...res, warning } : res;
 }
 
 /**
- * Undo: put prompts back exactly as snapshotted (by id). A prompt purged since then is added
- * back. Shortcuts that another prompt has taken in the meantime are dropped, never duplicated.
+ * Undo: put prompts back as snapshotted (by id). A prompt purged since then is added back.
+ *
+ * With `after` (the fingerprints the action left), a prompt that was changed since the action is
+ * NOT overwritten: Undo must never destroy later work. Its id is reported in `conflicts`. Usage
+ * counts that grew since the action are kept. Shortcuts another prompt has taken in the meantime
+ * are dropped, never duplicated.
  */
 export async function restoreSnapshot(
   snapshot: readonly Prompt[],
-): Promise<{ restored: number; warning?: StorageWarning }> {
+  after?: Readonly<Record<string, string>>,
+): Promise<{ restored: number; conflicts: string[]; warning?: StorageWarning }> {
+  const conflicts: string[] = [];
   const { value, warning } = await mutate((data) => {
+    conflicts.length = 0;
     const index = new Map(data.prompts.map((p, i) => [p.id, i]));
     const ids = new Set(snapshot.map((p) => p.id));
+    let restored = 0;
     for (const snap of snapshot) {
+      const at = index.get(snap.id);
+      const current = at === undefined ? undefined : data.prompts[at]!;
+      if (current && after && after[snap.id] !== promptFingerprint(current)) {
+        conflicts.push(snap.id);
+        continue;
+      }
       const copy: Prompt = { ...snap, tags: [...snap.tags] };
+      if (current) {
+        copy.usageCount = Math.max(copy.usageCount, current.usageCount);
+        copy.lastUsedAt = Math.max(copy.lastUsedAt, current.lastUsedAt);
+      }
       const key = copy.shortcut ? shortcutKey(copy.shortcut) : '';
       if (
         key &&
@@ -1252,42 +1300,65 @@ export async function restoreSnapshot(
       )
         delete copy.shortcut;
       if (!data.categories.some((c) => c.id === copy.category)) copy.category = DEFAULT_CATEGORY.id;
-      const at = index.get(copy.id);
       if (at === undefined) data.prompts.push(copy);
       else data.prompts[at] = copy;
+      restored++;
     }
-    return { value: snapshot.length, write: snapshot.length > 0 };
+    return { value: restored, write: restored > 0 };
   });
-  return warning ? { restored: value, warning } : { restored: value };
-}
-
-/** Remove a prompt that was just created (Undo of Save / Quick Capture). */
-export async function undoCreate(id: string): Promise<void> {
-  const { value } = await mutate((data) => {
-    const before = data.prompts.length;
-    data.prompts = data.prompts.filter((p) => p.id !== id);
-    return { value: data.prompts.length !== before, write: data.prompts.length !== before };
-  });
-  if (value) await forgetPromptLocalData([id]);
+  return warning ? { restored: value, conflicts, warning } : { restored: value, conflicts };
 }
 
 /**
- * Rewrite several prompt bodies in one write (block rename, "convert to static text"). Each
- * changed prompt's previous text goes to its version history, so the change can be reverted.
+ * Undo of Save, Add to library or Quick Capture. A prompt still exactly as it was created is
+ * removed. One that was edited since (its fingerprint differs from `expected`) holds the user's
+ * own words, so it moves to the Trash instead, where it can be restored for 30 days.
+ */
+export async function undoCreate(
+  id: string,
+  expected?: string,
+): Promise<'removed' | 'trashed' | 'gone'> {
+  const { value } = await mutate((data) => {
+    const p = data.prompts.find((x) => x.id === id);
+    if (!p) return { value: 'gone' as const, write: false };
+    if (expected !== undefined && promptFingerprint(p) !== expected) {
+      if (p.deletedAt !== undefined) return { value: 'trashed' as const, write: false };
+      p.deletedAt = Date.now();
+      return { value: 'trashed' as const };
+    }
+    data.prompts = data.prompts.filter((x) => x.id !== id);
+    return { value: 'removed' as const };
+  });
+  if (value === 'removed') await forgetPromptLocalData([id]);
+  return value;
+}
+
+/**
+ * Rewrite several prompt bodies in one write (block rename, "convert to static text", and their
+ * Undo). Each changed prompt's previous text goes to its version history, so the change can be
+ * reverted. With `expected`, a prompt is only rewritten while its body is still exactly that text;
+ * otherwise it is left alone and counted in `conflicts` (Undo never overwrites later edits).
  */
 export async function updateBodies(
-  updates: ReadonlyArray<{ id: string; body: string }>,
-): Promise<{ changed: number; warning?: StorageWarning }> {
-  const wanted = new Map(updates.map((u) => [u.id, u.body]));
+  updates: ReadonlyArray<{ id: string; body: string; expected?: string }>,
+): Promise<{ changed: number; conflicts: number; warning?: StorageWarning }> {
+  const wanted = new Map(updates.map((u) => [u.id, u]));
   const previous: Prompt[] = [];
+  let conflicts = 0;
   const { value, warning } = await mutate((data) => {
     const now = Date.now();
     let changed = 0;
+    previous.length = 0;
+    conflicts = 0;
     for (const p of data.prompts) {
-      const body = wanted.get(p.id);
-      if (body === undefined || body === p.body) continue;
+      const u = wanted.get(p.id);
+      if (u === undefined || u.body === p.body) continue;
+      if (u.expected !== undefined && u.expected !== p.body) {
+        conflicts++;
+        continue;
+      }
       previous.push({ ...p });
-      p.body = body;
+      p.body = u.body;
       p.updatedAt = now;
       changed++;
     }
@@ -1299,5 +1370,5 @@ export async function updateBodies(
       body: prev.body,
       savedAt: prev.updatedAt,
     });
-  return warning ? { changed: value, warning } : { changed: value };
+  return warning ? { changed: value, conflicts, warning } : { changed: value, conflicts };
 }

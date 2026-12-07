@@ -223,19 +223,30 @@ async function reuseLast(): Promise<void> {
   toast(reason === 'empty' ? t('toastNothingToReuse') : t('toastReuseNoField'), { tone: 'info' });
 }
 
+/**
+ * The selection on the active tab. While the popup is open no frame of the page has focus, so
+ * every frame holding a selection would answer and the first reply would win: the top frame is
+ * asked first, so a leftover selection in an embedded frame (an ad, a widget) never beats the
+ * page's own. Only when the top frame has none are all frames asked (an editor in an iframe).
+ */
+async function pageSelection(tabId: number): Promise<string> {
+  for (const options of [{ frameId: 0 }, undefined]) {
+    try {
+      const res = (await chrome.tabs.sendMessage(tabId, { type: 'GET_SELECTION' }, options)) as
+        TabResponse | undefined;
+      if (res?.ok && res.selection) return res.selection;
+    } catch {
+      // No answer from that frame (no selection there), or no content script on this page
+      // (chrome://, the Web Store): try the next, or start empty.
+    }
+  }
+  return '';
+}
+
 /** Quick Capture from the toolbar: the page's selection (if any) opens in the capture window. */
 async function captureSelection(): Promise<void> {
   const tab = await activeTab();
-  let text = '';
-  try {
-    if (tab?.id !== undefined) {
-      const res = (await chrome.tabs.sendMessage(tab.id, { type: 'GET_SELECTION' })) as
-        TabResponse | undefined;
-      if (res?.ok) text = res.selection ?? '';
-    }
-  } catch {
-    // No content script on this page (chrome://, the Web Store): capture starts empty.
-  }
+  const text = tab?.id !== undefined ? await pageSelection(tab.id) : '';
   await openCaptureWindow({ text, url: tab?.url, pageTitle: tab?.title, at: Date.now() });
   if (surface === 'popup') window.close();
 }

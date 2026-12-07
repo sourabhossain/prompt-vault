@@ -249,13 +249,20 @@
 
 .list-pane .search {
   background: var(--pv-surface);
-  border-color: transparent;
+  border-color: var(--pv-field-edge);
   box-shadow: none;
 }
 
-.list-pane .search:focus {
+.list-pane .search:hover {
+  border-color: var(--pv-field-edge-hover);
+}
+
+.list-pane .search:focus,
+.controls .control:focus {
   background: var(--pv-elevated);
   border-color: var(--pv-accent);
+  /* The same halo as every other field (the resting rules above remove the shadow). */
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--pv-accent) 15%, transparent);
 }
 
 .controls {

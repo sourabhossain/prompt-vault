@@ -22,6 +22,15 @@
   background: var(--pv-fill-hover);
 }
 
+/* Rows outside the visible area skip layout and paint until they scroll near, so a long
+   library (thousands of rows) shows its first rows without laying out the rest. Off-screen rows
+   stay in the accessibility tree, reachable by keyboard and by find-in-page. "auto" keeps each
+   row's real height once it has been rendered. */
+.results > .card {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 76px;
+}
+
 /* Line 1: title (+ pinned, shortcut, device-only). The action cluster overlays the right on
    hover/focus, so it is the positioning context and the title keeps the full row width. */
 .row-head {

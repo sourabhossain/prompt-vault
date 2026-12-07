@@ -35,3 +35,64 @@ describe('design tokens: single source consumed everywhere', () => {
     expect(POPUP_STYLES).toContain('var(--pv-'); // components reference the tokens
   });
 });
+
+// WCAG 1.4.11 (non-text contrast): a text field's outline is the cue that it is a field, so it
+// needs 3:1 against every surface a field sits on, in both palettes (PV-036).
+describe('form field outlines', () => {
+  const appCss = Object.values(
+    import.meta.glob<string>('../src/shared/ui/app.css', {
+      query: '?raw',
+      import: 'default',
+      eager: true,
+    }),
+  )[0]!;
+  const optionsCss = Object.values(
+    import.meta.glob<string>('../src/options/options.css', {
+      query: '?raw',
+      import: 'default',
+      eager: true,
+    }),
+  )[0]!;
+
+  const luminance = (hex: string): number => {
+    const c = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
+    const [r, g, b] = c.map((x) => (x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+  };
+  const ratio = (a: string, b: string): number => {
+    const [x, y] = [luminance(a), luminance(b)].sort((p, q) => q - p);
+    return (x! + 0.05) / (y! + 0.05);
+  };
+  const palette = (theme: 'light' | 'dark'): Record<string, string> => {
+    const css = tokensCss(':root');
+    const block = css.slice(css.indexOf(`[data-theme="${theme}"]`));
+    const body = block.slice(block.indexOf('{') + 1, block.indexOf('}'));
+    return Object.fromEntries(
+      [...body.matchAll(/(--pv-[\w-]+):\s*(#[0-9a-f]{6})\b/gi)].map((m) => [m[1], m[2]]),
+    );
+  };
+
+  for (const theme of ['light', 'dark'] as const) {
+    it(`reaches 3:1 against every page surface (${theme})`, () => {
+      const p = palette(theme);
+      const edge = p['--pv-field-edge'];
+      expect(edge, '--pv-field-edge must be a hex colour').toMatch(/^#[0-9a-f]{6}$/i);
+      for (const surface of ['--pv-bg', '--pv-surface', '--pv-surface-hover', '--pv-elevated'])
+        expect(ratio(edge!, p[surface]!), `${theme} ${surface}`).toBeGreaterThanOrEqual(3);
+    });
+  }
+
+  it('is the outline of page fields, in-page fields and the library search', () => {
+    const rule = (css: string, selector: string): string => {
+      const at = css.indexOf(selector);
+      return css.slice(at, css.indexOf('}', at));
+    };
+    expect(rule(appCss, '.input,\n.control {')).toContain('border: 1px solid var(--pv-field-edge)');
+    expect(rule(POPUP_STYLES, '.pv-field-input {')).toContain(
+      'border: 1px solid var(--pv-field-edge)',
+    );
+    expect(rule(optionsCss, '.list-pane .search {')).toContain(
+      'border-color: var(--pv-field-edge)',
+    );
+  });
+});

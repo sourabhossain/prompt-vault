@@ -1,8 +1,15 @@
-# Manual Regression: Prompt Vault 1.1.0
+# Manual Regression: Prompt Vault 1.2.0
 
 **What is already automated** (runs in CI on every push):
 
-- `npm test`: 378 unit and integration tests through the real message router and storage
+- 1.2 automation added in the final stabilization round (real Chrome, built extension):
+  `npm run test:e2e:features` (56 checks: Quick Capture, bulk actions, CSV and packs,
+  workflows with a browser restart, backup and restore, Undo across a reload) and
+  `npm run test:e2e:a11y` (31 checks: keyboard walk, focus, dialogs, reflow, reduced motion,
+  field contrast, and an axe scan when `AXE_PATH` points at axe-core). `npm run bench`
+  measures load and search timings.
+- `npm test`: 504 unit and integration tests (the 1.1 list below, plus 1.2 features and the
+  real 1.0.2 and 1.1.0 storage code run against 1.2 data) through the real message router and storage
   layer: trigger and keys, expander, variable forms, the focus-icon modes, blocklist and
   managed policy, sensitive fields, Unicode-exact replacement (Bangla, emoji ZWJ, with a
   property test), the Trash, history, device-only prompts, the quota fallback, crypto, share
@@ -28,7 +35,10 @@ the **packaged** build.
 
 **Setup**
 
-1. `npm run package` and confirm it prints `[package] OK: prompt-vault-1.1.0.zip …`.
+1. `npm run package` and confirm it prints `[package] OK: release/prompt-vault-1.2.0.zip …`,
+   then `npm run verify:package` (add `-- --release` for the upload build: it must come from a
+   clean, committed tree). Never use any zip under `release/quarantine/` or
+   `release/superseded/`.
 2. Unzip it (or use `dist/`), open `chrome://extensions`, enable Developer mode and choose
    **Load unpacked**.
 3. Confirm the service worker registers with **no errors**.
@@ -177,8 +187,32 @@ Legend: ⬜ not run · ✅ pass · ❌ fail (add details and the diagnostics). R
   colour only for destructive actions, no layout shift, no horizontal scroll
 - ⬜ macOS: Option+C in browse copies and does not type "ç"
 
+## 13. 1.2 features by hand (things headless Chrome cannot drive)
+
+- ⬜ Select text on a normal page, right-click **Save selection to Prompt Vault**: the capture
+  window opens with exactly the selected text (try Bangla and a long article)
+- ⬜ The Quick Capture keyboard shortcut (see `chrome://extensions/shortcuts`) does the same
+- ⬜ Select text inside an iframe editor and capture from the toolbar button: the iframe's text
+  arrives, not text selected earlier in the top page
+- ⬜ Options: bulk-move 3 prompts, reload the page, press Ctrl+Z: they move back; a prompt you
+  edited in between keeps your edit and the toast says so
+- ⬜ Start a workflow, close Chrome completely, reopen: **Continue** is offered at the same step
+- ⬜ On-device AI (only where Chrome offers Gemini Nano): Improve on an English prompt works;
+  Bangla text shows the "not supported" note; with the model unavailable the AI row is hidden
+
+## 14. Windows and macOS
+
+Not run by the automated audit (Linux only). Run §1 to §5 and §13 on each, then:
+
+- ⬜ Windows 10 or 11, Chrome stable: `//` list and insert in Notepad-like textareas on a
+  site; IME (Bangla Avro or Windows Bangla keyboard) composition is not interrupted
+- ⬜ Windows: high-contrast (forced colors) mode keeps the selected row and focus visible
+- ⬜ macOS: Cmd+Z in the options page runs Undo; Option-key shortcuts in browse do not type
+  characters; VoiceOver reads the list (§11)
+- ⬜ Both: popup, side panel and options at 200% browser zoom have no horizontal scrolling
+
 ## Sign-off
 
-**1.1.0 is accepted when** CI is green, §1–§3 and §5–§11 pass, and **§4 claude.ai and
-chatgpt.com** meet all five criteria. Record any ❌ with the diagnostics JSON. Recapture store
+**1.2.0 is accepted when** CI is green, §1 to §3, §5 to §11 and §13 pass, and **§4 claude.ai
+and chatgpt.com** meet all five criteria (never press Send with real content). Record any ❌ with the diagnostics JSON. Recapture store
 screenshots (STORE_LISTING.md) from this build, including one with the Bangla UI.

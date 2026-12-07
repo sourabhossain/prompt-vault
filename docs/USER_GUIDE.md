@@ -62,7 +62,10 @@ without anything after `?` or `#`.
 - **Collections and saved searches**: the Collection menu in the library shows groups such as
   "Used 3 times or more" or "Need attention"; **Save search** keeps your current search.
 - **Select** in the library to pin, move, tag, export or trash many prompts at once. Each action
-  can be undone, and Ctrl+Z (Cmd+Z on Mac) undoes the last one while the page is open.
+  can be undone, and Ctrl+Z (Cmd+Z on Mac) undoes the last one. Undo still works after you
+  reload the page, for up to 30 minutes and your last 20 changes. If you changed a prompt after
+  the action, Undo leaves your newer change in place and tells you. Deleting for good from the
+  Trash cannot be undone.
 - **Health check** (Review > Health check) lists prompts with missing blocks, unclosed
   conditions, duplicate shortcuts and similar problems. It never changes anything itself.
 

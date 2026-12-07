@@ -14,7 +14,6 @@ import { searchIcon } from '../shared/ui/icons';
 import { renderEmpty } from '../shared/ui/promptRow';
 import type { OptionsContext } from './context';
 import { offerUndo } from './undo';
-import { undoCreate } from '../shared/storage';
 
 // Template gallery: original, offline templates in English and Bangla. Adding one copies it
 // into the library (it is then the user's own prompt); "Customize first" opens it in the editor.
@@ -79,7 +78,7 @@ function card(ctx: OptionsContext, tpl: PromptTemplate, have: Set<string>): HTML
         : actionButton(t('tplAdd'), {
             class: 'btn tiny primary',
             run: async () => {
-              const { prompt, warning } = await createPrompt({
+              const { prompt, fingerprint, warning } = await createPrompt({
                 title: tpl.title,
                 body: tpl.body,
                 category: categoryFor(ctx, tpl),
@@ -89,10 +88,10 @@ function card(ctx: OptionsContext, tpl: PromptTemplate, have: Set<string>): HTML
               ctx.note(warning);
               await ctx.reload();
               ctx.render();
-              offerUndo(t('tplAddedToast', tpl.title), async () => {
-                await undoCreate(prompt.id);
-                await ctx.reload();
-                ctx.render();
+              void offerUndo(t('tplAddedToast', tpl.title), {
+                kind: 'remove-created',
+                id: prompt.id,
+                fingerprint,
               });
             },
           }),

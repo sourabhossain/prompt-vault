@@ -107,6 +107,9 @@ function profileBar(ctx: OptionsContext, current: VariableProfile | null): HTMLE
                   });
                   if (!ok) return;
                   const back = { ...current, values: { ...current.values } };
+                  const linked = state.extras.workspaces
+                    .filter((w) => w.profileId === current.id)
+                    .map((w) => w.id);
                   shownProfile = null;
                   await write(ctx, (x) => {
                     x.profiles = x.profiles.filter((p) => p.id !== current.id);
@@ -114,12 +117,11 @@ function profileBar(ctx: OptionsContext, current: VariableProfile | null): HTMLE
                       if (w.profileId === current.id) delete w.profileId;
                     return { value: null };
                   });
-                  offerUndo(t('profileDeleted', current.name), () =>
-                    write(ctx, (x) => {
-                      x.profiles.push(back);
-                      return { value: null };
-                    }),
-                  );
+                  void offerUndo(t('profileDeleted', current.name), {
+                    kind: 'profile',
+                    profile: back,
+                    workspaces: linked,
+                  });
                 },
               })
             : null,
@@ -195,26 +197,21 @@ function variableTable(ctx: OptionsContext, profile: VariableProfile): HTMLEleme
               danger: true,
             });
             if (!ok) return;
-            const before = state.extras.profiles.map((p) => ({
-              id: p.id,
-              values: { ...p.values },
-            }));
+            const values: Record<string, string> = {};
+            for (const p of state.extras.profiles)
+              if (Object.hasOwn(p.values, key)) values[p.id] = p.values[key]!;
             const wasLocal = localKeys.has(key);
             await write(ctx, (x) => {
               for (const p of x.profiles) delete p.values[key];
               x.localKeys = x.localKeys.filter((k) => k !== key);
               return { value: null };
             });
-            offerUndo(t('variableDeleted', key), () =>
-              write(ctx, (x) => {
-                for (const p of x.profiles) {
-                  const old = before.find((b) => b.id === p.id);
-                  if (old && Object.hasOwn(old.values, key)) p.values[key] = old.values[key]!;
-                }
-                if (wasLocal) x.localKeys.push(key);
-                return { value: null };
-              }),
-            );
+            void offerUndo(t('variableDeleted', key), {
+              kind: 'variable',
+              key,
+              values,
+              local: wasLocal,
+            });
           },
         }),
       ),

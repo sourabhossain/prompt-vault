@@ -104,7 +104,7 @@ function ruleRow(ctx: OptionsContext, r: SiteRule): HTMLElement {
         class: 'btn tiny',
         run: async () => {
           await writeRules(ctx, (rules) => rules.filter((x) => x.host !== r.host));
-          offerUndo(t('siteRemoved', r.host), () => writeRules(ctx, (rules) => [...rules, r]));
+          void offerUndo(t('siteRemoved', r.host), { kind: 'site-rules', rules: [r] });
         },
       }),
     ),
@@ -282,7 +282,7 @@ export function buildSites(ctx: OptionsContext): HTMLElement {
               if (!ok) return;
               const before = rules.map((r) => ({ ...r }));
               await writeRules(ctx, () => []);
-              offerUndo(t('sitesResetDone'), () => writeRules(ctx, () => before));
+              void offerUndo(t('sitesResetDone'), { kind: 'site-rules', rules: before });
             },
           })
         : null,

@@ -1,3 +1,4 @@
+import { directReferences } from '../shared/compose';
 import { CSV_COLUMNS, guessMapping, parseCsv, rowsFromCsv, type CsvColumn } from '../shared/csv';
 import { normalizeForCompare } from '../shared/duplicates';
 import { EXTRAS_LIMITS, mergeExtras, mutateExtras, newId } from '../shared/extras';
@@ -32,7 +33,8 @@ import { exportSelection } from './exportFormats';
 
 interface PendingImport {
   name: string;
-  data: { prompts: Prompt[]; categories: Category[] };
+  /** recordsWorkspaces: the file is a 1.2 backup, so a prompt without a workspace has none. */
+  data: { prompts: Prompt[]; categories: Category[]; recordsWorkspaces: boolean };
   /** Blocks, variables, workspaces and workflows from a 1.2 backup; merged, never overwritten. */
   extras?: Extras;
 }
@@ -113,7 +115,8 @@ async function sniff(ctx: OptionsContext, file: File): Promise<boolean> {
     return false;
   const parsed = parsePack(raw);
   if (!parsed.ok) {
-    toast(t('importInvalidData', parsed.error), { tone: 'error', duration: 6000 });
+    const message = parsed.error === 'empty' ? t('packEmpty') : t('packInvalid', parsed.error);
+    toast(message, { tone: 'error', duration: 6000 });
     return true;
   }
   clearPending();
@@ -170,7 +173,11 @@ async function handleFile(ctx: OptionsContext, file: File): Promise<void> {
   clearPending();
   pending = {
     name: file.name,
-    data: { prompts: result.data.prompts, categories: result.data.categories },
+    data: {
+      prompts: result.data.prompts,
+      categories: result.data.categories,
+      recordsWorkspaces: result.data.extras !== undefined,
+    },
     ...(result.data.extras ? { extras: result.data.extras } : {}),
   };
   showPreview(ctx);
@@ -499,6 +506,17 @@ function packPreview(ctx: OptionsContext): HTMLElement | null {
   const takenKeys = new Set(ctx.state.extras.blocks.map((b) => b.key));
   const profileKeys = new Set(ctx.state.extras.profiles.flatMap((p) => Object.keys(p.values)));
   const missingVars = pack.variables.filter((v) => !profileKeys.has(v));
+  // Blocks the chosen prompts (or the pack's own blocks) use that neither the pack nor this
+  // library has: those references would stay unresolved after the import.
+  const available = new Set([...takenKeys, ...pack.blocks.map((b) => b.key)]);
+  const missingBlocks = [
+    ...new Set(
+      [
+        ...pack.prompts.filter((p) => pp.selected.has(p.id)).map((p) => p.body),
+        ...pack.blocks.map((b) => b.body),
+      ].flatMap((body) => directReferences(body).blocks.filter((k) => !available.has(k))),
+    ),
+  ];
   const clashKeys = pack.blocks.filter((b) => takenKeys.has(b.key)).map((b) => b.key);
   const items = pack.prompts.map((p) => {
     const box = h('input', {
@@ -538,6 +556,12 @@ function packPreview(ctx: OptionsContext): HTMLElement | null {
       : null,
     clashKeys.length > 0
       ? h('p', { class: 'inline-warn', text: t('packBlockClash', clashKeys.join(', ')) })
+      : null,
+    missingBlocks.length > 0
+      ? h('p', {
+          class: 'inline-warn',
+          text: t('packMissingBlocks', missingBlocks.map((k) => `{{block:${k}}}`).join(', ')),
+        })
       : null,
     missingVars.length > 0
       ? h('p', {

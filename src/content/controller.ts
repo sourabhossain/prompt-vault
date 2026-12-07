@@ -867,13 +867,18 @@ function onTabMessage(
   }
 
   if (message?.type === 'GET_SELECTION') {
-    // Quick Capture asked explicitly (the user pressed its shortcut): only the focused frame
-    // answers, with the selected text and nothing else from the page.
-    if (!frameHasFocus()) return false;
+    // Quick Capture asked explicitly (its shortcut, or the capture button in the toolbar popup
+    // or side panel): answer with the selected text and nothing else from the page.
+    // With the shortcut the page has focus, and only the focused frame answers. The toolbar
+    // popup is a window of its own, so while it is open no frame of the page has focus; then
+    // only a frame that actually holds a selection answers (frames with none stay silent).
+    if (document.hasFocus() && !frameHasFocus()) return false;
     const text = currentSelectionText().slice(0, 100_000);
-    sendResponse(
-      text.trim() === '' ? { ok: false, reason: 'empty' } : { ok: true, selection: text },
-    );
+    if (text.trim() === '') {
+      if (document.hasFocus()) sendResponse({ ok: false, reason: 'empty' });
+      return false;
+    }
+    sendResponse({ ok: true, selection: text });
     return false;
   }
 

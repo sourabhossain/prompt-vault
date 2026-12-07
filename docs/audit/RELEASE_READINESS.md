@@ -1,5 +1,100 @@
 # Release Readiness: Prompt Vault 1.2.0 (with the 1.1.0 assessment)
 
+## 1.2.0 final stabilization (2026-12-07)
+
+**Verdict: READY WITH DOCUMENTED LIMITATIONS. Upload only after the owner commits, repackages
+with `--release` verification, and runs the manual real-site checks.**
+
+No P0, P1 or P2 issue is open (24 found in this round, 21 fixed and verified). Every automated
+gate passes on `dist/` and on the packaged zip in clean profiles. Permissions are unchanged and
+nothing makes a network request. The 1.2 flows that were unit-tested only in the previous report
+are now driven in real Chrome.
+
+Nothing was committed, uploaded or published. Nothing was permanently deleted: the invalid 1.1.0
+zip is in `release/quarantine/`, and earlier builds are in `release/superseded/`.
+
+### Release gates
+
+| Gate                                                                  | Result                                                                                              |
+| --------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| No open P0, P1 or P2                                                  | Met                                                                                                 |
+| Typecheck, lint, no em dash, formatting                               | Met                                                                                                 |
+| Unit and integration tests                                            | Met: 504 / 504 in 37 files                                                                          |
+| Real-Chrome smoke, deep audit, 1.2 features, accessibility on `dist/` | Met: 39 / 39, 30 / 30, 56 / 56, 31 / 31                                                             |
+| The same four on the packaged zip, fresh profiles                     | Met: 39 / 39, 30 / 30, 56 / 56 (three consecutive runs after a harness fix), 31 / 31                |
+| Package verification (`verify:package`)                               | Met: 16 / 16; zip reproducible                                                                      |
+| Package traceable to a commit (`verify:package -- --release`)         | **Not met: the release candidate is uncommitted** (owner action)                                    |
+| No new permission, network call, remote code, `eval`, telemetry       | Met (manifest unchanged; source scan; CSP checked in the package)                                   |
+| Device-only data never in sync                                        | Met (raw sync scans in real Chrome; old versions writing, unit)                                     |
+| Quick Capture, bulk, CSV, packs, workflows, Undo in a real browser    | Met (`e2e-features`, local pages)                                                                   |
+| No user-visible performance regression against 1.1                    | Met: page loads faster from 100 prompts up; search round trip within 0.5 ms (PERFORMANCE_REPORT.md) |
+| Mixed versions on one Chrome Sync account                             | Met with the real old code, simulated sync; real two-device: **Not met**                            |
+| Real third-party sites, Windows, macOS, screen reader, Chrome 116     | **Not met: blocked by environment**                                                                 |
+| Native-speaker review of Bangla                                       | **Not met: Pending Native Review**                                                                  |
+
+### Scores (out of 10)
+
+"1.1" is the 1.1.0 assessment, "1.2 (prev)" the 2026-12-06 report, "Now" this round. Confidence
+says how much of the score rests on direct evidence from this environment.
+
+| Category                                       | 1.1 | 1.2 (prev) | Now | Evidence for "Now"                                                                                                        | Confidence                    |
+| ---------------------------------------------- | --: | ---------: | --: | ------------------------------------------------------------------------------------------------------------------------- | ----------------------------- |
+| Feature completeness                           | n/a |        8.0 | 8.0 | Unchanged by design (feature freeze); Undo gap closed, Markdown import still absent                                       | High                          |
+| Core functionality                             | 8.5 |        8.0 | 8.5 | New flows driven in real Chrome (56 checks); 6 P2 defects found by doing so and fixed                                     | Medium: local pages only      |
+| Insertion engine                               | 8.0 |        8.0 | 8.0 | Unchanged; smoke and deep audit pass; real editors not tested                                                             | Medium                        |
+| Template engine (fields, blocks, conditionals) | 8.5 |        8.0 | 8.0 | Unchanged; block Undo fixed                                                                                               | Medium                        |
+| Data integrity and sync                        | 8.0 |        7.5 | 8.5 | Compare-and-set Undo; old code run against 1.2 data; older-backup import fixed; real two-device sync not tested           | Medium                        |
+| Backup and recovery                            | 9.0 |        8.5 | 9.0 | Restore into fresh profiles with semantic equality, wrong passphrase, corrupt and future files, all in real Chrome        | High                          |
+| Security                                       | 8.5 |        8.5 | 8.5 | No new surface; independent review found no security defect; no external pen test                                         | Medium                        |
+| Privacy                                        | 9.0 |        9.0 | 9.0 | Undo list in session memory, disclosed; device-only scans pass; PRIVACY.md completed                                      | High                          |
+| Performance                                    | 8.5 |        8.0 | 8.5 | Median and p95 against 1.1 at 4 sizes: page loads about 2x faster from 1,000 prompts; long lists still about 1 s at 5,000 | Medium: headless, one machine |
+| Accessibility (WCAG 2.2 AA)                    | 7.0 |        7.0 | 7.5 | 31 scripted checks incl. keyboard, dialogs, reflow, contrast; 3 defects fixed; no screen reader; not a WCAG claim         | Low to medium                 |
+| UI and microcopy                               | 8.0 |        7.5 | 8.0 | Undo messages now say exactly what happened; focus and outline fixes; no user testing                                     | Medium                        |
+| Bangla                                         | n/a |        7.0 | 7.0 | Terminology aligned (AI review); Pending Native Review                                                                    | Low                           |
+| Compatibility                                  | 6.0 |        6.0 | 6.0 | Local fixtures only; every real site and other OS blocked                                                                 | Low                           |
+| Code quality and tests                         | 9.0 |        8.5 | 9.0 | 40 more unit tests, 87 new real-browser checks, failing test before each fix, independent review                          | High                          |
+| Store and docs accuracy                        | 8.5 |        8.5 | 9.0 | Docs corrected (PV-050, Undo, privacy); artifact metadata and hashes; listing re-checked                                  | High                          |
+| **Overall**                                    | 8.2 |        7.9 | 8.3 | Weighted by user risk; capped by untested real sites, other OSes and screen readers                                       | Medium                        |
+
+No category is 10: each has an untested dimension above.
+
+### Limitations and their status
+
+| Limitation                                                | Status                                              |
+| --------------------------------------------------------- | --------------------------------------------------- |
+| Real sites (ChatGPT, Claude, Gemini, Gmail and others)    | Blocked by environment; Requires human verification |
+| Two real devices on one Chrome Sync account               | Requires human verification                         |
+| Windows, macOS, ChromeOS, Chrome 116                      | Blocked by environment                              |
+| Screen readers                                            | Blocked by environment                              |
+| On-device AI run                                          | Blocked by environment                              |
+| On-device AI cannot handle Bangla (PV-047)                | Unsupported by platform                             |
+| Old versions importing a backup clear workspaces (PV-062) | Unsupported by platform                             |
+| Long lists build every row (PV-067)                       | Partially resolved                                  |
+| Partial failure of an Undo is not retried (PV-077)        | Partially resolved                                  |
+| Secret scan not run on imports and packs (PV-035)         | Still unresolved (documented, P3)                   |
+| Variables not encrypted (PV-045)                          | Not applicable as a defect: disclosed design        |
+| Bangla text                                               | Requires human verification (Pending Native Review) |
+| Undo lost on reload (PV-046), field contrast (PV-036)     | Fixed and verified                                  |
+| Old device resets new settings (PV-050)                   | Not a defect                                        |
+
+### Before uploading (owner)
+
+1. Review and commit the working tree, then `npm run package -- --replace` and
+   `npm run verify:package -- --release`. The zip hash will change only if the content changes;
+   the content hash below identifies this build.
+2. MANUAL_TESTING.md sections 4, 13 and 14 on the packaged zip (never press Send with real
+   content).
+3. Update every device on the account to 1.2 before importing backups on any of them.
+4. Native Bangla review of the strings and templates.
+5. Upload `release/prompt-vault-1.2.0.zip` and `store-assets/`.
+
+Package (built from the uncommitted tree on top of `6d3ab8f`): `release/prompt-vault-1.2.0.zip`,
+462,690 bytes, 39 files, SHA-256 `c7b7db0418fc110b1c0a353e1215759bfd36796f3b427cd1935b2ac5144c09cb`, content hash `fb1e3d79c04e9c7526a9f7096840e3edb480588bc9de28381786cebd8a5d9514`.
+This is a new hash; the 1.2.0 hash in the previous section belongs to an earlier build, now in
+`release/superseded/`.
+
+---
+
 ## 1.2.0 (2026-12-06)
 
 **Verdict: READY WITH DOCUMENTED LIMITATIONS**

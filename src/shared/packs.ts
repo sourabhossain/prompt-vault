@@ -147,6 +147,9 @@ export function parsePack(
       (b): b is { key: string; title: string; body: string } =>
         BLOCK_KEY_RE.test(b.key) && b.body !== null,
     );
+  // A pack with nothing usable is damaged (or not really a pack): say so instead of offering
+  // an empty import.
+  if (prompts.length === 0 && blocks.length === 0) return { ok: false, error: 'empty' };
   const variables = (Array.isArray(raw.variables) ? raw.variables : [])
     .filter((v): v is string => typeof v === 'string' && /^[a-z0-9][a-z0-9_-]{0,39}$/.test(v))
     .slice(0, 100);

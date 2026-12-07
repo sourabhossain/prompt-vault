@@ -821,7 +821,10 @@ try {
     String(await evaluate(pg, `document.getElementById('chat').value`)),
   );
 
-  // Usage recorded (popup shows "used 3 times" for the first prompt after a refresh).
+  // Usage recorded (popup shows "used 3 times" for the first prompt after a refresh). The popup
+  // tab is brought to the front first: a background tab renders nothing, and list rows outside
+  // the rendered area (content-visibility: auto) have no innerText until they are painted.
+  await send('Page.bringToFront', {}, ps);
   await evaluate(ps, `location.reload(), true`);
   await sleep(800);
   const used = await waitEval(ps, `/used 3 times/i.test(document.body.innerText)`, 3000);

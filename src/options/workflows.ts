@@ -397,14 +397,7 @@ export function buildWorkflows(ctx: OptionsContext): HTMLElement {
             await saveRun(null, w.id);
             await ctx.reload();
             ctx.render();
-            offerUndo(t('workflowDeleted', w.name), async () => {
-              await mutateExtras((x) => {
-                x.workflows.push(back2);
-                return { value: null };
-              });
-              await ctx.reload();
-              ctx.render();
-            });
+            void offerUndo(t('workflowDeleted', w.name), { kind: 'workflow', workflow: back2 });
           },
         }),
       ),

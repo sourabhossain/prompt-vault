@@ -1,5 +1,72 @@
 # Compatibility Report: Prompt Vault 1.2.0 (with the 1.1.0 baseline)
 
+## 1.2.0 final stabilization (2026-12-07)
+
+Two kinds of evidence are kept apart on purpose. **Real site** means the real website, signed
+in, in a real browser. **Local fixture** means a page served from this machine that imitates an
+editor type. Local fixture results are never reported as real-site results.
+
+Environment: Google Chrome 158 (headless, `--headless=new`) on Linux 6.8. No test accounts were
+provided for any site, so no real site was opened. No message, email or AI prompt was submitted
+anywhere.
+
+### Real-site matrix
+
+| Site                               | Trigger list | Insert | Fill-in form | Quick Capture | Status                                                                                 |
+| ---------------------------------- | ------------ | ------ | ------------ | ------------- | -------------------------------------------------------------------------------------- |
+| ChatGPT                            | -            | -      | -            | -             | Blocked by environment (no approved test account)                                      |
+| Claude                             | -            | -      | -            | -             | Blocked by environment (no approved test account)                                      |
+| Gemini                             | -            | -      | -            | -             | Blocked by environment (no approved test account)                                      |
+| Gmail compose                      | -            | -      | -            | -             | Blocked by environment (no approved test account)                                      |
+| Perplexity, Copilot                | -            | -      | -            | -             | Blocked by environment                                                                 |
+| Outlook web, GitHub, Notion, Slack | -            | -      | -            | -             | Blocked by environment                                                                 |
+| Google Docs                        | n/a          | n/a    | n/a          | -             | Requires human verification that the extension stays out (PV-038 logic is unit-tested) |
+
+Every row: Requires human verification. Steps: MANUAL_TESTING.md section 4. Do not press Send in
+any of these tests.
+
+### Local fixture matrix (this machine, real Chrome, built extension)
+
+| Editor type or flow                                                         | Evidence                   | Result                            |
+| --------------------------------------------------------------------------- | -------------------------- | --------------------------------- |
+| `<textarea>`, `<input>` with `maxlength`, password excluded                 | `e2e-smoke`, `e2e-audit`   | Passed                            |
+| Plain `contenteditable`, after Bangla text                                  | `e2e-smoke`, `e2e-audit`   | Passed                            |
+| `srcdoc` iframe editor, `about:blank` window                                | `e2e-audit`                | Passed                            |
+| Page that steals typing ("type anywhere")                                   | `e2e-smoke` fill-in form   | Passed                            |
+| Per-site pause and trigger                                                  | `e2e-smoke`                | Passed                            |
+| Quick Capture from the popup button (Bangla, 99,000 chars, restricted page) | `e2e-features`             | Passed                            |
+| Bulk actions, CSV, packs, workflows, backup and restore                     | `e2e-features` (56 checks) | Passed                            |
+| Workflow progress across a browser restart                                  | `e2e-features`             | Passed                            |
+| Keyboard, focus, dialogs, reflow at 320 and 640 px                          | `e2e-a11y` (31 checks)     | Passed                            |
+| ProseMirror-like editor, open shadow DOM, top-layer dialogs                 | jsdom tests                | Passed (simulated, not a browser) |
+
+The context-menu entry and the Quick Capture keyboard shortcut were not driven: headless Chrome
+has no context menu and reports commands as unassigned. Both call the same capture code the
+popup button uses, which was driven. Status: Requires human verification.
+
+### Platforms
+
+| Platform                      | Status                                                                                  |
+| ----------------------------- | --------------------------------------------------------------------------------------- |
+| Linux, Chrome 158             | Passed (everything above)                                                               |
+| Windows 10 and 11             | Blocked by environment (no Windows machine). Manual steps: MANUAL_TESTING.md section 14 |
+| macOS                         | Blocked by environment (no Mac). Manual steps: MANUAL_TESTING.md section 14             |
+| ChromeOS, Edge, Brave         | Blocked by environment                                                                  |
+| Chrome 116 (declared minimum) | Blocked by environment (only Chrome 158 installed)                                      |
+| On-device AI (Gemini Nano)    | Blocked by environment: see below                                                       |
+
+No claim is made about any platform marked Blocked.
+
+On-device AI probe (headless Chrome 158, extension page): the API exists and reports
+`downloadable`; no model download was started, so no generation was tested. Without the API the
+AI buttons are hidden; while the model is not downloaded the editor says the first use downloads
+it (PV-078).
+
+### Versions on one Chrome Sync account
+
+Simulated with the real 1.0.2 and 1.1.0 storage code (MIGRATION_TEST_REPORT.md): passed.
+Real two-device sync: Requires human verification.
+
 ## 1.2.0 update (2026-12-06)
 
 Nothing below is claimed beyond what was run. Environment unchanged: Chrome 158 headless, Linux.

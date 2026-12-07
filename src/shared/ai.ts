@@ -37,15 +37,24 @@ function api(): LanguageModelApi | null {
   return lm && typeof lm.availability === 'function' && typeof lm.create === 'function' ? lm : null;
 }
 
+/**
+ * Where on-device AI stands on this browser. "downloadable" and "downloading" mean Chrome still
+ * has to fetch its model (Chrome does that, from Google, on the first use; Prompt Vault sends
+ * nothing), so the editor says so before the user clicks.
+ */
+export async function aiStatus(): Promise<Availability> {
+  const lm = api();
+  if (!lm) return 'unavailable';
+  try {
+    return await lm.availability(LANGUAGE_OPTIONS);
+  } catch {
+    return 'unavailable';
+  }
+}
+
 /** True when on-device AI can be used (possibly after a one-time model download). */
 export async function aiAvailable(): Promise<boolean> {
-  const lm = api();
-  if (!lm) return false;
-  try {
-    return (await lm.availability(LANGUAGE_OPTIONS)) !== 'unavailable';
-  } catch {
-    return false;
-  }
+  return (await aiStatus()) !== 'unavailable';
 }
 
 export type AiTask = 'improve' | 'variation' | 'title' | 'tags';

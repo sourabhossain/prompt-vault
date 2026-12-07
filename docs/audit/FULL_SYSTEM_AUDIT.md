@@ -1,5 +1,73 @@
 # Full System Audit: Prompt Vault 1.2.0 (with the 1.1.0 audit)
 
+## 1.2.0 final stabilization and independent re-audit (2026-12-07)
+
+Feature freeze: no new user feature was added. Work in this round: re-verifying every earlier
+claim, real-browser tests of the 1.2 flows, cross-version tests, performance against 1.1,
+keyboard and focus tests, artifact cleanup, and an independent review of the diff.
+
+**Artifacts.** The working-folder `prompt-vault-1.1.0.zip` contained 1.2 code under the 1.1.0
+name (SHA-256 `4dc4b874...`). It was moved, not deleted, to
+`release/quarantine/INVALID-prompt-vault-1.1.0-contains-1.2-code.zip` with a README. Packages now
+go to `release/` with a `.build.json` (version, SHA-256, content hash, permissions, git commit
+and dirty flag, per-file hashes) and `SHA256SUMS`. Packaging refuses to overwrite a
+same-version zip that has different content, and `npm run verify:package` re-checks a zip (16
+checks plus provenance). 1.0.2 (commit `16cefa1`) is the last published version; 1.1.0 was
+never published, so 1.2.0 keeps its number.
+
+**How it was checked.**
+
+- Unit and integration: 504 tests in 37 files, including the real 1.0.2 and 1.1.0 storage code
+  run against 1.2 data.
+- Real Chrome on the built extension:
+  - smoke 39 / 39 and deep audit 30 / 30;
+  - new 1.2 feature suite 56 / 56: Quick Capture, bulk actions, Undo across a reload and a
+    second tab, CSV, packs, workflows across a browser restart, backup and restore with
+    semantic comparison;
+  - new accessibility suite 31 / 31: keyboard, focus, dialogs, reflow, reduced motion,
+    contrast, and axe on 21 pages in two schemes.
+- Median and p95 timings for 1.1 and 1.2 at 10, 100, 1,000 and 5,000 prompts.
+- An independent review of the whole diff by a separate AI reviewer. It found no P0 or P1, and
+  its 11 findings were triaged: 8 fixed, 1 partly fixed, 2 documented.
+
+**Findings.**
+
+- 24 issues: 6 P2, 11 P3, 7 P4. 21 fixed and verified; PV-067 partially resolved; PV-077
+  partly fixed; PV-062 unsupported by platform. None open at P0 to P2.
+- The P2s were Undo overwriting later edits, block-rename Undo, Undo deleting an edited prompt,
+  popup Quick Capture losing the selection, older backups clearing workspaces, and the
+  mislabelled zip.
+- Earlier reports corrected:
+  - PV-050 is not a defect.
+  - PV-036 (field contrast) and PV-046 (Undo lost on reload) are now fixed.
+  - The 1.2 performance comparison missed a 2.3x search slowdown at 5,000 prompts (PV-068, now
+    fixed).
+- Details: ISSUE_TRACKER.md, DATA_INTEGRITY_REPORT.md, MIGRATION_TEST_REPORT.md.
+
+**On-device AI.**
+
+- The code matches Chrome's current Prompt API documentation: the same language options go to
+  `availability()` and `create()`, and supported languages are en, ja, es, de and fr.
+- There is no server fallback. Bangla is refused locally.
+- Runtime probe on an extension page in headless Chrome 158: `LanguageModel` exists and
+  `availability()` returns `downloadable` (the model is not on this machine). No download was
+  started, so no generation was run. The first use would make Chrome download its model, which
+  the editor did not say: fixed (PV-078).
+
+**Bangla.** New and changed Bangla strings were reviewed by an AI for consistency with the
+existing UI terms (PV-066). This is not a native-speaker review: all Bangla text is **Pending
+Native Review**.
+
+**Residual risk.**
+
+- Real third-party sites, real two-device sync, Windows, macOS, Chrome 116 and screen readers
+  were blocked by the environment, and none of them is claimed.
+- Long libraries still build every row (about 1 s at 5,000 prompts).
+- The release candidate is uncommitted, so `verify:package -- --release` fails until the owner
+  commits and repackages.
+
+---
+
 ## 1.2.0 addendum (2026-12-06)
 
 1.2 turns Prompt Vault into a full local prompt workspace (see
@@ -29,7 +97,7 @@ native editor; on-device AI could not be exercised headless.
 # Full System Audit: Prompt Vault 1.1.0
 
 Date: 2026-12-06. Base: commit `ab1fd6c` on `feat/world-class-v1.1`, plus uncommitted fixes.
-Companion reports in this folder: ISSUE_TRACKER.md, TEST_REPORT.md, PRIVACY_SECURITY_AUDIT.md,
+Companion reports in this folder: ISSUE_TRACKER.md, TEST_REPORT.md, SECURITY_PRIVACY_AUDIT.md,
 PERFORMANCE_REPORT.md, COMPATIBILITY_REPORT.md, RELEASE_READINESS.md.
 
 ## 1. Executive summary

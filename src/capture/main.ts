@@ -131,7 +131,7 @@ async function init(): Promise<void> {
     onSave: async (d) => {
       let category = d.category;
       if (d.newCategory) category = (await createCategory(d.newCategory)).category.id;
-      const { prompt } = await createPrompt({
+      const { prompt, fingerprint } = await createPrompt({
         title: d.title,
         body: d.body,
         category,
@@ -143,7 +143,7 @@ async function init(): Promise<void> {
         sourceUrl: keepSource ? source : undefined,
       });
       await clearCapture();
-      showDone(t('captureSaved'), prompt.id);
+      showDone(t('captureSaved'), { id: prompt.id, fingerprint });
     },
   });
 
@@ -163,18 +163,18 @@ async function init(): Promise<void> {
 }
 
 /** After saving: Undo, open the library, or close. Closes by itself unless the user stays. */
-function showDone(message: string, createdId: string | null): void {
+function showDone(message: string, created: { id: string; fingerprint: string } | null): void {
   let timer = window.setTimeout(closeWindow, 6000);
   const stay = (): void => {
     window.clearTimeout(timer);
     timer = 0;
   };
-  const undo = createdId
+  const undo = created
     ? button(t('actionUndo'), {
         class: 'btn',
         onClick: () => {
           stay();
-          void undoCreate(createdId).then(() => {
+          void undoCreate(created.id, created.fingerprint).then(() => {
             toast(t('captureUndone'), { tone: 'info' });
             window.setTimeout(closeWindow, 1200);
           });

@@ -638,6 +638,38 @@ describe('focus icon', () => {
 });
 
 describe('messages from the popup / side panel / commands', () => {
+  function selectParagraph(text: string): void {
+    const para = document.createElement('p');
+    para.textContent = text;
+    document.body.appendChild(para);
+    const range = document.createRange();
+    range.selectNodeContents(para);
+    const sel = getSelection()!;
+    sel.removeAllRanges();
+    sel.addRange(range);
+  }
+
+  it('GET_SELECTION answers with the selected text when the page has focus (shortcut)', async () => {
+    startContentScript();
+    selectParagraph('বাংলা and English');
+    vi.spyOn(document, 'hasFocus').mockReturnValue(true);
+    expect(await fake.sendToContent({ type: 'GET_SELECTION' })).toEqual({
+      ok: true,
+      selection: 'বাংলা and English',
+    });
+  });
+
+  it('GET_SELECTION still answers when the toolbar popup has taken focus from the page', async () => {
+    startContentScript();
+    selectParagraph('Selected before clicking the toolbar icon');
+    // The popup is its own window: the page's document reports no focus while it is open.
+    vi.spyOn(document, 'hasFocus').mockReturnValue(false);
+    expect(await fake.sendToContent({ type: 'GET_SELECTION' })).toEqual({
+      ok: true,
+      selection: 'Selected before clicking the toolbar icon',
+    });
+  });
+
   it('INSERT_PROMPT inserts into the focused field', async () => {
     await seed();
     startContentScript();

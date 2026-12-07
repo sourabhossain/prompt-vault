@@ -2531,5 +2531,29 @@
   },
   "privacyDrafts": {
     "message": "Unsaved drafts (editor and Quick Capture)"
+  },
+  "undoPartial_one": {
+    "message": "Undone: {1}. One item you changed afterwards was left as it is."
+  },
+  "undoPartial_other": {
+    "message": "Undone: {1}. {0} items you changed afterwards were left as they are."
+  },
+  "privacyUndo": {
+    "message": "Undo list (your last 20 changes, kept up to 30 minutes)"
+  },
+  "packEmpty": {
+    "message": "This pack has no prompts or blocks that can be imported. The file may be damaged."
+  },
+  "packInvalid": {
+    "message": "That pack can't be imported: {0}"
+  },
+  "packMissingBlocks": {
+    "message": "Some chosen prompts use blocks that are neither in this pack nor in your library: {0}. They will show as missing in the Health check until you add them."
+  },
+  "undoMovedToTrash": {
+    "message": "Undone: {0}. You had edited it since, so it was moved to the Trash instead of removed."
+  },
+  "aiDownloadNote": {
+    "message": "The first use starts a one-time download of Chrome's on-device model, done by Chrome itself (it can be large). Your text stays on this device."
   }
 }

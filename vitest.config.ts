@@ -8,5 +8,7 @@ export default defineConfig({
     include: ['tests/**/*.test.ts'],
     globals: false,
     setupFiles: ['tests/setup.ts'],
+    // CSS is blanked in tests by default; the contrast test reads these two as raw text.
+    css: { include: [/src\/shared\/ui\/app\.css/, /src\/options\/options\.css/] },
   },
 });

@@ -83,6 +83,9 @@ const LIGHT = `
   --pv-elevated: #ffffff;
   --pv-border: #dfe5e2;
   --pv-border-strong: #c5cdc9;
+  /* Text field outlines: 3:1 or better on bg, surface and elevated (WCAG 1.4.11). */
+  --pv-field-edge: #7d8883;
+  --pv-field-edge-hover: #5f6a65;
   --pv-divider: rgba(20, 32, 25, 0.08);
   --pv-fill-hover: rgba(20, 32, 25, 0.045);
   --pv-fill-selected: rgba(20, 32, 25, 0.07);
@@ -127,6 +130,8 @@ const DARK = `
   --pv-elevated: #1a2320;
   --pv-border: #28322e;
   --pv-border-strong: #36423d;
+  --pv-field-edge: #66736d;
+  --pv-field-edge-hover: #84918b;
   --pv-divider: rgba(228, 235, 231, 0.08);
   /* White-on-dark overlays read fainter than black-on-light at equal alpha, so the dark
      hover/selected fills are nudged up slightly for perceptual parity with the light spec. */

@@ -1,4 +1,54 @@
-# Privacy and Security Audit: Prompt Vault 1.2.0 (with the 1.1.0 baseline)
+# Security and Privacy Audit: Prompt Vault 1.2.0 (with the 1.1.0 baseline)
+
+(Renamed from PRIVACY_SECURITY_AUDIT.md in the final stabilization round.)
+
+## 1.2.0 final stabilization re-audit (2026-12-07)
+
+Method: source scan of the whole `src/` tree, a read of every changed file, an independent
+review of the diff by a separate AI reviewer, unit tests, and real-Chrome runs on local pages
+with synthetic data. No external penetration test was done. No real account or user data was
+used.
+
+### Checks
+
+| Check                               | Result                                                                                                                                                                                                                                                                                                                     |
+| ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| New permissions or host permissions | None. `manifest.config.ts` unchanged; `verify:package` pins `contextMenus`, `scripting`, `sidePanel`, `storage` and `<all_urls>`, and fails on anything else                                                                                                                                                               |
+| Network calls                       | None in `src/` (`fetch`, `XMLHttpRequest`, `WebSocket`, `sendBeacon`, `EventSource`, `importScripts`). CSP `connect-src 'self'` checked in the package. The test scripts talk only to a local Chrome and a local page server, and are not in the package                                                                   |
+| Remote code, `eval`, `new Function` | None. CSP has no remote or `unsafe-eval` script source (checked in the package)                                                                                                                                                                                                                                            |
+| HTML injection                      | No `innerHTML`, `outerHTML`, `insertAdjacentHTML` or `document.write` in `src/`                                                                                                                                                                                                                                            |
+| Telemetry                           | None                                                                                                                                                                                                                                                                                                                       |
+| Message handling                    | The service worker accepts messages only from its own extension (`sender.id`), validates every field's type and size, and never returns error text that contains prompt content                                                                                                                                            |
+| Clipboard                           | Read only when the prompt being inserted contains `{{clipboard}}`, at insert time. Written only on a user's Copy                                                                                                                                                                                                           |
+| Page reading                        | Only the text before the caret while typing, the selection when the user saves it or inserts a `{{@selection}}` prompt. No page monitoring, no reading of AI responses                                                                                                                                                     |
+| Block references                    | Circular references are detected and stopped (`tests/v12-core.test.ts`)                                                                                                                                                                                                                                                    |
+| CSV formula injection               | Export neutralizes `= + - @`, tab and CR at a cell start; import removes exactly that mark (real-Chrome round trip)                                                                                                                                                                                                        |
+| Undo list (new)                     | `chrome.storage.session`: memory only, not written to disk, cleared when the browser restarts or the extension is reloaded or updated, and not readable by content scripts (Chrome's default; the code never calls `setAccessLevel`). Listed on the Privacy page with Clear and in PRIVACY.md                              |
+| Device-only data                    | Never written to `chrome.storage.sync`: raw sync scans after restore and Quick Capture (real Chrome) and with a 1.0.2 or 1.1 device writing (real old code, unit)                                                                                                                                                          |
+| On-device AI                        | Uses only Chrome's built-in `LanguageModel` (Gemini Nano), with the same language options in `availability()` and `create()` as Chrome's documentation asks. No server model and no fallback to one: when the API is missing or unavailable, the AI buttons are hidden. Bangla text is refused locally with an explanation |
+
+### Claims checked for accuracy
+
+- "Device-only" is a sync boundary. No string in the UI (English or Bangla), PRIVACY.md or the
+  store listing calls it encrypted. Only encrypted backup files are encrypted (AES-GCM, key from
+  the passphrase); real-Chrome test: the file contains no prompt text.
+- Global variables are described as not encrypted and not a password manager, in the UI and in
+  PRIVACY.md.
+- Local storage is not encrypted by Prompt Vault; data on the device is protected only as well as
+  the user's operating-system account and Chrome profile.
+
+### Findings in this round
+
+| Id     | Severity | Finding                                                         | Status                       |
+| ------ | -------- | --------------------------------------------------------------- | ---------------------------- |
+| PV-072 | P3       | PRIVACY.md did not list the new Undo list in session memory     | Fixed                        |
+| PV-073 | P3       | `verify:package` accepted a package built from uncommitted code | Fixed (`--release` fails it) |
+| PV-069 | P2       | A mislabelled 1.1.0 zip with 1.2 code sat in the working folder | Fixed: quarantined, guarded  |
+
+No new P0 or P1. PV-035 (no secret scan on imports, share codes and packs) and PV-045
+(variables not encrypted) remain documented.
+
+---
 
 ## 1.2.0 update (2026-12-06)
 
