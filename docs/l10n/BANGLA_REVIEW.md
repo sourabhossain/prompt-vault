@@ -86,7 +86,7 @@ Save, organize and reuse your prompts in supported text fields and editors.
 - Give a prompt a shortcut and type `//hi` followed by a space to expand it instantly.
 - Press Alt+Shift+P on a web page to search, or pick a prompt from the toolbar popup or the side
   panel.
-- Ctrl+Z undoes an insertion. Bangla, emoji and every other script insert exactly.
+- Ctrl+Z undoes an insertion. Bangla conjuncts and emoji insert exactly.
 
 **Smart templates**
 

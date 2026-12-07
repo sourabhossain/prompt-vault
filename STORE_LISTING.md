@@ -33,7 +33,7 @@ Save, organize and reuse your prompts in supported text fields and editors.
 - Give a prompt a shortcut and type `//hi` followed by a space to expand it instantly.
 - Press Alt+Shift+P on a web page to search, or pick a prompt from the toolbar popup or the side
   panel.
-- Ctrl+Z undoes an insertion. Bangla, emoji and every other script insert exactly.
+- Ctrl+Z undoes an insertion. Bangla conjuncts and emoji insert exactly.
 
 **Smart templates**
 
@@ -170,7 +170,8 @@ network access and no extra permission.)_
 - **Sold to third parties:** No.
 - **Used or transferred for purposes unrelated to the single purpose:** No.
 - **Used or transferred to determine creditworthiness / for lending:** No.
-- **Remote code:** No. Production CSP: `script-src 'self'; object-src 'none'; base-uri 'none'`.
+- **Remote code:** No. Production CSP: `script-src 'self'; object-src 'none'; base-uri 'none';
+connect-src 'self'; frame-src 'none'; form-action 'none'`.
 - **Privacy policy URL:** _(host `PRIVACY.md` and paste the public URL here)_
 - Certify the three developer-program-policy checkboxes.
 
@@ -226,6 +227,9 @@ is a separate upload: replace it with `store-assets/en/store-icon-128.png` (the 
 `public/icons/icon-128.png`) so the store page and the toolbar match.
 
 ### Demo GIF storyboard (15–20 s, capture on claude.ai)
+
+_Record this only after HV-02 (claude.ai) passes on the release package. Until then, record it
+on a neutral page and do not show or name a third-party site._
 
 1. (0–2 s) Empty claude.ai chat box, cursor blinking.
 2. (2–5 s) Type `//` → the suggestion popup appears; keep typing `bug` → the list filters to a

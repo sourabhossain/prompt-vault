@@ -2,11 +2,15 @@
 
 ## Pre-upload verification (2026-12-07)
 
-**Verdict: RELEASE CANDIDATE AWAITING HUMAN VERIFICATION. Not approved for upload.** No
+**Verdict: RELEASE CANDIDATE AWAITING HUMAN VERIFICATION. Not approved for upload.** Final
+package: `release/prompt-vault-1.2.0.zip`, commit `54ad320`, SHA-256
+`d7f2900c31da9110a3d3916e138b4f99858b1183ec5077bdb5720c06a25ff88e`, content hash
+`741b4339c37a6d267481ee11946b6d72a3994821d38309cdfffc40570a1ed20b`. Network probe on the package:
+0 outside requests. Evidence: `release/RELEASE_EVIDENCE-1.2.0.md`. No
 known release-blocking defect. The acceptance gates that need a person (real sites, real
 two-device sync, manual test of the final package) are open.
 
-Changes in this round (feature freeze; not yet committed by the owner):
+Changes in this round (feature freeze; committed by the owner in `34c1dfc`):
 
 - Copy (PV-088):
   - Every "any text box", "everywhere" and "most sites" claim, and every site named as
@@ -21,19 +25,19 @@ Changes in this round (feature freeze; not yet committed by the owner):
 
 ### Release acceptance gates
 
-| Gate                                                            | Status                                                                                         |
-| --------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| Zero known release-blocking defects                             | Met                                                                                            |
-| Core prompt insertion verified                                  | Automated on local pages (smoke, audit); **manual on real sites: not verified**                |
-| ChatGPT, Claude, Gemini, Gmail verified (if named in marketing) | Not verified; **marketing no longer names them**, so this gate does not block the release      |
-| Real two-device sync verified                                   | **Not verified** (HV-05); simulated with 11 tests                                              |
-| Final package manual testing                                    | **Not verified** (HV-13)                                                                       |
-| Backup and recovery                                             | Automated in real Chrome (encrypted and plain, new profile); manual part of HV-13 pending      |
-| Privacy and security disclosures accurate                       | Met (PRIVACY.md lists all local data; no network requests, checked at runtime on the package)  |
-| Marketing claims accurate                                       | Met after this round's copy changes                                                            |
-| Automated regression                                            | Met on `dist/`; on the new package after the commit                                            |
-| Strict package verification and correct checksum                | After the commit: new package, `verify:package -- --release`, new SHA-256 in the evidence file |
-| Remaining limitations documented                                | Met (below and ISSUE_TRACKER.md)                                                               |
+| Gate                                                            | Status                                                                                              |
+| --------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| Zero known release-blocking defects                             | Met                                                                                                 |
+| Core prompt insertion verified                                  | Automated on local pages (smoke, audit); **manual on real sites: not verified**                     |
+| ChatGPT, Claude, Gemini, Gmail verified (if named in marketing) | Not verified; **marketing no longer names them**, so this gate does not block the release           |
+| Real two-device sync verified                                   | **Not verified** (HV-05); simulated with 11 tests                                                   |
+| Final package manual testing                                    | **Not verified** (HV-13)                                                                            |
+| Backup and recovery                                             | Automated in real Chrome (encrypted and plain, new profile); manual part of HV-13 pending           |
+| Privacy and security disclosures accurate                       | Met (PRIVACY.md lists all local data; no network requests, checked at runtime on the package)       |
+| Marketing claims accurate                                       | Met for compatibility; the Chrome Sync claim ("Syncs across computers") stands only if HV-05 passes |
+| Automated regression                                            | Met on the final package: smoke 39/39, audit 30/30, features 58/58, a11y 36/36; 533 unit tests      |
+| Strict package verification and correct checksum                | Met: `verify:package -- --release` 17/17, reproducible, SHA-256 `d7f2900c...` (commit `54ad320`)    |
+| Remaining limitations documented                                | Met (below and ISSUE_TRACKER.md)                                                                    |
 
 ### Support status
 

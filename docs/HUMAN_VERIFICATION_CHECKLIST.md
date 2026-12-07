@@ -9,6 +9,11 @@ counts as a failure, what to save as evidence, and how serious a failure is.
 - Use the release package: `release/prompt-vault-1.2.0.zip`, built from a committed tree, with
   `npm run verify:package -- --release` passing. Note its SHA-256 at the top of your results.
   Never use a zip from `release/quarantine/` or `release/superseded/`.
+- Current release candidate (2026-12-07): version 1.2.0, commit `54ad320`, SHA-256
+  `d7f2900c31da9110a3d3916e138b4f99858b1183ec5077bdb5720c06a25ff88e`. Check it with
+  `sha256sum release/prompt-vault-1.2.0.zip` before you start. If the SHA-256 differs, the
+  package was rebuilt: use the value in `release/SHA256SUMS` and redo any check already run on
+  the old package.
 - Use a test Chrome profile and test accounts, not your everyday profile.
 - **Never press Send, Post or Submit with real content.** Every check below stops before sending.
   The only exception is HV-01 to HV-04 step S13, which is optional and uses a harmless test
@@ -95,22 +100,22 @@ for any failure, and the Chrome version (`chrome://version`).
 - **Environment:** a test ChatGPT account at chatgpt.com, Chrome stable, the release package.
 - **Steps:** the real-site procedure S1 to S14 in a new chat.
 - **Expected:** every step as in the table.
-- **Severity if failed:** S1 to S6 or S12: P1 (the store listing names ChatGPT). S7 to S11: P2.
-  S13 and S14: P2.
+- **Severity if failed:** S1 to S6 or S12: P1 (core insertion on a main site; the listing may
+  name a site only after it passes). S7 to S11: P2. S13 and S14: P2.
 - Result: S1 ☐ S2 ☐ S3 ☐ S4 ☐ S5 ☐ S6 ☐ S7 ☐ S8 ☐ S9 ☐ S10 ☐ S11 ☐ S12 ☐ S13 ☐ S14 ☐
 
 ## HV-02 Real Claude
 
 - **Environment:** a test Claude account at claude.ai, Chrome stable, the release package.
 - **Steps:** S1 to S14 in a new chat.
-- **Severity if failed:** as HV-01 (the listing names Claude).
+- **Severity if failed:** as HV-01.
 - Result: S1 ☐ S2 ☐ S3 ☐ S4 ☐ S5 ☐ S6 ☐ S7 ☐ S8 ☐ S9 ☐ S10 ☐ S11 ☐ S12 ☐ S13 ☐ S14 ☐
 
 ## HV-03 Real Gemini
 
 - **Environment:** a test Google account at gemini.google.com.
 - **Steps:** S1 to S14 in a new chat.
-- **Severity if failed:** as HV-01 (the listing names Gemini).
+- **Severity if failed:** as HV-01.
 - Result: S1 ☐ S2 ☐ S3 ☐ S4 ☐ S5 ☐ S6 ☐ S7 ☐ S8 ☐ S9 ☐ S10 ☐ S11 ☐ S12 ☐ S13 ☐ S14 ☐
 
 ## HV-04 Real Gmail
@@ -119,11 +124,11 @@ for any failure, and the Chrome version (`chrome://version`).
 - **Steps:** S1 to S14 in the message body, plus: insert into the **Subject** field (plain field).
   For S13, only send to your own test address.
 - **Expected extra:** line breaks from `PV multi` become separate lines in the email body.
-- **Severity if failed:** as HV-01 (the listing names Gmail).
+- **Severity if failed:** as HV-01.
 - Result: S1 ☐ S2 ☐ S3 ☐ S4 ☐ S5 ☐ S6 ☐ S7 ☐ S8 ☐ S9 ☐ S10 ☐ S11 ☐ S12 ☐ S13 ☐ S14 ☐ Subject ☐
 
-**If any of HV-01 to HV-04 fails at P1:** fix it before upload, or remove that site's name from
-STORE_LISTING.md (English and Bangla) and the store screenshots.
+**If any of HV-01 to HV-04 fails at P1:** fix it before upload. The listing and store images do
+not name any site in 1.2.0; do not add a site's name unless its check passes.
 
 ## HV-05 Two-device Chrome Sync
 
