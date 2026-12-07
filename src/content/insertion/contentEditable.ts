@@ -45,11 +45,17 @@ export function dispatchBeforeInput(el: HTMLElement, text: string): boolean {
 /**
  * Draft.js keeps its own block model. A multi-line execCommand('insertText') makes Chrome split
  * the DOM into new paragraphs behind Draft's back, and Draft's reconciliation then drops the
- * text of the first block (seen on draftjs.org: the user's existing words disappeared). Draft
- * handles a plain-text paste itself and splits it into blocks correctly.
+ * text of the first block (seen on draftjs.org: the user's existing words disappeared). Lexical
+ * fails the same way in the middle of a paragraph (playground.lexical.dev: the text before the
+ * caret and the first line were lost, the last line doubled). Both handle a plain-text paste
+ * themselves and split it into blocks correctly.
  */
-function isDraftEditor(el: HTMLElement): boolean {
-  return el.classList.contains('public-DraftEditor-content') || !!el.closest('.DraftEditor-root');
+function prefersPasteForLines(el: HTMLElement): boolean {
+  return (
+    el.classList.contains('public-DraftEditor-content') ||
+    !!el.closest('.DraftEditor-root') ||
+    !!el.closest('[data-lexical-editor="true"]')
+  );
 }
 
 /**
@@ -130,9 +136,9 @@ export function insertIntoContentEditable(
   const before = signature(el);
   trySelection(el, range);
 
-  // Draft.js and multi-line text: let Draft insert it through its own paste handling. If the
-  // editor does not take the paste, continue with the normal chain (nothing was changed).
-  if (text.includes('\n') && isDraftEditor(el) && dispatchPlainPaste(el, text)) {
+  // Draft.js or Lexical and multi-line text: let the editor insert it through its own paste
+  // handling. If it does not take the paste, continue with the normal chain (nothing changed).
+  if (text.includes('\n') && prefersPasteForLines(el) && dispatchPlainPaste(el, text)) {
     return signature(el) !== before
       ? { ok: true, tier: 1, verified: true }
       : {

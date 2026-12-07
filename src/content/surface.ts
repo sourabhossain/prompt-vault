@@ -148,7 +148,19 @@ export function buildAnchor(surface: Surface): Anchor {
     };
   }
   const host = surface.host;
-  const saved = ceRange(host)?.cloneRange() ?? null;
+  // A selection counts too: keep its end, so the prompt goes right after the selected text and
+  // the selection stays, as in a text field. ceRange() only accepts a collapsed caret, and a
+  // selection used to leave nothing saved, so the prompt landed at the start of the editor
+  // (seen on ProseMirror, Lexical, Quill and Draft.js demos).
+  const sel = selectionFor(host);
+  let saved: Range | null = null;
+  if (sel && sel.rangeCount > 0) {
+    const live = sel.getRangeAt(0);
+    if (host.contains(live.endContainer)) {
+      saved = live.cloneRange();
+      saved.collapse(false);
+    }
+  }
   return {
     restore() {
       host.focus({ preventScroll: true });

@@ -92,7 +92,10 @@ account, no server, no analytics, and no new permissions.
 - CSV import accepts "হ্যাঁ" in the Pinned column. The toast close button uses an icon.
 - In a long library, End jumps to the real last prompt and Ctrl+F (Cmd+F) finds every prompt,
   even while the list is still filling in.
-- In Draft.js editors, a multi-line prompt no longer deletes the text already in the paragraph.
+- In Draft.js and Lexical editors, a multi-line prompt no longer deletes or merges the text
+  already in the paragraph.
+- With text selected in a rich editor, Alt+Shift+P inserts the prompt right after the selection
+  instead of at the start of the editor.
 - Bangla wording is consistent across the extension (one term for each idea).
 
 ### Known limitations

@@ -216,7 +216,28 @@ describe('Draft.js multi-line insertion', () => {
     expect(seen).toEqual({ paste: 1, beforeinput: 1, input: 1 });
   });
 
-  it('keeps single-line text and non-Draft editors on the normal chain', () => {
+  it('hands multi-line text to Lexical as a paste too', () => {
+    // Lexical lost the text before the caret and the first line in the middle of a paragraph
+    // (playground.lexical.dev, reproduced without the extension).
+    const root = ce('AAA BBB');
+    root.setAttribute('data-lexical-editor', 'true');
+    const seen = track(root);
+    root.addEventListener('paste', (e) => {
+      e.preventDefault();
+      const pasted = (e as FakeClipboardEvent).clipboardData?.getData('text/plain') ?? '';
+      root.textContent = `AAA${pasted} BBB`;
+    });
+    const range = document.createRange();
+    range.setStart(root.firstChild!, 3);
+    range.collapse(true);
+
+    const result = insertIntoContentEditable(root, range, 'Line one\nLine two');
+    expect(result).toEqual({ ok: true, tier: 1, verified: true });
+    expect(root.textContent).toBe('AAALine one\nLine two BBB');
+    expect(seen).toEqual({ paste: 1, beforeinput: 0, input: 0 });
+  });
+
+  it('keeps single-line text and other editors on the normal chain', () => {
     const draftHost = draft('hi');
     const draftSeen = track(draftHost);
     insertIntoContentEditable(draftHost, caretAtEnd(draftHost), 'one line');
