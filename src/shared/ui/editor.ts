@@ -396,9 +396,23 @@ export function renderEditor(props: EditorProps): EditorHandle {
     const ctrl = new AbortController();
     aiAbort = ctrl;
     aiResult.classList.remove('hidden');
-    aiResult.replaceChildren(h('div', { class: 'muted', text: t('aiWorking') }));
+    // While it runs: what is happening (working, or Chrome downloading its model) and a way out.
+    const status = h('span', { class: 'muted', text: t('aiWorking') });
+    const cancel = button(t('aiStop'), {
+      class: 'btn tiny',
+      onClick: () => {
+        ctrl.abort();
+        aiResult.classList.add('hidden');
+        aiResult.replaceChildren();
+      },
+    });
+    aiResult.replaceChildren(h('div', { class: 'row gap ai-working' }, status, cancel));
+    const onDownload = (loaded: number): void => {
+      status.textContent =
+        loaded >= 1 ? t('aiPreparing') : t('aiDownloading', String(Math.floor(loaded * 100)));
+    };
     try {
-      const out = await runAi(task, { title: titleInput.value, body }, ctrl.signal);
+      const out = await runAi(task, { title: titleInput.value, body }, ctrl.signal, onDownload);
       if (task === 'title') {
         titleInput.value = out.replace(/^["'“”]+|["'“”]+$/g, '').slice(0, 120);
         aiResult.classList.add('hidden');

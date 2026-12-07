@@ -35,8 +35,10 @@ second device was available. Requires human verification (steps in section 5).
 | Old device reads a library 1.2 wrote                                                         | Pass                                                                                                         |
 | 1.2 imports an old backup in update mode                                                     | Pass after fix PV-059 (workspace and source URL kept)                                                        |
 | 1.2 imports a 1.2 backup that clears or changes a workspace                                  | Pass: applied                                                                                                |
+| Old device imports a backup into a library 1.2 created (update mode)                         | 1.0.2: Pass, workspace kept. 1.1.0: workspace dropped (never published; PV-062 Not applicable)               |
+| 1.2 restore interrupted after the first write, then retried                                  | Pass after fix PV-079                                                                                        |
 
-11 tests, all passing. The schema migration tests from earlier rounds (`tests/migrations.test.ts`,
+14 tests, all passing (11 before the final quality gate). The schema migration tests from earlier rounds (`tests/migrations.test.ts`,
 `tests/storage-v11.test.ts`) also pass.
 
 ## 3. Corrections to the previous report
@@ -45,11 +47,21 @@ second device was available. Requires human verification (steps in section 5).
   five 1.2 settings. Running the real 1.0.2 and 1.1.0 code shows both normalize settings and
   prompts with object spread, so they keep fields they do not know. The new settings survive.
   Reclassified as Not a defect; MIGRATION_STRATEGY.md corrected.
-- **New residual, PV-062.** 1.0.2 and 1.1.0 importing any backup in update mode replace each
-  matching prompt with the file's copy, which has no `workspace` field when the file came from
-  1.0.2 or 1.1, and the old code does not keep it. The fix (PV-059) is in 1.2 and cannot reach
-  old installations. Status: Unsupported by platform. Advice in the release notes: update every
-  device to 1.2 before importing backups.
+- **PV-062 corrected in the final quality gate: Not applicable.** The earlier text said 1.0.2
+  and 1.1.0 both lose the workspace when they import a backup in update mode. Running each
+  version's own code on a library that 1.2 created showed otherwise. 1.0.2 skips prompts that
+  already exist (`imported 0, skipped 2`) and the workspace stays. Only 1.1.0 replaces the
+  matching prompts and drops the field, and 1.1.0 was never published, so no installed
+  version is affected. Test: `tests/cross-version.test.ts` "an older device importing a backup
+  into a library that 1.2 created" (two tests, one per version). The advice to update every
+  device first stays in the release notes, because it costs nothing.
+- **New, PV-079: restore order.** A 1.2 restore that failed after writing the library but before
+  writing workspaces, blocks and variables could leave dangling references. The restore now
+  writes that data first (`applyBackup` in `src/options/data.ts`). Test: "restoring a 1.2
+  backup that fails part way" (failed before).
+- **New, PV-080: two devices saving at once.** See DATA_INTEGRITY_REPORT.md section 0. This
+  applies to two 1.2 devices. A 1.0.2 device has no guard, so its own edits can still be lost
+  in a clash, as they could before 1.2.
 
 ## 4. Storage schema
 

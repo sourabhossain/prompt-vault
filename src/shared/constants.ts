@@ -24,6 +24,14 @@ export const STORAGE_KEYS = {
   lastKnownGood: `${NS}:lkg`,
   /** local: the writeId of the LKG snapshot (lets reads skip loading the whole snapshot). */
   lkgWriteId: `${NS}:lkg:w`,
+  /** local: the content hash of the LKG snapshot (two devices can write the same writeId). */
+  lkgHash: `${NS}:lkg:h`,
+  /** local: set while this device is writing the library, cleared once the LKG is updated. */
+  writing: `${NS}:writing`,
+  /** local: ids of prompts this device changed since it last read a newer library from sync. */
+  lkgDirty: `${NS}:lkg:d`,
+  /** local: what the sync clash guard kept (PV-080): prompts to keep on this device, counts. */
+  syncRecovery: `${NS}:sync-recovery`,
   /** local: pending "save selection as prompt" draft (context menu / browse → options). */
   draft: `${NS}:draft`,
   /** local: prompts flagged "local only", never written to sync. */

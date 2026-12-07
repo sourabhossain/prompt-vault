@@ -24,7 +24,10 @@ import {
   applyUsageStats,
   forgetPromptLocalData,
   pushHistoryVersion,
+  readSyncRecovery,
   readUsageStats,
+  recordSyncLosses,
+  settleSyncRecovery,
 } from './localData';
 import type {
   Category,
@@ -264,27 +267,182 @@ async function loadLkg(): Promise<LkgSnapshot | undefined> {
   return res[STORAGE_KEYS.lastKnownGood] as LkgSnapshot | undefined;
 }
 
-async function saveLkg(data: VaultData, writeId: number): Promise<void> {
+async function saveLkg(data: VaultData, writeId: number, hash?: string): Promise<void> {
   const snapshot: LkgSnapshot = { ...data, writeId, savedAt: Date.now() };
   try {
     await chrome.storage.local.set({
       [STORAGE_KEYS.lastKnownGood]: snapshot,
       [STORAGE_KEYS.lkgWriteId]: writeId,
+      [STORAGE_KEYS.lkgHash]: hash ?? null,
     });
   } catch {
     // Best-effort: a failed LKG write must never break a real read/write.
   }
 }
 
-/** Refresh the snapshot only when it is older, reading just the tiny writeId key. */
-async function maybeRefreshLkg(data: VaultData, writeId: number): Promise<void> {
-  const res = await chrome.storage.local.get(STORAGE_KEYS.lkgWriteId);
+/**
+ * Refresh the snapshot when the stored library is a newer write, or a different write with the
+ * same writeId (two devices that both wrote on top of the same version). Reads only the tiny
+ * index keys unless a refresh is needed.
+ */
+async function maybeRefreshLkg(data: VaultData, writeId: number, hash?: string): Promise<void> {
+  const res = await chrome.storage.local.get([
+    STORAGE_KEYS.lkgWriteId,
+    STORAGE_KEYS.lkgHash,
+    STORAGE_KEYS.writing,
+  ]);
   let known = res[STORAGE_KEYS.lkgWriteId];
   if (typeof known !== 'number') {
     // Pre-v1.1 cache without the index key: fall back to the snapshot itself.
     known = (await loadLkg())?.writeId;
   }
-  if (typeof known !== 'number' || known < writeId) await saveLkg(data, writeId);
+  const sameWriteOtherContent =
+    known === writeId && hash !== undefined && res[STORAGE_KEYS.lkgHash] !== hash;
+  if (typeof known !== 'number' || known < writeId || sameWriteOtherContent) {
+    await saveLkg(data, writeId, hash);
+    // A newer library from sync either contains this device's changes or the guard has just
+    // kept them, so they are no longer at risk. Not while this device's own write is in flight:
+    // then the newer library is that write, read by another page before the LKG caught up.
+    if (!ownWriteInFlight(res[STORAGE_KEYS.writing]))
+      await chrome.storage.local.remove(STORAGE_KEYS.lkgDirty).catch(() => undefined);
+  }
+}
+
+/**
+ * Before a sync write: remember which prompts this write changes compared with the last copy
+ * this device knows. Only these can be lost if another device's write wins (guardSyncClash).
+ */
+async function recordOwnChanges(next: readonly Prompt[]): Promise<void> {
+  try {
+    const [lkg, res] = await Promise.all([
+      loadLkg(),
+      chrome.storage.local.get(STORAGE_KEYS.lkgDirty),
+    ]);
+    const before = new Map((lkg?.prompts ?? []).map((p) => [p.id, p]));
+    const stored = res[STORAGE_KEYS.lkgDirty];
+    const dirty = new Set<string>(Array.isArray(stored) ? (stored as string[]) : []);
+    const size = dirty.size;
+    for (const p of next) {
+      if (p.localOnly) continue;
+      const q = before.get(p.id);
+      if (
+        !q ||
+        q.updatedAt !== p.updatedAt ||
+        q.deletedAt !== p.deletedAt ||
+        q.title !== p.title ||
+        q.body !== p.body
+      )
+        dirty.add(p.id);
+    }
+    if (dirty.size !== size)
+      await chrome.storage.local.set({ [STORAGE_KEYS.lkgDirty]: [...dirty] });
+  } catch {
+    // Best-effort, like the LKG itself: never block a real write.
+  }
+}
+
+// --- Sync clash guard (PV-080) ---------------------------------------------------------------
+//
+// Chrome Sync keeps one copy of each storage key. When two devices write before seeing each
+// other's change (an edit made offline, or two edits within seconds), one device's chunks
+// replace the other's, and Chrome does not document which one wins. The device whose write lost
+// still has its version in the last-known-good copy, until the next read refreshes it. Just
+// before that refresh, keep what would otherwise disappear:
+//  - a prompt edited here more recently than the incoming copy: this device's text goes to the
+//    prompt's Earlier versions (device-local), where Restore brings it back;
+//  - a prompt that was active here and is missing from the incoming copy: kept on this device as
+//    a device-only prompt. Never written back to sync, because another device may have made it
+//    device-only on purpose, and syncing it again would undo that privacy choice.
+// The incoming library is never overwritten, and the user is told what was kept.
+
+/** Prompts in `before` (this device's last known copy) that `incoming` would lose. */
+export function findSyncLosses(
+  before: readonly Prompt[],
+  incoming: readonly Prompt[],
+): { edited: Prompt[]; missing: Prompt[] } {
+  const now = new Map(incoming.map((p) => [p.id, p]));
+  const edited: Prompt[] = [];
+  const missing: Prompt[] = [];
+  for (const p of before) {
+    if (p.localOnly) continue; // never in sync, so sync cannot remove it
+    const q = now.get(p.id);
+    if (!q) {
+      if (p.deletedAt === undefined) missing.push(p); // a purge only ever removes trashed prompts
+    } else if (p.updatedAt > q.updatedAt && (p.title !== q.title || p.body !== q.body)) {
+      edited.push(p);
+    }
+  }
+  return { edited, missing };
+}
+
+/** A write by this device in the last minute that has not refreshed the LKG yet. */
+const WRITE_MARK_MS = 60_000;
+function ownWriteInFlight(mark: unknown): boolean {
+  return typeof mark === 'number' && Date.now() - mark < WRITE_MARK_MS;
+}
+
+async function guardSyncClash(incoming: VaultData, meta: StorageMeta): Promise<void> {
+  const marks = await chrome.storage.local.get([
+    STORAGE_KEYS.lkgWriteId,
+    STORAGE_KEYS.lkgHash,
+    STORAGE_KEYS.writing,
+    STORAGE_KEYS.lkgDirty,
+  ]);
+  // This device is between its own sync write and its LKG update: the difference is our own.
+  if (ownWriteInFlight(marks[STORAGE_KEYS.writing])) return;
+  const knownId = marks[STORAGE_KEYS.lkgWriteId];
+  const knownHash = marks[STORAGE_KEYS.lkgHash];
+  if (knownId === meta.writeId && knownHash === meta.hash) return; // the copy we already know
+  // Written on top of the copy this device knows: the other device saw everything we had, so
+  // whatever it changed or removed was its choice (for example making a prompt device-only).
+  if (
+    meta.baseHash !== undefined &&
+    typeof knownId === 'number' &&
+    meta.writeId === knownId + 1 &&
+    meta.baseHash === knownHash
+  )
+    return;
+  // Only prompts this device changed itself since it last saw a newer library can be lost;
+  // anything else that differs was changed or removed by another device on purpose.
+  const stored = marks[STORAGE_KEYS.lkgDirty];
+  const dirty = new Set<string>(Array.isArray(stored) ? (stored as string[]) : []);
+  if (dirty.size === 0) return;
+  const lkg = await loadLkg();
+  if (!lkg) return;
+  const ours = lkg.prompts.filter((p) => dirty.has(p.id));
+  const { edited, missing } = findSyncLosses(ours, incoming.prompts);
+  if (edited.length > 0 || missing.length > 0) await recordSyncLosses(edited, missing);
+}
+
+/**
+ * Write the prompts the guard kept as device-only prompts on this device (under the vault lock,
+ * so it never races a write). Returns how many were added; ones that are back in the library
+ * meanwhile are dropped from the list without a write.
+ */
+export async function applySyncRecovery(): Promise<number> {
+  const { pending } = await readSyncRecovery();
+  if (pending.length === 0) return 0;
+  const { value } = await mutate((data) => {
+    const have = new Set(data.prompts.map((p) => p.id));
+    const taken = new Set(
+      data.prompts.filter((p) => isActive(p) && p.shortcut).map((p) => shortcutKey(p.shortcut!)),
+    );
+    let added = 0;
+    for (const p of pending) {
+      if (have.has(p.id)) continue;
+      const copy: Prompt = { ...p, tags: [...p.tags], localOnly: true };
+      if (copy.shortcut && taken.has(shortcutKey(copy.shortcut))) delete copy.shortcut;
+      if (!data.categories.some((c) => c.id === copy.category)) copy.category = DEFAULT_CATEGORY.id;
+      data.prompts.push(copy);
+      added++;
+    }
+    return { value: added, write: added > 0 };
+  });
+  await settleSyncRecovery(
+    pending.map((p) => p.id),
+    value,
+  );
+  return value;
 }
 
 function stripLkg(lkg: LkgSnapshot): VaultData {
@@ -391,7 +549,8 @@ export async function readVault(): Promise<ReadResult> {
       settings: normalizeSettings(primary.meta.settings),
     };
     const data = await withLocalLayers(base);
-    await maybeRefreshLkg(data, primary.meta.writeId);
+    if (areaName === 'sync') await guardSyncClash(data, primary.meta);
+    await maybeRefreshLkg(data, primary.meta.writeId, primary.meta.hash);
     return { data, writeId: primary.meta.writeId, area: areaName };
   }
 
@@ -431,14 +590,14 @@ interface CommitOptions {
  *  2. commit meta LAST (its writeId is the seal: until it matches the chunks a
  *     reader treats the write as torn and recovers from the LKG cache),
  *  3. delete any stale chunks left over from a previously longer write.
- * Returns the writeId used, so the caller can refresh the LKG snapshot.
+ * Returns the writeId and content hash used, so the caller can refresh the LKG snapshot.
  */
 async function commitToArea(
   areaName: StorageArea,
   data: VaultData,
   slices: string[],
   options: CommitOptions = {},
-): Promise<number> {
+): Promise<{ writeId: number; hash: string }> {
   const area = areaOf(areaName);
   const prevMetaRes = await area.get(STORAGE_KEYS.meta);
   const prevMeta = prevMetaRes[STORAGE_KEYS.meta] as StorageMeta | undefined;
@@ -462,6 +621,7 @@ async function commitToArea(
     writeId,
     chunkCount: records.length,
     hash: contentHash(slices.join('')),
+    ...(prevMeta?.hash ? { baseHash: prevMeta.hash } : {}),
     categories: data.categories,
     settings: data.settings,
     updatedAt: Date.now(),
@@ -481,7 +641,7 @@ async function commitToArea(
     }
   }
 
-  return writeId;
+  return { writeId, hash: meta.hash! };
 }
 
 /** area.set with a short backoff on sync rate-limit errors. */
@@ -572,10 +732,14 @@ async function commitVault(data: VaultData, options: CommitOptions = {}): Promis
           }
         }
       }
-      let writeId: number;
+      let written: { writeId: number; hash: string };
+      // Marks this device's own write until the LKG matches it (see guardSyncClash).
+      await chrome.storage.local.set({ [STORAGE_KEYS.writing]: Date.now() });
+      await recordOwnChanges(toWrite.prompts);
       try {
-        writeId = await commitToArea('sync', toWrite, syncSlices, flag ? {} : options);
+        written = await commitToArea('sync', toWrite, syncSlices, flag ? {} : options);
       } catch (err) {
+        await chrome.storage.local.remove(STORAGE_KEYS.writing);
         // Remembered so the status shows "Sync pending" instead of claiming all is well.
         if (!(err instanceof WriteConflictError) && !isSizeQuotaError(err))
           await chrome.storage.local.set({ [STORAGE_KEYS.syncError]: Date.now() });
@@ -591,7 +755,8 @@ async function commitVault(data: VaultData, options: CommitOptions = {}): Promis
           message: 'Your library fits in Chrome Sync again and is syncing across your devices.',
         };
       }
-      await saveLkg(toWrite, writeId);
+      await saveLkg(toWrite, written.writeId, written.hash);
+      await chrome.storage.local.remove(STORAGE_KEYS.writing);
       if (toWrite !== data) data.prompts = toWrite.prompts;
       return warning ? { warning } : {};
     } catch (err) {
@@ -609,12 +774,12 @@ async function commitVault(data: VaultData, options: CommitOptions = {}): Promis
     }
   }
 
-  const writeId = await commitToArea('local', data, slices, options);
+  const written = await commitToArea('local', data, slices, options);
   await writeLocalOnlyPrompts(localOnly);
   if (!managedLocal && !flag) {
     await chrome.storage.local.set({ [STORAGE_KEYS.fallbackFlag]: true });
   }
-  await saveLkg(data, writeId);
+  await saveLkg(data, written.writeId, written.hash);
   return warning ? { warning } : {};
 }
 
@@ -1282,7 +1447,9 @@ export async function restoreSnapshot(
       const at = index.get(snap.id);
       const current = at === undefined ? undefined : data.prompts[at]!;
       if (current && after && after[snap.id] !== promptFingerprint(current)) {
-        conflicts.push(snap.id);
+        // Already exactly as the snapshot: an earlier run of this Undo got here (it stopped part
+        // way, or is being retried). Nothing to do, and nothing was overwritten.
+        if (promptFingerprint(current) !== promptFingerprint(snap)) conflicts.push(snap.id);
         continue;
       }
       const copy: Prompt = { ...snap, tags: [...snap.tags] };

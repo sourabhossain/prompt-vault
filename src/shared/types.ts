@@ -147,6 +147,12 @@ export interface StorageMeta {
    * the hash detects that mix. Optional: records written before it existed have none.
    */
   hash?: string;
+  /**
+   * `hash` of the record this write replaced, so a reader can tell a write made on top of the
+   * version it already knows from one made without seeing it (sync clash guard). Optional:
+   * older versions do not write it.
+   */
+  baseHash?: string;
   categories: Category[];
   settings: Settings;
   updatedAt: number;

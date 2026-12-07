@@ -1,4 +1,4 @@
-import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { installFakeChrome, makeArea, type FakeArea, type FakeChrome } from './helpers/fakeChrome';
 import * as v12 from '../src/shared/storage';
 import { mergeImport, validateImport } from '../src/shared/importExport';
@@ -194,6 +194,50 @@ describe.each(OLD)('a $version device writing to a library that 1.2 created', ({
   });
 });
 
+// PV-062, re-checked against the real old code. A backup made before workspaces existed holds
+// the same prompts without a `workspace` field, with a newer edit time than the library has.
+describe('an older device importing a backup into a library that 1.2 created', () => {
+  async function backupOf(ids: Seeded['ids']): Promise<{
+    prompts: import('../src/shared/types').Prompt[];
+    categories: import('../src/shared/types').Category[];
+  }> {
+    const { data } = await onDevice('A', () => v12.readVault());
+    const prompts = data.prompts
+      .filter((p) => p.id === ids.a || p.id === ids.b)
+      .map(({ workspace: _w, sourceUrl: _s, ...p }) => ({ ...p, updatedAt: p.updatedAt + 1000 }));
+    return { prompts, categories: data.categories };
+  }
+
+  it('1.0.2 (the published version) never overwrites a prompt, so workspaces stay', async () => {
+    const { ids } = await seed12();
+    const file = await backupOf(ids);
+    const res = await onDevice('B', () => builds.get('1.0.2')!.storage.importData(file));
+    expect(res).toMatchObject({ imported: 0, skipped: 2 });
+    const { data } = await onDevice('A', () => v12.readVault());
+    for (const id of [ids.a, ids.b]) {
+      expect(data.prompts.find((p) => p.id === id)?.workspace).toBe('ws-client');
+    }
+  });
+
+  it('1.1.0 (never published) in update mode replaces the prompt and drops its workspace', async () => {
+    const { ids } = await seed12();
+    const file = await backupOf(ids);
+    await onDevice('B', () =>
+      (
+        builds.get('1.1.0')!.storage.importData as unknown as (
+          f: typeof file,
+          mode: string,
+        ) => Promise<unknown>
+      )(file, 'update'),
+    );
+    const { data } = await onDevice('A', () => v12.readVault());
+    // Recorded as PV-062: only a 1.1.0 build, which no store user has, can do this.
+    expect(data.prompts.find((p) => p.id === ids.a)?.workspace).toBeUndefined();
+    expect(data.prompts.find((p) => p.id === ids.c)?.workspace).toBe('ws-client');
+    expect((await readExtras()).workspaces.map((w) => w.id)).toEqual(['ws-client']);
+  });
+});
+
 describe('importing an older backup into 1.2', () => {
   it('keeps the workspace and source page of prompts the backup knows nothing about', async () => {
     const { ids } = await seed12();
@@ -288,5 +332,54 @@ describe.each(OLD)('1.2 reading a library that only $version wrote', ({ version 
     });
     const back = await onDevice('B', () => s.readVault());
     expect(back.data.prompts.map((p) => p.title).sort()).toEqual(['From 1.2', 'Old']);
+  });
+});
+
+// An import interrupted between its two writes must not leave a prompt pointing at a workspace
+// or block that is not there, and running it again must finish it without duplicates.
+describe('restoring a 1.2 backup that fails part way', () => {
+  it('writes workspaces and blocks before the prompts that use them, and a retry completes', async () => {
+    const { applyBackup } = await import('../src/options/data');
+    const now = Date.now();
+    const prompt = {
+      id: 'p-restore',
+      title: 'Signed',
+      body: 'Hi {{block:sign}}',
+      category: 'general',
+      tags: [],
+      createdAt: now,
+      updatedAt: now,
+      lastUsedAt: now,
+      usageCount: 0,
+      pinned: false,
+      workspace: 'ws-r',
+    };
+    const extras: Extras = {
+      ...(await readExtras()),
+      workspaces: [{ id: 'ws-r', name: 'Restored', createdAt: 1 }],
+      blocks: [
+        { id: 'b-r', key: 'sign', title: 'Sign', body: 'Rahim', createdAt: 1, updatedAt: 1 },
+      ],
+    };
+    const data = { prompts: [prompt], categories: [], recordsWorkspaces: true };
+    const real = fake.sync.set.bind(fake.sync);
+    let failed = false;
+    const spy = vi.spyOn(fake.sync, 'set').mockImplementation(async (obj) => {
+      if (!failed && Object.keys(obj).includes('pv:meta')) {
+        failed = true;
+        throw new Error('Simulated storage failure');
+      }
+      return real(obj);
+    });
+    await expect(applyBackup(data, extras, 'merge')).rejects.toThrow('Simulated storage failure');
+    spy.mockRestore();
+    // Half done: what the prompt needs is there, the prompt is not, so nothing dangles.
+    expect((await readExtras()).workspaces.map((w) => w.id)).toContain('ws-r');
+    expect((await v12.listPrompts()).some((p) => p.id === 'p-restore')).toBe(false);
+    await applyBackup(data, extras, 'merge');
+    const after = await readExtras();
+    expect(after.workspaces.filter((w) => w.id === 'ws-r')).toHaveLength(1);
+    expect(after.blocks.filter((b) => b.key === 'sign')).toHaveLength(1);
+    expect((await v12.listPrompts()).filter((p) => p.id === 'p-restore')).toHaveLength(1);
   });
 });

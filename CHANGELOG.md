@@ -76,15 +76,30 @@ account, no server, no analytics, and no new permissions.
 - The editor says when the first on-device AI use will make Chrome download its model.
 - Form fields have clearer outlines (3:1 contrast). The skip link no longer switches views, and
   keyboard focus returns to the button after a confirmation dialog.
-- Long libraries open faster: about 0.2 s at 1,000 prompts and 1 s at 5,000 (was 0.5 s and
-  2.8 s), and search no longer slows down with library size as it did in 1.2 before release.
+- Long libraries open faster: the first prompts appear in about 0.2 s at 1,000 prompts and
+  0.6 s at 5,000 (1.1: 0.5 s and 2.4 s), and the rest of the list fills in after. Search no
+  longer slows down with library size as it did in 1.2 before release.
+- If two of your computers save changes at almost the same moment (or one was offline), the
+  copy Chrome Sync did not keep is no longer lost silently: your edits are kept in Earlier
+  versions and new prompts stay on that computer as device-only, with a notice.
+- An Undo that fails part way (for example when Chrome Sync is full) can be tried again and
+  finishes the rest. A restore that fails part way no longer leaves prompts pointing at blocks
+  or workspaces that were not restored.
+- While Chrome downloads its on-device AI model, the editor shows the progress and a Stop
+  button.
+- The options page and popup follow Chrome's font size setting, and long navigation labels wrap
+  instead of being cut off. At the default size nothing changes.
+- CSV import accepts "হ্যাঁ" in the Pinned column. The toast close button uses an icon.
+- Bangla wording is consistent across the extension (one term for each idea).
 
 ### Known limitations
 
 - On-device AI cannot read or write Bangla (Chrome's model does not support it); translation is
   not implemented.
-- If any of your computers still runs 1.0 or 1.1, update it before importing a backup there:
-  the older versions clear the workspace of prompts they import.
+- A computer still running 1.0 does not have the protection for two computers saving at once;
+  update every computer to 1.2.
+- Two real computers on one Chrome Sync account were not tested; the protection above was tested
+  with a simulated sync service.
 - Real third-party sites (ChatGPT, Claude, Gemini, Gmail), Windows, macOS and screen readers
   were not tested for this release; local test pages in Chrome on Linux were.
 - The Bangla templates and strings have not been reviewed by a native editor.

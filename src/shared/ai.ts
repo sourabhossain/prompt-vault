@@ -16,6 +16,8 @@ interface LanguageModelApi {
     options?: LanguageOptions & {
       signal?: AbortSignal;
       initialPrompts?: Array<{ role: string; content: string }>;
+      /** Chrome reports model download progress here ("downloadprogress", loaded 0 to 1). */
+      monitor?: (m: EventTarget) => void;
     },
   ): Promise<LanguageModelSession>;
 }
@@ -85,11 +87,15 @@ function instruction(task: AiTask, title: string, body: string): string {
   }
 }
 
-/** Run one task. Rejects when unavailable or aborted. */
+/**
+ * Run one task. Rejects when unavailable or aborted. `onDownload` receives Chrome's model
+ * download progress (0 to 1) when the model is not on this computer yet.
+ */
 export async function runAi(
   task: AiTask,
   input: { title: string; body: string },
   signal?: AbortSignal,
+  onDownload?: (loaded: number) => void,
 ): Promise<string> {
   const lm = api();
   if (!lm) throw new Error('unavailable');
@@ -97,6 +103,11 @@ export async function runAi(
     ...LANGUAGE_OPTIONS,
     signal,
     initialPrompts: [{ role: 'system', content: SYSTEM }],
+    monitor: (m) =>
+      m.addEventListener('downloadprogress', (e) => {
+        const loaded = (e as Event & { loaded?: number }).loaded;
+        if (typeof loaded === 'number') onDownload?.(loaded);
+      }),
   });
   try {
     const out = await session.prompt(instruction(task, input.title, input.body.slice(0, 6000)), {

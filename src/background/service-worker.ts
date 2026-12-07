@@ -1,8 +1,8 @@
-import { BRAND_ACCENT, UNINSTALL_SURVEY_URL } from '../shared/constants';
+import { BRAND_ACCENT, STORAGE_KEYS, UNINSTALL_SURVEY_URL } from '../shared/constants';
 import { t } from '../shared/i18n';
 import { clearWhatsNew, setWhatsNew } from '../shared/localData';
 import type { Message, TabMessage, TabResponse } from '../shared/messages';
-import { purgeExpiredTrashNow } from '../shared/storage';
+import { applySyncRecovery, purgeExpiredTrashNow, readVault } from '../shared/storage';
 import { openCaptureWindow } from './captureWindow';
 import { runMigrations } from './migrations';
 import { ONBOARDING_PATH, shouldOpenOnboarding, shouldAnnounceUpdate } from './onboarding';
@@ -61,6 +61,7 @@ chrome.runtime.onStartup.addListener(() => {
   registerContextMenu();
   // "Deleted for good after 30 days" must hold even if nothing else writes for a while.
   void purgeExpiredTrashNow().catch(() => undefined);
+  void applySyncRecovery().catch(() => undefined);
 });
 
 // Right-click "Save selection": opens Quick Capture with the selected text. The page address
@@ -132,8 +133,14 @@ chrome.commands.onCommand.addListener((command) => {
 
 // Any Prompt Vault key changing (from this worker, a page, or another device via sync)
 // invalidates the read cache.
-chrome.storage.onChanged.addListener((changes) => {
+chrome.storage.onChanged.addListener((changes, area) => {
   if (Object.keys(changes).some((k) => k.startsWith('pv:'))) invalidateVaultCache();
+  // A sync clash left prompts to keep on this device (PV-080): write them under the lock.
+  if (area === 'local' && STORAGE_KEYS.syncRecovery in changes)
+    void applySyncRecovery().catch(() => undefined);
+  // Another device changed the library: read it now, so the clash guard compares it with this
+  // device's copy before anything else refreshes that copy.
+  if (area === 'sync' && STORAGE_KEYS.meta in changes) void readVault().catch(() => undefined);
 });
 
 // Typed message handling. Only our own extension's contexts can reach this listener (no

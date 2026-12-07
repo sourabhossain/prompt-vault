@@ -9,6 +9,42 @@ This report covers what can lose, duplicate, corrupt or leak a user's prompts: b
 restore, import (JSON, CSV, packs), bulk actions, Undo, and the device-only boundary. Cross-version
 sync is in MIGRATION_TEST_REPORT.md.
 
+## 0. Final quality gate additions (2026-12-07)
+
+Three ways to lose data were found and closed in the last round. All three were reproduced by a
+test before the fix; the evidence below is unit and integration tests with the fake
+`chrome.storage` areas (`tests/helpers/fakeChrome.ts`), not real Chrome Sync.
+
+| Risk                                                                                            | Before                                                                      | After                                                                                                                                 | Test                                                                       |
+| ----------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| Two devices save on top of the same version; Chrome Sync keeps the other device's copy (PV-080) | This device's edits and new prompts disappeared with no trace               | Edits kept in Earlier versions on this device; new prompts kept as device-only; a notice with counts. Nothing is written back to sync | `tests/sync-clash.test.ts` (11)                                            |
+| A restore fails half way (PV-079)                                                               | Prompts could reference workspaces, blocks or variables that were not saved | Workspace data first, then the library; a retry finishes cleanly                                                                      | `tests/cross-version.test.ts` "restoring a 1.2 backup that fails part way" |
+| An Undo fails half way (PV-077)                                                                 | The Undo entry was gone and some fields stayed reverted                     | The entry goes back with Try again; every step is safe to run twice (already-reverted parts are skipped, not counted as conflicts)    | `tests/undo.test.ts` (4 new)                                               |
+
+How the sync clash guard decides (`guardSyncClash` in `src/shared/storage.ts`):
+
+1. It skips while this device is in the middle of its own write (`pv:writing`, under 60 s), so
+   another page of the same device never mistakes the write for a clash.
+2. It skips the copy this device already knows (write id and content hash in `pv:lkg:w`,
+   `pv:lkg:h`), and a copy written on top of it (`baseHash` in the sync metadata equals this
+   device's hash): the other device saw everything this one had.
+3. It skips when this device changed nothing itself since it last read a newer library
+   (`pv:lkg:d`, the ids each sync write changed, cleared when a newer library is read).
+4. Otherwise it compares only those prompts with the incoming copy. A prompt counts as lost if it
+   was edited here more recently and its title or body differs, or if it is missing from the
+   incoming copy. Trashed and device-only prompts are ignored.
+5. Lost edits go into Earlier versions (local history); missing prompts go into a local
+   recovery list (`pv:sync-recovery`) and are added back as device-only, under the library
+   lock, with a taken shortcut dropped and an unknown category reset.
+
+What it never does: write to sync, overwrite a newer prompt, or keep a copy of something another
+device changed or removed on purpose (for example a prompt it made device-only). The first
+version of the guard did keep such a copy; three tests reproduced it and now pass.
+
+Not verified: real Chrome Sync between two signed-in devices (no account available). Chrome does
+not document how it resolves a conflict, so the simulation assumes the worst case, one device's
+keys replacing the other's. HV-05 in `docs/HUMAN_VERIFICATION_CHECKLIST.md` gives the steps.
+
 ## 1. Results at a glance
 
 | Area                                     | How verified                                                  | Result                                    |

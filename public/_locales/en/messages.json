@@ -2555,5 +2555,23 @@
   },
   "aiDownloadNote": {
     "message": "The first use starts a one-time download of Chrome's on-device model, done by Chrome itself (it can be large). Your text stays on this device."
+  },
+  "undoFailedRetry": {
+    "message": "Undo of \"{0}\" stopped part way because storage could not be saved. Later changes were not touched. Try again to finish it."
+  },
+  "actionTryAgain": {
+    "message": "Try again"
+  },
+  "syncClashNotice": {
+    "message": "Another device's sync replaced changes made on this computer. Kept for you: {0} newer edits (open the prompt's Earlier versions to restore) and {1} prompts (now device-only on this computer)."
+  },
+  "aiStop": {
+    "message": "Stop"
+  },
+  "aiDownloading": {
+    "message": "Chrome is downloading its on-device model: {0}%"
+  },
+  "aiPreparing": {
+    "message": "Model downloaded. Getting it ready…"
   }
 }

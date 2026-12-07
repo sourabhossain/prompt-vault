@@ -141,7 +141,7 @@ export function rowsFromCsv(
         .map((t) => t.trim())
         .filter((t) => t !== ''),
       shortcut: get(r, 'shortcut').trim(),
-      pinned: /^(yes|true|1|x)$/i.test(get(r, 'pinned').trim()),
+      pinned: /^(yes|true|1|x|হ্যাঁ)$/i.test(get(r, 'pinned').trim().normalize('NFC')),
       workspace: get(r, 'workspace').trim(),
     }))
     .filter((r) => r.body.trim() !== '');

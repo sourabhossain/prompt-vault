@@ -1,5 +1,6 @@
 import { t } from '../i18n';
 import { h } from './dom';
+import { closeIcon } from './icons';
 import { announce } from './live';
 
 // Page toasts: one at a time, bottom-centre, with an optional action (e.g. Undo). Announced to
@@ -37,9 +38,9 @@ export function toast(message: string, options: ToastOptions = {}, doc: Document
   }
   const close = h('button', {
     class: 'toast-close',
-    text: '×',
-    attrs: { type: 'button', 'aria-label': t('actionDismiss') },
+    attrs: { type: 'button', 'aria-label': t('actionDismiss'), title: t('actionDismiss') },
   });
+  close.append(closeIcon(doc));
   close.addEventListener('click', dismissToast);
   el.append(close);
   (doc.body ?? doc.documentElement).append(el);

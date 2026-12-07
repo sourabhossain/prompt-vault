@@ -2,7 +2,9 @@
    shared stylesheets imported by main.ts; this file only lays out the surface. */
 
 body {
-  width: 380px;
+  /* 380px at Chrome's default font size; grows with a larger font size so text is not cut off.
+     Chrome caps a popup at 800px wide. */
+  width: min(23.75rem, 800px);
 }
 
 body[data-surface='sidepanel'] {

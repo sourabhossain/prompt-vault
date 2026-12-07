@@ -275,6 +275,56 @@ export function renderPromptRow(p: Prompt, hnd: RowHandlers, opts: RowOptions): 
  * Roving focus for a list of rows: ArrowUp/Down/Home/End move between rows. `fromSearch`
  * lets a search box hand focus to the first row on ArrowDown.
  */
+/** Rows built before the list is first shown; the rest follow in batches (PV-067). */
+export const FIRST_ROWS = 60;
+// Batches start small (the user is most likely to type or scroll right after opening) and
+// double up to a cap: every batch makes the browser lay the list out again, so fewer, larger
+// batches finish sooner, while the cap keeps any one task short.
+const BATCH_START = 200;
+const BATCH_MAX = 1000;
+
+/**
+ * Append one row per item to `list`. The first `first` rows (at least FIRST_ROWS) are built now,
+ * so the list shows at once even in a library of thousands; the rest are appended in growing
+ * batches, each in its own task, so typing and scrolling stay responsive while they arrive. Every row is
+ * still built: keyboard navigation, find-in-page and selection see the whole list a moment later.
+ *
+ * Batches use a MessageChannel task rather than a timer or animation frame, which a background
+ * tab would throttle or pause. A list that has been replaced (no longer in the document) stops.
+ */
+export function appendRows<T>(
+  list: HTMLElement,
+  items: readonly T[],
+  build: (item: T, index: number) => HTMLElement,
+  first = FIRST_ROWS,
+): void {
+  let i = 0;
+  const batch = (n: number): void => {
+    const end = Math.min(items.length, i + n);
+    const frag = list.ownerDocument.createDocumentFragment();
+    for (; i < end; i++) frag.append(build(items[i]!, i));
+    list.append(frag);
+  };
+  batch(Math.max(first, FIRST_ROWS));
+  if (i >= items.length) return;
+  const channel = new MessageChannel();
+  let size = BATCH_START;
+  channel.port1.onmessage = () => {
+    if (!list.isConnected) {
+      channel.port1.close();
+      return;
+    }
+    batch(size);
+    size = Math.min(size * 2, BATCH_MAX);
+    if (i < items.length) channel.port2.postMessage(null);
+    else {
+      channel.port1.close();
+      list.dispatchEvent(new CustomEvent('pv-rows-complete'));
+    }
+  };
+  channel.port2.postMessage(null);
+}
+
 export function enableRovingFocus(list: HTMLElement, onEscapeTop?: () => void): void {
   list.addEventListener('keydown', (e) => {
     const rows = [...list.querySelectorAll<HTMLElement>('.card')];

@@ -167,6 +167,15 @@ describe('CSV is spreadsheet-safe and round-trips', () => {
     expect(back[1]!.body).toBe('-minus first');
     expect(back[1]!.pinned).toBe(true);
   });
+
+  it('reads the Bangla "yes" (হ্যাঁ) in the pinned column, as the Bangla label says', () => {
+    const rows = [
+      ['A', 'body a', 'হ্যাঁ'],
+      ['B', 'body b', 'না'],
+    ];
+    const back = rowsFromCsv(rows, { title: 0, body: 1, pinned: 2 });
+    expect(back.map((r) => r.pinned)).toEqual([true, false]);
+  });
 });
 
 describe('small helpers', () => {

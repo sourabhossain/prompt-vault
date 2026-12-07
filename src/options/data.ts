@@ -138,6 +138,21 @@ async function mergeIncomingExtras(incoming: Extras): Promise<{ added: number; s
   });
 }
 
+/**
+ * Apply a backup. Workspaces, blocks, variables and workflows go first: prompts refer to them by
+ * id and key, so if the second write fails the library never holds a prompt pointing at
+ * something missing. Both steps skip what is already there, so running the import again after a
+ * failure finishes it without duplicates.
+ */
+export async function applyBackup(
+  data: PendingImport['data'],
+  extras: Extras | undefined,
+  importMode: ImportMode,
+): Promise<Awaited<ReturnType<typeof importData>>> {
+  if (extras) await mergeIncomingExtras(extras);
+  return importData(data, importMode);
+}
+
 async function handleFile(ctx: OptionsContext, file: File): Promise<void> {
   if (await sniff(ctx, file)) return;
   let result = await readImportFile(file);
@@ -259,8 +274,7 @@ function importPreview(ctx: OptionsContext): HTMLElement | null {
         class: mode === 'replace' ? 'btn danger' : 'btn primary',
         run: async () => {
           if (!pending) return;
-          const res = await importData(pending.data, mode);
-          if (pending.extras) await mergeIncomingExtras(pending.extras);
+          const res = await applyBackup(pending.data, pending.extras, mode);
           // Cleared only after the write: a failed import keeps the preview so it can be retried.
           pending = null;
           ctx.note(res.warning);

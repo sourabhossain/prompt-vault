@@ -1,5 +1,65 @@
 # Test Report: Prompt Vault 1.2.0 (with the 1.1.0 audit)
 
+## Final quality gate run (2026-12-07)
+
+Uncommitted work on top of commit `2862f96`. Chrome 158 headless, Linux 6.8, Node 24, vitest 4
+with jsdom. Every result comes from a command run on the final code on 2026-12-07. No test was
+skipped, disabled or loosened.
+
+| Gate                              | Command                                                          | Result                                                                        |
+| --------------------------------- | ---------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| Typecheck                         | `npx tsc --noEmit -p .`                                          | Passed                                                                        |
+| Lint and no em dash               | `npm run lint`                                                   | Passed                                                                        |
+| Formatting                        | `npx prettier --check .`                                         | Passed                                                                        |
+| Unit and integration              | `npx vitest run`                                                 | Passed: 39 files, 531 tests (504 in the previous run)                         |
+| Bangla consistency checks         | `node --experimental-strip-types scripts/l10n-review.mjs`        | Passed: 858 strings, placeholders, tokens, templates parse, 21 captions       |
+| Real-Chrome smoke on `dist/`      | `node scripts/e2e-smoke.mjs dist`                                | Passed: 39 / 39                                                               |
+| Real-Chrome deep audit on `dist/` | `node scripts/e2e-audit.mjs dist`                                | Passed: 30 / 30                                                               |
+| Real-Chrome 1.2 features          | `node scripts/e2e-features.mjs dist`                             | Passed: 56 / 56                                                               |
+| Real-Chrome accessibility         | `AXE_PATH=... node scripts/e2e-a11y.mjs dist`                    | Passed: 36 / 36 (5 new text-size checks), axe 0 violations, 21 pages x 2      |
+| UI snapshots, English and Bangla  | `node scripts/ui-snapshots.mjs <dir> [--lang=bn]`                | 61 images each, no overflow or clipping reported; checked by eye              |
+| Performance against 1.1           | `node scripts/perf-bench.mjs --build=1.2:dist --build=1.1:<1.1>` | See PERFORMANCE_REPORT.md                                                     |
+| Package from a clean commit       | `npm run package -- --replace`, `verify:package -- --release`    | **Not run yet: needs the owner's approval to commit** (see RELEASE_READINESS) |
+
+### New and changed tests in this round
+
+| File                             | Tests | Covers                                                                                                                                          |
+| -------------------------------- | ----: | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `tests/sync-clash.test.ts` (new) |    11 | Two devices on one simulated sync area: lost edits kept, new prompts kept device-only, no copy kept of what the other device removed on purpose |
+| `tests/rows.test.ts` (new)       |     4 | Rows appear in batches; the first view is built at once; a replaced list stops building                                                         |
+| `tests/undo.test.ts`             |    +4 | An Undo that fails on the first write goes back on the list, and a retry finishes without false conflicts                                       |
+| `tests/cross-version.test.ts`    |    +3 | 1.0.2 and 1.1.0 importing into a 1.2 library (PV-062 characterised); a restore that fails part way (PV-079)                                     |
+| `tests/tokens.test.ts`           |    +1 | Page sizes in rem, in-page sizes in px                                                                                                          |
+| `tests/popup.test.ts`            |    +1 | AI download progress and Stop aborting the request                                                                                              |
+| `tests/v12-features.test.ts`     |    +1 | CSV Pinned column accepts "হ্যাঁ"                                                                                                               |
+| `tests/icons.test.ts`            |    +1 | No symbol or emoji glyph used as an icon anywhere in UI source                                                                                  |
+| `scripts/e2e-a11y.mjs`           |    +5 | Chrome font size 24 px on four options views and the popup: text grows, nothing cut off or scrolling sideways                                   |
+| `scripts/perf-bench.mjs`         |     - | Full-list time, browse open, idle CPU of the page and the service worker; timer polling instead of rAF                                          |
+
+Each fix has a test that failed on the code before it, checked by running the test against the
+code before the fix. Exceptions: PV-084 (filter labels, checked in snapshots), PV-083 (the icon
+test was written with the fix; the old "×" would fail it), PV-082 (Bangla wording; the review
+script checks structure, not word choice) and PV-067 (`appendRows` is new, so its tests could
+not run before; the before and after evidence is the benchmark).
+
+### Default-size rendering unchanged by the rem change
+
+A copy of the final code with only the sizing change reverted (px tokens, px sidebar and popup
+width, ellipsis labels) was built and photographed with the same script. English: the 22 options
+and popup screenshots it produced are pixel-identical to the final build. Bangla: identical
+except a 3 px strip at the left of some sidebar labels, where the old `overflow: hidden` clipped
+the left edge of vowel signs such as ি; they are now drawn in full. The copy's run stopped at the
+in-page step with a harness messaging error, so in-page screenshots were not compared; the
+in-page sizes did not change (px, `tests/tokens.test.ts`).
+
+### Not run
+
+Real third-party sites, two real devices on one Chrome Sync account, Windows, macOS, Chrome 116,
+screen readers, and the on-device AI model download: blocked by environment or awaiting the
+owner. Steps for each are in `docs/HUMAN_VERIFICATION_CHECKLIST.md`.
+
+---
+
 ## Final stabilization run (2026-12-07)
 
 Uncommitted work on top of commit `6d3ab8f`. Chrome 158 headless, Linux 6.8, Node 24, vitest 4

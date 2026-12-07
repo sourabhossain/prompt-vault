@@ -1,5 +1,66 @@
 # Full System Audit: Prompt Vault 1.2.0 (with the 1.1.0 audit)
 
+## 1.2.0 final quality gate (2026-12-07)
+
+No new feature. Scope: the three issues left partial or documented, a fresh review of the whole
+diff (races, stale state, Undo and sync conflicts, partial failures, storage, lifecycle,
+privacy), Bangla consistency, on-device AI behaviour in real Chrome, text scaling, and a full
+re-run of every test and the benchmark.
+
+**Re-opened issues.** PV-067 (long lists slow to show) is fixed: the first rows appear at once
+and the rest are added in batches. PV-077 (failed Undo lost) is fixed: Undo can be retried and
+every step is safe to repeat. PV-062 is Not applicable: running each old version's own code
+showed 1.0.2 keeps workspaces; only the unpublished 1.1.0 drops them.
+
+**New issues found and fixed.** Nine (PV-079 to PV-087), one P2:
+
+- **PV-080 (P2): sync clash.** Two devices saving on top of the same version lost one device's
+  edits and new prompts silently. A guard now keeps them on that device: edits in Earlier
+  versions, new prompts as device-only, nothing written to sync.
+- **The guard, reviewed again before release.** The first version kept a device-only copy of a
+  prompt that another device had made device-only on purpose, which is a privacy problem. Three
+  new tests reproduced it. It is fixed with a base-version check and a list of the prompts this
+  device changed itself.
+- **The rest:**
+  - restore order (PV-079);
+  - Bangla terminology (PV-082);
+  - truncated filter labels (PV-084);
+  - AI download progress and Stop (PV-085);
+  - Chrome's font size ignored (PV-086);
+  - CSV "হ্যাঁ" (PV-081);
+  - toast icon glyph (PV-083);
+  - benchmark polling (PV-087, tooling).
+
+**Evidence.**
+
+- 531 unit and integration tests in 39 files.
+- Real Chrome on `dist/`: smoke 39 / 39, deep audit 30 / 30, features 56 / 56, accessibility
+  36 / 36 (including Chrome's font size at 24 px).
+- UI snapshots in English and Bangla; a pixel comparison shows the rem change renders
+  identically at the default size.
+- The Bangla review document is generated with structural checks.
+- Interleaved benchmark against 1.1 (PERFORMANCE_REPORT.md).
+- Every fix has a test that failed before, with the exceptions listed in TEST_REPORT.md.
+
+**On-device AI.** Checked in real Chrome 158:
+
+- `availability()` reports `downloadable` for en, es, ja, de and fr and `unavailable` for bn,
+  which confirms the Bangla limit from Chrome itself.
+- The extension made no network request.
+- No model download was started, because it needs the owner's approval. Progress and Stop are
+  tested with a stand-in model.
+- There is no cloud fallback anywhere.
+
+**Not verified here.** Real ChatGPT, Claude, Gemini, Gmail; two real devices on one Chrome Sync
+account; Windows, macOS, Chrome 116; NVDA and VoiceOver; a native Bangla reader; the real AI
+model download. Each has steps, expected results and failure signs in
+`docs/HUMAN_VERIFICATION_CHECKLIST.md`.
+
+**Release package.** Not built in this round: `verify:package -- --release` needs a clean commit,
+and nothing is committed without the owner's approval.
+
+---
+
 ## 1.2.0 final stabilization and independent re-audit (2026-12-07)
 
 Feature freeze: no new user feature was added. Work in this round: re-verifying every earlier

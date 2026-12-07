@@ -217,6 +217,49 @@ describe('popup', () => {
     }
   });
 
+  it('shows the model download progress and a Cancel that stops the request', async () => {
+    const g = globalThis as { LanguageModel?: unknown };
+    let monitorTarget: EventTarget | null = null;
+    let seenSignal: AbortSignal | undefined;
+    g.LanguageModel = {
+      availability: async () => 'downloadable',
+      create: (opts: { monitor?: (m: EventTarget) => void; signal?: AbortSignal }) => {
+        seenSignal = opts.signal;
+        monitorTarget = new EventTarget();
+        opts.monitor?.(monitorTarget);
+        // Never resolves on its own: the model is "downloading" until cancelled.
+        return new Promise((_res, rej) =>
+          opts.signal?.addEventListener('abort', () => rej(new Error('aborted'))),
+        );
+      },
+    };
+    try {
+      vi.resetModules();
+      document.body.innerHTML = '<main id="app"></main>';
+      await loadPopup();
+      findButton('New prompt').click();
+      await waitFor(() => !!document.querySelector('.editor-view'));
+      const body = document.querySelector<HTMLTextAreaElement>('.editor-view textarea')!;
+      body.value = 'Write a reply to {{name}}.';
+      body.dispatchEvent(new Event('input', { bubbles: true }));
+      await new Promise((r) => setTimeout(r, 20));
+      findButton('Improve').click();
+      await waitFor(() => monitorTarget !== null);
+      const progress = Object.assign(new Event('downloadprogress'), { loaded: 0.42 });
+      monitorTarget!.dispatchEvent(progress);
+      await waitFor(() =>
+        (document.querySelector('.editor-view')!.textContent ?? '').includes('42%'),
+      );
+      findButton('Stop').click();
+      expect(seenSignal?.aborted).toBe(true);
+      await waitFor(
+        () => !(document.querySelector('.editor-view')!.textContent ?? '').includes('42%'),
+      );
+    } finally {
+      delete g.LanguageModel;
+    }
+  });
+
   it('filters the list with the search box', async () => {
     await createPrompt({ title: 'Email reply', body: 'a' });
     await createPrompt({ title: 'Bug report', body: 'b' });

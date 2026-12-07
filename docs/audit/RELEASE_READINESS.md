@@ -1,5 +1,75 @@
 # Release Readiness: Prompt Vault 1.2.0 (with the 1.1.0 assessment)
 
+## 1.2.0 final quality gate (2026-12-07)
+
+**Verdict: RELEASE CANDIDATE, NOT YET READY TO UPLOAD.** The code is ready on every gate that
+can be checked on this machine. The rest must happen in this order:
+
+1. The owner approves and commits.
+2. The package is rebuilt from that clean commit, passes `verify:package -- --release`, gets a
+   new SHA-256, and passes the E2E suites from the unzipped package.
+3. A person completes the release-blocking items of `docs/HUMAN_VERIFICATION_CHECKLIST.md`
+   (HV-01 to HV-05 and HV-13 at least).
+
+No issue of any severity is open. Nothing was committed, uploaded, published or deleted.
+
+### Release gates
+
+| Gate                                                                      | Result                                                                     |
+| ------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| No open P0, P1 or P2                                                      | Met (no open issue at all)                                                 |
+| Typecheck, lint, no em dash, formatting                                   | Met                                                                        |
+| Unit and integration tests                                                | Met: 531 / 531 in 39 files                                                 |
+| Real-Chrome smoke, deep audit, features, accessibility on `dist/`         | Met (counts in TEST_REPORT.md)                                             |
+| No user-visible performance regression against 1.1                        | Met: first rows 2.4 to 4.4 times sooner at 1,000 and 5,000; nothing slower |
+| No new permission, network call, remote code, `eval`, telemetry           | Met                                                                        |
+| Device-only data never synced; no silent cloud AI                         | Met (tests; the sync clash guard never writes to sync)                     |
+| Package built from a clean commit, `verify:package -- --release`, new SHA | **Not met: waiting for the owner's approval to commit**                    |
+| E2E from the packaged zip                                                 | **Not met: follows the package**                                           |
+| Real ChatGPT, Claude, Gemini, Gmail (HV-01 to HV-04)                      | **Not met: no test accounts (requires human verification)**                |
+| Two real devices on one Chrome Sync account (HV-05)                       | **Not met: requires human verification**                                   |
+| Windows, macOS, Chrome 116, NVDA, VoiceOver (HV-06 to HV-10)              | **Not met: blocked by environment**                                        |
+| Native Bangla review (HV-11)                                              | **Not met: Pending Native Review** (review document ready)                 |
+| On-device AI model download (HV-12)                                       | **Not met: needs the owner's approval to download**                        |
+
+The store listing names ChatGPT, Claude, Gemini, Gmail and Notion. Those claims stand only after
+HV-01 to HV-04 pass; if the owner cannot run them, the listing should say "works in most text
+fields" instead of naming sites.
+
+### Scores (out of 10)
+
+"Prev" is the final stabilization report below; "Now" is this round. Confidence says how much
+of the score rests on direct evidence from this environment.
+
+| Category                         | Prev | Now | Evidence for the change                                                                               | Confidence                    |
+| -------------------------------- | ---: | --: | ----------------------------------------------------------------------------------------------------- | ----------------------------- |
+| Feature completeness             |  8.0 | 8.0 | Unchanged (no new features)                                                                           | High                          |
+| Core functionality               |  8.5 | 8.5 | Unchanged; all suites pass                                                                            | Medium: local pages only      |
+| Insertion engine                 |  8.0 | 8.0 | Unchanged; real editors still untested                                                                | Medium                        |
+| Template engine                  |  8.0 | 8.0 | Unchanged                                                                                             | Medium                        |
+| Data integrity and sync          |  8.5 | 9.0 | Sync clash guard (silent loss closed), Undo retry, restore order; real two-device sync still untested | Medium: simulated sync        |
+| Backup and recovery              |  9.0 | 9.0 | Restore order fixed; was already strong                                                               | High                          |
+| Security                         |  8.5 | 8.5 | No new surface; no external pen test                                                                  | Medium                        |
+| Privacy                          |  9.0 | 9.0 | A privacy flaw in the new guard was found and fixed before release; PRIVACY.md version corrected      | High                          |
+| Performance                      |  8.5 | 9.0 | PV-067 fixed: first rows 4x sooner at 5,000; clean interleaved run                                    | Medium: headless, one machine |
+| Accessibility (not a WCAG claim) |  7.5 | 8.0 | Text follows Chrome's font size, labels wrap, icon close button; 36 scripted checks; no screen reader | Low to medium                 |
+| UI and microcopy                 |  8.0 | 8.5 | Filter labels, AI progress and Stop, clearer Undo failure with Try again                              | Medium                        |
+| Bangla                           |  7.0 | 7.5 | One term per idea, 74 strings fixed, generated review document with checks; Pending Native Review     | Low                           |
+| Compatibility                    |  6.0 | 6.0 | Unchanged: real sites and other OSes untested                                                         | Low                           |
+| Code quality and tests           |  9.0 | 9.0 | 27 more unit tests, 5 more browser checks, failing test before each fix                               | High                          |
+| Store and docs accuracy          |  9.0 | 9.0 | Docs corrected (PV-062, PRIVACY version); listing claims still depend on HV-01 to HV-04               | High                          |
+| **Overall**                      |  8.3 | 8.6 | Capped by untested real sites, real sync, other OSes, screen readers and native Bangla review         | Medium                        |
+
+No category is 10. Each one still has a part that could not be tested here, listed above.
+
+### Package
+
+The previous package (`c7b7db04...`, built from an uncommitted tree) is **not** the release: it
+predates this round. The new package, its SHA-256 and the packaged E2E results will be recorded
+here after the owner approves the commit.
+
+---
+
 ## 1.2.0 final stabilization (2026-12-07)
 
 **Verdict: READY WITH DOCUMENTED LIMITATIONS. Upload only after the owner commits, repackages

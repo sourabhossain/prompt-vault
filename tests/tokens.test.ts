@@ -16,6 +16,17 @@ describe('design tokens: single source consumed everywhere', () => {
     expect(css).toContain('prefers-reduced-motion: reduce');
   });
 
+  it("extension pages follow the browser's text size; the in-page UI keeps fixed sizes", () => {
+    // Chrome's "Font size" setting changes the root size: rem follows it, px does not. Inside
+    // someone else's page, rem would follow that site's root size instead, so it stays px.
+    const page = tokensCss(':root');
+    for (const token of ['fs-meta', 'fs-body', 'fs-title', 'fs-page', 'control-h', 'row-h'])
+      expect(page).toMatch(new RegExp(`--pv-${token}: [\\d.]+rem;`));
+    expect(page).not.toMatch(/--pv-fs-[a-z]+: \d+px/);
+    expect(tokensCss(':host')).toMatch(/--pv-fs-body: 13px/);
+    expect(tokensCss(':host')).not.toMatch(/--pv-fs-[a-z]+: [\d.]+rem/);
+  });
+
   it('scopes to the given selector (:root for pages, :host for shadow)', () => {
     expect(tokensCss(':host')).toContain(':host {');
     expect(tokensCss(':root')).toContain(':root {');

@@ -2,7 +2,8 @@
 
 #app {
   display: grid;
-  grid-template-columns: 236px minmax(0, 1fr);
+  /* rem, so the sidebar grows with Chrome's font size instead of cutting labels (236px at 16px). */
+  grid-template-columns: 14.75rem minmax(0, 1fr);
   min-height: 100vh;
 }
 
@@ -50,7 +51,7 @@
   align-items: center;
   gap: 10px;
   min-height: 34px;
-  padding: 0 10px;
+  padding: 4px 10px;
   border-radius: var(--pv-radius-control);
   color: var(--pv-fg-muted);
   text-decoration: none;
@@ -75,9 +76,8 @@
 .nav-label {
   flex: 1;
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  /* Wrap rather than cut off a long label (large text, longer translations). */
+  overflow-wrap: anywhere;
 }
 
 .nav-item:hover {
@@ -267,11 +267,15 @@
 
 .controls {
   display: flex;
+  flex-wrap: wrap;
   gap: var(--pv-space-2);
 }
 
+/* Each menu keeps room for its current value ("Recently used", "All categories"); when the
+   list pane is too narrow for all of them in one row, the row wraps instead of cutting the
+   labels short. */
 .controls .control {
-  flex: 1;
+  flex: 1 1 9.5rem;
   min-width: 0;
   min-height: 30px;
   font-size: var(--pv-fs-meta);

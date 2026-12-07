@@ -27,18 +27,19 @@ any of these tests.
 
 ### Local fixture matrix (this machine, real Chrome, built extension)
 
-| Editor type or flow                                                         | Evidence                   | Result                            |
-| --------------------------------------------------------------------------- | -------------------------- | --------------------------------- |
-| `<textarea>`, `<input>` with `maxlength`, password excluded                 | `e2e-smoke`, `e2e-audit`   | Passed                            |
-| Plain `contenteditable`, after Bangla text                                  | `e2e-smoke`, `e2e-audit`   | Passed                            |
-| `srcdoc` iframe editor, `about:blank` window                                | `e2e-audit`                | Passed                            |
-| Page that steals typing ("type anywhere")                                   | `e2e-smoke` fill-in form   | Passed                            |
-| Per-site pause and trigger                                                  | `e2e-smoke`                | Passed                            |
-| Quick Capture from the popup button (Bangla, 99,000 chars, restricted page) | `e2e-features`             | Passed                            |
-| Bulk actions, CSV, packs, workflows, backup and restore                     | `e2e-features` (56 checks) | Passed                            |
-| Workflow progress across a browser restart                                  | `e2e-features`             | Passed                            |
-| Keyboard, focus, dialogs, reflow at 320 and 640 px                          | `e2e-a11y` (31 checks)     | Passed                            |
-| ProseMirror-like editor, open shadow DOM, top-layer dialogs                 | jsdom tests                | Passed (simulated, not a browser) |
+| Editor type or flow                                                         | Evidence                   | Result                                 |
+| --------------------------------------------------------------------------- | -------------------------- | -------------------------------------- |
+| `<textarea>`, `<input>` with `maxlength`, password excluded                 | `e2e-smoke`, `e2e-audit`   | Passed                                 |
+| Plain `contenteditable`, after Bangla text                                  | `e2e-smoke`, `e2e-audit`   | Passed                                 |
+| `srcdoc` iframe editor, `about:blank` window                                | `e2e-audit`                | Passed                                 |
+| Page that steals typing ("type anywhere")                                   | `e2e-smoke` fill-in form   | Passed                                 |
+| Per-site pause and trigger                                                  | `e2e-smoke`                | Passed                                 |
+| Quick Capture from the popup button (Bangla, 99,000 chars, restricted page) | `e2e-features`             | Passed                                 |
+| Bulk actions, CSV, packs, workflows, backup and restore                     | `e2e-features` (56 checks) | Passed                                 |
+| Workflow progress across a browser restart                                  | `e2e-features`             | Passed                                 |
+| Keyboard, focus, dialogs, reflow at 320 and 640 px, Chrome font size 24 px  | `e2e-a11y` (36 checks)     | Passed                                 |
+| Two devices saving on top of the same version (sync clash)                  | `tests/sync-clash.test.ts` | Passed (simulated sync, not a browser) |
+| ProseMirror-like editor, open shadow DOM, top-layer dialogs                 | jsdom tests                | Passed (simulated, not a browser)      |
 
 The context-menu entry and the Quick Capture keyboard shortcut were not driven: headless Chrome
 has no context menu and reports commands as unassigned. Both call the same capture code the
@@ -57,10 +58,18 @@ popup button uses, which was driven. Status: Requires human verification.
 
 No claim is made about any platform marked Blocked.
 
-On-device AI probe (headless Chrome 158, extension page): the API exists and reports
-`downloadable`; no model download was started, so no generation was tested. Without the API the
+On-device AI probe (headless Chrome 158, extension page, final quality gate): `availability()`
+with the same options the extension uses reports `downloadable` for English, Spanish, Japanese,
+German and French, and `unavailable` for Bangla, so Chrome itself confirms the Bangla limit
+(PV-047). The probe made no network request from the extension. No model download was started
+(it needs the owner's approval and can be large), so generation, download progress and Stop
+were tested with a stand-in `LanguageModel` in unit tests, not with Chrome's model (HV-12). Without the API the
 AI buttons are hidden; while the model is not downloaded the editor says the first use downloads
 it (PV-078).
+
+CSS added in this round (`rem`, `min()`, `overflow-wrap: anywhere`) works in Chrome 80 and
+later, inside the declared minimum of Chrome 116. The AI `monitor` option is used only where
+Chrome provides the Prompt API; elsewhere the AI buttons stay hidden as before.
 
 ### Versions on one Chrome Sync account
 

@@ -372,3 +372,54 @@ export async function readWhatsNew(): Promise<string | null> {
 export async function clearWhatsNew(): Promise<void> {
   await chrome.storage.local.remove(STORAGE_KEYS.whatsNew);
 }
+
+// --- Sync clash recovery (PV-080) --------------------------------------------------------------
+
+export interface SyncRecovery {
+  /** Prompts another device's sync removed while they were active here; kept device-only. */
+  pending: Prompt[];
+  /** Not yet shown to the user: edits kept in Earlier versions, prompts kept on this device. */
+  notice: { edits: number; kept: number };
+}
+
+export async function readSyncRecovery(): Promise<SyncRecovery> {
+  const v = await getLocal<Partial<SyncRecovery>>(STORAGE_KEYS.syncRecovery, {});
+  return {
+    pending: Array.isArray(v.pending) ? v.pending : [],
+    notice: { edits: v.notice?.edits ?? 0, kept: v.notice?.kept ?? 0 },
+  };
+}
+
+/** Record what a sync clash would have lost: newer local text goes to Earlier versions. */
+export async function recordSyncLosses(edited: Prompt[], missing: Prompt[]): Promise<void> {
+  for (const p of edited)
+    await pushHistoryVersion(p.id, { title: p.title, body: p.body, savedAt: p.updatedAt });
+  await withLocalLock(async () => {
+    const cur = await readSyncRecovery();
+    const have = new Set(cur.pending.map((p) => p.id));
+    for (const p of missing) if (!have.has(p.id)) cur.pending.push(p);
+    cur.notice.edits += edited.length;
+    await chrome.storage.local.set({ [STORAGE_KEYS.syncRecovery]: cur });
+  });
+}
+
+/** Called after the kept prompts were written: clear them and count them for the notice. */
+export async function settleSyncRecovery(ids: readonly string[], kept: number): Promise<void> {
+  await withLocalLock(async () => {
+    const cur = await readSyncRecovery();
+    const done = new Set(ids);
+    cur.pending = cur.pending.filter((p) => !done.has(p.id));
+    cur.notice.kept += kept;
+    await chrome.storage.local.set({ [STORAGE_KEYS.syncRecovery]: cur });
+  });
+}
+
+/** The user has seen the notice. */
+export async function clearSyncNotice(): Promise<void> {
+  await withLocalLock(async () => {
+    const cur = await readSyncRecovery();
+    cur.notice = { edits: 0, kept: 0 };
+    if (cur.pending.length === 0) await chrome.storage.local.remove(STORAGE_KEYS.syncRecovery);
+    else await chrome.storage.local.set({ [STORAGE_KEYS.syncRecovery]: cur });
+  });
+}

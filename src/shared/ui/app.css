@@ -471,8 +471,8 @@ textarea.input {
 
 .toast-close {
   opacity: 0.72;
-  font-size: 16px;
-  line-height: 1;
+  line-height: 0;
+  padding: 6px;
 }
 
 .toast-close:hover {

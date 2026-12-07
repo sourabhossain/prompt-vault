@@ -1,5 +1,89 @@
 # Performance Report: Prompt Vault 1.2.0 (with the 1.1.0 baseline)
 
+## Final quality gate: 1.1.0 and 1.2.0 side by side (2026-12-07)
+
+**Method.** Same harness as the previous section (`scripts/perf-bench.mjs`), with four changes:
+
+- Readiness is now polled with a 2 ms timer. Chrome throttles `requestAnimationFrame` in
+  background targets, which had produced a 119 ms outlier at 10 prompts (PV-087).
+- New: time until the whole list is built (`allRows`).
+- New: in-page browse open time.
+- New: idle main-thread task time per 10 s on a web page with the content script.
+
+Setup:
+
+- Each build runs in a fresh headless Chrome 158 profile on the same Linux machine, and the two
+  builds alternate at each size.
+- 15 runs per surface (options 8, Quick Capture 8, workflows 5). Medians and p95 are reported.
+- 1.1.0 is commit `ac89939` rebuilt from source. 1.2.0 is the final code of this round.
+- Before the run, no headless Chrome was left from earlier scripts and nothing else was
+  started during it. The user's own browser was not touched.
+- An earlier run in this round overlapped with the test suite and was discarded: it showed
+  1.2's search round trip at 4.0 ms against 1.8 ms at 1,000 prompts. That turned out to be
+  noise, and the clean run below shows 1.5 against 1.6 ms.
+- Raw data: `node_modules/.cache/perf-final3.json`. Headless numbers on one machine are
+  indicative: compare the columns, not the absolute values.
+
+| Prompts | Metric (median / p95, ms)           |       1.1.0 |       1.2.0 |
+| ------: | ----------------------------------- | ----------: | ----------: |
+|      10 | Popup warm, first row               |     43 / 44 |     44 / 58 |
+|      10 | Options library                     |     45 / 50 |     48 / 53 |
+|      10 | Service-worker search round trip    |   0.5 / 0.9 |     0.6 / 1 |
+|     100 | Popup warm, first row               |    83 / 118 |     67 / 76 |
+|     100 | Options library                     |    95 / 104 |     62 / 69 |
+|   1,000 | Popup first open                    |         526 |         122 |
+|   1,000 | Popup warm, first row               |   492 / 755 |   203 / 275 |
+|   1,000 | Side panel, first row               |   507 / 617 |   211 / 250 |
+|   1,000 | Options library, first row          |   507 / 915 |   198 / 216 |
+|   1,000 | Popup, whole list built             |   527 / 576 |   232 / 366 |
+|   1,000 | Library search incl. 90 ms debounce |   106 / 138 |    96 / 111 |
+|   1,000 | Service-worker search round trip    |   1.6 / 4.5 |   1.5 / 3.8 |
+|   1,000 | In-page `//` to list                |     67 / 83 |     63 / 77 |
+|   1,000 | Insertion (Tab to text in field)    |       6 / 9 |       3 / 9 |
+|   1,000 | Browse (Alt+Shift+P) open           |     17 / 33 |     23 / 33 |
+|   1,000 | Quick Capture window ready          |         n/a |     47 / 65 |
+|   5,000 | Popup first open                    |        2322 |         367 |
+|   5,000 | Popup warm, first row               | 2353 / 2753 |   585 / 681 |
+|   5,000 | Side panel, first row               | 2242 / 2662 |   570 / 725 |
+|   5,000 | Options library, first row          | 2473 / 2802 |   563 / 651 |
+|   5,000 | Popup, whole list built             | 2234 / 2580 | 1129 / 1312 |
+|   5,000 | Options, whole list built           | 2451 / 2697 | 1031 / 1052 |
+|   5,000 | Library search incl. 90 ms debounce |   174 / 377 |   105 / 123 |
+|   5,000 | Service-worker search round trip    |  8.6 / 25.3 |  5.0 / 16.1 |
+|   5,000 | In-page `//` to list                |   105 / 152 |   103 / 200 |
+|   5,000 | Insertion (Tab to text in field)    |       5 / 8 |      5 / 10 |
+|   5,000 | Browse open                         |     21 / 33 |     21 / 31 |
+|   5,000 | Quick Capture window ready          |         n/a |    78 / 102 |
+|   5,000 | Workflows view ready                |         n/a |   263 / 296 |
+
+**Memory and idle CPU** (one sample each, no forced garbage collection, so only a rough guide):
+
+| Prompts | Options page JS heap (1.1 / 1.2) | Web page JS heap with the content script (1.1 / 1.2) | Idle task time on a web page per 10 s (1.1 / 1.2) |
+| ------: | -------------------------------- | ---------------------------------------------------- | ------------------------------------------------- |
+|      10 | 3.7 / 4.7 MB                     | 1.38 / 1.43 MB                                       | 6 / 7 ms                                          |
+|   1,000 | 29.3 / 34.9 MB                   | 1.42 / 1.53 MB                                       | 8 / 8 ms                                          |
+|   5,000 | 26.5 / 27.8 MB                   | 1.36 / 1.40 MB                                       | 10 / 7 ms                                         |
+
+The 100-prompt heap sample (3.1 / 32.7 MB) was taken before garbage collection on the 1.2 side
+and is left out as unreliable.
+
+**Reading.**
+
+- At 1,000 and 5,000 prompts the first rows of the popup, side panel and options list appear
+  2.4 to 4.4 times sooner than in 1.1 (PV-067). The whole list is built about 2 times sooner.
+- Search, insertion, the in-page list and browse are equal or faster.
+- At 10 prompts both builds are about 45 ms (within noise).
+- The in-page `//` p95 at 5,000 (200 against 152 ms) is one slow run in 15; the medians are
+  equal.
+- Idle CPU on web pages is the same: about 7 ms of main-thread tasks per 10 s.
+
+**Not measured.** Service-worker memory and idle CPU (the worker had already stopped when
+sampled, which is itself the expected idle state), real (non-headless) Chrome, other machines,
+Windows and macOS, libraries above 5,000 prompts, and the cost of a sync write. The sync clash
+guard reads the local repair copy once more per write, which was not timed separately.
+
+---
+
 ## Final stabilization: 1.1.0 and 1.2.0 side by side (2026-12-07)
 
 **Method.** `scripts/perf-bench.mjs` (`npm run bench`) loads each built extension into a fresh

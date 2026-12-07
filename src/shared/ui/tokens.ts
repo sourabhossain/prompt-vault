@@ -46,18 +46,19 @@ const STRUCTURE = `
 `;
 
 // Type scale for extension pages. Anek Bangla has a compact em box, so sizes sit one step
-// above the system-font scale for the same optical size.
+// above the system-font scale for the same optical size. In rem (px / 16), so the pages follow
+// Chrome's font size setting; at the default size they render exactly as the px values did.
 const PAGE_TYPE = `
   --pv-font: ${PAGE_FONT};
-  --pv-fs-meta: 12px;
-  --pv-fs-secondary: 13px;
-  --pv-fs-body: 14px;
-  --pv-fs-emphasis: 15px;
-  --pv-fs-title: 17px;
-  --pv-fs-page: 26px;
+  --pv-fs-meta: 0.75rem;
+  --pv-fs-secondary: 0.8125rem;
+  --pv-fs-body: 0.875rem;
+  --pv-fs-emphasis: 0.9375rem;
+  --pv-fs-title: 1.0625rem;
+  --pv-fs-page: 1.625rem;
   --pv-lh: 1.5;
-  --pv-control-h: 34px;
-  --pv-row-h: 48px;
+  --pv-control-h: 2.125rem;
+  --pv-row-h: 3rem;
 `;
 
 // Type scale for the in-page UI (system font, denser: it floats over someone else's page).
@@ -171,14 +172,14 @@ const DARK = `
 
 // Comfortable density: larger controls/rows and type for users who prefer more air.
 const COMFORTABLE_PAGE = `
-  --pv-fs-meta: 13px;
-  --pv-fs-secondary: 14px;
-  --pv-fs-body: 15px;
-  --pv-fs-emphasis: 16px;
-  --pv-fs-title: 18px;
+  --pv-fs-meta: 0.8125rem;
+  --pv-fs-secondary: 0.875rem;
+  --pv-fs-body: 0.9375rem;
+  --pv-fs-emphasis: 1rem;
+  --pv-fs-title: 1.125rem;
   --pv-lh: 1.6;
-  --pv-control-h: 38px;
-  --pv-row-h: 56px;
+  --pv-control-h: 2.375rem;
+  --pv-row-h: 3.5rem;
 `;
 const COMFORTABLE_INPAGE = `
   --pv-fs-meta: 12px;

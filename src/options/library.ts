@@ -41,6 +41,7 @@ import { actionButton, guarded } from '../shared/ui/actions';
 import { renderEditor, type EditorSaveData } from '../shared/ui/editor';
 import { plusIcon, searchIcon } from '../shared/ui/icons';
 import {
+  appendRows,
   enableRovingFocus,
   renderEmpty,
   renderPromptRow,
@@ -695,30 +696,37 @@ function listBody(ctx: OptionsContext, refill: () => void = () => ctx.render()):
     row.prepend(box);
   };
   if (state.view === 'trash') {
-    for (const { prompt } of rows) {
+    appendRows(list, rows, ({ prompt }) => {
       const row = trashRow(ctx, prompt, now);
       withCheckbox(row, prompt);
-      list.append(row);
-    }
+      return row;
+    });
     return list;
   }
   const handlers = rowHandlers(ctx);
   const env = { extras: state.extras, active: state.active };
-  rows.forEach(({ prompt, titleMatches }, i) => {
-    const row = renderPromptRow(prompt, handlers, {
-      categoryName: categoryName(ctx, prompt.category),
-      now,
-      titleMatches,
-      selected: state.selectedId === prompt.id,
-      openLabel: t('rowOpenEdit'),
-      hideEdit: true,
-      trigger: ctx.state.settings.triggerSequence,
-      resolve: (p) => resolvePrompt(p, env),
-    });
-    if (i === 0 || state.selectedId === prompt.id) row.tabIndex = 0;
-    withCheckbox(row, prompt);
-    list.append(row);
-  });
+  // The open prompt's row is built right away, so it is marked and focusable from the start.
+  const selectedAt = rows.findIndex((r) => r.prompt.id === state.selectedId);
+  appendRows(
+    list,
+    rows,
+    ({ prompt, titleMatches }, i) => {
+      const row = renderPromptRow(prompt, handlers, {
+        categoryName: categoryName(ctx, prompt.category),
+        now,
+        titleMatches,
+        selected: state.selectedId === prompt.id,
+        openLabel: t('rowOpenEdit'),
+        hideEdit: true,
+        trigger: ctx.state.settings.triggerSequence,
+        resolve: (p) => resolvePrompt(p, env),
+      });
+      if (i === 0 || state.selectedId === prompt.id) row.tabIndex = 0;
+      withCheckbox(row, prompt);
+      return row;
+    },
+    selectedAt + 1,
+  );
   enableRovingFocus(list);
   return list;
 }

@@ -1,0 +1,280 @@
+# Human Verification Checklist: Prompt Vault 1.2.0
+
+These checks need a person, real accounts or another operating system, so the automated
+audit could not run them. Each one says what you need, what to do, what should happen, what
+counts as a failure, what to save as evidence, and how serious a failure is.
+
+**Before you start**
+
+- Use the release package: `release/prompt-vault-1.2.0.zip`, built from a committed tree, with
+  `npm run verify:package -- --release` passing. Note its SHA-256 at the top of your results.
+  Never use a zip from `release/quarantine/` or `release/superseded/`.
+- Use a test Chrome profile and test accounts, not your everyday profile.
+- **Never press Send, Post or Submit with real content.** Every check below stops before sending.
+  The only exception is HV-01 to HV-04 step S13, which is optional and uses a harmless test
+  message in a test conversation.
+- When something fails: Options, then About, then **Copy diagnostics**, and paste the result
+  into the notes. It lists event names only, never prompt text.
+
+**Severity if failed**
+
+| Level | Meaning                                                                        |
+| ----- | ------------------------------------------------------------------------------ |
+| P0    | Data loss or a privacy leak. Do not release.                                   |
+| P1    | A core action (insert, save, sync) fails on a main site or OS. Do not release. |
+| P2    | A feature fails but the text is never lost (for example it is copied instead). |
+| P3    | Cosmetic or rare.                                                              |
+
+**Results summary** (fill in as you go)
+
+| Test                               | Result                        | Tester and date | Evidence file |
+| ---------------------------------- | ----------------------------- | --------------- | ------------- |
+| HV-01 ChatGPT                      | ☐ Pass ☐ Fail                 |                 |               |
+| HV-02 Claude                       | ☐ Pass ☐ Fail                 |                 |               |
+| HV-03 Gemini                       | ☐ Pass ☐ Fail                 |                 |               |
+| HV-04 Gmail                        | ☐ Pass ☐ Fail                 |                 |               |
+| HV-05 Two-device Chrome Sync       | ☐ Pass ☐ Fail                 |                 |               |
+| HV-06 Windows                      | ☐ Pass ☐ Fail                 |                 |               |
+| HV-07 macOS                        | ☐ Pass ☐ Fail                 |                 |               |
+| HV-08 Minimum Chrome version (116) | ☐ Pass ☐ Fail                 |                 |               |
+| HV-09 NVDA (Windows)               | ☐ Pass ☐ Fail                 |                 |               |
+| HV-10 VoiceOver (macOS)            | ☐ Pass ☐ Fail                 |                 |               |
+| HV-11 Native Bangla review         | ☐ Pass ☐ Fail                 |                 |               |
+| HV-12 On-device AI                 | ☐ Pass ☐ Fail ☐ Not available |                 |               |
+| HV-13 Final packaged extension     | ☐ Pass ☐ Fail                 |                 |               |
+
+---
+
+## Test prompts (create these once)
+
+Open the toolbar popup, choose **New prompt**, and save these three:
+
+1. Title `PV multi`, shortcut `pvm`, body:
+
+   ```text
+   First line
+   Second line
+   {{cursor}}
+   ```
+
+2. Title `PV vars`, shortcut `pvv`, body: `Hello {{name}}, please reply in a {{tone:formal|casual}} tone.`
+3. Title `PV বাংলা`, shortcut `pvb`, body: `নমস্কার {{নাম}}, আপনার বার্তাটি পেয়েছি। 🙂👍🏽`
+
+## Real-site procedure (used by HV-01 to HV-04)
+
+Run each step in the site's main message box. Write ✅ or ❌ next to each step number in the
+site's result line.
+
+| Step | Do this                                                                                      | Expected result                                                                                      |
+| ---- | -------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| S1   | Click the message box and type `//`                                                          | The Prompt Vault list opens next to the caret                                                        |
+| S2   | Type `multi`, use the arrow keys, press Tab                                                  | The highlight moves with the arrows; `//multi` is replaced by the two lines, caret on the third line |
+| S3   | Type `//pvm` and a space                                                                     | The prompt appears at once (shortcut expansion)                                                      |
+| S4   | Type `//vars`, press Tab, fill `name` and pick `casual`, press Enter                         | A small form opens; the finished sentence is inserted with your values                               |
+| S5   | Type some words first, then `//multi` and Tab                                                | Your words stay; only `//multi` is replaced                                                          |
+| S6   | Put the caret in the middle of existing text and insert                                      | Text before and after the caret is unchanged; caret ends after the inserted text                     |
+| S7   | Switch to a Bangla keyboard (Avro or Google Input Tools), type a Bangla word, then `//বাংলা` | Composition is not interrupted; the Bangla prompt inserts with the emoji intact                      |
+| S8   | Press Ctrl+Z (Cmd+Z on Mac) after an insertion                                               | The insertion is undone, or the site's own undo behaves sensibly; nothing else is lost               |
+| S9   | Press Alt+Shift+P                                                                            | The browse list opens; search, preview and insert work                                               |
+| S10  | Options, Settings: change the trigger to `;;`, back on the site type `;;`                    | The list opens with the new trigger (change it back afterwards)                                      |
+| S11  | Select a sentence on the page, right-click, **Save selection to Prompt Vault**               | Quick Capture opens with exactly that sentence; saving adds it to the library                        |
+| S12  | After an insertion, check that the site's Send button became active                          | The site has registered the text (Send enabled), but **do not press it**                             |
+| S13  | Optional, test conversation only: send a harmless test message such as `test`                | The sent message contains exactly the inserted text                                                  |
+| S14  | Reload the page with a draft in the box; also resize the window                              | The site keeps or drops its draft as it normally does; no Prompt Vault errors; layout not broken     |
+
+**Failure signs:** text inserted twice or in the wrong place; the site does not register the text
+(Send stays disabled, or the text disappears when you click elsewhere); the list does not open;
+existing text is changed; Bangla letters broken apart; the page layout breaks; a red error from
+Prompt Vault on `chrome://extensions`.
+
+**Evidence:** a screen recording of S1 to S9 (no personal content visible), the diagnostics JSON
+for any failure, and the Chrome version (`chrome://version`).
+
+## HV-01 Real ChatGPT
+
+- **Environment:** a test ChatGPT account at chatgpt.com, Chrome stable, the release package.
+- **Steps:** the real-site procedure S1 to S14 in a new chat.
+- **Expected:** every step as in the table.
+- **Severity if failed:** S1 to S6 or S12: P1 (the store listing names ChatGPT). S7 to S11: P2.
+  S13 and S14: P2.
+- Result: S1 ☐ S2 ☐ S3 ☐ S4 ☐ S5 ☐ S6 ☐ S7 ☐ S8 ☐ S9 ☐ S10 ☐ S11 ☐ S12 ☐ S13 ☐ S14 ☐
+
+## HV-02 Real Claude
+
+- **Environment:** a test Claude account at claude.ai, Chrome stable, the release package.
+- **Steps:** S1 to S14 in a new chat.
+- **Severity if failed:** as HV-01 (the listing names Claude).
+- Result: S1 ☐ S2 ☐ S3 ☐ S4 ☐ S5 ☐ S6 ☐ S7 ☐ S8 ☐ S9 ☐ S10 ☐ S11 ☐ S12 ☐ S13 ☐ S14 ☐
+
+## HV-03 Real Gemini
+
+- **Environment:** a test Google account at gemini.google.com.
+- **Steps:** S1 to S14 in a new chat.
+- **Severity if failed:** as HV-01 (the listing names Gemini).
+- Result: S1 ☐ S2 ☐ S3 ☐ S4 ☐ S5 ☐ S6 ☐ S7 ☐ S8 ☐ S9 ☐ S10 ☐ S11 ☐ S12 ☐ S13 ☐ S14 ☐
+
+## HV-04 Real Gmail
+
+- **Environment:** a test Google account; Gmail, **Compose**, addressed to yourself.
+- **Steps:** S1 to S14 in the message body, plus: insert into the **Subject** field (plain field).
+  For S13, only send to your own test address.
+- **Expected extra:** line breaks from `PV multi` become separate lines in the email body.
+- **Severity if failed:** as HV-01 (the listing names Gmail).
+- Result: S1 ☐ S2 ☐ S3 ☐ S4 ☐ S5 ☐ S6 ☐ S7 ☐ S8 ☐ S9 ☐ S10 ☐ S11 ☐ S12 ☐ S13 ☐ S14 ☐ Subject ☐
+
+**If any of HV-01 to HV-04 fails at P1:** fix it before upload, or remove that site's name from
+STORE_LISTING.md (English and Bangla) and the store screenshots.
+
+## HV-05 Two-device Chrome Sync
+
+- **Environment:** two computers, or two Chrome profiles on one computer, signed into the
+  **same test Google account** with sync on (Settings, You and Google, Sync: Extensions on).
+- **Steps:**
+  1. Device A: install the release package. Create prompts `Sync 1`, `Sync 2`, `Sync 3`.
+  2. Device B: install the release package. Wait up to 5 minutes. All three prompts arrive.
+  3. B: edit `Sync 1`'s text; put `Sync 2` in a new workspace; mark `Sync 3` **device-only**.
+  4. A: the edit and the workspace arrive; `Sync 3` disappears from A's list (it now lives on B
+     only), and A shows **no** "changes were kept" notice and no device-only copy of `Sync 3`.
+  5. A: delete `Sync 1`. B: it moves to B's Trash, and Restore on B brings it back on both.
+  6. Concurrent: disconnect B from the network. Edit `Sync 2` on A and differently on B. Reconnect B.
+  7. Offline: with B offline, create `Offline 1` on B. Reconnect. It arrives on A.
+  8. Mixed version: on A, remove the extension and install **1.0.2 from the Chrome Web Store**.
+     On A edit `Sync 2`. On B (1.2) the edit arrives and `Sync 2` **keeps its workspace**. Then
+     let A update to 1.2 (or load the release package) and confirm nothing changes.
+  9. Backup: on B, Data, Export a backup. On A (1.2), Import it in **Update** mode. Nothing is
+     duplicated, workspaces stay.
+- **Expected:** steps 2 to 9 as written. In step 6, Chrome Sync keeps one device's version. On
+  the device whose edit did not win, a notice says changes were kept, and that prompt's
+  **Earlier versions** list holds its text (Restore brings it back). A prompt created offline
+  in step 7 that a clash removed stays on that device as a device-only prompt.
+- **Failure signs:** a prompt missing on one device after 10 minutes; a device-only prompt
+  appearing on the other device (**P0**); in step 4, A keeping a copy of `Sync 3` (**P1**); workspace lost in step 8; duplicates in step 9; the
+  Data page saying "Sync pending" for more than 10 minutes while online.
+- **Evidence:** screenshots of both libraries after steps 4, 6, 8 and 9; the Data page sync
+  status on both devices; diagnostics JSON.
+- **Severity if failed:** device-only leak P0; lost prompt or workspace P1; slow sync P3.
+
+## HV-06 Windows compatibility
+
+- **Environment:** Windows 10 or 11, Chrome stable, the release package.
+- **Steps:** load the package; run S1 to S6 and S9 on any site's textarea (for example a GitHub
+  comment box, without posting); type Bangla with Avro or the Windows Bangla keyboard, then
+  insert; open the popup, side panel and options; turn on Windows **high contrast** (Settings,
+  Accessibility, Contrast themes) and check that the selected row and focus ring stay visible;
+  set Chrome zoom to 200 % and open the popup, side panel and options.
+- **Expected:** everything as on Linux; no horizontal scrolling at 200 %; focus visible in high
+  contrast; Bangla composition not interrupted.
+- **Failure signs:** Alt+Shift+P does nothing or types a character; text inserted in the wrong
+  place; invisible focus in high contrast; fonts with boxes instead of Bangla letters.
+- **Evidence:** screenshots of the popup and options in normal and high-contrast mode; Windows
+  and Chrome versions.
+- **Severity if failed:** insertion failure P1; high-contrast focus P2; layout P3.
+
+## HV-07 macOS compatibility
+
+- **Environment:** macOS 13 or later, Chrome stable, the release package.
+- **Steps:** as HV-06, plus: in the options page press Cmd+Z after a bulk action (Undo runs); in
+  the browse list press the Option-key shortcuts (Option+Enter) and check that no special
+  character is typed into the page; System Settings, Accessibility, Display: **Reduce motion**
+  on, open the popup (no sliding animation).
+- **Expected:** everything as on Linux; Cmd shortcuts instead of Ctrl; no stray characters.
+- **Failure signs:** `å` or `ø` typed into the page; Cmd+Z ignored; animations with Reduce motion on.
+- **Evidence:** screenshots; macOS and Chrome versions.
+- **Severity if failed:** insertion failure P1; shortcut problems P2; motion P3.
+
+## HV-08 Minimum supported Chrome version (116)
+
+- **Environment:** Chrome 116 (for example a portable or archived build in a throwaway profile,
+  with updates off). The manifest declares `minimum_chrome_version: 116`.
+- **Steps:** load the release package; confirm the service worker starts without errors; run
+  S1, S2, S4 and S9 on a plain textarea; open the side panel (Chrome 116 has the side panel
+  API); open every options view; export and import a backup.
+- **Expected:** all work. Features that need a newer Chrome (on-device AI) are simply hidden.
+- **Failure signs:** errors on `chrome://extensions`; a blank options view; the side panel missing.
+- **Evidence:** `chrome://version` screenshot, errors copied from `chrome://extensions`.
+- **Severity if failed:** P1 if the core fails (then raise `minimum_chrome_version` to the
+  oldest version that passes); P2 for a single view.
+
+## HV-09 NVDA screen reader (Windows)
+
+- **Environment:** Windows, NVDA (latest), Chrome stable.
+- **Steps:**
+  1. Open the toolbar popup (on the New Tab page, where extensions cannot run, Alt+Shift+P
+     opens it; on other pages Alt+Shift+P opens the in-page browse list instead, test both).
+     Tab to the search box: NVDA reads its label. Arrow down into the list: each row is read
+     with its title and position.
+  2. In a text field, type `//`: NVDA announces the suggestion list and the selected item as you
+     move with the arrows. Press Tab: the insertion is announced.
+  3. Insert `PV vars`: the form's fields are read with their labels; Enter submits.
+  4. Options: use the skip link (first Tab); move through the library list; open **Empty trash**:
+     the dialog is announced with its title, focus is on Cancel, Escape closes it and focus returns.
+  5. Delete a prompt: the "moved to Trash" toast is read once, and its Undo button is reachable.
+  6. Options, Library: turn on selection, tick two prompts: the count and the bulk toolbar are read.
+  7. Workflows: start a workflow; the current step is announced.
+- **Expected:** every control has a spoken name; status changes are spoken exactly once.
+- **Failure signs:** "button" or "clickable" with no name; silent list; focus lost after a dialog;
+  messages read twice.
+- **Evidence:** NVDA speech viewer log (Tools, Speech viewer) saved as text.
+- **Severity if failed:** an unreachable or unnamed core control P2; double announcements P3.
+
+## HV-10 VoiceOver screen reader (macOS)
+
+- **Environment:** macOS, VoiceOver (Cmd+F5), Chrome stable.
+- **Steps:** HV-09 steps 1 to 7 with VoiceOver keys (VO = Control+Option).
+- **Expected and failure signs:** as HV-09.
+- **Evidence:** a screen recording with VoiceOver captions visible.
+- **Severity if failed:** as HV-09.
+
+## HV-11 Native Bangla review
+
+- **Environment:** a native Bangla speaker who knows how software is written in Bangladesh.
+- **Steps:** read `docs/l10n/BANGLA_REVIEW.md` (generated by
+  `node --experimental-strip-types scripts/l10n-review.mjs`), which has every Bangla text next
+  to its English source: UI strings, templates, the starter pack, store listing and screenshot
+  captions. Write notes in its "Reviewer note" columns. Then switch Chrome to Bangla (or start
+  Chrome with `--lang=bn`) and look at the popup, side panel, options views and the in-page
+  list for clipped or overflowing text.
+- **Expected:** natural, consistent wording; no clipped Bangla text.
+- **Failure signs:** wrong meaning, unnatural phrasing, inconsistent terms, broken conjuncts,
+  text cut off.
+- **Evidence:** the review file with notes and the sign-off line filled in.
+- **Severity if failed:** wrong meaning P2; style P3.
+- Until this passes, describe the Bangla text as **Pending Native Review**, never as reviewed.
+
+## HV-12 On-device AI model
+
+- **Environment:** a computer that meets Chrome's requirements for its built-in model (Chrome
+  shows them at `chrome://on-device-internals`); enough free disk space; you agree that Chrome
+  downloads the model (it can be several gigabytes).
+- **Steps:**
+  1. Open a prompt in the editor. Before clicking, the editor says the first use starts a
+     one-time download done by Chrome.
+  2. Click **Improve** on an English prompt. Watch `chrome://on-device-internals` for the download.
+  3. While it downloads, the editor shows the percentage and a **Stop** button; Stop ends the
+     request. Click Improve again and let it finish; then Improve, Variation, Title and Tags
+     each give a result.
+  4. Put Bangla text in the body: the AI buttons explain that Bangla is not supported.
+  5. Turn the network off and run Improve again: it still works (on-device).
+  6. On a computer that does not meet the requirements: the AI row is hidden; everything else works.
+- **Expected:** as written; no request to any server other than Chrome's own model download.
+- **Failure signs:** results while offline fail; a network request from the extension (check the
+  service worker's Network tab); the AI row shown where AI cannot run.
+- **Evidence:** screenshots of the download note, a result, and the offline run.
+- **Severity if failed:** any network request from Prompt Vault P0; wrong availability P2.
+
+## HV-13 Final packaged extension
+
+- **Environment:** a fresh Chrome profile; the release zip.
+- **Steps:**
+  1. `sha256sum release/prompt-vault-1.2.0.zip` matches the hash in RELEASE_READINESS.md and
+     `release/SHA256SUMS`.
+  2. Unzip, Load unpacked, confirm no errors. Onboarding opens.
+  3. Run MANUAL_TESTING.md sections 1 to 3 and 5 to 13.
+  4. Check `chrome://extensions`, Details: permissions are only "Read and change all your data
+     on all websites" (needed to insert text), with no others requested.
+  5. Upload this exact file (same hash) to the Chrome Web Store, never a rebuilt one.
+- **Expected:** hash matches; all sections pass.
+- **Failure signs:** different hash; any error on load; an extra permission warning.
+- **Evidence:** terminal output of step 1; screenshot of the extension details page.
+- **Severity if failed:** hash mismatch or extra permission P0 (do not upload); a failing section
+  per its own severity.

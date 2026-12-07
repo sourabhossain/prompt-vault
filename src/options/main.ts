@@ -5,7 +5,10 @@ import './options.css';
 import { DEFAULT_SETTINGS, STORAGE_KEYS } from '../shared/constants';
 import { emptyExtras, readActiveContext, readExtras, setActiveContext } from '../shared/extras';
 import { applyDocumentLocale, t } from '../shared/i18n';
+import { clearSyncNotice, readSyncRecovery } from '../shared/localData';
+import { toast } from '../shared/ui/toast';
 import {
+  applySyncRecovery,
   getSyncStatus,
   isActive,
   isRestorable,
@@ -503,6 +506,7 @@ chrome.storage.onChanged.addListener((changes, area) => {
         k === STORAGE_KEYS.extrasLocal ||
         k === STORAGE_KEYS.activeContext,
     );
+  if (area === 'local' && keys.includes(STORAGE_KEYS.syncRecovery)) void showSyncNotice();
   if (!relevant) return;
   window.clearTimeout(refreshTimer);
   refreshTimer = window.setTimeout(() => {
@@ -513,6 +517,21 @@ chrome.storage.onChanged.addListener((changes, area) => {
     })();
   }, 150);
 });
+
+/**
+ * PV-080: when a sync clash replaced changes made on this device, say once what was kept (newer
+ * text in Earlier versions, removed prompts as device-only prompts here).
+ */
+async function showSyncNotice(): Promise<void> {
+  await applySyncRecovery().catch(() => 0);
+  const { notice } = await readSyncRecovery();
+  if (notice.edits === 0 && notice.kept === 0) return;
+  await clearSyncNotice();
+  toast(t('syncClashNotice', String(notice.edits), String(notice.kept)), {
+    tone: 'info',
+    duration: 15000,
+  });
+}
 
 async function init(): Promise<void> {
   injectTokens();
@@ -531,6 +550,7 @@ async function init(): Promise<void> {
   const id = idFromHash();
   if (id) openById(id);
   else render();
+  void showSyncNotice();
 }
 
 // Ctrl/Cmd+Z outside text fields undoes the last library action (text fields keep their own).

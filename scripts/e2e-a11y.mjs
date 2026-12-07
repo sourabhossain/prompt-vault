@@ -267,6 +267,37 @@ try {
     }
   }
 
+  // 5b. Text size (WCAG 1.4.4): with Chrome's font size at "Very large" (24 px instead of 16 px)
+  //     the extension pages' text grows with it, nothing scrolls sideways, and no navigation
+  //     label or page title is cut off. Prompt titles and previews are shortened by design.
+  const textSizeProbe = `(() => { const se = document.scrollingElement; const wide = [...document.querySelectorAll('main *')].filter(e => { const r = e.getBoundingClientRect(); return r.width > 0 && r.right > innerWidth + 1 && getComputedStyle(e).position !== 'fixed'; }).slice(0, 3).map(e => e.tagName + '.' + e.className); const cut = [...document.querySelectorAll('.nav-label, .app-title, h1')].filter(e => e.getClientRects().length && e.scrollWidth > e.clientWidth + 1).map(e => e.textContent.trim()); return { body: parseFloat(getComputedStyle(document.body).fontSize), sw: se.scrollWidth, cw: se.clientWidth, wide, cut }; })()`;
+  for (const [view, url, width] of [
+    ['library', optionsUrl('library'), 1280],
+    ['settings', optionsUrl('settings'), 1280],
+    ['data', optionsUrl('data'), 1280],
+    ['privacy', optionsUrl('privacy'), 1280],
+    ['popup', `${ext}/src/popup/index.html`, 800],
+  ]) {
+    const { sid, targetId } = await b.open('about:blank');
+    await b.send('Page.enable', {}, sid);
+    await b.send('Page.setFontSizes', { fontSizes: { standard: 24, fixed: 20 } }, sid);
+    await b.send(
+      'Emulation.setDeviceMetricsOverride',
+      { width, height: 800, deviceScaleFactor: 1, mobile: false },
+      sid,
+    );
+    await b.send('Page.navigate', { url }, sid);
+    await b.waitEval(sid, `!!document.querySelector('main h1, .app-title')`, 10000);
+    await sleep(400);
+    const r = await b.evaluate(sid, textSizeProbe);
+    check(
+      `text size Very large ${view}: text follows Chrome's setting, nothing cut off or scrolling sideways`,
+      r.body >= 20 && r.sw <= r.cw + 1 && r.wide.length === 0 && r.cut.length === 0,
+      `body ${r.body}px, ${r.sw}/${r.cw} ${r.wide.join(', ')}${r.cut.length ? ` cut: ${r.cut.join(' | ')}` : ''}`,
+    );
+    await b.send('Target.closeTarget', { targetId });
+  }
+
   // 6. Reduced motion: durations collapse to zero.
   {
     const { sid, targetId } = await b.open('about:blank');

@@ -134,6 +134,13 @@ export function checkIcon(doc: Document = document): SVGSVGElement {
   return svg;
 }
 
+/** Close (Lucide "x"): dismiss a toast or panel. */
+export function closeIcon(doc: Document = document): SVGSVGElement {
+  const svg = frame(doc);
+  svg.append(line(doc, 18, 6, 6, 18), line(doc, 6, 6, 18, 18));
+  return svg;
+}
+
 /** Magnifier (Lucide "search"): circle lens with a short handle. */
 export function searchIcon(doc: Document = document): SVGSVGElement {
   const svg = frame(doc);

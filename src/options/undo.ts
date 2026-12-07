@@ -66,6 +66,8 @@ export interface UndoOutcome {
   ran: boolean;
   /** Items left alone because they changed after the action. */
   conflicts: number;
+  /** A storage write failed part way; the entry is back on the stack to try again. */
+  failed?: boolean;
 }
 
 // Entries too large for session storage stay in this page's memory only (lost on reload).
@@ -169,6 +171,21 @@ function take(id?: string): Promise<Entry | null> {
   });
 }
 
+/**
+ * Put an entry back after its Undo failed part way. Every step is compare-and-set and safe to
+ * repeat, so running it again finishes what is left and never redoes or overwrites anything.
+ */
+function putBack(entry: Entry): Promise<void> {
+  return withUndoLock(async () => {
+    const stored = await readStored();
+    if (stored.some((e) => e.id === entry.id) || volatile.some((e) => e.id === entry.id)) return;
+    stored.push(entry);
+    stored.sort((a, b) => a.at - b.at);
+    while (stored.length > MAX) stored.shift();
+    if (!(await writeStored(stored))) volatile.push(entry);
+  });
+}
+
 export async function canUndo(): Promise<boolean> {
   const now = Date.now();
   return (await readStored()).some((e) => fresh(e, now)) || volatile.some((e) => fresh(e, now));
@@ -194,8 +211,13 @@ async function run(id: string | undefined): Promise<UndoOutcome> {
   try {
     result = await applyUndo(entry.op);
   } catch {
-    toast(t('toastActionFailed'), { tone: 'error' });
-    return { ran: true, conflicts: 0 };
+    await putBack(entry);
+    await refresh().catch(() => undefined);
+    toast(t('undoFailedRetry', entry.label), {
+      tone: 'error',
+      action: { label: t('actionTryAgain'), run: () => void undoEntry(entry.id) },
+    });
+    return { ran: true, conflicts: 0, failed: true };
   }
   // A failed redraw must not report a successful Undo as failed.
   await refresh().catch(() => undefined);
@@ -258,12 +280,15 @@ export async function applyUndo(op: UndoOp): Promise<UndoResult> {
         for (const { id, before, after } of op.blocks) {
           const i = x.blocks.findIndex((b) => b.id === id);
           const current = i >= 0 ? x.blocks[i]! : null;
+          // Already as it was before the action: an earlier run of this Undo got here.
+          const done = before ? !!current && same(current, before) : !current;
           if (after === null) {
             // Deleted by the action: add it back unless its key has been taken since.
+            if (done) continue;
             if (current || !before || x.blocks.some((b) => b.key === before.key)) conflicts++;
             else x.blocks.push(before);
           } else if (!current || !same(current, after)) {
-            conflicts++;
+            if (!done) conflicts++;
           } else if (before) {
             x.blocks[i] = before;
           } else {
@@ -288,7 +313,8 @@ export async function applyUndo(op: UndoOp): Promise<UndoResult> {
     case 'workflow':
       return n(
         await mutateExtras((x) => {
-          if (x.workflows.some((w) => w.id === op.workflow.id)) return { value: 1, write: false };
+          const found = x.workflows.find((w) => w.id === op.workflow.id);
+          if (found) return { value: same(found, op.workflow) ? 0 : 1, write: false };
           x.workflows.push(op.workflow);
           return { value: 0 };
         }),
@@ -319,7 +345,8 @@ export async function applyUndo(op: UndoOp): Promise<UndoResult> {
     case 'saved-search':
       return n(
         await mutateExtras((x) => {
-          if (x.savedSearches.some((s) => s.id === op.search.id)) return { value: 1, write: false };
+          const found = x.savedSearches.find((s) => s.id === op.search.id);
+          if (found) return { value: same(found, op.search) ? 0 : 1, write: false };
           x.savedSearches.push(op.search);
           return { value: 0 };
         }),
@@ -327,7 +354,8 @@ export async function applyUndo(op: UndoOp): Promise<UndoResult> {
     case 'profile':
       return n(
         await mutateExtras((x) => {
-          if (x.profiles.some((p) => p.id === op.profile.id)) return { value: 1, write: false };
+          const found = x.profiles.find((p) => p.id === op.profile.id);
+          if (found) return { value: same(found, op.profile) ? 0 : 1, write: false };
           x.profiles.push(op.profile);
           for (const w of x.workspaces)
             if (op.workspaces.includes(w.id) && !w.profileId) w.profileId = op.profile.id;
@@ -340,8 +368,8 @@ export async function applyUndo(op: UndoOp): Promise<UndoResult> {
           let conflicts = 0;
           for (const p of x.profiles) {
             if (!Object.hasOwn(op.values, p.id)) continue;
-            if (Object.hasOwn(p.values, op.key)) conflicts++;
-            else p.values[op.key] = op.values[p.id]!;
+            if (!Object.hasOwn(p.values, op.key)) p.values[op.key] = op.values[p.id]!;
+            else if (p.values[op.key] !== op.values[p.id]) conflicts++;
           }
           if (op.local && !x.localKeys.includes(op.key)) x.localKeys.push(op.key);
           return { value: conflicts };
@@ -352,8 +380,9 @@ export async function applyUndo(op: UndoOp): Promise<UndoResult> {
         await mutateExtras((x) => {
           let conflicts = 0;
           for (const r of op.rules) {
-            if (x.siteRules.some((y) => y.host === r.host)) conflicts++;
-            else x.siteRules.push(r);
+            const found = x.siteRules.find((y) => y.host === r.host);
+            if (!found) x.siteRules.push(r);
+            else if (!same(found, r)) conflicts++;
           }
           return { value: conflicts };
         }),

@@ -100,7 +100,9 @@ async function readyTime(b, url, expr, timeout = 15000) {
   const v = await b
     .evaluate(
       sid,
-      `new Promise((r) => { const t = () => (${expr}) ? r(Math.round(performance.now())) : requestAnimationFrame(t); t(); setTimeout(() => r(-1), ${timeout}); })`,
+      // Polled with a 2 ms timer: animation frames are paused or delayed in a background
+      // target, which made a page that was not ready at the first check look up to 100 ms slower.
+      `new Promise((r) => { const t = () => (${expr}) ? r(Math.round(performance.now())) : setTimeout(t, 2); t(); setTimeout(() => r(-1), ${timeout}); })`,
     )
     .catch(() => -1);
   return { ms: v, sid, targetId };
@@ -151,6 +153,21 @@ async function benchOne(build, n) {
       }
       result[`${name}Cold`] = times[0];
       result[`${name}Warm`] = stats(times.slice(1));
+    }
+    // Every row built (PV-067: 1.2 shows the first rows, then appends the rest in batches; 1.1
+    // builds all of them before showing any). Same target for both builds: n rows in the list.
+    const allRows = n > 0 ? `document.querySelectorAll('.results .card').length >= ${n}` : 'true';
+    for (const [name, path] of [
+      ['popupAllRows', 'src/popup/index.html'],
+      ['optionsAllRows', 'src/options/index.html#library'],
+    ]) {
+      const times = [];
+      for (let i = 0; i < 5; i++) {
+        const r = await readyTime(b, `${ext}/${path}`, allRows, 30000);
+        times.push(r.ms);
+        await b.send('Target.closeTarget', { targetId: r.targetId });
+      }
+      result[name] = stats(times);
     }
     // Options page (library view, the dashboard of the extension).
     const optTimes = [];
@@ -228,6 +245,40 @@ async function benchOne(build, n) {
     result.insertion = stats(ins);
     result.pageHeapWithContentScript = await heap(b, pg.sid);
 
+    // Browse list (Alt+Shift+P sends OPEN_BROWSE to the tab; a keyboard command cannot be sent
+    // through CDP, so the extension page sends the same message). Measured from the send until
+    // the in-page panel is in browse mode, on one clock (timeOrigin + now in both contexts).
+    const tabId = await b.evaluate(
+      lib.sid,
+      `chrome.tabs.query({}).then((ts) => ts.find((t) => (t.url || '').startsWith(${JSON.stringify(origin)}))?.id ?? null)`,
+    );
+    const browse = [];
+    for (let i = 0; tabId !== null && i < RUNS; i++) {
+      await b.evaluate(
+        pg.sid,
+        `(() => { document.getElementById('ta').focus(); window.__browseAt = 0; const t = () => { const h = document.querySelector('[data-prompt-vault-host]'); if (h && h.dataset.pvMode === 'browse') window.__browseAt = performance.timeOrigin + performance.now(); else requestAnimationFrame(t); }; t(); return true; })()`,
+      );
+      const sentAt = await b.evaluate(
+        lib.sid,
+        `(() => { const at = performance.timeOrigin + performance.now(); chrome.tabs.sendMessage(${tabId}, { type: 'OPEN_BROWSE' }).catch(() => undefined); return at; })()`,
+      );
+      const openedAt = await b.evaluate(
+        pg.sid,
+        `new Promise((r) => { const t = () => window.__browseAt ? r(window.__browseAt) : setTimeout(t, 5); t(); setTimeout(() => r(-1), 4000); })`,
+      );
+      browse.push(openedAt > 0 ? Math.round(openedAt - sentAt) : -1);
+      await b.key(pg.sid, 'Escape', 'Escape', 27);
+      await sleep(150);
+    }
+    result.browseOpen = stats(browse);
+
+    // CPU while idle: main-thread task time of a page with the content script, over 10 s with
+    // nothing happening. A content script that polls or observes the page would show here.
+    const idle0 = await heap(b, pg.sid);
+    await sleep(10000);
+    const idle1 = await heap(b, pg.sid);
+    result.pageIdleTaskMsPer10s = Math.round((idle1.taskDuration - idle0.taskDuration) * 1000);
+
     // Quick Capture window (1.2 only) and the workflows view.
     const hasCapture = await b.evaluate(
       lib.sid,
@@ -268,6 +319,12 @@ async function benchOne(build, n) {
       const swSid = await b.attach(sw.targetId);
       await b.send('Performance.enable', {}, swSid).catch(() => undefined);
       result.serviceWorkerHeap = await heap(b, swSid).catch(() => null);
+      // Service worker activity while idle (no messages, no alarms expected): task time over 10 s.
+      const w0 = await heap(b, swSid).catch(() => null);
+      await sleep(10000);
+      const w1 = await heap(b, swSid).catch(() => null);
+      result.serviceWorkerIdleTaskMsPer10s =
+        w0 && w1 ? Math.round((w1.taskDuration - w0.taskDuration) * 1000) : null;
     }
   } catch (err) {
     result.error = String(err?.stack ?? err).slice(0, 300);
@@ -285,7 +342,7 @@ for (const n of sizes) {
     report.results.push(r);
     const fmt = (x) => (x && typeof x === 'object' ? `${x.median}/${x.p95}` : x);
     console.log(
-      `${build.label.padEnd(8)} n=${String(n).padEnd(5)} seeded=${r.seeded} popup cold ${r.popupCold} warm ${fmt(r.popupWarm)} | side ${fmt(r.sidePanelWarm)} | options ${fmt(r.optionsLoad)} | search ${fmt(r.librarySearch)} | rpc ${fmt(r.searchRpc)} | trigger ${fmt(r.inlineTrigger)} | insert ${fmt(r.insertion)} | capture ${fmt(r.quickCapture)}${r.error ? ` | ERROR ${r.error}` : ''}`,
+      `${build.label.padEnd(8)} n=${String(n).padEnd(5)} seeded=${r.seeded} popup cold ${r.popupCold} warm ${fmt(r.popupWarm)} | side ${fmt(r.sidePanelWarm)} | options ${fmt(r.optionsLoad)} | search ${fmt(r.librarySearch)} | rpc ${fmt(r.searchRpc)} | trigger ${fmt(r.inlineTrigger)} | insert ${fmt(r.insertion)} | capture ${fmt(r.quickCapture)} | allRows popup ${fmt(r.popupAllRows)} options ${fmt(r.optionsAllRows)} | browse ${fmt(r.browseOpen)} | idle page ${r.pageIdleTaskMsPer10s} sw ${r.serviceWorkerIdleTaskMsPer10s}${r.error ? ` | ERROR ${r.error}` : ''}`,
     );
   }
 }

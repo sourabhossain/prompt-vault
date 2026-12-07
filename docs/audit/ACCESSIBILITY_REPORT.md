@@ -1,5 +1,41 @@
 # Accessibility Report: Prompt Vault 1.2.0
 
+## Final quality gate (2026-12-07)
+
+Still not a WCAG conformance claim. What changed in the last round:
+
+**Text size (WCAG 1.4.4), PV-086, fixed.** The extension pages set every font size in px, so
+Chrome's font size setting (Settings > Appearance > Font size) had no effect on them; only page
+zoom did. The page type scale, control heights and row heights are now in rem, so at Chrome's
+default size they are exactly the old px values, and at "Very large" (24 px) body text goes from
+14 px to 21 px. The options sidebar and the popup width are in rem too, so they grow with the
+text instead of cutting labels, and sidebar labels wrap rather than end in "...". The in-page
+suggestion list on websites keeps px on purpose: it must not change size with each website's
+own root font size.
+
+Evidence:
+
+- `tests/tokens.test.ts` "extension pages follow the browser's text size" failed before.
+- `e2e-a11y` sets Chrome's font size to 24 px through the DevTools protocol (`Page.setFontSizes`)
+  and checks Library, Settings, Data, Privacy and the popup. Body text must be at least 20 px,
+  there must be no horizontal scroll at 1280 px, and no navigation label or title may be cut off.
+- On the 1.1 build the check fails, with body text fixed at 14 px. On the first 1.2 rem build
+  it found cut-off sidebar labels ("Categories and workspaces", "কখনো ব্যবহৃত হয়নি") and the
+  popup title, which led to the width fix.
+- Screenshots in English and Bangla at 24 px were checked by eye.
+
+**Toast close button (PV-083).** It now uses a Lucide icon with the accessible name "Dismiss"
+instead of a "×" character that a screen reader would read as "times".
+
+**AI download (PV-085).** The progress is plain text next to the buttons, and the Stop button is
+a normal button reachable by keyboard. It is not announced as a live region. A screen reader
+user hears it only when moving to it; NVDA and VoiceOver steps are in
+`docs/HUMAN_VERIFICATION_CHECKLIST.md` (HV-09, HV-10).
+
+**Re-run.** `e2e-a11y` on the final build: see the count in TEST_REPORT.md (axe A and AA tags,
+0 violations on 21 pages in light and dark). Screen readers, Windows High Contrast and real
+keyboard use by a person remain untested here.
+
 ## Final stabilization (2026-12-07)
 
 This is not a WCAG conformance claim. An automated scan and scripted keyboard checks find a

@@ -5,10 +5,10 @@
 - 1.2 automation added in the final stabilization round (real Chrome, built extension):
   `npm run test:e2e:features` (56 checks: Quick Capture, bulk actions, CSV and packs,
   workflows with a browser restart, backup and restore, Undo across a reload) and
-  `npm run test:e2e:a11y` (31 checks: keyboard walk, focus, dialogs, reflow, reduced motion,
-  field contrast, and an axe scan when `AXE_PATH` points at axe-core). `npm run bench`
+  `npm run test:e2e:a11y` (36 checks: keyboard walk, focus, dialogs, reflow, Chrome's
+  "Very large" font size, reduced motion, field contrast, and an axe scan when `AXE_PATH` points at axe-core). `npm run bench`
   measures load and search timings.
-- `npm test`: 504 unit and integration tests (the 1.1 list below, plus 1.2 features and the
+- `npm test`: 531 unit and integration tests (the 1.1 list below, a simulated two-device sync clash, plus 1.2 features and the
   real 1.0.2 and 1.1.0 storage code run against 1.2 data) through the real message router and storage
   layer: trigger and keys, expander, variable forms, the focus-icon modes, blocklist and
   managed policy, sensitive fields, Unicode-exact replacement (Bangla, emoji ZWJ, with a
@@ -22,11 +22,16 @@
   browse (search, fill-in, Esc, Alt+Enter pin), delete with Undo, Trash restore, a duplicate
   shortcut blocked in the editor, a 20,000-character prompt, a custom trigger applied to an
   open tab, the blocklist on and off, the dark theme, the Bangla UI, keystrokes forged by a page script being ignored, and an
-  install or update reaching tabs that were already open (37 checks).
+  install or update reaching tabs that were already open (39 checks).
 - `node scripts/e2e-audit.mjs dist`: a deeper real-Chrome audit across three profiles (edge-case
   import, plain and encrypted export, restore into a new profile, browser restart, service
   worker termination, a 1,000-prompt library, `srcdoc` and `about:blank` frames, timings and a
   DOM-node check against a control). Results land in `node_modules/.cache/audit/`.
+
+**Release sign-off checklist:** `docs/HUMAN_VERIFICATION_CHECKLIST.md` (HV-01 to HV-13: real
+sites, two-device sync, Windows, macOS, the oldest supported Chrome, NVDA, VoiceOver, native
+Bangla review, the AI model download and the final package). This file is the detailed
+regression list behind it.
 
 **What still needs a human:** real third-party editors (state registration, re-render, send),
 caret geometry and visual polish, clipboard permission prompts, OS-level behaviour (macOS

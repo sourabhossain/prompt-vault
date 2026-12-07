@@ -208,6 +208,96 @@ describe('Undo results say what really happened', () => {
   });
 });
 
+// PV-077: an Undo that stops part way (a storage write fails between its steps) must be safe to
+// run again, and must stay on the stack so it can be.
+describe('Undo that fails part way can be run again', () => {
+  const block = (key: string, body: string): Block => ({
+    id: 'blk',
+    key,
+    title: key,
+    body,
+    createdAt: 1,
+    updatedAt: 1,
+  });
+
+  /** Make the next write of the prompt library (`pv:meta`) fail; extras writes still work. */
+  function failPromptWrite(): void {
+    const real = fake.sync.set.bind(fake.sync);
+    let failed = false;
+    vi.spyOn(fake.sync, 'set').mockImplementation(async (obj) => {
+      if (!failed && Object.keys(obj).includes('pv:meta')) {
+        failed = true;
+        throw new Error('Simulated storage failure');
+      }
+      return real(obj);
+    });
+  }
+
+  async function renamedSetup(): Promise<{
+    promptId: string;
+    op: Parameters<typeof applyUndo>[0];
+  }> {
+    const renamed = block('signoff', 'Regards');
+    await mutateExtras((x) => {
+      x.blocks = [structuredClone(renamed)];
+      return { value: null };
+    });
+    const { prompt } = await createPrompt({ title: 'Mail', body: 'Hi {{block:signoff}}' });
+    return {
+      promptId: prompt.id,
+      op: {
+        kind: 'blocks',
+        blocks: [{ id: 'blk', before: block('sign', 'Regards'), after: renamed }],
+        bodies: [{ id: prompt.id, before: 'Hi {{block:sign}}', after: 'Hi {{block:signoff}}' }],
+      },
+    };
+  }
+
+  it('running a finished prompt Undo again reports nothing left, not conflicts', async () => {
+    const [a, b] = await two();
+    const res = await bulkUpdate([a, b], { kind: 'pin', pinned: true });
+    const op = { kind: 'prompts' as const, before: res.before, after: res.after };
+    expect(await applyUndo(op)).toEqual({ conflicts: 0 });
+    expect(await applyUndo(op)).toEqual({ conflicts: 0 });
+    expect((await listPrompts()).every((p) => !p.pinned)).toBe(true);
+  });
+
+  it('a block Undo whose body step failed finishes on the second run', async () => {
+    const { promptId, op } = await renamedSetup();
+    failPromptWrite(); // the block write succeeds, the prompt body write fails
+    await expect(applyUndo(op)).rejects.toThrow('Simulated storage failure');
+    vi.restoreAllMocks();
+    expect((await readExtras()).blocks[0]!.key).toBe('sign'); // half done
+    expect(await applyUndo(op)).toEqual({ conflicts: 0 });
+    expect((await listPrompts()).find((p) => p.id === promptId)!.body).toBe('Hi {{block:sign}}');
+  });
+
+  it('keeps a failed entry on the stack so Undo can be pressed again', async () => {
+    vi.resetModules();
+    const mod = await import('../src/options/undo');
+    const { promptId, op } = await renamedSetup();
+    await mod.offerUndo('Renamed block', op);
+    failPromptWrite();
+    const first = await mod.undoLast();
+    vi.restoreAllMocks();
+    expect(first).toMatchObject({ ran: true, failed: true });
+    expect(await mod.canUndo()).toBe(true);
+    const second = await mod.undoLast();
+    expect(second).toMatchObject({ ran: true, conflicts: 0 });
+    expect((await listPrompts()).find((p) => p.id === promptId)!.body).toBe('Hi {{block:sign}}');
+    expect(await mod.canUndo()).toBe(false);
+  });
+
+  it('running a restored workflow, saved search or profile Undo again is not a conflict', async () => {
+    const workflow = { id: 'w', name: 'W', steps: [], createdAt: 1, updatedAt: 1 };
+    expect(await applyUndo({ kind: 'workflow', workflow })).toEqual({ conflicts: 0 });
+    expect(await applyUndo({ kind: 'workflow', workflow })).toEqual({ conflicts: 0 });
+    const rules = [{ host: 'example.com', paused: true }];
+    expect(await applyUndo({ kind: 'site-rules', rules })).toEqual({ conflicts: 0 });
+    expect(await applyUndo({ kind: 'site-rules', rules })).toEqual({ conflicts: 0 });
+  });
+});
+
 describe('Undo stack size', () => {
   it('keeps the 20 most recent entries', async () => {
     vi.resetModules();

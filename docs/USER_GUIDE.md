@@ -86,6 +86,12 @@ Setup > Data & sync:
 - **Export as CSV, Markdown or a pack**. A **pack** is for sharing: it leaves out device-only
   prompts, usage, history and variable values.
 
+**Two computers saving at once.** If two of your computers change the library at almost the same
+moment (or one was offline), Chrome Sync keeps one copy. Prompt Vault then keeps what the other
+computer would have lost on that computer: edited text under **Earlier versions** in the editor,
+and new prompts as **Keep on this device only**. A notice says how many. Check them and
+**Restore** or sync them if you want them everywhere.
+
 ## 8. Privacy
 
 Setup > Privacy lists everything Prompt Vault keeps, where it is stored, and lets you clear each
@@ -98,3 +104,11 @@ If your Chrome supports its built-in model, the editor offers **Improve**, **Sug
 variation**, **Suggest title** and **Suggest tags**. Suggestions are shown first and change
 nothing until you accept them. The model runs on your computer. It supports English, Spanish,
 Japanese, German and French; Bangla is not supported yet.
+
+The first use may make Chrome download its model, which can be large. The editor says so before
+you click, shows the download progress, and has a **Stop** button.
+
+## 10. Larger text
+
+The options page and popup follow Chrome's font size (Settings > Appearance > Font size) and
+page zoom (Ctrl and +).

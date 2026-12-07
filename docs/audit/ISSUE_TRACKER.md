@@ -1,5 +1,110 @@
 # Issue Tracker: Prompt Vault 1.2.0 (with the 1.1.0 audit)
 
+## 1.2.0 final quality gate (2026-12-07)
+
+The last round before release: the three issues left partial or documented (PV-062, PV-067,
+PV-077), a fresh review of the whole diff for races, stale state, Undo and sync conflicts, a
+two-device sync-clash simulation, Bangla consistency, on-device AI checks in real Chrome, text
+scaling, and a re-run of every test. Each fix below has a test that failed before the fix and
+passes after it, unless the row says otherwise. Nothing here was tested on a real ChatGPT,
+Claude, Gemini or Gmail account or between two real signed-in devices: those steps are in
+`docs/HUMAN_VERIFICATION_CHECKLIST.md`.
+
+| Severity | Found | Fixed and verified | Not applicable | Open |
+| -------- | ----: | -----------------: | -------------: | ---: |
+| P0       |     0 |                  0 |              0 |    0 |
+| P1       |     0 |                  0 |              0 |    0 |
+| P2       |     1 |                  1 |              0 |    0 |
+| P3       |     7 |                  6 |              1 |    0 |
+| P4       |     4 |                  4 |              0 |    0 |
+
+Counts cover the new issues (PV-079 to PV-087) and the three re-opened ones. No issue of any
+severity is open. PV-080 and PV-082 still need a human check (real two-device sync; a native
+Bangla reader); that is listed under Status.
+
+### The three re-opened issues
+
+**PV-067 (P3) Long libraries were slow to show.** Problem: at 5,000 prompts the popup, side panel
+and options list showed nothing for about 2.5 s (1.1 behaves the same). Root cause: every row was
+built and inserted in one synchronous task before the first paint; the previous round's
+`content-visibility` only skipped layout, not the build. Impact: a blank popup on large
+libraries; no data or security effect. Fix: `appendRows()` (`src/shared/ui/promptRow.ts`)
+builds the first 60 rows (or up to the selected row) at once, then the rest in growing batches
+on a `MessageChannel`, stopping if the list was replaced. Measured in real Chrome (interleaved with 1.1, median of 15): popup first rows 585 ms against
+2,353 ms in 1.1 at 5,000 prompts, and 203 ms against 492 ms at 1,000. The full list finishes in
+about 1.1 s at 5,000 (1.1: 2.2 s).
+Limitations: Ctrl+F in the page and the End key reach only rows already drawn until the list
+finishes (about 1.1 s at 5,000); "Select all" and bulk actions use the data and are not affected. Not virtualised;
+a fixed-height virtual list would change keyboard and screen-reader behaviour and was not worth
+the risk for this release. Status: **Fixed and verified** for time to first rows. Not release
+blocking. Tests: `tests/rows.test.ts` (4), `scripts/perf-bench.mjs` `allRows`.
+
+**PV-077 (P4, raised to a fix) An Undo that failed part way was lost.** Problem: if a write
+failed during Undo (full sync quota, storage error), the entry was already removed from the
+Undo list, and a partial revert could stay. Root cause: the entry was taken off the list before
+the revert ran, and the revert steps were not safe to run twice. Impact: the user could not try
+again; some fields reverted, others not. No security effect. Fix (`src/options/undo.ts`,
+`src/shared/storage.ts`): on failure the entry goes back on the list and the toast offers Try
+again; every step skips work that is already done (a prompt whose fingerprint already matches
+the snapshot, a block, workflow, saved search, profile, variable or site rule already equal to
+the snapshot), so a retry completes the rest without counting conflicts. Status: **Fixed and
+verified**. Tests: `tests/undo.test.ts` (failure on the first library write, then a retry that
+finishes; failed before).
+
+**PV-062 (P3) Old versions importing a backup.** The claim that 1.0.2 is affected was wrong.
+Running the real 1.0.2 code (commit `16cefa1`) on a 1.2 library: its import keeps the workspace
+fields (`imported 0, skipped 2`). Only 1.1.0 (commit `ac89939`) drops them in update mode, and
+1.1.0 was never published. Status: **Not applicable** to any installed version. Test:
+`tests/cross-version.test.ts` "an older device importing a backup into a library that 1.2
+created" (characterises both old versions with their own code).
+
+### New issues
+
+| Id     | Sev | Issue                                                                                                                                                                                                  | Status                                                                                                                                            | Evidence                                                                                                      |
+| ------ | --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| PV-080 | P2  | Sync clash: when two devices saved on top of the same version (one offline, or both within seconds), Chrome Sync kept one device's copy and the other device's edits and new prompts vanished silently | Fixed and verified in simulation. Requires human verification on two real devices (HV-05)                                                         | `tests/sync-clash.test.ts` (11 tests; the protection tests and the three no-false-copy tests failed before)   |
+| PV-079 | P3  | Restoring a backup that failed part way could leave prompts pointing at workspaces, blocks or variables that were not written yet                                                                      | Fixed and verified: workspace data is written first, then the library                                                                             | `tests/cross-version.test.ts` "restoring a 1.2 backup that fails part way" (failed before)                    |
+| PV-082 | P3  | Bangla: one idea had several words (for example Quick Capture, variables, health check), and some strings left English words in                                                                        | Fixed (AI review, 74 strings). Requires native review (HV-11)                                                                                     | `docs/l10n/BANGLA_REVIEW.md` (generated, every check passes); `scripts/l10n-review.mjs`                       |
+| PV-084 | P3  | Library filters at 1280 px: the category, tag and sort labels were cut off                                                                                                                             | Fixed and verified: the controls wrap                                                                                                             | UI snapshots en and bn                                                                                        |
+| PV-085 | P3  | On-device AI: while Chrome downloaded its model there was no progress and no way to stop                                                                                                               | Fixed and verified: download percentage, a "getting ready" step and a Stop button that aborts the request                                         | `tests/popup.test.ts` "shows the model download progress and a Cancel that stops the request" (failed before) |
+| PV-086 | P3  | Extension pages ignored Chrome's font size setting (all sizes in px), so "Large" or "Very large" text in Chrome had no effect                                                                          | Fixed and verified: page sizes are in rem (identical at the default size); the in-page suggestion UI keeps px so it does not follow the host page | `tests/tokens.test.ts` (failed before); `e2e-a11y` "text size Very large" on 4 views                          |
+| PV-081 | P4  | CSV import read the Pinned column only in English; "হ্যাঁ" was ignored                                                                                                                                 | Fixed and verified                                                                                                                                | `tests/v12-features.test.ts` (failed before)                                                                  |
+| PV-083 | P4  | The toast close button used the "×" character as its icon                                                                                                                                              | Fixed and verified: Lucide icon, labelled button; a test now rejects symbol glyphs anywhere in UI source                                          | `tests/icons.test.ts`                                                                                         |
+| PV-087 | P4  | Tooling: the benchmark polled with `requestAnimationFrame`, which Chrome throttles in background targets (a 119 ms reading at 10 prompts)                                                              | Fixed: polls with a timer. Not a product defect                                                                                                   | `scripts/perf-bench.mjs`                                                                                      |
+
+**PV-080 in detail.** Root cause: Chrome Sync resolves a conflict per key and does not document
+how; when another device's chunks replace this device's, nothing tells the extension that its
+own write lost. Fix (`src/shared/storage.ts`, additive, nothing is written to sync):
+
+- Each device keeps its last good library locally (already there) plus its content hash, the
+  ids of the prompts it changed itself since it last read a newer library, and a short
+  "writing" mark while it commits. Each library write also records the hash of the version it
+  replaced (`baseHash`, a new optional field in the sync metadata; no prompt content).
+- When a library arrives from sync, the guard does nothing if it was written on top of the copy
+  this device knows (the other device saw everything) or if this device changed nothing itself.
+  Otherwise it compares, but only the prompts this device changed: ones it edited more recently,
+  and ones it had that are missing from the incoming copy.
+- Edited text goes into that prompt's Earlier versions on this device (one click to Restore).
+  Missing prompts are added back on this device as **device-only**, never pushed to sync, so
+  the guard can never overwrite another device's newer data or reverse its choices.
+- The options page shows a notice with the counts. The service worker applies the recovery on
+  start and when the sync library changes.
+
+Found by self-review before release: the first version of the guard compared every prompt, so a
+prompt another device had made device-only (on purpose, often because it holds something
+private) stayed on this device as a device-only copy. Three tests reproduced it (they failed);
+the `baseHash` check and the own-changes list fixed it.
+
+Limitations: real Chrome Sync between two signed-in browsers was not available, so the clash was
+simulated by restoring the shared sync area to the version both devices started from (the state
+Chrome Sync leaves when the other device wins). A prompt moved to the Trash on one device while
+it was edited on the other stays in the Trash; the edit is kept in its Earlier versions on the
+editing device. Recovered data stays on the device that made it. Each sync write now reads the
+local repair copy once more to work out what this device changed (a few milliseconds at 5,000
+prompts; reads are unaffected).
+
+---
+
 ## 1.2.0 final stabilization (2026-12-07)
 
 Found in the final stabilization round: real-Chrome feature tests, cross-version tests with the
@@ -33,21 +138,21 @@ No P0, P1 or P2 issue is open.
 | PV-060 | P3  | A damaged pack (valid JSON, no prompts or blocks) was accepted as an empty pack                                                                                               | Fixed and verified: refused with a message                                                                                                            | `tests/v12-features.test.ts`; `e2e-features` "a corrupted pack is refused"                                                             |
 | PV-063 | P3  | The options page skip link opened the Library from any other view (its `#main` link was read as a view name)                                                                  | Fixed and verified                                                                                                                                    | `e2e-a11y` skip link on #settings and #data (failed before, pass now)                                                                  |
 | PV-064 | P3  | After a confirm dialog opened from an action button closed, keyboard focus fell to the page body                                                                              | Fixed and verified                                                                                                                                    | `tests/actions.test.ts` (2 cases failed before); `e2e-a11y` "focus returns to the control that opened it"                              |
-| PV-067 | P3  | Long libraries: the popup, side panel and options list laid out every row before showing any (2.8 s at 5,000 prompts, same in 1.1)                                            | Partially resolved: off-screen rows skip layout (about 1.0 s at 5,000, 0.2 s at 1,000). Rows are still all built                                      | PERFORMANCE_REPORT.md                                                                                                                  |
+| PV-067 | P3  | Long libraries: the popup, side panel and options list laid out every row before showing any (2.8 s at 5,000 prompts, same in 1.1)                                            | Superseded: Fixed and verified in the final quality gate (above)                                                                                      | PERFORMANCE_REPORT.md                                                                                                                  |
 | PV-068 | P3  | Service-worker search was about 2.3 times slower than 1.1 at 5,000 prompts (every body re-normalized on every keystroke)                                                      | Fixed and verified                                                                                                                                    | `tests/search.test.ts` (memo test failed before); PERFORMANCE_REPORT.md                                                                |
 | PV-070 | P3  | (Re-audit) Undo of a block rename or delete reverted prompt bodies even when the block itself could not be reverted                                                           | Fixed and verified: bodies revert only with their block                                                                                               | `tests/undo.test.ts` "leaves prompt bodies alone when the renamed block changed since" (failed before)                                 |
 | PV-071 | P3  | (Re-audit) "Undo add" on an edited prompt said "one item was left as it is" although it moved to the Trash                                                                    | Fixed and verified: says it moved to the Trash                                                                                                        | `tests/undo.test.ts` (failed before)                                                                                                   |
 | PV-072 | P3  | (Re-audit) PRIVACY.md did not list the Undo list kept in session memory                                                                                                       | Fixed                                                                                                                                                 | PRIVACY.md                                                                                                                             |
 | PV-073 | P3  | (Re-audit) `verify:package` passed a package built from uncommitted changes                                                                                                   | Fixed: `verify:package -- --release` fails it; without the flag it warns                                                                              | `scripts/verify-package.mjs`                                                                                                           |
 | PV-078 | P3  | On-device AI: when Chrome had not downloaded its model yet, the first click started a large download by Chrome without any notice                                             | Fixed and verified: the editor says so before the first use; PRIVACY.md explains it                                                                   | `tests/popup.test.ts` "says before first use..." (failed before); runtime probe in Chrome 158: `availability()` returns `downloadable` |
-| PV-062 | P3  | 1.0.2 and 1.1 importing a backup in update mode clear the workspace of matching prompts (their own code)                                                                      | Unsupported by platform: old installations cannot be changed. Release note: update every device first                                                 | MIGRATION_TEST_REPORT.md                                                                                                               |
+| PV-062 | P3  | 1.0.2 and 1.1 importing a backup in update mode clear the workspace of matching prompts (their own code)                                                                      | Superseded: Not applicable (only the unpublished 1.1.0 is affected; see above)                                                                        | MIGRATION_TEST_REPORT.md                                                                                                               |
 | PV-061 | P4  | The pack preview did not say when chosen prompts use blocks that neither the pack nor the library has                                                                         | Fixed and verified                                                                                                                                    | `e2e-features` pack preview check                                                                                                      |
 | PV-065 | P4  | The library search field and filter menus showed focus only as a 1px border colour change (a CSS override removed the halo)                                                   | Fixed and verified                                                                                                                                    | `e2e-a11y` "every Tab stop shows a focus indicator"                                                                                    |
 | PV-066 | P4  | Bangla: "Undo" left in English in toasts while the button says "ফিরিয়ে আনুন"; "হেলথ চেক" vs the nav label "স্বাস্থ্য পরীক্ষা"                                                | Fixed (AI review). Pending Native Review                                                                                                              | `public/_locales/bn/messages.json`                                                                                                     |
 | PV-074 | P4  | (Re-audit) Undo of "Move to Trash" said "Undone" when the prompt had since been deleted for good                                                                              | Fixed and verified: counted as not restored                                                                                                           | `tests/undo.test.ts` (failed before)                                                                                                   |
 | PV-075 | P4  | (Re-audit) Block Undo took its "before" copy from the page, which could be older than a change made in another tab                                                            | Fixed: snapshots come from the write itself                                                                                                           | Source; `tests/undo.test.ts` block tests                                                                                               |
 | PV-076 | P4  | (Re-audit) With the popup open, a stray selection in an embedded frame (an ad) could win over the page's own selection                                                        | Fixed and verified: the top frame is asked first                                                                                                      | `tests/popup.test.ts` (failed before)                                                                                                  |
-| PV-077 | P4  | (Re-audit) An Undo that fails part way (for example on a full sync quota) is not retried and may leave a partial revert; a failed redraw reported a successful Undo as failed | Partly fixed: the redraw no longer turns success into an error. Partial failure: documented (error toast shown)                                       | `src/options/undo.ts`                                                                                                                  |
+| PV-077 | P4  | (Re-audit) An Undo that fails part way (for example on a full sync quota) is not retried and may leave a partial revert; a failed redraw reported a successful Undo as failed | Superseded: Fixed and verified in the final quality gate (above)                                                                                      | `src/options/undo.ts`                                                                                                                  |
 
 ### Earlier 1.2 issues, re-checked in this round
 

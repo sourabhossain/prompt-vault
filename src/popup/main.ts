@@ -50,6 +50,7 @@ import {
   slashMark,
 } from '../shared/ui/icons';
 import {
+  appendRows,
   enableRovingFocus,
   renderEmpty,
   renderPromptRow,
@@ -342,7 +343,7 @@ function updateResults(): void {
     class: 'results',
     attrs: { role: 'list', 'aria-label': t('listAriaLabel') },
   });
-  rows.forEach(({ prompt, titleMatches }, i) => {
+  appendRows(list, rows, ({ prompt, titleMatches }, i) => {
     const row = renderPromptRow(prompt, rowHandlers, {
       categoryName: categoryName(prompt.category),
       now,
@@ -352,7 +353,7 @@ function updateResults(): void {
       resolve: resolved,
     });
     if (i === 0) row.tabIndex = 0;
-    list.append(row);
+    return row;
   });
   enableRovingFocus(list, () => searchInput?.focus());
   resultsHost.append(list);
