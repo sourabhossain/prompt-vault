@@ -718,6 +718,52 @@ async function main() {
     new Set(s.prompts.map((p) => p.id)).size === s.prompts.length && otherIds.includes('p-reply'),
   );
 
+  // Undo when the library write fails (PV-077): the first library write after the patch is made
+  // to fail inside the real page, as a full or unavailable storage would. Undo must keep its
+  // entry and offer Try again, and Try again must finish the job.
+  if (!(await b.evaluate(op, `!!document.querySelector('.bulk-bar')`)))
+    await waitClick(op, L('bulkSelect'));
+  await rowCheckbox(op, 'Outline', true);
+  await click(op, L('actionDelete'), `document.querySelector('.bulk-bar')`);
+  await b.waitEval(op, `!!document.querySelector('dialog[open]')`);
+  await b.evaluate(
+    op,
+    `(() => { const d = document.querySelector('dialog[open]'); [...d.querySelectorAll('button')].find(b => b.classList.contains('danger') || b.classList.contains('primary')).click(); return true; })()`,
+  );
+  await sleep(800);
+  await clearToasts(op);
+  const patched = await b.evaluate(
+    op,
+    `(() => { let fail = 1; for (const area of [chrome.storage.sync, chrome.storage.local]) { const set = area.set.bind(area); area.set = (items, ...rest) => { if (fail > 0 && items && typeof items === 'object' && 'pv:meta' in items) { fail--; return Promise.reject(new Error('Simulated storage failure')); } return set(items, ...rest); }; } return chrome.storage.sync.set !== undefined; })()`,
+  );
+  await b.evaluate(op, `document.activeElement?.blur(), true`);
+  await b.key(op, 'z', 'KeyZ', 90, 2);
+  const retryShown = await waitToast(op, L('actionTryAgain'), 5000);
+  // Read the library the way the extension does (the service worker's search, which validates
+  // the write seal). The raw chunks may already hold the half-written copy, which every reader
+  // rejects because the metadata write failed.
+  const outlineActive = () =>
+    b.evaluate(
+      op,
+      `chrome.runtime.sendMessage({ type: 'SEARCH', query: 'Outline', limit: 50, host: 'x' }).then(r => (r.results ?? r.prompts ?? []).some(x => (x.prompt ?? x).title === 'Outline'))`,
+    );
+  const activeAfterFailure = await outlineActive();
+  check(
+    'undo: when the write fails, the prompt stays in the Trash and the toast offers Try again',
+    patched === true && retryShown === true && activeAfterFailure === false,
+    `${await toastText(op)} active=${activeAfterFailure}`,
+  );
+  await click(op, L('actionTryAgain'), `document.querySelector('.toast')`);
+  await sleep(1000);
+  s = await state(op);
+  check(
+    'undo: Try again finishes the Undo (the prompt is back, nothing duplicated)',
+    (await outlineActive()) === true &&
+      byTitle(s, 'Outline').deletedAt === undefined &&
+      new Set(s.prompts.map((p) => p.id)).size === s.prompts.length,
+    `deletedAt=${byTitle(s, 'Outline').deletedAt} ${await toastText(op)}`,
+  );
+
   // --- 6. CSV import ------------------------------------------------------------------------
   const csv = [
     'Title,Text,Category,Tags,Shortcut,Workspace',

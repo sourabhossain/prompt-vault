@@ -3,12 +3,12 @@
 **What is already automated** (runs in CI on every push):
 
 - 1.2 automation added in the final stabilization round (real Chrome, built extension):
-  `npm run test:e2e:features` (56 checks: Quick Capture, bulk actions, CSV and packs,
+  `npm run test:e2e:features` (58 checks: Quick Capture, bulk actions, CSV and packs,
   workflows with a browser restart, backup and restore, Undo across a reload) and
   `npm run test:e2e:a11y` (36 checks: keyboard walk, focus, dialogs, reflow, Chrome's
   "Very large" font size, reduced motion, field contrast, and an axe scan when `AXE_PATH` points at axe-core). `npm run bench`
   measures load and search timings.
-- `npm test`: 531 unit and integration tests (the 1.1 list below, a simulated two-device sync clash, plus 1.2 features and the
+- `npm test`: 533 unit and integration tests (the 1.1 list below, a simulated two-device sync clash, plus 1.2 features and the
   real 1.0.2 and 1.1.0 storage code run against 1.2 data) through the real message router and storage
   layer: trigger and keys, expander, variable forms, the focus-icon modes, blocklist and
   managed policy, sensitive fields, Unicode-exact replacement (Bangla, emoji ZWJ, with a

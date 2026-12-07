@@ -6,7 +6,7 @@
     "message": "Prompt Vault"
   },
   "extDescription": {
-    "message": "Save reusable prompts and insert them into text boxes with // or a keyboard shortcut. Private, synced, works on most sites."
+    "message": "Save, organize and reuse your prompts in supported text fields and editors. Insert with // or a keyboard shortcut."
   },
   "actionTitle": {
     "message": "Prompt Vault"
@@ -339,7 +339,7 @@
     "message": "Create your first prompt"
   },
   "emptyLibraryHint": {
-    "message": "Save text you write often, then type {0} in any text box to insert it."
+    "message": "Save text you write often, then type {0} in a text box to insert it."
   },
   "emptySearch": {
     "message": "Nothing matches that search."
@@ -423,10 +423,10 @@
     "message": "{0} inserts"
   },
   "shortcutHint": {
-    "message": "{0} or {1} anywhere"
+    "message": "{0} or {1} on a web page"
   },
   "triggerHint": {
-    "message": "Type {0} in any text box"
+    "message": "Type {0} in a text box"
   },
   "shortcutUnset": {
     "message": "not set"
@@ -738,7 +738,7 @@
     "message": "Trigger"
   },
   "triggerExample": {
-    "message": "Type {0} in any text box to open your prompts."
+    "message": "Type {0} in a text box to open your prompts."
   },
   "triggerErrorEmpty": {
     "message": "The trigger can’t be empty."
@@ -774,7 +774,7 @@
     "message": "Rich text editors"
   },
   "settingsRichEditorsHelp": {
-    "message": "Work in editors like Gmail, Notion and ChatGPT, not just plain text boxes."
+    "message": "Also work in rich text editors on web pages, not just plain text boxes."
   },
   "settingsRemember": {
     "message": "Remember fill-in values"
@@ -795,7 +795,7 @@
     "message": "Keyboard shortcuts"
   },
   "settingsShortcutsHelp": {
-    "message": "Open Prompt Vault on any page without the mouse. Chrome lets you change the keys."
+    "message": "Open Prompt Vault on a web page without the mouse. Chrome lets you change the keys."
   },
   "cmdOpenBrowse": {
     "message": "Search & insert"
@@ -807,7 +807,7 @@
     "message": "Floating icon"
   },
   "settingsIconHelp": {
-    "message": "A small icon in focused text boxes that opens your prompts. The trigger works everywhere regardless."
+    "message": "A small icon in focused text boxes that opens your prompts. The trigger works without it."
   },
   "iconModeLabel": {
     "message": "Show the floating icon"
@@ -1134,7 +1134,7 @@
     "message": "Welcome to Prompt Vault"
   },
   "onbLead": {
-    "message": "Your best prompts and replies, one keystroke away in any text box."
+    "message": "Your best prompts and replies, one keystroke away in the text box you are using."
   },
   "onbPlaygroundTitle": {
     "message": "Try it right here"
@@ -1161,7 +1161,7 @@
     "message": "Insert your first prompt"
   },
   "onbStepTryBody": {
-    "message": "Type {0} in any text box: in Gmail, ChatGPT, LinkedIn or anywhere else."
+    "message": "Type {0} in a text box on a web page."
   },
   "onbStepPin": {
     "message": "Pin Prompt Vault to the toolbar"
@@ -1182,7 +1182,7 @@
     "message": "Learn the keyboard shortcut"
   },
   "onbStepShortcutBody": {
-    "message": "Open your prompts on any page with"
+    "message": "Open your prompts on a web page with"
   },
   "onbTemplatesTitle": {
     "message": "Templates that fill themselves in"
@@ -1720,7 +1720,7 @@
     "message": "Press Enter or Tab to insert the highlighted prompt. Esc closes the list."
   },
   "guideBrowse": {
-    "message": "Press the browse shortcut to search all prompts from any text box."
+    "message": "Press the browse shortcut to search all prompts from a text box."
   },
   "guideSyntax": {
     "message": "Shortcuts can use letters in any language, digits, dots, dashes and underscores (up to 32), and ignore upper and lower case."
@@ -2056,7 +2056,7 @@
     "message": "Prompt shortcuts"
   },
   "shortcutsExpanderHelp": {
-    "message": "Type {0} plus the shortcut in any text box to insert the prompt."
+    "message": "Type {0} plus the shortcut in a text box to insert the prompt."
   },
   "shortcutsGuide": {
     "message": "How typing works"
@@ -2512,7 +2512,7 @@
     "message": "Suggest a variation"
   },
   "aiNoBangla": {
-    "message": "On-device AI works in English, Spanish, Japanese, German and French. Bangla is not supported yet."
+    "message": "Chrome's on-device AI supports English, Spanish, Japanese, German and French. Bangla is not supported yet."
   },
   "onbVarRequired": {
     "message": "A field that must be filled before inserting"

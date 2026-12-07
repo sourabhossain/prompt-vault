@@ -1,5 +1,56 @@
 # Release Readiness: Prompt Vault 1.2.0 (with the 1.1.0 assessment)
 
+## Pre-upload verification (2026-12-07)
+
+**Verdict: RELEASE CANDIDATE AWAITING HUMAN VERIFICATION. Not approved for upload.** No
+known release-blocking defect. The acceptance gates that need a person (real sites, real
+two-device sync, manual test of the final package) are open.
+
+Changes in this round (feature freeze; owner approval needed to commit):
+
+- Copy (PV-088):
+  - Every "any text box", "everywhere" and "most sites" claim, and every site named as
+    working, is replaced with neutral wording.
+  - Short description: "Save, organize and reuse your prompts in supported text fields and
+    editors. Insert with // or a keyboard shortcut."
+  - Site names may return only for sites that pass HV-01 to HV-04.
+  - The promo marquee tagline is now "Your best prompts, right where you write".
+- End and Ctrl+F (Cmd+F) finish building a long list at once. Find opened from Chrome's menu
+  still sees only built rows for about a second at 5,000 prompts (documented).
+- Undo retry now has a browser-level test (simulated write failure in the real page).
+
+### Release acceptance gates
+
+| Gate                                                            | Status                                                                                         |
+| --------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| Zero known release-blocking defects                             | Met                                                                                            |
+| Core prompt insertion verified                                  | Automated on local pages (smoke, audit); **manual on real sites: not verified**                |
+| ChatGPT, Claude, Gemini, Gmail verified (if named in marketing) | Not verified; **marketing no longer names them**, so this gate does not block the release      |
+| Real two-device sync verified                                   | **Not verified** (HV-05); simulated with 11 tests                                              |
+| Final package manual testing                                    | **Not verified** (HV-13)                                                                       |
+| Backup and recovery                                             | Automated in real Chrome (encrypted and plain, new profile); manual part of HV-13 pending      |
+| Privacy and security disclosures accurate                       | Met (PRIVACY.md lists all local data; no network requests, checked at runtime on the package)  |
+| Marketing claims accurate                                       | Met after this round's copy changes                                                            |
+| Automated regression                                            | Met on `dist/`; on the new package after the commit                                            |
+| Strict package verification and correct checksum                | After the commit: new package, `verify:package -- --release`, new SHA-256 in the evidence file |
+| Remaining limitations documented                                | Met (below and ISSUE_TRACKER.md)                                                               |
+
+### Support status
+
+| Platform or capability           | Status                                                                                     |
+| -------------------------------- | ------------------------------------------------------------------------------------------ |
+| Chrome 158 on Linux              | Tested (automated, headless)                                                               |
+| Windows, macOS                   | Not verified (HV-06, HV-07)                                                                |
+| Chrome 116 (declared minimum)    | Not verified (HV-08)                                                                       |
+| Screen readers (NVDA, VoiceOver) | Not verified (HV-09, HV-10)                                                                |
+| Real sites (any)                 | Not verified (HV-01 to HV-04)                                                              |
+| On-device AI                     | Optional. Availability checked in Chrome (bn unavailable); generation not verified (HV-12) |
+| Bangla interface                 | Complete and consistency-checked; native review pending (HV-11)                            |
+
+Scores are unchanged from the section below (overall 8.6): no new human evidence yet.
+
+---
+
 ## 1.2.0 final quality gate (2026-12-07)
 
 **Verdict: RELEASE CANDIDATE, NOT YET READY TO UPLOAD.** The code is ready on every gate that
@@ -35,6 +86,8 @@ No issue of any severity is open. Nothing was committed, uploaded, published or 
 The store listing names ChatGPT, Claude, Gemini, Gmail and Notion. Those claims stand only after
 HV-01 to HV-04 pass; if the owner cannot run them, the listing should say "works in most text
 fields" instead of naming sites.
+
+_Superseded by the pre-upload round: the listing no longer names any site._
 
 ### Scores (out of 10)
 
@@ -86,6 +139,9 @@ commit.
 - Two in-app help texts still use site names as examples ("editors like Gmail, Notion and
   ChatGPT"), as in earlier releases. They describe what a setting is for, not tested
   compatibility, and were left unchanged.
+
+_Superseded by the pre-upload round: "works on most sites", "most rich editors" and the in-app
+site names were all replaced with neutral wording (PV-088)._
 
 ### Human verification
 

@@ -5,7 +5,7 @@ box. Nothing is sent to us or to any AI service.
 
 ## 1. Insert a prompt
 
-- Type `//` in any text box and keep typing a few letters of the title. Press **Enter** or
+- Type `//` in a text box and keep typing a few letters of the title. Press **Enter** or
   **Tab** to insert the highlighted prompt, **Esc** to close the list.
 - Give a prompt a **shortcut** (for example `reply`) and type `//reply` followed by a space to
   insert it directly.

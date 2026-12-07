@@ -89,8 +89,8 @@ paste straight into the store screenshot description.
   **full list** of prompts with their pin indicators and category dots. The
   footer shows the result count.
 - **Theme:** **Light**.
-- **Caption:** _Browse your whole prompt library right inside ChatGPT and save
-  selected text as a new prompt._
+- **Caption:** _Browse your whole prompt library right on the page and save selected text
+  as a new prompt._ (Name the site only after it passes HV-01 to HV-04.)
 
 ### Shot 5 - Onboarding page (Dark)
 

@@ -15,10 +15,10 @@ Claude, Gemini or Gmail account or between two real signed-in devices: those ste
 | P0       |     0 |                  0 |              0 |    0 |
 | P1       |     0 |                  0 |              0 |    0 |
 | P2       |     1 |                  1 |              0 |    0 |
-| P3       |     7 |                  6 |              1 |    0 |
+| P3       |     8 |                  7 |              1 |    0 |
 | P4       |     4 |                  4 |              0 |    0 |
 
-Counts cover the new issues (PV-079 to PV-087) and the three re-opened ones. No issue of any
+Counts cover the new issues (PV-079 to PV-088; PV-088 was found in the pre-upload round) and the three re-opened ones. No issue of any
 severity is open. PV-080 and PV-082 still need a human check (real two-device sync; a native
 Bangla reader); that is listed under Status.
 
@@ -33,11 +33,15 @@ builds the first 60 rows (or up to the selected row) at once, then the rest in g
 on a `MessageChannel`, stopping if the list was replaced. Measured in real Chrome (interleaved with 1.1, median of 15): popup first rows 585 ms against
 2,353 ms in 1.1 at 5,000 prompts, and 203 ms against 492 ms at 1,000. The full list finishes in
 about 1.1 s at 5,000 (1.1: 2.2 s).
-Limitations: Ctrl+F in the page and the End key reach only rows already drawn until the list
-finishes (about 1.1 s at 5,000); "Select all" and bulk actions use the data and are not affected. Not virtualised;
+Follow-up in the pre-upload round: the End key and Ctrl+F (Cmd+F) now finish building the list
+at once, so End reaches the real last row and the browser's find bar searches every row
+(`tests/rows.test.ts`, both failed before). Remaining limitation: Find opened from Chrome's
+menu sends no key to the page, so until the list finishes (about 1.1 s at 5,000 prompts) it sees
+only the rows already built. "Select all" and bulk actions use the data and are not affected.
+Not virtualised;
 a fixed-height virtual list would change keyboard and screen-reader behaviour and was not worth
 the risk for this release. Status: **Fixed and verified** for time to first rows. Not release
-blocking. Tests: `tests/rows.test.ts` (4), `scripts/perf-bench.mjs` `allRows`.
+blocking. Tests: `tests/rows.test.ts` (6), `scripts/perf-bench.mjs` `allRows`.
 
 **PV-077 (P4, raised to a fix) An Undo that failed part way was lost.** Problem: if a write
 failed during Undo (full sync quota, storage error), the entry was already removed from the
@@ -49,7 +53,11 @@ again; every step skips work that is already done (a prompt whose fingerprint al
 the snapshot, a block, workflow, saved search, profile, variable or site rule already equal to
 the snapshot), so a retry completes the rest without counting conflicts. Status: **Fixed and
 verified**. Tests: `tests/undo.test.ts` (failure on the first library write, then a retry that
-finishes; failed before).
+finishes; failed before). Browser-level test added in the pre-upload round: `e2e-features` makes the first library write
+fail inside the real options page (the page's `chrome.storage` `set` is wrapped to reject
+once), then checks through the service worker that the prompt is still in the Trash, that the
+toast offers Try again, and that Try again restores it with nothing duplicated (2 checks). The
+failure itself is simulated; a real full or broken storage was not produced.
 
 **PV-062 (P3) Old versions importing a backup.** The claim that 1.0.2 is affected was wrong.
 Running the real 1.0.2 code (commit `16cefa1`) on a 1.2 library: its import keeps the workspace
@@ -71,6 +79,7 @@ created" (characterises both old versions with their own code).
 | PV-081 | P4  | CSV import read the Pinned column only in English; "হ্যাঁ" was ignored                                                                                                                                 | Fixed and verified                                                                                                                                | `tests/v12-features.test.ts` (failed before)                                                                  |
 | PV-083 | P4  | The toast close button used the "×" character as its icon                                                                                                                                              | Fixed and verified: Lucide icon, labelled button; a test now rejects symbol glyphs anywhere in UI source                                          | `tests/icons.test.ts`                                                                                         |
 | PV-087 | P4  | Tooling: the benchmark polled with `requestAnimationFrame`, which Chrome throttles in background targets (a 119 ms reading at 10 prompts)                                                              | Fixed: polls with a timer. Not a product defect                                                                                                   | `scripts/perf-bench.mjs`                                                                                      |
+| PV-088 | P3  | Copy: the short description, onboarding, settings help and listing said "any text box", "everywhere" or "most sites", or named Gmail, Notion, ChatGPT and LinkedIn, without real-site evidence         | Fixed: neutral wording ("supported text fields and editors", "a text box", "web pages"); site names only after HV-01 to HV-04 pass                | `public/_locales`, `STORE_LISTING.md`, README, promo marquee                                                  |
 
 **PV-080 in detail.** Root cause: Chrome Sync resolves a conflict per key and does not document
 how; when another device's chunks replace this device's, nothing tells the extension that its

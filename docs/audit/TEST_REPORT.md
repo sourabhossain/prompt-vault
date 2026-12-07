@@ -1,5 +1,28 @@
 # Test Report: Prompt Vault 1.2.0 (with the 1.1.0 audit)
 
+## Pre-upload round (2026-12-07)
+
+On top of commit `0d32962`. Feature freeze: copy corrections, one keyboard fix, one new
+browser test. Results on `dist/` built from this working tree:
+
+| Gate                                 | Result                                                                                                                     |
+| ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------- |
+| Typecheck, lint, formatting, l10n    | Passed                                                                                                                     |
+| Unit and integration                 | 533 / 533 in 39 files (+2: End and Ctrl+F finish a long list)                                                              |
+| `e2e-features`                       | 58 / 58 (+2: Undo with a failed write offers Try again; retry restores)                                                    |
+| `e2e-smoke`, `e2e-audit`, `e2e-a11y` | See RELEASE_READINESS.md (run on this build before the commit request)                                                     |
+| UI snapshots, English and Bangla     | 61 each, no overflow or clipping reported; key screens checked by eye                                                      |
+| Store images                         | Regenerated; only the promo marquee changed (new tagline), others pixel-identical or invisible noise and left as committed |
+
+Unit test versus runtime for Undo retry: the unit test fails the library write in the fake
+storage; the browser test fails it inside the real options page by wrapping that page's
+`chrome.storage` `set` once. Both are simulations of a failed write. A real full or broken
+Chrome storage was not produced, and the browser test was not run against the code before the
+fix.
+
+Package tests for this round run after the owner approves the commit; their results go to
+`release/RELEASE_EVIDENCE-1.2.0.md`.
+
 ## Final quality gate run (2026-12-07)
 
 Uncommitted work on top of commit `2862f96`. Chrome 158 headless, Linux 6.8, Node 24, vitest 4

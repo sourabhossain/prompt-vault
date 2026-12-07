@@ -90,6 +90,8 @@ account, no server, no analytics, and no new permissions.
 - The options page and popup follow Chrome's font size setting, and long navigation labels wrap
   instead of being cut off. At the default size nothing changes.
 - CSV import accepts "হ্যাঁ" in the Pinned column. The toast close button uses an icon.
+- In a long library, End jumps to the real last prompt and Ctrl+F (Cmd+F) finds every prompt,
+  even while the list is still filling in.
 - Bangla wording is consistent across the extension (one term for each idea).
 
 ### Known limitations

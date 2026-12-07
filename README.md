@@ -1,14 +1,14 @@
 # Prompt Vault
 
-A Chrome extension that keeps a personal library of reusable prompts and inserts them into any
-text box, on any site, with `//`, a keyboard shortcut, the toolbar popup or the side panel.
+A Chrome extension to save, organize and reuse your prompts in supported text fields and
+editors, with `//`, a keyboard shortcut, the toolbar popup or the side panel.
 English and Bangla (বাংলা) UI.
 
 [Chrome Web Store](URL) · [Privacy](PRIVACY.md) · [Changelog](CHANGELOG.md)
 
 ## Features
 
-**Insert anywhere**
+**Insert where you write**
 
 - Type `//` in a text field or rich editor (for example in AI chat apps and webmail) to open
   an inline list. Keep typing to search, then press Tab to insert.
@@ -16,7 +16,7 @@ English and Bangla (বাংলা) UI.
   chat message. You can choose Tab-only.
 - Text expander: give a prompt a shortcut such as `hi` and type `//hi` followed by a space to
   expand it instantly.
-- `Alt+Shift+P` opens search on any page. With no text box focused, the chosen prompt is
+- `Alt+Shift+P` opens search on a web page. With no text box focused, the chosen prompt is
   copied to the clipboard instead.
 - Click a prompt in the toolbar popup or the side panel to insert it into the focused field. If
   there is nowhere to insert, it is copied instead.
@@ -48,7 +48,7 @@ English and Bangla (বাংলা) UI.
 
 **Workspace (1.2)**
 
-- Quick Capture: save selected text from any page in a small window with a suggested title and
+- Quick Capture: save selected text from a web page in a small window with a suggested title and
   a duplicate check. The page address is kept only if you choose, without `?` or `#` parts.
 - Reusable blocks (`{{block:signature}}`), global variables and profiles
   (`{{profile.company}}`), required fields (`{{topic!}}`), checkbox, number and date fields,

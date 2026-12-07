@@ -12,26 +12,26 @@ real packaged build (`prompt-vault-1.2.0.zip`). The listing is provided in **Eng
 - **Category:** Productivity
 - **Languages:** English, Bangla
 - **Single purpose (required statement):** Prompt Vault lets you save reusable text prompts and
-  insert them into editable fields on any site.
+  insert them into editable fields on web pages.
 
 ## Short description (≤132 characters, from `extDescription`)
 
-- **en:** Save reusable prompts and insert them into text boxes with // or a keyboard shortcut. Private, synced, works on most sites. _(123 characters)_
-- **bn:** বারবার ব্যবহারের প্রম্পট সংরক্ষণ করুন, // বা কিবোর্ড শর্টকাটে টেক্সট বক্সে বসান। ব্যক্তিগত, সিঙ্ক হয়, বেশিরভাগ সাইটে চলে। _(122 characters)_
+- **en:** Save, organize and reuse your prompts in supported text fields and editors. Insert with // or a keyboard shortcut. _(114 characters)_
+- **bn:** আপনার প্রম্পট সংরক্ষণ, সাজানো ও পুনরায় ব্যবহার করুন সমর্থিত টেক্সট ফিল্ড ও এডিটরে। // বা কিবোর্ড শর্টকাট দিয়ে বসান। _(117 characters)_
 
 A unit test enforces the 132-character limit for both locales.
 
 ## Detailed description: English
 
-Prompt Vault keeps your best prompts one keystroke away, in almost any text box, on any site.
+Save, organize and reuse your prompts in supported text fields and editors.
 
-**Insert anywhere**
+**Insert where you write**
 
-- Type `//` to search your prompts inline and press Tab to insert. Works in plain text fields
-  and in most rich editors, such as those in AI chat apps and webmail. If an editor does not
-  accept inserted text, the prompt is copied so you can paste it.
+- Type `//` in a supported text field or editor to search your prompts inline, and press Tab
+  to insert. If an editor does not accept inserted text, the prompt is copied so you can paste
+  it.
 - Give a prompt a shortcut and type `//hi` followed by a space to expand it instantly.
-- Press Alt+Shift+P on any page to search, or pick a prompt from the toolbar popup or the side
+- Press Alt+Shift+P on a web page to search, or pick a prompt from the toolbar popup or the side
   panel.
 - Ctrl+Z undoes an insertion. Bangla, emoji and every other script insert exactly.
 
@@ -47,7 +47,7 @@ Prompt Vault keeps your best prompts one keystroke away, in almost any text box,
 
 **Your prompt workspace**
 
-- Save selected text from any page with Quick Capture, with a duplicate check.
+- Save selected text from a web page with Quick Capture, with a duplicate check.
 - Workspaces, smart collections, saved searches and bulk actions with Undo.
 - 68 ready-made templates in English and Bangla, step-by-step workflows, and a health check.
 - Pause suggestions or change the trigger on any site.
@@ -75,14 +75,14 @@ Prompt Vault is an independent product and is not affiliated with or endorsed by
 
 ## Detailed description: Bangla (বাংলা)
 
-Prompt Vault আপনার প্রিয় প্রম্পটগুলোকে প্রায় যেকোনো সাইটের প্রায় সব টেক্সট বক্সে এক কীস্ট্রোক দূরে রাখে।
+সমর্থিত টেক্সট ফিল্ড ও এডিটরে আপনার প্রম্পট সংরক্ষণ, সাজানো ও পুনরায় ব্যবহার করুন।
 
-**যেকোনো জায়গায় বসান**
+**যেখানে লিখছেন, সেখানেই বসান**
 
-- `//` টাইপ করে প্রম্পট খুঁজুন, Tab চাপলেই বসে যাবে। সাধারণ টেক্সট বক্সে এবং AI চ্যাট বা ওয়েবমেইলের
-  মতো বেশিরভাগ রিচ এডিটরে কাজ করে। কোনো এডিটর লেখা না নিলে প্রম্পটটি কপি হয়ে যায়, আপনি পেস্ট করে নিন।
+- সমর্থিত টেক্সট ফিল্ড বা এডিটরে `//` টাইপ করে প্রম্পট খুঁজুন, Tab চাপলেই বসে যাবে। কোনো এডিটর লেখা না
+  নিলে প্রম্পটটি কপি হয়ে যায়, আপনি পেস্ট করে নিন।
 - প্রম্পটে শর্টকাট দিন, তারপর `//hi` আর স্পেস লিখলেই সঙ্গে সঙ্গে পুরো লেখা চলে আসবে।
-- যেকোনো পেজে Alt+Shift+P চাপুন, অথবা টুলবার পপআপ বা সাইড প্যানেল থেকে প্রম্পট বেছে নিন।
+- ওয়েব পেজে Alt+Shift+P চাপুন, অথবা টুলবার পপআপ বা সাইড প্যানেল থেকে প্রম্পট বেছে নিন।
 - Ctrl+Z দিয়ে আগের অবস্থায় ফেরা যায়। বাংলা যুক্তাক্ষর ও ইমোজি নিখুঁতভাবে বসে।
 
 **স্মার্ট টেমপ্লেট**
@@ -95,7 +95,7 @@ Prompt Vault আপনার প্রিয় প্রম্পটগুল�
 
 **আপনার প্রম্পট ওয়ার্কস্পেস**
 
-- দ্রুত সংরক্ষণ (Quick Capture) দিয়ে যেকোনো পেজের নির্বাচিত লেখা সংরক্ষণ করুন; একই লেখা আগে থেকে থাকলে তা জানিয়ে দেয়।
+- দ্রুত সংরক্ষণ (Quick Capture) দিয়ে ওয়েব পেজের নির্বাচিত লেখা সংরক্ষণ করুন; একই লেখা আগে থেকে থাকলে তা জানিয়ে দেয়।
 - ওয়ার্কস্পেস, স্মার্ট কালেকশন, সংরক্ষিত সার্চ, আর একসঙ্গে অনেক প্রম্পটে কাজ (ফিরিয়ে আনার সুবিধাসহ)।
 - ইংরেজি ও বাংলায় ৬৮টি তৈরি টেমপ্লেট, ধাপে ধাপে ওয়ার্কফ্লো, আর স্বাস্থ্য পরীক্ষা।
 - যেকোনো সাইটে সাজেশন থামিয়ে রাখুন বা ট্রিগার বদলে নিন।

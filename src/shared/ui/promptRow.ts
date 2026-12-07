@@ -287,7 +287,8 @@ const BATCH_MAX = 1000;
  * Append one row per item to `list`. The first `first` rows (at least FIRST_ROWS) are built now,
  * so the list shows at once even in a library of thousands; the rest are appended in growing
  * batches, each in its own task, so typing and scrolling stay responsive while they arrive. Every row is
- * still built: keyboard navigation, find-in-page and selection see the whole list a moment later.
+ * still built: End and Ctrl+F (Cmd+F) finish the list at once, and everything else sees the whole
+ * list a moment later.
  *
  * Batches use a MessageChannel task rather than a timer or animation frame, which a background
  * tab would throttle or pause. A list that has been replaced (no longer in the document) stops.
@@ -308,25 +309,63 @@ export function appendRows<T>(
   batch(Math.max(first, FIRST_ROWS));
   if (i >= items.length) return;
   const channel = new MessageChannel();
+  const done = (): void => {
+    channel.port1.close();
+    pendingLists.delete(list);
+    list.dispatchEvent(new CustomEvent('pv-rows-complete'));
+  };
   let size = BATCH_START;
   channel.port1.onmessage = () => {
     if (!list.isConnected) {
       channel.port1.close();
+      pendingLists.delete(list);
       return;
     }
     batch(size);
     size = Math.min(size * 2, BATCH_MAX);
     if (i < items.length) channel.port2.postMessage(null);
-    else {
-      channel.port1.close();
-      list.dispatchEvent(new CustomEvent('pv-rows-complete'));
-    }
+    else done();
   };
+  // Build everything now: End must reach the real last row, and find-in-page must see it all.
+  pendingLists.set(list, () => {
+    batch(items.length - i);
+    done();
+  });
+  watchFindShortcut(list.ownerDocument);
   channel.port2.postMessage(null);
+}
+
+/** Lists still being built, with a function that finishes each at once. */
+const pendingLists = new Map<HTMLElement, () => void>();
+
+/** Finish building `list` now if it is still filling in. */
+function finishRows(list: HTMLElement): void {
+  pendingLists.get(list)?.();
+}
+
+/**
+ * Ctrl+F / Cmd+F: finish every list still filling in before the browser's find bar searches the
+ * page. The key is not consumed, so the find bar opens as usual. (Find opened from Chrome's menu
+ * sends no key to the page; the list is complete about a second later anyway.)
+ */
+const watchedDocs = new WeakSet<Document>();
+function watchFindShortcut(doc: Document): void {
+  if (watchedDocs.has(doc)) return;
+  watchedDocs.add(doc);
+  doc.addEventListener(
+    'keydown',
+    (e) => {
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'f')
+        for (const list of [...pendingLists.keys()])
+          if (list.ownerDocument === doc) finishRows(list);
+    },
+    true,
+  );
 }
 
 export function enableRovingFocus(list: HTMLElement, onEscapeTop?: () => void): void {
   list.addEventListener('keydown', (e) => {
+    if (e.key === 'End') finishRows(list);
     const rows = [...list.querySelectorAll<HTMLElement>('.card')];
     const current = (e.target as HTMLElement).closest<HTMLElement>('.card');
     if (!current || e.target !== current) return;

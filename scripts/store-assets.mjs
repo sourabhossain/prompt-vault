@@ -115,7 +115,7 @@ const COPY = bn
       ],
       before: 'Fill in',
       after: 'Done',
-      marquee: 'Your best prompts, wherever you write',
+      marquee: 'Your best prompts, right where you write',
       demo: {
         window: 'New message',
         greet: 'Hi Rahim,\n\n',

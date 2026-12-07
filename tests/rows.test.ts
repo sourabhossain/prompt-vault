@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { appendRows, FIRST_ROWS } from '../src/shared/ui/promptRow';
+import { appendRows, enableRovingFocus, FIRST_ROWS } from '../src/shared/ui/promptRow';
 
 // PV-067: a long library shows its first rows at once and builds the rest in batches.
 
@@ -47,5 +47,38 @@ describe('appendRows', () => {
     list.remove();
     await new Promise((r) => setTimeout(r, 50));
     expect(list.children).toHaveLength(FIRST_ROWS);
+  });
+
+  it('End moves to the real last row even before the list has finished', () => {
+    const list = document.createElement('div');
+    document.body.append(list);
+    appendRows(list, items, (i) => {
+      const el = build(i);
+      el.tabIndex = -1;
+      return el;
+    });
+    enableRovingFocus(list);
+    const first = list.firstElementChild as HTMLElement;
+    first.focus();
+    first.dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true }));
+    expect(document.activeElement?.textContent).toBe('row 999');
+    list.remove();
+  });
+
+  it('Ctrl+F (Cmd+F) builds the rest at once, so find-in-page sees every row', () => {
+    const list = document.createElement('div');
+    document.body.append(list);
+    appendRows(list, items, build);
+    expect(list.children).toHaveLength(FIRST_ROWS);
+    const find = new KeyboardEvent('keydown', {
+      key: 'f',
+      ctrlKey: true,
+      bubbles: true,
+      cancelable: true,
+    });
+    document.dispatchEvent(find);
+    expect(list.children).toHaveLength(1000);
+    expect(find.defaultPrevented).toBe(false); // the browser's own find bar still opens
+    list.remove();
   });
 });
