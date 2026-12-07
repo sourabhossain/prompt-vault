@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { pickStrategy } from '../src/content/insertion';
 import {
   dispatchBeforeInput,
@@ -128,5 +128,104 @@ describe('manualInsertRange', () => {
     expect(manualInsertRange(host, caretAtEnd(host), 'CD')).toBe(true);
     expect(host.textContent).toBe('abCD');
     expect(data).toBe('CD');
+  });
+});
+
+// Draft.js drops the first block's text when a multi-line execCommand('insertText') splits the
+// DOM behind its model (reproduced on draftjs.org with the release package). Multi-line text
+// for a Draft editor goes through a plain-text paste, which Draft handles itself.
+describe('Draft.js multi-line insertion', () => {
+  class FakeDataTransfer {
+    private readonly data = new Map<string, string>();
+    setData(type: string, value: string): void {
+      this.data.set(type, value);
+    }
+    getData(type: string): string {
+      return this.data.get(type) ?? '';
+    }
+  }
+  class FakeClipboardEvent extends Event {
+    readonly clipboardData: FakeDataTransfer | null;
+    constructor(type: string, init: EventInit & { clipboardData?: FakeDataTransfer } = {}) {
+      super(type, init);
+      this.clipboardData = init.clipboardData ?? null;
+    }
+  }
+  const win = window as unknown as Record<string, unknown>;
+  const saved = { ce: win.ClipboardEvent, dt: win.DataTransfer };
+  beforeEach(() => {
+    win.ClipboardEvent = FakeClipboardEvent;
+    win.DataTransfer = FakeDataTransfer;
+  });
+  afterEach(() => {
+    win.ClipboardEvent = saved.ce;
+    win.DataTransfer = saved.dt;
+  });
+
+  function draft(text: string): HTMLElement {
+    const root = document.createElement('div');
+    root.className = 'DraftEditor-root';
+    const host = ce(text);
+    host.className = 'notranslate public-DraftEditor-content';
+    root.appendChild(host);
+    document.body.appendChild(root);
+    return host;
+  }
+  function track(host: HTMLElement): { paste: number; beforeinput: number; input: number } {
+    const seen = { paste: 0, beforeinput: 0, input: 0 };
+    for (const type of ['paste', 'beforeinput', 'input'] as const)
+      host.addEventListener(type, () => {
+        seen[type]++;
+      });
+    return seen;
+  }
+
+  it('hands multi-line text to Draft as a paste and runs no other tier', () => {
+    const host = draft('Existing words. //multi');
+    const seen = track(host);
+    const order: string[] = [];
+    const onSelChange = (): void => {
+      order.push('selectionchange');
+    };
+    document.addEventListener('selectionchange', onSelChange);
+    host.addEventListener('paste', () => order.push('paste'));
+    host.addEventListener('paste', (e) => {
+      e.preventDefault();
+      const pasted = (e as FakeClipboardEvent).clipboardData?.getData('text/plain') ?? '';
+      host.textContent = `Existing words. ${pasted}`; // Draft replaces the selection
+    });
+    const range = document.createRange();
+    range.setStart(host.firstChild!, 16);
+    range.setEnd(host.firstChild!, 23);
+
+    const result = insertIntoContentEditable(host, range, 'First line\nSecond line\n');
+    expect(result).toEqual({ ok: true, tier: 1, verified: true });
+    expect(host.textContent).toBe('Existing words. First line\nSecond line\n');
+    expect(seen).toEqual({ paste: 1, beforeinput: 0, input: 0 });
+    // Draft must learn the new selection (the typed trigger) before the paste arrives.
+    expect(order).toEqual(['selectionchange', 'paste']);
+    document.removeEventListener('selectionchange', onSelChange);
+  });
+
+  it('falls back to the normal chain when Draft does not take the paste', () => {
+    const host = draft('hi');
+    const seen = track(host);
+    const result = insertIntoContentEditable(host, caretAtEnd(host), 'a\nb');
+    expect(result).toEqual({ ok: true, tier: 3, verified: false });
+    expect(host.textContent).toBe('hia\nb');
+    expect(seen).toEqual({ paste: 1, beforeinput: 1, input: 1 });
+  });
+
+  it('keeps single-line text and non-Draft editors on the normal chain', () => {
+    const draftHost = draft('hi');
+    const draftSeen = track(draftHost);
+    insertIntoContentEditable(draftHost, caretAtEnd(draftHost), 'one line');
+    expect(draftSeen.paste).toBe(0);
+
+    const plain = ce('hi');
+    const plainSeen = track(plain);
+    insertIntoContentEditable(plain, caretAtEnd(plain), 'a\nb');
+    expect(plainSeen.paste).toBe(0);
+    expect(plain.textContent).toBe('hia\nb');
   });
 });

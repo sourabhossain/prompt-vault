@@ -42,6 +42,41 @@ export function dispatchBeforeInput(el: HTMLElement, text: string): boolean {
   );
 }
 
+/**
+ * Draft.js keeps its own block model. A multi-line execCommand('insertText') makes Chrome split
+ * the DOM into new paragraphs behind Draft's back, and Draft's reconciliation then drops the
+ * text of the first block (seen on draftjs.org: the user's existing words disappeared). Draft
+ * handles a plain-text paste itself and splits it into blocks correctly.
+ */
+function isDraftEditor(el: HTMLElement): boolean {
+  return el.classList.contains('public-DraftEditor-content') || !!el.closest('.DraftEditor-root');
+}
+
+/**
+ * Offer `text` as a plain-text paste. Returns true if the editor handled (canceled) it.
+ * Draft reads its selection from React's onSelect, which Chrome's own selectionchange only
+ * delivers in a later task; without the synchronous event below, Draft pasted at the old caret
+ * and left the typed trigger in place (seen on draftjs.org).
+ */
+export function dispatchPlainPaste(el: HTMLElement, text: string): boolean {
+  const win = el.ownerDocument.defaultView;
+  if (!win || typeof win.ClipboardEvent !== 'function' || typeof win.DataTransfer !== 'function')
+    return false;
+  try {
+    el.ownerDocument.dispatchEvent(new win.Event('selectionchange'));
+    const data = new win.DataTransfer();
+    data.setData('text/plain', text);
+    const ev = new win.ClipboardEvent('paste', {
+      clipboardData: data,
+      bubbles: true,
+      cancelable: true,
+    });
+    return !el.dispatchEvent(ev) || ev.defaultPrevented;
+  } catch {
+    return false;
+  }
+}
+
 function trySelection(el: HTMLElement, range: Range): void {
   const sel = selectionFor(el);
   if (sel) {
@@ -94,6 +129,20 @@ export function insertIntoContentEditable(
 ): InsertionResult {
   const before = signature(el);
   trySelection(el, range);
+
+  // Draft.js and multi-line text: let Draft insert it through its own paste handling. If the
+  // editor does not take the paste, continue with the normal chain (nothing was changed).
+  if (text.includes('\n') && isDraftEditor(el) && dispatchPlainPaste(el, text)) {
+    return signature(el) !== before
+      ? { ok: true, tier: 1, verified: true }
+      : {
+          ok: true,
+          tier: 1,
+          verified: false,
+          frameworkCanceledNoChange: true,
+          signatureBefore: before,
+        };
+  }
 
   // Tier 1: beforeinput probe. Cancellation ALWAYS stops escalation (avoids double-insert).
   if (!dispatchBeforeInput(el, text)) {
