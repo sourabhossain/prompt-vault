@@ -6,7 +6,7 @@
 known release-blocking defect. The acceptance gates that need a person (real sites, real
 two-device sync, manual test of the final package) are open.
 
-Changes in this round (feature freeze; owner approval needed to commit):
+Changes in this round (feature freeze; not yet committed by the owner):
 
 - Copy (PV-088):
   - Every "any text box", "everywhere" and "most sites" claim, and every site named as
