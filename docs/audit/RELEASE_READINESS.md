@@ -65,8 +65,33 @@ No category is 10. Each one still has a part that could not be tested here, list
 ### Package
 
 The previous package (`c7b7db04...`, built from an uncommitted tree) is **not** the release: it
-predates this round. The new package, its SHA-256 and the packaged E2E results will be recorded
-here after the owner approves the commit.
+predates this round and was moved to `release/superseded/` by the packaging script.
+
+The release package is built from the commit that contains this file, after the owner's
+approval. Its SHA-256, content hash, reproducibility check, `verify:package -- --release` result
+and the E2E results from the unzipped package are recorded in `release/RELEASE_EVIDENCE-1.2.0.md`
+next to the zip. That file is not tracked by git (`release/` is ignored), so writing it does not
+change the committed source and the strict verification keeps passing. It names the exact source
+commit.
+
+### Store listing claims (checked in this round)
+
+- The short description said "works everywhere"; it now says "works on most sites". This is the
+  one packaged text change made after review.
+- The detailed description named ChatGPT, Claude, Gemini, Gmail, Notion and LinkedIn as working.
+  That is not verified in this release, so the listing now says "plain text fields and most
+  rich editors" and mentions the copy fallback. An owner note says when names may come back:
+  after HV-01 to HV-04 pass.
+- On-device AI is described as available where Chrome provides its model, and not for Bangla.
+- Two in-app help texts still use site names as examples ("editors like Gmail, Notion and
+  ChatGPT"), as in earlier releases. They describe what a setting is for, not tested
+  compatibility, and were left unchanged.
+
+### Human verification
+
+The full checklist is `docs/HUMAN_VERIFICATION_CHECKLIST.md`. A short Bangla step-by-step guide
+for the owner is in `docs/MANUAL_TEST_GUIDE_BN.md`. The Bangla review document is
+`docs/l10n/BANGLA_REVIEW.md`.
 
 ---
 

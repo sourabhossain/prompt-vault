@@ -16,10 +16,8 @@ real packaged build (`prompt-vault-1.2.0.zip`). The listing is provided in **Eng
 
 ## Short description (≤132 characters, from `extDescription`)
 
-- **en:** Save reusable prompts and insert them into any text box with // or a keyboard
-  shortcut. Private, synced, works everywhere. _(122 characters)_
-- **bn:** বারবার ব্যবহারের প্রম্পট সংরক্ষণ করুন, // বা কিবোর্ড শর্টকাটে যেকোনো টেক্সট বক্সে বসান।
-  ব্যক্তিগত, সিঙ্ক হয়, সবখানে চলে। _(121 characters)_
+- **en:** Save reusable prompts and insert them into text boxes with // or a keyboard shortcut. Private, synced, works on most sites. _(123 characters)_
+- **bn:** বারবার ব্যবহারের প্রম্পট সংরক্ষণ করুন, // বা কিবোর্ড শর্টকাটে টেক্সট বক্সে বসান। ব্যক্তিগত, সিঙ্ক হয়, বেশিরভাগ সাইটে চলে। _(122 characters)_
 
 A unit test enforces the 132-character limit for both locales.
 
@@ -29,8 +27,9 @@ Prompt Vault keeps your best prompts one keystroke away, in almost any text box,
 
 **Insert anywhere**
 
-- Type `//` to search your prompts inline and press Tab to insert. Works in ChatGPT, Claude,
-  Gemini, Gmail, Notion, LinkedIn and plain text fields.
+- Type `//` to search your prompts inline and press Tab to insert. Works in plain text fields
+  and in most rich editors, such as those in AI chat apps and webmail. If an editor does not
+  accept inserted text, the prompt is copied so you can paste it.
 - Give a prompt a shortcut and type `//hi` followed by a space to expand it instantly.
 - Press Alt+Shift+P on any page to search, or pick a prompt from the toolbar popup or the side
   panel.
@@ -43,7 +42,8 @@ Prompt Vault keeps your best prompts one keystroke away, in almost any text box,
 - Required fields, checkboxes, dates and conditional text, plus reusable blocks such as a
   signature and your own variables (name, company) in separate profiles.
 - Live preview, a playground, version history and optional on-device AI to improve a prompt,
-  suggest a variation or suggest a title.
+  suggest a variation or suggest a title, where Chrome provides its built-in model (not for
+  Bangla text).
 
 **Your prompt workspace**
 
@@ -67,8 +67,11 @@ Prompt Vault keeps your best prompts one keystroke away, in almost any text box,
 No account, no servers, no analytics, no remote code. Your prompts sync only through your own
 Chrome account, and the extension stays out of the password and payment fields it recognizes.
 
-_ChatGPT, Claude, Gemini, Gmail, Notion and LinkedIn are trademarks of their respective owners.
-Prompt Vault is an independent product and is not affiliated with or endorsed by them._
+_Owner note (not part of the listing text): naming specific sites (for example "Works in
+ChatGPT, Claude, Gemini and Gmail") is allowed only after HV-01 to HV-04 in
+`docs/HUMAN_VERIFICATION_CHECKLIST.md` pass on the release package. If names are added, add the
+trademark line: "ChatGPT, Claude, Gemini and Gmail are trademarks of their respective owners.
+Prompt Vault is an independent product and is not affiliated with or endorsed by them."_
 
 ## Detailed description: Bangla (বাংলা)
 
@@ -76,8 +79,8 @@ Prompt Vault আপনার প্রিয় প্রম্পটগুল�
 
 **যেকোনো জায়গায় বসান**
 
-- `//` টাইপ করে প্রম্পট খুঁজুন, Tab চাপলেই বসে যাবে। ChatGPT, Claude, Gemini, Gmail, Notion ও
-  সাধারণ টেক্সট বক্সে কাজ করে।
+- `//` টাইপ করে প্রম্পট খুঁজুন, Tab চাপলেই বসে যাবে। সাধারণ টেক্সট বক্সে এবং AI চ্যাট বা ওয়েবমেইলের
+  মতো বেশিরভাগ রিচ এডিটরে কাজ করে। কোনো এডিটর লেখা না নিলে প্রম্পটটি কপি হয়ে যায়, আপনি পেস্ট করে নিন।
 - প্রম্পটে শর্টকাট দিন, তারপর `//hi` আর স্পেস লিখলেই সঙ্গে সঙ্গে পুরো লেখা চলে আসবে।
 - যেকোনো পেজে Alt+Shift+P চাপুন, অথবা টুলবার পপআপ বা সাইড প্যানেল থেকে প্রম্পট বেছে নিন।
 - Ctrl+Z দিয়ে আগের অবস্থায় ফেরা যায়। বাংলা যুক্তাক্ষর ও ইমোজি নিখুঁতভাবে বসে।
@@ -112,8 +115,8 @@ Prompt Vault আপনার প্রিয় প্রম্পটগুল�
 কোনো অ্যাকাউন্ট, সার্ভার, অ্যানালিটিক্স বা রিমোট কোড নেই। আপনার প্রম্পট শুধু আপনার নিজের
 Chrome অ্যাকাউন্টে সিঙ্ক হয়, আর যেসব পাসওয়ার্ড বা পেমেন্টের ঘর এক্সটেনশন চিনতে পারে, সেখানে এটি চলে না।
 
-_ChatGPT, Claude, Gemini, Gmail, Notion ও LinkedIn তাদের নিজ নিজ মালিকের ট্রেডমার্ক। Prompt Vault একটি
-স্বাধীন প্রোডাক্ট, এদের কারও সঙ্গে যুক্ত বা অনুমোদিত নয়।_
+_মালিকের নোট (লিস্টিং-এর অংশ নয়): HV-01 থেকে HV-04 পাস করার পরেই নির্দিষ্ট সাইটের নাম যোগ করুন, সঙ্গে
+ট্রেডমার্ক লাইনটিও।_
 
 ---
 

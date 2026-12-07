@@ -10,8 +10,8 @@ English and Bangla (বাংলা) UI.
 
 **Insert anywhere**
 
-- Type `//` in any text field or rich editor (ChatGPT, Claude, Gemini, Gmail, Notion and
-  others) to open an inline list. Keep typing to search, then press Tab to insert.
+- Type `//` in a text field or rich editor (for example in AI chat apps and webmail) to open
+  an inline list. Keep typing to search, then press Tab to insert.
 - Enter belongs to the page unless you highlight a prompt, so pressing Enter still sends your
   chat message. You can choose Tab-only.
 - Text expander: give a prompt a shortcut such as `hi` and type `//hi` followed by a space to
