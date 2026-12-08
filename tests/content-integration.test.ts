@@ -180,6 +180,67 @@ describe('typed trigger', () => {
     expect(el.value).toBe('Summarize this text.');
   });
 
+  // Keys that land while the picked prompt is still being fetched (a few ms; seen on real
+  // editors with the CDP harness): the prompt was meant to replace the trigger, so it never goes
+  // to wherever the caret is now. The user's typing and caret stay as they are; the prompt is
+  // copied with a plain "Copied" toast instead.
+  const copiedAfterMove = (): boolean =>
+    fake.sent.some(
+      (m) =>
+        m.type === 'LOG' &&
+        (m as { event?: string }).event === 'insert-fallback-copy' &&
+        (m as { detail?: string }).detail === 'moved',
+    );
+  const toastText = (): string =>
+    host()?.shadowRoot?.querySelector<HTMLElement>('.pv-toast')?.textContent ?? '';
+
+  it('typing past the trigger before the prompt arrives keeps the typing whole and copies the prompt', async () => {
+    await seed();
+    startContentScript();
+    const el = textarea();
+    typeInto(el, 'Note: //greet');
+    await waitFor(() => items().length === 1);
+    key('Enter');
+    typeInto(el, 'Note: //greetQQ'); // the user keeps typing; GET_PROMPT has not answered yet
+    await waitFor(() => clipboard.written.includes('Hello there!'));
+    await tick(80);
+    expect(el.value).toBe('Note: //greetQQ'); // nothing inserted between or after the keys
+    expect(el.selectionStart).toBe(el.value.length);
+    expect(copiedAfterMove()).toBe(true);
+    expect(toastText()).toContain('Copied. Paste it anywhere.');
+    expect(types()).not.toContain('RECORD_USAGE'); // not reported as an insertion
+  });
+
+  it('moving the caret before the prompt arrives leaves the caret there and copies the prompt', async () => {
+    await seed();
+    startContentScript();
+    const el = textarea();
+    typeInto(el, 'Note: //greet');
+    await waitFor(() => items().length === 1);
+    key('Enter');
+    el.setSelectionRange(0, 0); // Home, before GET_PROMPT answers
+    await waitFor(() => clipboard.written.includes('Hello there!'));
+    await tick(80);
+    expect(el.value).toBe('Note: //greet');
+    expect([el.selectionStart, el.selectionEnd]).toEqual([0, 0]);
+    expect(copiedAfterMove()).toBe(true);
+  });
+
+  it('keys after the prompt arrived still get the normal replace (no copy)', async () => {
+    await seed();
+    startContentScript();
+    const el = textarea();
+    typeInto(el, 'Note: //greet');
+    await waitFor(() => items().length === 1);
+    key('Enter');
+    await waitFor(() => el.value === 'Note: Hello there!');
+    typeInto(el, 'Note: Hello there!QQ');
+    await tick(80);
+    expect(el.value).toBe('Note: Hello there!QQ');
+    expect(copiedAfterMove()).toBe(false);
+    expect(clipboard.written).toEqual([]);
+  });
+
   it('lets Enter through to the page on an empty query (nothing highlighted)', async () => {
     await seed();
     startContentScript();
@@ -680,6 +741,26 @@ describe('variables', () => {
 
     await waitFor(() => el.value === 'Dear Rahim, re billing.');
     await waitFor(() => types().includes('SAVE_VALUES'));
+  });
+
+  it('after the form, the trigger is still replaced even if the field was edited (no copy)', async () => {
+    // The form path restores the caret to the end of the trigger before inserting, so the
+    // "typed past the trigger" copy rule of the direct pick never applies here.
+    await updateSettings({ focusIconMode: 'off' });
+    await createPrompt({ title: 'Mail', body: 'Dear {{name}}.' });
+    fake.sent.length = 0;
+    startContentScript();
+    const el = textarea();
+    typeInto(el, 'Hi //mail');
+    await waitFor(() => items().length === 1);
+    key('Tab');
+    await waitFor(() => query('.pv-form').length === 1);
+    el.value = 'Hi //mail and more'; // edited while the form was open
+    el.setSelectionRange(el.value.length, el.value.length);
+    shadow().querySelector<HTMLInputElement>('.pv-field-input')!.value = 'Rahim';
+    shadow().querySelector<HTMLFormElement>('.pv-form')!.requestSubmit();
+    await waitFor(() => el.value === 'Hi Dear Rahim. and more');
+    expect(clipboard.written).toEqual([]);
   });
 
   it('Cancel leaves the field untouched', async () => {

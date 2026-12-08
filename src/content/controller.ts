@@ -523,9 +523,18 @@ function finish(
 
   // The user may have edited the field while the form was open. If the trigger text is no
   // longer right before the caret, insert at the caret instead of deleting the wrong text.
+  // Picked straight from the list (no form), the prompt is meant to replace the trigger: if
+  // keys typed past it or moved the caret while the prompt was being fetched, inserting at the
+  // new caret would split what the user typed or land where they moved to. Copy it instead,
+  // the same rule shortcut expansion follows.
   if (match.removeBefore > 0) {
     const before = textBefore(surface);
     if (before === null || !before.endsWith(match.consumed)) {
+      if (fill.values === undefined) {
+        closePopup();
+        void fallbackCopy(text, el, 'moved', 'toastCopiedPaste');
+        return;
+      }
       match = { query: '', removeBefore: 0, consumed: '' };
     }
   }
@@ -646,12 +655,17 @@ async function copyText(text: string): Promise<boolean> {
 }
 
 /** Insertion failed or was rejected: never lose the user's text; put it on the clipboard. */
-async function fallbackCopy(text: string, el: HTMLElement | null, reason: string): Promise<void> {
+async function fallbackCopy(
+  text: string,
+  el: HTMLElement | null,
+  reason: string,
+  copied: 'toastInsertFailedCopied' | 'toastCopiedPaste' = 'toastInsertFailedCopied',
+): Promise<void> {
   send('LOG', { event: 'insert-fallback-copy', detail: reason });
   const ok = await copyText(text);
   const popup = state.popup ?? ensurePopup(el);
   popup.toast(
-    ok ? t('toastInsertFailedCopied') : t('toastInsertFailed'),
+    ok ? t(copied) : copied === 'toastCopiedPaste' ? t('toastCopyFailed') : t('toastInsertFailed'),
     ok ? 'info' : 'error',
     el?.getBoundingClientRect() ?? null,
   );
