@@ -1,0 +1,2577 @@
+{
+  "extName": {
+    "message": "Prompt Vault"
+  },
+  "extShortName": {
+    "message": "Prompt Vault"
+  },
+  "extDescription": {
+    "message": "Save, organize and reuse your prompts in supported text fields and editors. Insert with // or a keyboard shortcut."
+  },
+  "actionTitle": {
+    "message": "Prompt Vault"
+  },
+  "commandOpenBrowse": {
+    "message": "Search and insert a prompt"
+  },
+  "commandSaveSelection": {
+    "message": "Quick Capture: save the selected text as a prompt"
+  },
+  "contextMenuSaveSelection": {
+    "message": "Save selection to Prompt Vault"
+  },
+  "badgeNew": {
+    "message": "NEW"
+  },
+  "optionsTitle": {
+    "message": "Prompt Vault: Library & settings"
+  },
+  "onbDocTitle": {
+    "message": "Welcome to Prompt Vault"
+  },
+  "untitled": {
+    "message": "(untitled)"
+  },
+  "categoryGeneral": {
+    "message": "General"
+  },
+  "timeJustNow": {
+    "message": "just now"
+  },
+  "iconAriaLabel": {
+    "message": "Open Prompt Vault"
+  },
+  "iconTitle": {
+    "message": "Browse your prompts"
+  },
+  "listAriaLabel": {
+    "message": "Prompts"
+  },
+  "pinnedLabel": {
+    "message": "Pinned"
+  },
+  "shortcutBadgeTitle": {
+    "message": "Type the trigger, this shortcut and a space to insert instantly"
+  },
+  "hintsList": {
+    "message": "↑↓ choose · Enter or Tab insert · Esc close"
+  },
+  "hintsListNoSelection": {
+    "message": "Tab inserts the top result · ↑↓ choose · Esc close"
+  },
+  "hintsListTab": {
+    "message": "Tab inserts · ↑↓ choose · Esc close"
+  },
+  "hintsBrowse": {
+    "message": "Enter insert · Alt+Enter pin · Alt+C copy · Esc close"
+  },
+  "hintsBrowseCopy": {
+    "message": "Enter copy · Alt+Enter pin · Esc close"
+  },
+  "browseSearchLabel": {
+    "message": "Search prompts"
+  },
+  "browseSearchPlaceholder": {
+    "message": "Search prompts…"
+  },
+  "browseSearchCopyPlaceholder": {
+    "message": "Search prompts to copy…"
+  },
+  "browseSaveSelection": {
+    "message": "Save selected text as a prompt"
+  },
+  "browseCreate": {
+    "message": "Create “{0}” as a new prompt"
+  },
+  "emptyLibraryList": {
+    "message": "No prompts yet. Open Prompt Vault from the toolbar to add one."
+  },
+  "emptyLibraryBrowse": {
+    "message": "Your library is empty. Add prompts from the toolbar popup."
+  },
+  "emptyNoMatch": {
+    "message": "No prompts match “{0}”"
+  },
+  "previewEmpty": {
+    "message": "Highlight a prompt to preview it."
+  },
+  "srResults": {
+    "message": "{0} results"
+  },
+  "srNoResults": {
+    "message": "No results"
+  },
+  "srPosition": {
+    "message": "{0}, {1} of {2}"
+  },
+  "srPinned": {
+    "message": "Pinned"
+  },
+  "srUnpinned": {
+    "message": "Unpinned"
+  },
+  "srInserted": {
+    "message": "Prompt inserted"
+  },
+  "toastCopied": {
+    "message": "Copied"
+  },
+  "toastCopiedPaste": {
+    "message": "Copied. Paste it anywhere."
+  },
+  "toastCopyFailed": {
+    "message": "Couldn't copy to the clipboard"
+  },
+  "toastInsertFailedCopied": {
+    "message": "This editor didn't accept the text, so it's on your clipboard. Press Ctrl+V (⌘V) to paste."
+  },
+  "toastInsertFailed": {
+    "message": "This editor didn't accept the text."
+  },
+  "toastPromptMissing": {
+    "message": "That prompt no longer exists."
+  },
+  "formAriaLabel": {
+    "message": "Fill in the prompt"
+  },
+  "formInsert": {
+    "message": "Insert"
+  },
+  "formCancel": {
+    "message": "Cancel"
+  },
+  "formLongHint": {
+    "message": "Press {0}+Enter to insert"
+  },
+  "formClipboardLabel": {
+    "message": "Clipboard"
+  },
+  "formClipboardMasked": {
+    "message": "Hidden ({0} characters)"
+  },
+  "formClipboardShow": {
+    "message": "Show"
+  },
+  "formClipboardHide": {
+    "message": "Hide"
+  },
+  "noteClipboardDenied": {
+    "message": "Clipboard access was blocked, so {{clipboard}} will be left empty."
+  },
+  "noteClipboardPolicy": {
+    "message": "Your administrator turned off {{clipboard}}, so it will be left empty."
+  },
+  "actionNewPrompt": {
+    "message": "New prompt"
+  },
+  "actionCopy": {
+    "message": "Copy text"
+  },
+  "actionPin": {
+    "message": "Pin"
+  },
+  "actionUnpin": {
+    "message": "Unpin"
+  },
+  "actionEdit": {
+    "message": "Edit"
+  },
+  "actionDuplicate": {
+    "message": "Duplicate"
+  },
+  "actionDelete": {
+    "message": "Delete"
+  },
+  "actionUndo": {
+    "message": "Undo"
+  },
+  "actionDismiss": {
+    "message": "Dismiss"
+  },
+  "actionCancel": {
+    "message": "Cancel"
+  },
+  "actionSave": {
+    "message": "Save"
+  },
+  "actionAdd": {
+    "message": "Add"
+  },
+  "actionRemove": {
+    "message": "Remove"
+  },
+  "actionResume": {
+    "message": "Resume"
+  },
+  "actionDiscard": {
+    "message": "Discard"
+  },
+  "actionOptions": {
+    "message": "Library & settings"
+  },
+  "actionOpenOptions": {
+    "message": "Open library & settings"
+  },
+  "actionOpenSidePanel": {
+    "message": "Side panel"
+  },
+  "actionOpenSidePanelTitle": {
+    "message": "Keep Prompt Vault open next to the page"
+  },
+  "actionSeeWhatsNew": {
+    "message": "See what's new"
+  },
+  "actionRate": {
+    "message": "Rate Prompt Vault"
+  },
+  "actionNotNow": {
+    "message": "Not now"
+  },
+  "actionBackUp": {
+    "message": "Back up"
+  },
+  "actionOpen": {
+    "message": "Open"
+  },
+  "actionRestore": {
+    "message": "Restore"
+  },
+  "actionDeleteForever": {
+    "message": "Delete forever"
+  },
+  "actionEmptyTrash": {
+    "message": "Empty trash"
+  },
+  "actionExport": {
+    "message": "Export"
+  },
+  "actionExportEncrypted": {
+    "message": "Export encrypted"
+  },
+  "actionImport": {
+    "message": "Import"
+  },
+  "actionChooseFile": {
+    "message": "Choose a backup file…"
+  },
+  "actionDecrypt": {
+    "message": "Decrypt"
+  },
+  "actionTrySync": {
+    "message": "Try syncing again"
+  },
+  "actionAddFromCode": {
+    "message": "Add from code"
+  },
+  "actionInstall": {
+    "message": "Add"
+  },
+  "actionCopyShareCode": {
+    "message": "Copy share code"
+  },
+  "actionCustomizeShortcuts": {
+    "message": "Change keyboard shortcuts"
+  },
+  "actionClearRemembered": {
+    "message": "Forget remembered values"
+  },
+  "actionRestoreDefaults": {
+    "message": "Restore defaults"
+  },
+  "actionOpenTour": {
+    "message": "Open the welcome tour"
+  },
+  "actionReportIssue": {
+    "message": "Report a problem"
+  },
+  "actionCopyDiagnostics": {
+    "message": "Copy diagnostics"
+  },
+  "searchPlaceholder": {
+    "message": "Search prompts"
+  },
+  "sortLabel": {
+    "message": "Sort"
+  },
+  "sortRecent": {
+    "message": "Recently used"
+  },
+  "sortMostUsed": {
+    "message": "Most used"
+  },
+  "sortAlpha": {
+    "message": "A–Z"
+  },
+  "sortCreated": {
+    "message": "Newest"
+  },
+  "categoryLabel": {
+    "message": "Category"
+  },
+  "categoryAll": {
+    "message": "All categories"
+  },
+  "rowOpenInsert": {
+    "message": "Press Enter to insert into the page"
+  },
+  "rowOpenEdit": {
+    "message": "Press Enter to edit"
+  },
+  "metaUsed_one": {
+    "message": "Used {0} time"
+  },
+  "metaUsed_other": {
+    "message": "Used {0} times"
+  },
+  "metaNeverUsed": {
+    "message": "Never used"
+  },
+  "badgeDeviceOnly": {
+    "message": "This device"
+  },
+  "localOnlyHelp": {
+    "message": "Kept on this device only and never synced to your Google account."
+  },
+  "emptyLibraryTitle": {
+    "message": "Your library is empty"
+  },
+  "emptyLibraryAction": {
+    "message": "Create your first prompt"
+  },
+  "emptyLibraryHint": {
+    "message": "Save text you write often, then type {0} in a text box to insert it."
+  },
+  "emptySearch": {
+    "message": "Nothing matches that search."
+  },
+  "emptyCategory": {
+    "message": "No prompts in this category."
+  },
+  "emptyFilter": {
+    "message": "No prompts here yet."
+  },
+  "toastSentToPage": {
+    "message": "Sent to the page"
+  },
+  "toastNoFieldCopied": {
+    "message": "No text box is focused on the page, so the prompt was copied. Paste it anywhere."
+  },
+  "toastBlockedCopied": {
+    "message": "Prompt Vault is turned off on this site, so the prompt was copied instead."
+  },
+  "toastDuplicated": {
+    "message": "Duplicated"
+  },
+  "toastMovedToTrash": {
+    "message": "“{0}” moved to the trash"
+  },
+  "toastSaved": {
+    "message": "Saved"
+  },
+  "toastCreated": {
+    "message": "Prompt created"
+  },
+  "toastRestored": {
+    "message": "Restored"
+  },
+  "toastRestoredShortcutDropped": {
+    "message": "Restored without its shortcut “{0}”, which another prompt now uses"
+  },
+  "toastSettingsSaved": {
+    "message": "Saved"
+  },
+  "toastCategoryAdded": {
+    "message": "Category added"
+  },
+  "toastShareCopied": {
+    "message": "Share code copied"
+  },
+  "toastExported": {
+    "message": "Encrypted backup downloaded"
+  },
+  "toastSyncBack": {
+    "message": "Sync is back on"
+  },
+  "toastSyncStillFull": {
+    "message": "Still too large for Chrome Sync, so your library stays on this device."
+  },
+  "toastRememberedCleared": {
+    "message": "Remembered values cleared"
+  },
+  "toastDiagnosticsCopied": {
+    "message": "Diagnostics copied. No prompt text is included."
+  },
+  "draftResume": {
+    "message": "Unsaved prompt: “{0}”"
+  },
+  "whatsNewCard": {
+    "message": "Prompt Vault {0} is here: faster, safer and in Bangla."
+  },
+  "rateCard": {
+    "message": "Enjoying Prompt Vault? A quick rating helps others find it."
+  },
+  "backupHint": {
+    "message": "Keep a backup of your prompts."
+  },
+  "insightsLine": {
+    "message": "{0} this week, {1} characters typed for you"
+  },
+  "insightsInserts_one": {
+    "message": "{0} insert"
+  },
+  "insightsInserts_other": {
+    "message": "{0} inserts"
+  },
+  "shortcutHint": {
+    "message": "{0} or {1} on a web page"
+  },
+  "triggerHint": {
+    "message": "Type {0} in a text box"
+  },
+  "shortcutUnset": {
+    "message": "not set"
+  },
+  "syncOn": {
+    "message": "Sync on"
+  },
+  "syncLocal": {
+    "message": "This device only"
+  },
+  "syncManaged": {
+    "message": "Device only (managed)"
+  },
+  "syncPillTitle": {
+    "message": "Where your prompts are stored"
+  },
+  "syncMeterLabel": {
+    "message": "Chrome Sync storage used"
+  },
+  "syncMeterText": {
+    "message": "{0} KB of {1} KB ({2}%)"
+  },
+  "syncOnHelp": {
+    "message": "Your prompts sync through Chrome Sync to every computer where you're signed in."
+  },
+  "syncLocalHelp": {
+    "message": "Your library grew past Chrome Sync's limit, so it's stored on this device for now. Nothing was lost. Export backups regularly; sync resumes automatically once there is room."
+  },
+  "syncManagedHelp": {
+    "message": "Your organization keeps Prompt Vault data on this device only."
+  },
+  "localOnlyExplainer": {
+    "message": "Tip: mark sensitive prompts as “This device only” in the editor so they are never synced."
+  },
+  "warnQuotaFallback": {
+    "message": "Your library is too large for Chrome Sync, so it's now saved on this device only. Nothing was lost."
+  },
+  "warnSyncRestored": {
+    "message": "Sync is back on, and your changes from this device were merged."
+  },
+  "warnRecovered": {
+    "message": "A sync conflict was repaired using your last good copy."
+  },
+  "warnDataLost": {
+    "message": "Some synced data could not be read and was reset. Restore from a backup if anything is missing."
+  },
+  "editorNewHeading": {
+    "message": "New prompt"
+  },
+  "editorEditHeading": {
+    "message": "Edit prompt"
+  },
+  "editorTitle": {
+    "message": "Title"
+  },
+  "editorTitlePlaceholder": {
+    "message": "e.g. Polite follow-up"
+  },
+  "editorBody": {
+    "message": "Text"
+  },
+  "editorBodyPlaceholder": {
+    "message": "Write the text to insert. Use {{name}} for blanks to fill in."
+  },
+  "editorInsertVariable": {
+    "message": "Insert…"
+  },
+  "editorPreview": {
+    "message": "Preview"
+  },
+  "editorVariables": {
+    "message": "Fill-ins:"
+  },
+  "editorBodyFull": {
+    "message": "At the {0}-character limit: anything longer was cut off"
+  },
+  "editorStats": {
+    "message": "{0} characters, about {1} tokens"
+  },
+  "editorCategory": {
+    "message": "Category"
+  },
+  "editorNewCategory": {
+    "message": "New category…"
+  },
+  "editorNewCategoryPlaceholder": {
+    "message": "New category name"
+  },
+  "editorTags": {
+    "message": "Tags"
+  },
+  "editorTagsPlaceholder": {
+    "message": "email, follow-up"
+  },
+  "editorShortcut": {
+    "message": "Shortcut (optional)"
+  },
+  "editorShortcutPlaceholder": {
+    "message": "e.g. thanks"
+  },
+  "editorShortcutHelp": {
+    "message": "Type the trigger, the shortcut and a space (e.g. //thanks␣) to insert instantly."
+  },
+  "editorLocalOnly": {
+    "message": "Keep on this device only"
+  },
+  "editorSave": {
+    "message": "Save changes"
+  },
+  "editorCreate": {
+    "message": "Create prompt"
+  },
+  "editorNeedContent": {
+    "message": "Add a title or some text first."
+  },
+  "editorNeedCategoryName": {
+    "message": "Name the new category."
+  },
+  "editorMeta": {
+    "message": "{0}, edited {1}"
+  },
+  "editorRegion": {
+    "message": "Editor"
+  },
+  "shortcutInvalid": {
+    "message": "Use letters, numbers, - _ or . (no spaces, up to 32)."
+  },
+  "shortcutTaken": {
+    "message": "Another prompt already uses this shortcut."
+  },
+  "varText": {
+    "message": "Fill-in"
+  },
+  "varLong": {
+    "message": "Long fill-in"
+  },
+  "varChoice": {
+    "message": "Choice"
+  },
+  "varClipboard": {
+    "message": "Clipboard"
+  },
+  "varCursor": {
+    "message": "Cursor position"
+  },
+  "varDate": {
+    "message": "Today's date"
+  },
+  "varTime": {
+    "message": "Current time"
+  },
+  "varUrl": {
+    "message": "Page address"
+  },
+  "varPageTitle": {
+    "message": "Page title"
+  },
+  "previewPageTitle": {
+    "message": "Example page"
+  },
+  "previewNothing": {
+    "message": "(nothing to insert)"
+  },
+  "secretCard": {
+    "message": "a payment card number"
+  },
+  "secretPrivateKey": {
+    "message": "a private key"
+  },
+  "secretCloudKey": {
+    "message": "a cloud access key"
+  },
+  "secretApiToken": {
+    "message": "an API token"
+  },
+  "secretPassword": {
+    "message": "a password"
+  },
+  "secretWarnSync": {
+    "message": "This looks like it contains {0}. Prompts sync through your Google account, so remove it or turn on “Keep on this device only”."
+  },
+  "secretWarnLocal": {
+    "message": "This looks like it contains {0}. It stays on this device, but anyone using this browser profile can see it."
+  },
+  "aiLabel": {
+    "message": "On-device AI:"
+  },
+  "aiImprove": {
+    "message": "Improve"
+  },
+  "aiTitle": {
+    "message": "Suggest title"
+  },
+  "aiTags": {
+    "message": "Suggest tags"
+  },
+  "aiWorking": {
+    "message": "Thinking on your device…"
+  },
+  "aiAccept": {
+    "message": "Use this"
+  },
+  "aiDiscard": {
+    "message": "Discard"
+  },
+  "editorSaveFailed": {
+    "message": "Couldn't save. Your text is still here, so try again in a moment."
+  },
+  "duplicateTitle": {
+    "message": "{0} (copy)"
+  },
+  "toastActionFailed": {
+    "message": "That didn't work. Try again in a moment."
+  },
+  "aiFailed": {
+    "message": "The on-device model couldn't help right now."
+  },
+  "aiNeedsBody": {
+    "message": "Write some text first."
+  },
+  "historyTitle": {
+    "message": "Earlier versions ({0})"
+  },
+  "historyRestore": {
+    "message": "Restore this version"
+  },
+  "draftTruncated": {
+    "message": "The selected text was very long, so it was shortened to fit."
+  },
+  "navLabel": {
+    "message": "Sections"
+  },
+  "navLibrary": {
+    "message": "Library"
+  },
+  "navPinned": {
+    "message": "Pinned"
+  },
+  "navUnused": {
+    "message": "Never used"
+  },
+  "navTrash": {
+    "message": "Trash"
+  },
+  "navCategories": {
+    "message": "Categories"
+  },
+  "navSettings": {
+    "message": "Settings"
+  },
+  "navData": {
+    "message": "Data & sync"
+  },
+  "navAbout": {
+    "message": "About"
+  },
+  "skipToContent": {
+    "message": "Skip to content"
+  },
+  "confirmLeaveEditor": {
+    "message": "You have unsaved changes. Leave anyway?"
+  },
+  "discardTitle": {
+    "message": "Discard changes?"
+  },
+  "discardMessage": {
+    "message": "Your unsaved edits to this prompt will be lost."
+  },
+  "selectPrompt": {
+    "message": "Select a prompt"
+  },
+  "selectPromptHint": {
+    "message": "Choose a prompt on the left to edit it, or create a new one."
+  },
+  "tagsFilterLabel": {
+    "message": "Filter by tag"
+  },
+  "trashEmpty": {
+    "message": "The trash is empty"
+  },
+  "trashRetention": {
+    "message": "Deleted prompts are removed for good after {0} days."
+  },
+  "trashDeletedAgo": {
+    "message": "Deleted {0}"
+  },
+  "purgeTitle": {
+    "message": "Delete forever?"
+  },
+  "purgeMessage": {
+    "message": "“{0}” will be permanently deleted. This can't be undone."
+  },
+  "emptyTrashTitle": {
+    "message": "Empty the trash?"
+  },
+  "emptyTrashMessage_one": {
+    "message": "{0} prompt will be permanently deleted."
+  },
+  "emptyTrashMessage_other": {
+    "message": "{0} prompts will be permanently deleted."
+  },
+  "draftWaiting": {
+    "message": "Text you captured is waiting to become a prompt."
+  },
+  "settingsTyping": {
+    "message": "Typing"
+  },
+  "settingsTrigger": {
+    "message": "Trigger"
+  },
+  "triggerExample": {
+    "message": "Type {0} in a text box to open your prompts."
+  },
+  "triggerErrorEmpty": {
+    "message": "The trigger can’t be empty."
+  },
+  "triggerErrorWhitespace": {
+    "message": "The trigger can’t contain spaces."
+  },
+  "triggerErrorLength": {
+    "message": "Use 1–3 characters for the trigger."
+  },
+  "triggerWarnCommon": {
+    "message": "“{0}” is a common single character, so the list may open while you type normally. Two characters (like //) work best."
+  },
+  "settingsAcceptKeys": {
+    "message": "Insert with"
+  },
+  "settingsAcceptKeysHelp": {
+    "message": "Enter inserts the highlighted prompt. Right after the trigger, before you type a name, nothing is highlighted, so Enter still sends or adds a new line."
+  },
+  "acceptEnterTab": {
+    "message": "Tab, or Enter after choosing"
+  },
+  "acceptTab": {
+    "message": "Tab only"
+  },
+  "settingsExpander": {
+    "message": "Instant shortcuts"
+  },
+  "settingsExpanderHelp": {
+    "message": "Typing {0}shortcut followed by a space inserts that prompt immediately."
+  },
+  "settingsRichEditors": {
+    "message": "Rich text editors"
+  },
+  "settingsRichEditorsHelp": {
+    "message": "Also work in rich text editors on web pages, not just plain text boxes."
+  },
+  "settingsRemember": {
+    "message": "Remember fill-in values"
+  },
+  "settingsRememberHelp": {
+    "message": "Pre-fill each form with what you typed last time (stored on this device only)."
+  },
+  "managedLocked": {
+    "message": "Turned off by your administrator."
+  },
+  "managedBadge": {
+    "message": "Managed"
+  },
+  "managedNotice": {
+    "message": "Some settings are managed by your organization."
+  },
+  "settingsShortcuts": {
+    "message": "Keyboard shortcuts"
+  },
+  "settingsShortcutsHelp": {
+    "message": "Open Prompt Vault on a web page without the mouse. Chrome lets you change the keys."
+  },
+  "cmdOpenBrowse": {
+    "message": "Search & insert"
+  },
+  "cmdSaveSelection": {
+    "message": "Save selection"
+  },
+  "settingsIcon": {
+    "message": "Floating icon"
+  },
+  "settingsIconHelp": {
+    "message": "A small icon in focused text boxes that opens your prompts. The trigger works without it."
+  },
+  "iconModeLabel": {
+    "message": "Show the floating icon"
+  },
+  "iconModeAllowlist": {
+    "message": "On AI chat sites"
+  },
+  "iconModeAll": {
+    "message": "On all sites"
+  },
+  "iconModeOff": {
+    "message": "Off"
+  },
+  "hostInputLabel": {
+    "message": "Website address"
+  },
+  "hostInvalid": {
+    "message": "Enter a website like example.com."
+  },
+  "hostsEmpty": {
+    "message": "No sites in the list."
+  },
+  "settingsBlocklist": {
+    "message": "Turned off on these sites"
+  },
+  "settingsBlocklistHelp": {
+    "message": "Prompt Vault stays completely inactive on these sites and their subdomains."
+  },
+  "blocklistEmpty": {
+    "message": "Active on every site."
+  },
+  "settingsAppearance": {
+    "message": "Appearance"
+  },
+  "settingsTheme": {
+    "message": "Theme"
+  },
+  "settingsThemeHelp": {
+    "message": "“Automatic” matches your system and, on web pages, the site itself."
+  },
+  "themeAuto": {
+    "message": "Automatic"
+  },
+  "themeLight": {
+    "message": "Light"
+  },
+  "themeDark": {
+    "message": "Dark"
+  },
+  "settingsDensity": {
+    "message": "Density"
+  },
+  "densityCompact": {
+    "message": "Compact"
+  },
+  "densityComfortable": {
+    "message": "Comfortable"
+  },
+  "categoriesHelp": {
+    "message": "Group prompts by purpose. Deleting a category moves its prompts to General."
+  },
+  "categoryNewPlaceholder": {
+    "message": "New category name"
+  },
+  "categoryRenameNamed": {
+    "message": "Name of category “{0}”"
+  },
+  "categoryNameTaken": {
+    "message": "There is already a category called “{0}”. Choose another name."
+  },
+  "categoryDefault": {
+    "message": "Default"
+  },
+  "categoryCount_one": {
+    "message": "{0} prompt"
+  },
+  "categoryCount_other": {
+    "message": "{0} prompts"
+  },
+  "categoryDeleteTitle": {
+    "message": "Delete category?"
+  },
+  "categoryDeleteMessage": {
+    "message": "“{0}” will be deleted and its prompts moved to General."
+  },
+  "dataSync": {
+    "message": "Sync"
+  },
+  "dataBackup": {
+    "message": "Backup"
+  },
+  "dataBackupHelp": {
+    "message": "Download your whole library as a file you can keep or move to another browser."
+  },
+  "dataBackupPrivacy": {
+    "message": "Plain backups are readable by anyone who has the file. Use an encrypted backup if your prompts contain anything private."
+  },
+  "exportEncryptedTitle": {
+    "message": "Encrypt your backup"
+  },
+  "exportEncryptedMessage": {
+    "message": "Choose a passphrase (at least 8 characters). You'll need it to import this file, and it can't be recovered if forgotten."
+  },
+  "dataImport": {
+    "message": "Import"
+  },
+  "dataImportHelp": {
+    "message": "Bring in prompts from a Prompt Vault backup, a shared pack, or a CSV file. You'll see exactly what changes before anything is saved."
+  },
+  "importEncryptedTitle": {
+    "message": "Encrypted backup"
+  },
+  "importEncryptedMessage": {
+    "message": "Enter the passphrase used when this backup was created."
+  },
+  "importWrongPassphrase": {
+    "message": "That passphrase didn't work. Check it and try again."
+  },
+  "importInvalidJson": {
+    "message": "That file isn't a valid backup (not JSON)."
+  },
+  "importTooLarge": {
+    "message": "That file is larger than 5 MB."
+  },
+  "importInvalidData": {
+    "message": "That backup can't be imported: {0}."
+  },
+  "importPreviewLabel": {
+    "message": "Import preview"
+  },
+  "importFileCount_one": {
+    "message": "{0} prompt in file"
+  },
+  "importFileCount_other": {
+    "message": "{0} prompts in file"
+  },
+  "importModeLabel": {
+    "message": "How to import"
+  },
+  "importModeMerge": {
+    "message": "Add new prompts only"
+  },
+  "importModeUpdate": {
+    "message": "Add new and update older copies"
+  },
+  "importModeReplace": {
+    "message": "Replace my library"
+  },
+  "importModeHelp_merge": {
+    "message": "Prompts you already have are left untouched."
+  },
+  "importModeHelp_update": {
+    "message": "Prompts you already have are updated when the file's copy is newer."
+  },
+  "importModeHelp_replace": {
+    "message": "Your library becomes exactly the file. Prompts not in the file go to the trash (restorable for 30 days)."
+  },
+  "importWillAdd_one": {
+    "message": "{0} new prompt will be added"
+  },
+  "importWillAdd_other": {
+    "message": "{0} new prompts will be added"
+  },
+  "importWillUpdate_one": {
+    "message": "{0} prompt will be updated"
+  },
+  "importWillUpdate_other": {
+    "message": "{0} prompts will be updated"
+  },
+  "importWillSkip_one": {
+    "message": "{0} prompt will be skipped"
+  },
+  "importWillSkip_other": {
+    "message": "{0} prompts will be skipped"
+  },
+  "importWillTrash_one": {
+    "message": "{0} prompt will move to the trash"
+  },
+  "importWillTrash_other": {
+    "message": "{0} prompts will move to the trash"
+  },
+  "importDone": {
+    "message": "Imported: {0} added, {1} updated, {2} skipped."
+  },
+  "dataShare": {
+    "message": "Share codes"
+  },
+  "dataShareHelp": {
+    "message": "Paste a code someone shared with you. Shared prompts are always added as new copies."
+  },
+  "shareCodeLabel": {
+    "message": "Share code"
+  },
+  "shareCodeInvalid": {
+    "message": "That isn't a valid Prompt Vault share code."
+  },
+  "shareCodeHelp": {
+    "message": "Copies a code anyone with Prompt Vault can paste to get this prompt. Nothing is uploaded."
+  },
+  "shareAdded_one": {
+    "message": "{0} prompt added"
+  },
+  "shareAdded_other": {
+    "message": "{0} prompts added"
+  },
+  "dataStarter": {
+    "message": "Starter prompts"
+  },
+  "dataStarterHelp": {
+    "message": "Ready-made prompts to get going. Adding a pack twice never creates duplicates."
+  },
+  "packEssentialsEn": {
+    "message": "Essentials (English)"
+  },
+  "packEssentialsBn": {
+    "message": "প্রয়োজনীয় (বাংলা)"
+  },
+  "packCount_one": {
+    "message": "{0} prompt"
+  },
+  "packCount_other": {
+    "message": "{0} prompts"
+  },
+  "packInstalled": {
+    "message": "Added"
+  },
+  "packAdded_one": {
+    "message": "{0} prompt added"
+  },
+  "packAdded_other": {
+    "message": "{0} prompts added"
+  },
+  "passphraseLabel": {
+    "message": "Passphrase"
+  },
+  "passphraseConfirmLabel": {
+    "message": "Repeat passphrase"
+  },
+  "passphraseTooShort": {
+    "message": "Use at least 8 characters."
+  },
+  "passphraseMismatch": {
+    "message": "The passphrases don't match."
+  },
+  "aboutVersion": {
+    "message": "Version {0}"
+  },
+  "aboutWhatsNew": {
+    "message": "What's new"
+  },
+  "whatsNew1": {
+    "message": "Bangla and emoji now insert perfectly, with no more deleted characters."
+  },
+  "whatsNew2": {
+    "message": "Enter belongs to your chat box again: it only inserts after you choose a prompt."
+  },
+  "whatsNew3": {
+    "message": "Instant shortcuts: type //shortcut and a space to insert."
+  },
+  "whatsNew4": {
+    "message": "Smarter fill-ins: defaults, choices, long text, dates and remembered values."
+  },
+  "whatsNew5": {
+    "message": "Keyboard shortcut and side panel, plus insert straight from the popup."
+  },
+  "whatsNew6": {
+    "message": "Trash with undo, version history, encrypted backups and share codes."
+  },
+  "whatsNew7": {
+    "message": "Safer by design: payment and password fields are ignored, and secrets are flagged before you save."
+  },
+  "whatsNew8": {
+    "message": "A fully redesigned, accessible interface, now in English and বাংলা."
+  },
+  "aboutKeyboard": {
+    "message": "Keyboard"
+  },
+  "kbdTrigger": {
+    "message": "Open suggestions as you type"
+  },
+  "kbdExpander": {
+    "message": "Insert a prompt by its shortcut"
+  },
+  "kbdNavigate": {
+    "message": "Move through results"
+  },
+  "kbdTab": {
+    "message": "Insert the highlighted (or top) result"
+  },
+  "kbdEnter": {
+    "message": "Insert after choosing with the arrows"
+  },
+  "kbdEsc": {
+    "message": "Close (first Esc clears the search)"
+  },
+  "kbdPin": {
+    "message": "Pin or unpin while browsing"
+  },
+  "kbdCopy": {
+    "message": "Copy while browsing"
+  },
+  "kbdFormSubmit": {
+    "message": "Insert from a long fill-in"
+  },
+  "aboutPrivacy": {
+    "message": "Privacy"
+  },
+  "aboutPrivacyText": {
+    "message": "Prompt Vault has no servers, no accounts, no analytics and no ads. Your prompts live in your browser and sync only through your own Chrome Sync. Usage counts, remembered values and history stay on this device."
+  },
+  "aboutPrivacyLink": {
+    "message": "Read the privacy policy"
+  },
+  "aboutHelp": {
+    "message": "Help"
+  },
+  "aboutDiagnostics": {
+    "message": "Diagnostics"
+  },
+  "aboutDiagnosticsText": {
+    "message": "If something goes wrong, copy a diagnostic report to include in a bug report. It contains technical events only, never your prompt text or the sites you visit."
+  },
+  "onbTitle": {
+    "message": "Welcome to Prompt Vault"
+  },
+  "onbLead": {
+    "message": "Your best prompts and replies, one keystroke away in the text box you are using."
+  },
+  "onbPlaygroundTitle": {
+    "message": "Try it right here"
+  },
+  "onbPlaygroundHelp": {
+    "message": "Type {0} in the box below, pick a prompt with the arrow keys and press Tab. Add the starter prompts first if your library is empty."
+  },
+  "onbPlaygroundLabel": {
+    "message": "Practice text box"
+  },
+  "onbPlaygroundPlaceholder": {
+    "message": "Type {0} here…"
+  },
+  "onbChecklist": {
+    "message": "Get set up"
+  },
+  "onbStepTodo": {
+    "message": "Not done yet"
+  },
+  "onbStepDone": {
+    "message": "Done"
+  },
+  "onbStepTry": {
+    "message": "Insert your first prompt"
+  },
+  "onbStepTryBody": {
+    "message": "Type {0} in a text box on a web page."
+  },
+  "onbStepPin": {
+    "message": "Pin Prompt Vault to the toolbar"
+  },
+  "onbStepPinBody": {
+    "message": "Click the puzzle-piece icon in Chrome's toolbar, then the pin next to Prompt Vault."
+  },
+  "onbStepPrompts": {
+    "message": "Add some prompts"
+  },
+  "onbStepPromptsBody": {
+    "message": "Start with a ready-made pack, or create your own from the toolbar popup."
+  },
+  "onbAddStarter": {
+    "message": "Add {0}"
+  },
+  "onbStepShortcut": {
+    "message": "Learn the keyboard shortcut"
+  },
+  "onbStepShortcutBody": {
+    "message": "Open your prompts on a web page with"
+  },
+  "onbTemplatesTitle": {
+    "message": "Templates that fill themselves in"
+  },
+  "onbVarText": {
+    "message": "asks you for a value when inserting"
+  },
+  "onbVarChoice": {
+    "message": "lets you pick from options"
+  },
+  "onbVarClipboard": {
+    "message": "pastes what you copied"
+  },
+  "onbVarCursor": {
+    "message": "puts the caret here afterwards"
+  },
+  "onbVarDate": {
+    "message": "today's date (also @time, @url, @title)"
+  },
+  "onbPrivacyTitle": {
+    "message": "Private by design"
+  },
+  "onbPrivacyBody": {
+    "message": "No servers, no tracking. Prompts sync through your own Chrome account, and you can keep any prompt on this device only."
+  },
+  "syncPending": {
+    "message": "Sync pending",
+    "description": "Status pill: the last write to Chrome Sync failed or was repaired; changes will sync on the next successful save."
+  },
+  "formRequired": {
+    "message": "Required"
+  },
+  "formRequiredMissing": {
+    "message": "Fill this in to insert."
+  },
+  "secRole": {
+    "message": "Role"
+  },
+  "secObjective": {
+    "message": "Objective"
+  },
+  "secTask": {
+    "message": "Task"
+  },
+  "secContext": {
+    "message": "Context"
+  },
+  "secBackground": {
+    "message": "Background"
+  },
+  "secInstructions": {
+    "message": "Instructions"
+  },
+  "secRequirements": {
+    "message": "Requirements"
+  },
+  "secConstraints": {
+    "message": "Constraints"
+  },
+  "secExamples": {
+    "message": "Examples"
+  },
+  "secReference": {
+    "message": "Reference material"
+  },
+  "secOutput": {
+    "message": "Output format"
+  },
+  "secTone": {
+    "message": "Tone and style"
+  },
+  "secLanguage": {
+    "message": "Language"
+  },
+  "secQuality": {
+    "message": "Quality checks"
+  },
+  "secCustom": {
+    "message": "Custom section"
+  },
+  "builderSections": {
+    "message": "Prompt sections"
+  },
+  "builderAddKind": {
+    "message": "Section type to add"
+  },
+  "builderAdd": {
+    "message": "Add section"
+  },
+  "builderMoved": {
+    "message": "Moved to position {0} of {1}"
+  },
+  "builderRemoved": {
+    "message": "Section removed"
+  },
+  "builderHeading": {
+    "message": "Heading of section {0}"
+  },
+  "builderNoHeading": {
+    "message": "No heading (opening text)"
+  },
+  "builderBody": {
+    "message": "Text of {0}"
+  },
+  "builderInclude": {
+    "message": "Include {0}"
+  },
+  "builderMoveUp": {
+    "message": "Move section up"
+  },
+  "builderMoveDown": {
+    "message": "Move section down"
+  },
+  "builderDrag": {
+    "message": "Drag to reorder"
+  },
+  "builderRawNote": {
+    "message": "This text cannot be split into sections without changing it, so it is shown as one section. Your text is unchanged."
+  },
+  "editorBuilder": {
+    "message": "Builder"
+  },
+  "editorInsertLibrary": {
+    "message": "Blocks and global variables"
+  },
+  "editorWorkspace": {
+    "message": "Workspace"
+  },
+  "workspaceNone": {
+    "message": "No workspace"
+  },
+  "varRequired": {
+    "message": "Required field"
+  },
+  "varBool": {
+    "message": "Yes/no switch"
+  },
+  "varNumber": {
+    "message": "Number"
+  },
+  "varDatePicker": {
+    "message": "Date picker"
+  },
+  "varIf": {
+    "message": "Text only when a switch is on"
+  },
+  "varFilter": {
+    "message": "Field with capitalization"
+  },
+  "varSelection": {
+    "message": "Selected text on the page"
+  },
+  "varLanguage": {
+    "message": "Browser language"
+  },
+  "healthEmptyBody": {
+    "message": "The prompt has no text."
+  },
+  "healthEmptyTitle": {
+    "message": "The prompt has no title, so it is harder to find."
+  },
+  "healthUnbalancedBraces": {
+    "message": "Opening and closing braces do not match up."
+  },
+  "healthUnknownFieldType": {
+    "message": "Unknown field type; it will be inserted as typed. Did you mean long, bool, number or date?"
+  },
+  "healthUnknownBuiltin": {
+    "message": "Unknown built-in value; it will be inserted as typed."
+  },
+  "healthBadReference": {
+    "message": "This block or variable name has characters that are not allowed."
+  },
+  "healthUnbalancedConditional": {
+    "message": "An if/unless section is not closed, so the conditions are ignored."
+  },
+  "healthMissingBlock": {
+    "message": "This block does not exist; the reference will be inserted as typed."
+  },
+  "healthCircularBlock": {
+    "message": "These blocks include each other in a loop."
+  },
+  "healthTooDeep": {
+    "message": "Blocks are nested too deeply."
+  },
+  "healthMissingVariable": {
+    "message": "This global variable has no value in the active profile."
+  },
+  "healthDuplicateShortcut": {
+    "message": "Another prompt uses this shortcut."
+  },
+  "healthNearLimit": {
+    "message": "The text is close to the length limit."
+  },
+  "healthMissingCategory": {
+    "message": "Its category no longer exists."
+  },
+  "healthMissingWorkspace": {
+    "message": "Its workspace no longer exists."
+  },
+  "dupHeading": {
+    "message": "This looks like a prompt you already have"
+  },
+  "dupExact": {
+    "message": "Same text"
+  },
+  "dupShortcut": {
+    "message": "Same shortcut"
+  },
+  "dupSimilar": {
+    "message": "{0}% similar"
+  },
+  "dupTitle": {
+    "message": "Same title"
+  },
+  "dupOpen": {
+    "message": "Open"
+  },
+  "dupReplace": {
+    "message": "Replace its text"
+  },
+  "dupKeepBoth": {
+    "message": "Keep both"
+  },
+  "dupVariation": {
+    "message": "Save as a variation"
+  },
+  "dupVariationTitle": {
+    "message": "{0} (variation)"
+  },
+  "historyCompare": {
+    "message": "Compare with current"
+  },
+  "historyDiffStats": {
+    "message": "{0} words added, {1} removed"
+  },
+  "captureTitle": {
+    "message": "Quick Capture"
+  },
+  "capturePin": {
+    "message": "Pin to the top"
+  },
+  "captureKeepSource": {
+    "message": "Keep the page it came from"
+  },
+  "captureKeepSourceHelp": {
+    "message": "Saved as {0} (without anything after ? or #, which often holds private details)."
+  },
+  "captureNoSelection": {
+    "message": "No text was selected. Type or paste the prompt below."
+  },
+  "captureSaved": {
+    "message": "Saved to your library."
+  },
+  "captureReplaced": {
+    "message": "The existing prompt now has this text. Its earlier version is in its history."
+  },
+  "captureUndone": {
+    "message": "Removed again."
+  },
+  "captureOpenLibrary": {
+    "message": "Open library"
+  },
+  "captureClose": {
+    "message": "Close"
+  },
+  "captureAutoClose": {
+    "message": "This window closes in a few seconds unless you use it."
+  },
+  "dupReplaceTitle": {
+    "message": "Replace the existing prompt's text?"
+  },
+  "dupReplaceMessage": {
+    "message": "\"{0}\" gets this text. Its current text is kept in its version history, so you can restore it."
+  },
+  "insertBlock": {
+    "message": "Block: {0}"
+  },
+  "insertVariable": {
+    "message": "Global variable: {0}"
+  },
+  "commandReuseLast": {
+    "message": "Insert the prompt you used last"
+  },
+  "commandOpenSidePanel": {
+    "message": "Open the side panel"
+  },
+  "blockBody": {
+    "message": "Block text"
+  },
+  "blockConvertAndDelete": {
+    "message": "Paste text into prompts and delete"
+  },
+  "blockCreate": {
+    "message": "Create block"
+  },
+  "blockDeleted": {
+    "message": "Block \"{0}\" deleted"
+  },
+  "blockDeleteLeaveRefs": {
+    "message": "Delete and leave {0} as is"
+  },
+  "blockDeleteMessage": {
+    "message": "Delete the block \"{0}\"? You can undo this right after."
+  },
+  "blockDeleteTitle": {
+    "message": "Delete block?"
+  },
+  "blockDeleteUsedMessage": {
+    "message": "{0} is used in {1} prompts and {2} blocks. You can paste the block text into them first, so they keep working, or delete it and leave the reference (it will show as a missing block)."
+  },
+  "blockDeleteUsedTitle": {
+    "message": "This block is in use"
+  },
+  "blockKey": {
+    "message": "Key"
+  },
+  "blockKeyInvalid": {
+    "message": "Use 1 to 48 lowercase letters, digits or dashes, starting with a letter or digit."
+  },
+  "blockKeyTaken": {
+    "message": "Another block already uses this key."
+  },
+  "blockKeyUse": {
+    "message": "Use it in a prompt as {0}"
+  },
+  "blockLocalHelp": {
+    "message": "The block stays in this browser and is never synced or exported in packs. Prompts that use it on another device will show it as missing."
+  },
+  "blockNeedBody": {
+    "message": "Write the block text first."
+  },
+  "blockNew": {
+    "message": "New block"
+  },
+  "blockRefCopied": {
+    "message": "Block reference copied"
+  },
+  "blockRenameConfirm": {
+    "message": "Update references"
+  },
+  "blockRenameMessage": {
+    "message": "Replace {0} with {1} in the {2} prompts and blocks that use it? Each changed prompt keeps its previous version in history."
+  },
+  "blockRenameTitle": {
+    "message": "Update references to the new key?"
+  },
+  "blockSaved": {
+    "message": "Block \"{0}\" saved"
+  },
+  "blocksEmpty": {
+    "message": "No blocks yet"
+  },
+  "blocksEmptyHint": {
+    "message": "Blocks are text you write once and reuse in many prompts, like a signature, a tone guide or a standard disclaimer."
+  },
+  "blocksHelp": {
+    "message": "Write a piece of text once and use it in any prompt with {{block:key}}. Changing the block updates every prompt that uses it."
+  },
+  "blockTitle": {
+    "message": "Name"
+  },
+  "blockUsage": {
+    "message": "Used in {0} prompts"
+  },
+  "blockUsedBy": {
+    "message": "Used in {0} prompts and {1} blocks. Changes here appear in all of them."
+  },
+  "blocksCount_one": {
+    "message": "{0} block"
+  },
+  "blocksCount_other": {
+    "message": "{0} blocks"
+  },
+  "bulkAddTag": {
+    "message": "Add tag"
+  },
+  "bulkDeviceOnly": {
+    "message": "Keep on this device"
+  },
+  "bulkDone": {
+    "message": "Done"
+  },
+  "bulkExport": {
+    "message": "Export"
+  },
+  "bulkMoveCategory": {
+    "message": "Move to category"
+  },
+  "bulkMoveWorkspace": {
+    "message": "Move to workspace"
+  },
+  "bulkRemoveTag": {
+    "message": "Remove tag"
+  },
+  "bulkResultPartial": {
+    "message": "{0} changed, {1} skipped"
+  },
+  "bulkResult_one": {
+    "message": "{0} prompt changed"
+  },
+  "bulkResult_other": {
+    "message": "{0} prompts changed"
+  },
+  "bulkCount_one": {
+    "message": "{0} selected"
+  },
+  "bulkCount_other": {
+    "message": "{0} selected"
+  },
+  "bulkSelect": {
+    "message": "Select"
+  },
+  "bulkSelectAll": {
+    "message": "Select all {0}"
+  },
+  "bulkSelectNone": {
+    "message": "Clear selection"
+  },
+  "bulkSelectOne": {
+    "message": "Select {0}"
+  },
+  "bulkShortcutsDropped": {
+    "message": "These shortcuts were removed because they already exist on synced prompts: {0}"
+  },
+  "bulkSyncAgain": {
+    "message": "Sync again"
+  },
+  "bulkSyncAgainTitle": {
+    "message": "Sync these prompts again?"
+  },
+  "bulkSyncAgainMessage_one": {
+    "message": "{0} device-only prompt will be stored in sync storage and reach your other signed-in browsers."
+  },
+  "bulkSyncAgainMessage_other": {
+    "message": "{0} device-only prompts will be stored in sync storage and reach your other signed-in browsers."
+  },
+  "bulkTagPlaceholder": {
+    "message": "Tag name"
+  },
+  "bulkToolbar": {
+    "message": "Actions for selected prompts"
+  },
+  "bulkTrashTitle": {
+    "message": "Move to trash?"
+  },
+  "bulkTrashMessage_one": {
+    "message": "{0} prompt will move to the trash. You can restore it from there."
+  },
+  "bulkTrashMessage_other": {
+    "message": "{0} prompts will move to the trash. You can restore them from there."
+  },
+  "collectionAll": {
+    "message": "All prompts"
+  },
+  "collectionLabel": {
+    "message": "Collection"
+  },
+  "collectionSaved": {
+    "message": "Saved: {0}"
+  },
+  "colRecent": {
+    "message": "Used in the last 30 days"
+  },
+  "colFrequent": {
+    "message": "Used 3 times or more"
+  },
+  "colEdited": {
+    "message": "Edited in the last 30 days"
+  },
+  "colUntagged": {
+    "message": "No tags"
+  },
+  "colNoShortcut": {
+    "message": "No shortcut"
+  },
+  "colDeviceOnly": {
+    "message": "On this device only"
+  },
+  "colDynamic": {
+    "message": "With variables or blocks"
+  },
+  "colBroken": {
+    "message": "Need attention"
+  },
+  "colCaptured": {
+    "message": "Saved from a page"
+  },
+  "exportTitle": {
+    "message": "Export prompts"
+  },
+  "exportCount_one": {
+    "message": "{0} prompt"
+  },
+  "exportCount_other": {
+    "message": "{0} prompts"
+  },
+  "formatCsv": {
+    "message": "CSV spreadsheet"
+  },
+  "formatCsvHelp": {
+    "message": "Opens in Excel or Sheets. Cells that start with =, +, - or @ get a leading apostrophe so they cannot run as formulas."
+  },
+  "formatJson": {
+    "message": "Prompt Vault backup (JSON)"
+  },
+  "formatJsonHelp": {
+    "message": "Everything needed to import these prompts back, including history."
+  },
+  "formatMarkdown": {
+    "message": "Markdown"
+  },
+  "formatMarkdownHelp": {
+    "message": "One heading per prompt. Good for notes apps and documentation."
+  },
+  "formatPack": {
+    "message": "Shareable pack"
+  },
+  "formatPackHelp": {
+    "message": "For sharing with others. Leaves out device-only prompts, usage, history and variable values."
+  },
+  "formatText": {
+    "message": "Plain text"
+  },
+  "formatTextHelp": {
+    "message": "Titles and prompt text only."
+  },
+  "packDefaultName": {
+    "message": "My prompt pack"
+  },
+  "packSkipped": {
+    "message": "Left out of the pack: {0} device-only prompts; device-only blocks: {1}"
+  },
+  "guideAccept": {
+    "message": "Press Enter or Tab to insert the highlighted prompt. Esc closes the list."
+  },
+  "guideBrowse": {
+    "message": "Press the browse shortcut to search all prompts from a text box."
+  },
+  "guideSyntax": {
+    "message": "Shortcuts can use letters in any language, digits, dots, dashes and underscores (up to 32), and ignore upper and lower case."
+  },
+  "guideTrigger": {
+    "message": "Type {0} followed by a shortcut or a few words of the title to see suggestions."
+  },
+  "healthClean": {
+    "message": "No problems found"
+  },
+  "healthError": {
+    "message": "Error"
+  },
+  "healthWarning": {
+    "message": "Warning"
+  },
+  "healthMethod": {
+    "message": "Checked on this device: missing or looping blocks, unclosed {{#if}}, unbalanced braces, unknown variables and field types, missing categories or workspaces, duplicate shortcuts, and prompts near the size limit. Nothing is changed automatically."
+  },
+  "healthShow": {
+    "message": "Show"
+  },
+  "healthShowAll": {
+    "message": "Errors and warnings"
+  },
+  "healthShowErrors": {
+    "message": "Errors only"
+  },
+  "healthSummary": {
+    "message": "{0} errors and {1} warnings across {2} prompts"
+  },
+  "healthPromptsWithIssues_one": {
+    "message": "{0} prompt needs attention"
+  },
+  "healthPromptsWithIssues_other": {
+    "message": "{0} prompts need attention"
+  },
+  "insightCategories": {
+    "message": "Categories by use"
+  },
+  "insightHours": {
+    "message": "{0} h"
+  },
+  "insightMinutes": {
+    "message": "{0} min"
+  },
+  "insightMethod": {
+    "message": "Time saved is an estimate: inserted characters divided by {0} characters per minute of typing. Counts come only from this browser and never leave it."
+  },
+  "insightMethodTitle": {
+    "message": "How this is counted"
+  },
+  "insightNoUse": {
+    "message": "No inserts recorded yet."
+  },
+  "insightSaved": {
+    "message": "Typing time saved (estimate)"
+  },
+  "insightSites": {
+    "message": "Sites"
+  },
+  "insightSitesHelp": {
+    "message": "Only the site name is kept, never the page address or what you typed."
+  },
+  "insightsOff": {
+    "message": "Insights are off"
+  },
+  "insightsOffHint": {
+    "message": "Turn on usage counts in Privacy to see which prompts you use most. Counts stay on this device."
+  },
+  "insightThisWeek": {
+    "message": "Inserts in the last 7 days"
+  },
+  "insightTop": {
+    "message": "Most used prompts"
+  },
+  "insightTotal": {
+    "message": "Inserts in total"
+  },
+  "insightUnused": {
+    "message": "Never used"
+  },
+  "limitReached": {
+    "message": "Limit reached ({0}). Remove one first."
+  },
+  "loading": {
+    "message": "Loading"
+  },
+  "navBlocks": {
+    "message": "Blocks"
+  },
+  "navGroupBuild": {
+    "message": "Build"
+  },
+  "navGroupPrompts": {
+    "message": "Prompts"
+  },
+  "navGroupReview": {
+    "message": "Review"
+  },
+  "navGroupSetup": {
+    "message": "Setup"
+  },
+  "navHealth": {
+    "message": "Health check"
+  },
+  "navInsights": {
+    "message": "Insights"
+  },
+  "navOrganize": {
+    "message": "Categories and workspaces"
+  },
+  "navPlayground": {
+    "message": "Playground"
+  },
+  "navPrivacy": {
+    "message": "Privacy"
+  },
+  "navSites": {
+    "message": "Sites and shortcuts"
+  },
+  "navTemplates": {
+    "message": "Templates"
+  },
+  "navVariables": {
+    "message": "Variables"
+  },
+  "navWorkflows": {
+    "message": "Workflows"
+  },
+  "playContext": {
+    "message": "Page context"
+  },
+  "playIntro": {
+    "message": "Try a template with test values and see exactly what would be inserted. Runs on this page only: no AI, no network, and nothing is saved."
+  },
+  "playMissingRequired": {
+    "message": "Required and still empty: {0}"
+  },
+  "playNoFields": {
+    "message": "This template has no fields to fill."
+  },
+  "playOwnText": {
+    "message": "My own text"
+  },
+  "playResult": {
+    "message": "Result"
+  },
+  "playSource": {
+    "message": "Start from"
+  },
+  "playTemplate": {
+    "message": "Template"
+  },
+  "playTestValues": {
+    "message": "Test values"
+  },
+  "playTestValuesHelp": {
+    "message": "Only used here. They are not saved and do not change your prompt."
+  },
+  "privacyAmount": {
+    "message": "Amount"
+  },
+  "privacyBytes": {
+    "message": "{0} KB"
+  },
+  "privacyClear": {
+    "message": "Clear"
+  },
+  "privacyCleared": {
+    "message": "{0} cleared"
+  },
+  "privacyClearMessage": {
+    "message": "This cannot be undone. Your prompts are not affected."
+  },
+  "privacyClearTitle": {
+    "message": "Clear {0}?"
+  },
+  "privacyControls": {
+    "message": "What Prompt Vault records"
+  },
+  "privacyDays": {
+    "message": "{0} days"
+  },
+  "privacyDeviceExtras": {
+    "message": "Device-only blocks and variable values"
+  },
+  "privacyDevicePrompts": {
+    "message": "Device-only prompts"
+  },
+  "privacyDiagnostics": {
+    "message": "Error log"
+  },
+  "privacyExtras": {
+    "message": "Blocks, variables, workspaces, workflows"
+  },
+  "privacyHistory": {
+    "message": "Usage history"
+  },
+  "privacyHistoryHelp": {
+    "message": "Keeps which prompt was used and when, for recent items and smart collections. Never stores what you typed or the page."
+  },
+  "privacyHistoryToggle": {
+    "message": "Keep usage history and recent searches"
+  },
+  "privacyInventory": {
+    "message": "Where your data lives"
+  },
+  "privacyInventoryHelp": {
+    "message": "Everything below is stored by your browser. Prompt Vault has no server."
+  },
+  "privacyNetwork": {
+    "message": "Prompt Vault makes no network requests of its own and has no analytics or telemetry. If you turn on sync, your browser syncs the data through your browser account."
+  },
+  "privacyNetworkTitle": {
+    "message": "Network"
+  },
+  "privacyNotVaultTitle": {
+    "message": "Not a password manager"
+  },
+  "privacyPromise": {
+    "message": "Your prompts stay in your browser. Nothing is sent to us or to any AI service."
+  },
+  "privacyPrompts": {
+    "message": "Prompts"
+  },
+  "privacyRecent": {
+    "message": "Recent searches"
+  },
+  "privacyRetention": {
+    "message": "Keep history for"
+  },
+  "privacyRuns": {
+    "message": "Workflow progress"
+  },
+  "privacyStats": {
+    "message": "Usage counts"
+  },
+  "privacyStatsHelp": {
+    "message": "Counts how often each prompt is used, for sorting and Insights."
+  },
+  "privacyStatsToggle": {
+    "message": "Count prompt use"
+  },
+  "privacyValues": {
+    "message": "Last values typed into fields"
+  },
+  "privacyWhat": {
+    "message": "Data"
+  },
+  "privacyWhere": {
+    "message": "Stored in"
+  },
+  "privacyWhereSession": {
+    "message": "This browser, until it closes"
+  },
+  "privacyWhereSync": {
+    "message": "Browser sync"
+  },
+  "privacyWhereThisDevice": {
+    "message": "This device"
+  },
+  "profileActiveBadge": {
+    "message": "Used on this device"
+  },
+  "profileActiveNow": {
+    "message": "{0} is now used on this device"
+  },
+  "profileAdd": {
+    "message": "Add profile"
+  },
+  "profileDelete": {
+    "message": "Delete profile"
+  },
+  "profileDeleted": {
+    "message": "Profile \"{0}\" deleted"
+  },
+  "profileDeleteMessage": {
+    "message": "Delete \"{0}\" and its values? Prompts keep working but show these variables as empty."
+  },
+  "profileDeleteTitle": {
+    "message": "Delete profile?"
+  },
+  "profileNewPlaceholder": {
+    "message": "New profile name, for example Work"
+  },
+  "profilesHelp": {
+    "message": "A profile is a set of values, for example Work and Personal. Each device can use a different one, and a workspace can pick its own."
+  },
+  "profileShown": {
+    "message": "Profile shown"
+  },
+  "profilesTitle": {
+    "message": "Profiles"
+  },
+  "profileUseHere": {
+    "message": "Use on this device"
+  },
+  "savedSearchDefault": {
+    "message": "Saved search"
+  },
+  "savedSearchDelete": {
+    "message": "Delete saved search"
+  },
+  "savedSearchDeleted": {
+    "message": "Saved search \"{0}\" deleted"
+  },
+  "savedSearchSave": {
+    "message": "Save search"
+  },
+  "savedSearchSaved": {
+    "message": "Search saved as \"{0}\""
+  },
+  "settingsContextRanking": {
+    "message": "Rank by the current site and workspace"
+  },
+  "settingsContextRankingHelp": {
+    "message": "Suggestions you use on a site, and prompts from the active workspace, appear a little higher. Worked out on this device only."
+  },
+  "settingsDefaultSort": {
+    "message": "Default sort in the library"
+  },
+  "shortcutClash": {
+    "message": "Used by more than one prompt"
+  },
+  "shortcutsCommands": {
+    "message": "Keyboard commands"
+  },
+  "shortcutsCommandsHelp": {
+    "message": "The browser manages these keys. Change them on the browser's extension shortcuts page."
+  },
+  "shortcutsExpander": {
+    "message": "Prompt shortcuts"
+  },
+  "shortcutsExpanderHelp": {
+    "message": "Type {0} plus the shortcut in a text box to insert the prompt."
+  },
+  "shortcutsGuide": {
+    "message": "How typing works"
+  },
+  "shortcutsNone": {
+    "message": "No prompt has a shortcut yet. Add one in the editor."
+  },
+  "shortcutsStatus": {
+    "message": "Status"
+  },
+  "shortcutsTyped": {
+    "message": "You type"
+  },
+  "siteAdd": {
+    "message": "Add site"
+  },
+  "siteCategory": {
+    "message": "Prefer category"
+  },
+  "siteCategoryFor": {
+    "message": "Preferred category on {0}"
+  },
+  "siteExists": {
+    "message": "{0} already has a rule"
+  },
+  "siteHost": {
+    "message": "Site"
+  },
+  "siteHostPlaceholder": {
+    "message": "Site, for example chatgpt.com"
+  },
+  "siteNoCategory": {
+    "message": "No preference"
+  },
+  "sitePaused": {
+    "message": "Paused"
+  },
+  "sitePausedFor": {
+    "message": "Pause suggestions on {0}"
+  },
+  "siteRemoved": {
+    "message": "Rule for {0} removed"
+  },
+  "sitesEmpty": {
+    "message": "No site rules yet. Every site uses your general settings."
+  },
+  "sitesHelp": {
+    "message": "Pause suggestions, change the trigger, or prefer a workspace or category on a specific site. A rule also covers its subdomains. Explicit commands still work on paused sites."
+  },
+  "sitesReset": {
+    "message": "Remove all site rules"
+  },
+  "sitesResetDone": {
+    "message": "All site rules removed"
+  },
+  "sitesResetTitle": {
+    "message": "Remove all site rules?"
+  },
+  "sitesResetMessage_one": {
+    "message": "{0} rule will be removed. Every site will use your general settings."
+  },
+  "sitesResetMessage_other": {
+    "message": "{0} rules will be removed. Every site will use your general settings."
+  },
+  "sitesTitle": {
+    "message": "Per-site rules"
+  },
+  "siteTrigger": {
+    "message": "Trigger"
+  },
+  "siteTriggerFor": {
+    "message": "Trigger on {0} (empty uses the default)"
+  },
+  "siteWorkspaceFor": {
+    "message": "Preferred workspace on {0}"
+  },
+  "stepAdd": {
+    "message": "Add step"
+  },
+  "stepDefaultTitle": {
+    "message": "Step"
+  },
+  "stepInlineText": {
+    "message": "Text written here"
+  },
+  "stepMoveDownN": {
+    "message": "Move step {0} down"
+  },
+  "stepMoveUpN": {
+    "message": "Move step {0} up"
+  },
+  "stepNotesN": {
+    "message": "Notes for step {0}"
+  },
+  "stepNotesPlaceholder": {
+    "message": "What to check before moving on (optional)"
+  },
+  "stepOptional": {
+    "message": "Optional step"
+  },
+  "stepSourceN": {
+    "message": "Prompt for step {0}"
+  },
+  "stepTextN": {
+    "message": "Text for step {0}"
+  },
+  "stepTitleN": {
+    "message": "Title of step {0}"
+  },
+  "stepTitlePlaceholder": {
+    "message": "Step title"
+  },
+  "tplAdd": {
+    "message": "Add to library"
+  },
+  "tplAdded": {
+    "message": "In your library"
+  },
+  "tplAddedToast": {
+    "message": "\"{0}\" added to your library"
+  },
+  "tplAllLanguages": {
+    "message": "All languages"
+  },
+  "tplCount_one": {
+    "message": "{0} template"
+  },
+  "tplCount_other": {
+    "message": "{0} templates"
+  },
+  "tplCustomize": {
+    "message": "Customize first"
+  },
+  "tplHide": {
+    "message": "Hide"
+  },
+  "tplIntro": {
+    "message": "Ready-made prompts that work offline. Adding one copies it into your library, where it becomes your own to edit."
+  },
+  "tplLanguage": {
+    "message": "Language"
+  },
+  "tplNone": {
+    "message": "No templates match"
+  },
+  "tplPreview": {
+    "message": "Preview"
+  },
+  "tplSearch": {
+    "message": "Search templates"
+  },
+  "undoDone": {
+    "message": "Undone: {0}"
+  },
+  "undoNothing": {
+    "message": "Nothing to undo"
+  },
+  "variableActions": {
+    "message": "Actions"
+  },
+  "variableAdd": {
+    "message": "Add variable"
+  },
+  "variableDeleted": {
+    "message": "Variable {0} removed"
+  },
+  "variableDeleteMessage": {
+    "message": "Remove {0} from every profile? Prompts that use it will show it as empty."
+  },
+  "variableDeleteTitle": {
+    "message": "Remove variable?"
+  },
+  "variableDeviceOnlyFor": {
+    "message": "Keep {0} on this device only"
+  },
+  "variableKey": {
+    "message": "Variable"
+  },
+  "variableKeyInvalid": {
+    "message": "Use 1 to 40 lowercase letters, digits, dashes or underscores, starting with a letter or digit."
+  },
+  "variableKeyPlaceholder": {
+    "message": "Name, for example company"
+  },
+  "variableSecretWarn": {
+    "message": "This looks like a password or key. Variables are not encrypted; mark it device-only or keep it out of Prompt Vault."
+  },
+  "variablesEmpty": {
+    "message": "No variables yet."
+  },
+  "variablesHelp": {
+    "message": "Use a variable in any prompt as {{profile.name}}. The value comes from the active profile."
+  },
+  "variablesNeedProfile": {
+    "message": "Add a profile first, for example Work."
+  },
+  "variablesNotVault": {
+    "message": "Variables are for text you repeat, like your name or company. They are not encrypted, so do not store passwords, API keys or card numbers here."
+  },
+  "variablesTitle": {
+    "message": "Variables"
+  },
+  "variableValueFor": {
+    "message": "Value of {0} in {1}"
+  },
+  "variableValueIn": {
+    "message": "Value in {0}"
+  },
+  "variableValuePlaceholder": {
+    "message": "Value"
+  },
+  "workflowBack": {
+    "message": "Back"
+  },
+  "workflowClose": {
+    "message": "Close"
+  },
+  "workflowContinue": {
+    "message": "Continue"
+  },
+  "workflowDeleted": {
+    "message": "Workflow \"{0}\" deleted"
+  },
+  "workflowDeleteMessage": {
+    "message": "Delete \"{0}\"? The prompts it uses are not affected."
+  },
+  "workflowDeleteTitle": {
+    "message": "Delete workflow?"
+  },
+  "workflowDescription": {
+    "message": "Description"
+  },
+  "workflowFinished": {
+    "message": "All steps done."
+  },
+  "workflowInProgress": {
+    "message": "In progress, step {0}"
+  },
+  "workflowMarkDone": {
+    "message": "Mark done"
+  },
+  "workflowMissing_one": {
+    "message": "{0} step points to a prompt that no longer exists"
+  },
+  "workflowMissing_other": {
+    "message": "{0} steps point to prompts that no longer exist"
+  },
+  "workflowName": {
+    "message": "Name"
+  },
+  "workflowNeedName": {
+    "message": "Give the workflow a name."
+  },
+  "workflowNew": {
+    "message": "New workflow"
+  },
+  "workflowNoAutoSend": {
+    "message": "Prompt Vault never sends anything for you. Copy each step, paste it where you need it, then mark it done."
+  },
+  "workflowProgress": {
+    "message": "Step {0} of {1}. Done {2}, skipped {3}."
+  },
+  "workflowReset": {
+    "message": "Reset"
+  },
+  "workflowRestart": {
+    "message": "Start over"
+  },
+  "workflowSaved": {
+    "message": "Workflow \"{0}\" saved"
+  },
+  "workflowsEmpty": {
+    "message": "No workflows yet"
+  },
+  "workflowsEmptyHint": {
+    "message": "A workflow is a checklist of prompts you use in order, for example research, draft, then review."
+  },
+  "workflowsHelp": {
+    "message": "Run prompts one step at a time. Progress is kept on this device so you can come back later."
+  },
+  "workflowSkip": {
+    "message": "Skip"
+  },
+  "workflowStart": {
+    "message": "Start"
+  },
+  "workflowSteps_one": {
+    "message": "{0} step"
+  },
+  "workflowSteps_other": {
+    "message": "{0} steps"
+  },
+  "workflowStepText": {
+    "message": "Text for this step"
+  },
+  "workspaceActive": {
+    "message": "Active workspace"
+  },
+  "workspaceAdded": {
+    "message": "Workspace \"{0}\" added"
+  },
+  "workspaceAll": {
+    "message": "All workspaces"
+  },
+  "workspaceDeleted": {
+    "message": "Workspace \"{0}\" deleted"
+  },
+  "workspaceDeleteTitle": {
+    "message": "Delete workspace?"
+  },
+  "workspaceDeleteMessage_one": {
+    "message": "{0} prompt in \"{1}\" will stay in your library without a workspace."
+  },
+  "workspaceDeleteMessage_other": {
+    "message": "{0} prompts in \"{1}\" will stay in your library without a workspace."
+  },
+  "workspaceFilterLabel": {
+    "message": "Workspace"
+  },
+  "workspaceNameTaken": {
+    "message": "A workspace named \"{0}\" already exists"
+  },
+  "workspaceNewPlaceholder": {
+    "message": "New workspace, for example Client A"
+  },
+  "workspaceProfileDefault": {
+    "message": "Device profile"
+  },
+  "workspaceProfileFor": {
+    "message": "Profile for {0}"
+  },
+  "workspaceRenameNamed": {
+    "message": "Rename {0}"
+  },
+  "workspacesEmpty": {
+    "message": "No workspaces yet. Prompts without a workspace are shown everywhere."
+  },
+  "workspacesHelp": {
+    "message": "Separate prompts for different clients, jobs or projects. Picking a workspace filters the library and ranks its prompts first in suggestions."
+  },
+  "workspacesTitle": {
+    "message": "Workspaces"
+  },
+  "actionExportFormats": {
+    "message": "Export as CSV, Markdown or a pack"
+  },
+  "csvColumnN": {
+    "message": "Column {0}"
+  },
+  "csvColumnNone": {
+    "message": "Not in this file"
+  },
+  "csvDone": {
+    "message": "{0} prompts added, {1} skipped"
+  },
+  "csvEmpty": {
+    "message": "The CSV file needs a header row and at least one row of prompts."
+  },
+  "csvMapHelp": {
+    "message": "Match each field to a column in your file. Nothing is saved until you press Import."
+  },
+  "csvNeedBody": {
+    "message": "Pick the column that holds the prompt text."
+  },
+  "csvSkipDuplicates": {
+    "message": "Skip rows whose text is already in your library"
+  },
+  "csvColTitle": {
+    "message": "Title"
+  },
+  "csvColBody": {
+    "message": "Prompt text"
+  },
+  "csvColCategory": {
+    "message": "Category"
+  },
+  "csvColTags": {
+    "message": "Tags (comma separated)"
+  },
+  "csvColShortcut": {
+    "message": "Shortcut"
+  },
+  "csvColPinned": {
+    "message": "Pinned (yes or no)"
+  },
+  "csvColWorkspace": {
+    "message": "Workspace"
+  },
+  "csvRowCount_one": {
+    "message": "{0} row"
+  },
+  "csvRowCount_other": {
+    "message": "{0} rows"
+  },
+  "csvWillAdd_one": {
+    "message": "{0} prompt ready to add"
+  },
+  "csvWillAdd_other": {
+    "message": "{0} prompts ready to add"
+  },
+  "importExtrasNote_one": {
+    "message": "This backup also has {0} block, profile, workspace, workflow or site rule. New ones are added; ones you already have are kept as they are."
+  },
+  "importExtrasNote_other": {
+    "message": "This backup also has {0} blocks, profiles, workspaces, workflows or site rules. New ones are added; ones you already have are kept as they are."
+  },
+  "packBlockClash": {
+    "message": "You already have blocks with these keys, so yours were kept: {0}"
+  },
+  "packBlocksNote_one": {
+    "message": "The pack also adds {0} block."
+  },
+  "packBlocksNote_other": {
+    "message": "The pack also adds {0} blocks."
+  },
+  "packVariablesNote": {
+    "message": "These prompts use variables you have not set yet: {0}. Add them under Variables."
+  },
+  "actionCaptureSelection": {
+    "message": "Save selected text as a prompt"
+  },
+  "actionReuseLast": {
+    "message": "Insert the last used prompt"
+  },
+  "actionPauseHere": {
+    "message": "Pause here"
+  },
+  "actionResumeHere": {
+    "message": "Turn on here"
+  },
+  "popupSiteOn": {
+    "message": "Suggestions are on for {0}"
+  },
+  "popupSitePaused": {
+    "message": "Suggestions are paused on {0}"
+  },
+  "toastSitePaused": {
+    "message": "Suggestions paused on {0}"
+  },
+  "toastSiteResumed": {
+    "message": "Suggestions are back on {0}"
+  },
+  "toastNothingToReuse": {
+    "message": "No prompt has been inserted yet."
+  },
+  "toastReuseNoField": {
+    "message": "Click into a text box on the page first, then try again."
+  },
+  "workflowCard": {
+    "message": "{0}: step {1} of {2}"
+  },
+  "aiVariation": {
+    "message": "Suggest a variation"
+  },
+  "aiNoBangla": {
+    "message": "Chrome's on-device AI supports English, Spanish, Japanese, German and French. Bangla is not supported yet."
+  },
+  "onbVarRequired": {
+    "message": "A field that must be filled before inserting"
+  },
+  "onbVarBlock": {
+    "message": "Text you saved once as a reusable block"
+  },
+  "onbVarProfile": {
+    "message": "A value from your active profile, such as your company name"
+  },
+  "onbMoreTitle": {
+    "message": "When you are ready for more"
+  },
+  "onbMoreBody": {
+    "message": "Start from a ready-made template, write reusable blocks, separate work with workspaces, or pause suggestions on sites where you do not want them."
+  },
+  "privacyDrafts": {
+    "message": "Unsaved drafts (editor and Quick Capture)"
+  },
+  "undoPartial_one": {
+    "message": "Undone: {1}. One item you changed afterwards was left as it is."
+  },
+  "undoPartial_other": {
+    "message": "Undone: {1}. {0} items you changed afterwards were left as they are."
+  },
+  "privacyUndo": {
+    "message": "Undo list (your last 20 changes, kept up to 30 minutes)"
+  },
+  "packEmpty": {
+    "message": "This pack has no prompts or blocks that can be imported. The file may be damaged."
+  },
+  "packInvalid": {
+    "message": "That pack can't be imported: {0}"
+  },
+  "packMissingBlocks": {
+    "message": "Some chosen prompts use blocks that are neither in this pack nor in your library: {0}. They will show as missing in the Health check until you add them."
+  },
+  "undoMovedToTrash": {
+    "message": "Undone: {0}. You had edited it since, so it was moved to the Trash instead of removed."
+  },
+  "aiDownloadNote": {
+    "message": "The first use starts a one-time download of Chrome's on-device model, done by Chrome itself (it can be large). Your text stays on this device."
+  },
+  "undoFailedRetry": {
+    "message": "Undo of \"{0}\" stopped part way because storage could not be saved. Later changes were not touched. Try again to finish it."
+  },
+  "actionTryAgain": {
+    "message": "Try again"
+  },
+  "syncClashNotice": {
+    "message": "Another device's sync replaced changes made on this computer. Kept for you: {0} newer edits (open the prompt's Earlier versions to restore) and {1} prompts (now device-only on this computer)."
+  },
+  "aiStop": {
+    "message": "Stop"
+  },
+  "aiDownloading": {
+    "message": "Chrome is downloading its on-device model: {0}%"
+  },
+  "aiPreparing": {
+    "message": "Model downloaded. Getting it ready…"
+  }
+}

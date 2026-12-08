@@ -5,7 +5,7 @@
     {
       "id": "b1f2a3c4-0001-4a10-9c11-0a1b2c3d4e01",
       "title": "Professional Email Draft",
-      "body": "Hi {{name}},\n\nThank you for reaching out. {{cursor}}\n\nI've included the relevant details below for reference:\n\n{{clipboard}}\n\nPlease let me know if you have any questions, or if there's anything else I can help with.\n\nBest regards,\nSourab",
+      "body": "Hi {{name}},\n\nThank you for reaching out. {{cursor}}\n\nI've included the relevant details below for reference:\n\n{{clipboard}}\n\nPlease let me know if you have any questions, or if there's anything else I can help with.\n\nBest regards,\n{{your name=Your Name}}",
       "category": "communication",
       "tags": ["email", "writing", "outreach"],
       "pinned": true,

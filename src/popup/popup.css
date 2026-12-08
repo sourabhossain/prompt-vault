@@ -1,53 +1,33 @@
-/* Palette is mapped from the shared design tokens (injected on :root at runtime), one
-   source of truth. Light/dark is handled by the tokens, not here. */
-:root {
-  --bg: var(--pv-bg);
-  --fg: var(--pv-fg);
-  --muted: var(--pv-fg-muted);
-  --subtle: var(--pv-fg-subtle);
-  --border: var(--pv-border);
-  --divider: var(--pv-divider);
-  --surface: var(--pv-surface);
-  --surface-hover: var(--pv-surface-hover);
-  --accent: var(--pv-accent);
-  --accent-fg: var(--pv-accent-fg);
-  --accent-tint: var(--pv-accent-tint);
-  --danger: var(--pv-danger);
-  --danger-fg: var(--pv-danger-fg);
-  --warn-bg: var(--pv-warn-bg);
-  --warn-fg: var(--pv-warn-fg);
-  --info-bg: var(--pv-info-bg);
-  --info-fg: var(--pv-info-fg);
-  --danger-bg: var(--pv-warn-bg);
-  --ok-bg: var(--pv-ok-bg);
-  --ok-fg: var(--pv-ok-fg);
-}
-
-* {
-  box-sizing: border-box;
-}
+/* Popup / side-panel layout. Components (buttons, rows, fields, toasts, editor) come from the
+   shared stylesheets imported by main.ts; this file only lays out the surface. */
 
 body {
-  width: 340px;
-  margin: 0;
-  font: 13px/1.5 var(--pv-font, system-ui);
-  background: var(--bg);
-  color: var(--fg);
+  /* 380px at Chrome's default font size; grows with a larger font size so text is not cut off.
+     Chrome caps a popup at 800px wide. */
+  width: min(23.75rem, 800px);
 }
 
-.num {
-  font-family: var(--pv-font-mono, ui-monospace, monospace);
-  font-variant-numeric: tabular-nums;
+body[data-surface='sidepanel'] {
+  width: auto;
+  min-width: 280px;
 }
 
 #app {
   display: flex;
   flex-direction: column;
-  max-height: 560px;
+  height: 580px;
+  max-height: 580px;
 }
 
-/* The list view fills #app so the results scroll between a fixed header and a fixed
-   actions footer, keeping export/import reachable without scrolling. */
+body[data-surface='sidepanel'] #app {
+  height: 100vh;
+  max-height: none;
+}
+
+#app > .banner {
+  margin: 10px 14px 0;
+}
+
 .list-view {
   display: flex;
   flex-direction: column;
@@ -55,262 +35,273 @@ body {
   flex: 1;
 }
 
-/* --- Header / controls --- */
-/* One flex column with a single 8px rhythm between title-row, search, and filters. */
 .header {
-  position: sticky;
-  top: 0;
-  z-index: 1;
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding: 12px;
-  background: var(--bg);
-  border-bottom: 1px solid var(--divider);
+  gap: 10px;
+  padding: 14px 14px 10px;
 }
 
 .header-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  font-size: var(--pv-fs-title);
 }
 
 .app-title {
   margin: 0;
-  font-size: 15px;
-  font-weight: 600;
-  letter-spacing: -0.01em;
+  font-size: var(--pv-fs-title);
+  font-weight: 680;
+  letter-spacing: -0.015em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-/* Search + filters read as recessed fills integrated into the header, not boxed inputs:
-   a subtle surface fill, transparent border (the accent ring appears only on focus). */
-.search-wrap {
-  position: relative;
+.header-actions {
+  flex: none;
   display: flex;
   align-items: center;
+  gap: 4px;
+}
+
+/* In the compact header a healthy sync state is just the green dot (the label stays for
+   screen readers and the tooltip); a warning keeps its words. */
+.header-actions .pill-ok {
+  width: 28px;
+  padding: 0;
+  justify-content: center;
+  border-color: transparent;
+}
+
+.header-actions .pill-ok .pill-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.new-btn {
+  padding: 0 12px 0 10px;
+}
+
+/* Narrow side panel: the New button collapses to its icon. */
+@media (max-width: 330px) {
+  .new-btn {
+    width: var(--pv-control-h);
+    padding: 0;
+  }
+  /* Visually hidden, so the button keeps its spoken name. */
+  .new-btn .new-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+.search-wrap {
+  position: relative;
 }
 
 .search-icon {
   position: absolute;
-  left: 10px;
+  left: 11px;
+  top: 50%;
+  transform: translateY(-50%);
   display: inline-flex;
-  color: var(--subtle);
+  color: var(--pv-fg-subtle);
   pointer-events: none;
 }
 
 .search-icon svg {
-  width: 15px;
-  height: 15px;
-}
-
-.search,
-.control {
-  width: 100%;
-  height: 34px;
-  padding: 0 10px;
-  font: inherit;
-  color: var(--fg);
-  background: var(--surface);
-  border: 1px solid transparent;
-  border-radius: 6px;
+  width: 16px;
+  height: 16px;
+  stroke-width: 1.75;
 }
 
 .search {
-  padding-left: 32px;
-}
-
-.search::placeholder {
-  color: var(--subtle);
-}
-
-.search:focus,
-.control:focus {
-  outline: 2px solid var(--accent);
-  outline-offset: -1px;
+  padding-left: 34px;
+  min-height: 38px;
+  background: var(--pv-elevated);
 }
 
 .controls {
   display: flex;
-  gap: 8px;
+  gap: 6px;
 }
 
 .controls .control {
   flex: 1;
+  min-width: 0;
+  min-height: 30px;
+  padding: 3px 26px 3px 10px;
+  font-size: var(--pv-fs-meta);
+  color: var(--pv-fg-muted);
+  background-color: transparent;
+  border-color: var(--pv-border);
+  box-shadow: none;
 }
 
-/* --- Results / rows --- */
-/* Row anatomy (.card, .row-*, .icon-btn, .row-confirm, .preview, .meta-*) lives in the shared
-   rows.css, imported by main.ts, one source for the popup and options list. Rows are a
-   divider-separated list (no box border); hover is a subtle neutral fill. */
+.insights {
+  font-size: var(--pv-fs-meta);
+  color: var(--pv-fg-subtle);
+  font-variant-numeric: tabular-nums;
+}
+
+/* One-line notices (resume draft, what's new, backup hint): a quiet inset strip. */
+.card-note {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 6px 6px 12px;
+  border-radius: var(--pv-radius-control);
+  background: var(--pv-accent-tint);
+  color: var(--pv-fg);
+  font-size: var(--pv-fs-secondary);
+}
+
+/* A reminder, not an alert: no fill, muted text, the same two actions. */
+.card-note.quiet {
+  padding: 2px 2px 2px 12px;
+  background: transparent;
+  border: 1px solid var(--pv-divider);
+  color: var(--pv-fg-muted);
+  font-size: var(--pv-fs-meta);
+}
+
+.card-note.quiet .btn.tiny {
+  min-height: 26px;
+}
+
+/* Side panel: Chrome's own panel header already shows the extension's name and icon, so the
+   app drops its brand row and puts the actions beside the search field instead. */
+body[data-surface='sidepanel'] .header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px 8px;
+}
+
+body[data-surface='sidepanel'] .header > * {
+  grid-column: 1 / -1;
+}
+
+body[data-surface='sidepanel'] .header > .header-row {
+  grid-row: 1;
+  grid-column: 2;
+}
+
+body[data-surface='sidepanel'] .header > .search-wrap {
+  grid-row: 1;
+  grid-column: 1;
+}
+
+/* Visually hidden, not removed: the h1 stays the page heading for screen readers. */
+body[data-surface='sidepanel'] .brand {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 .results-host {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  padding: 8px;
+  padding: 2px 6px 8px;
+  border-top: 1px solid var(--pv-divider);
+  scrollbar-width: thin;
+  scrollbar-color: var(--pv-scrollbar-thumb) transparent;
 }
 
-/* --- Quiet data actions footer (export / import / options) + backup hint --- */
-.popup-actions {
-  border-top: 1px solid var(--divider);
-  background: var(--bg);
-  padding: 8px 12px;
+.results-host > .results {
+  padding-top: 4px;
 }
 
-.actions-row {
+.results .card {
+  cursor: pointer;
+}
+
+.popup-footer {
   display: flex;
   align-items: center;
-  gap: 6px;
-}
-
-.actions-spacer {
-  flex: 1;
-}
-
-.backup-hint {
-  display: flex;
-  align-items: center;
+  justify-content: space-between;
   gap: 8px;
-  margin-bottom: 8px;
-  color: var(--muted);
-  font-size: 12px;
+  padding: 7px 8px 7px 14px;
+  border-top: 1px solid var(--pv-divider);
+  background: var(--pv-bg);
 }
 
-.backup-hint-text {
+.footer-hint {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--pv-fs-meta);
+  color: var(--pv-fg-subtle);
+}
+
+.footer-hint kbd {
+  margin: 0 1px;
+  color: var(--pv-fg-muted);
+}
+
+.popup-footer .btn svg {
+  stroke-width: 1.75;
+}
+
+.editor-view {
   flex: 1;
-}
-
-.empty {
-  padding: 36px 12px;
-  text-align: center;
-  color: var(--muted);
-}
-
-.empty .empty-mark {
-  display: flex;
-  justify-content: center;
-  margin-bottom: 10px;
-  color: var(--subtle);
-  opacity: 0.7;
-}
-
-.empty .empty-mark svg {
-  width: 28px;
-  height: 28px;
-  stroke-width: 1.25;
-}
-
-/* Button tiers (.btn, .btn.primary, .btn.danger, .btn.danger-outline) live in the shared
-   controls.css, imported by main.ts, so the popup and options render one button system. */
-
-/* Compact size variant for inline quiet actions (e.g. the "Dismiss" in banners / backup hint). */
-.btn.tiny {
-  height: 26px;
-  padding: 0 8px;
-  font-size: 11px;
-}
-
-/* --- Editor --- */
-.editor {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 12px;
+  min-height: 0;
   overflow-y: auto;
+  padding: 14px 14px 0;
 }
 
-.editor-title {
-  margin: 0 0 4px;
-  font-size: 15px;
-  font-weight: 600;
-}
-
-.field {
-  width: 100%;
-  padding: 6px 9px;
-  font: inherit;
-  color: var(--fg);
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 6px;
-}
-
-.field:focus {
-  outline: 2px solid var(--accent);
-  outline-offset: -1px;
-}
-
-.field.body {
-  resize: vertical;
-  min-height: 96px;
-  font-family: var(--pv-font-mono, ui-monospace, monospace);
-  font-size: 12px;
-}
-
-.label {
-  margin-top: 2px;
-  font-size: 12px;
-  font-weight: 500;
-  color: var(--muted);
-}
-
-.editor-actions {
-  display: flex;
-  gap: 8px;
-  margin-top: 8px;
-}
-
-.editor-actions .btn {
-  flex: 1;
-  justify-content: center;
-}
-
-.editor-actions .btn:not(.primary) {
-  border-color: var(--border);
-}
-
-.error {
-  color: var(--danger);
-  font-size: 12px;
-}
-
-.hidden {
-  display: none;
-}
-
-/* --- Warning banner --- */
-.banner {
+/* The current site: one quiet line with a pause/resume switch. */
+.site-strip {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 8px;
-  padding: 8px 12px;
-  font-size: 12px;
+  min-height: 28px;
+  padding: 0 2px 0 12px;
+  border-radius: var(--pv-radius-control);
+  font-size: var(--pv-fs-meta);
+  color: var(--pv-fg-muted);
+  background: var(--pv-surface);
 }
 
-.banner-text {
-  flex: 1;
+.site-strip.paused {
+  color: var(--pv-warn-fg);
+  background: var(--pv-warn-bg);
 }
 
-.banner.warn {
-  background: var(--warn-bg);
-  color: var(--warn-fg);
+.site-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.banner.info {
-  background: var(--info-bg);
-  color: var(--info-fg);
-}
-
-.banner.danger {
-  background: var(--danger-bg);
-  color: var(--warn-fg);
-}
-
-.banner.ok {
-  background: var(--ok-bg);
-  color: var(--ok-fg);
-}
-
-.banner.error {
-  background: var(--danger-bg);
-  color: var(--warn-fg);
+.footer-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex: none;
 }

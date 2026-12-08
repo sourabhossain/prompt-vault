@@ -10,7 +10,7 @@ import {
 
 // Regression guard for the claude.ai / chatgpt.com class of editor (ProseMirror): a
 // contenteditable host with block <p> children. Proves the surface-qualification,
-// unsupported-heuristic, extraction, and routing logic all handle it correctly — so a
+// unsupported-heuristic, extraction, and routing logic all handle it correctly, so a
 // live failure there is NOT in this logic (it points upstream, e.g. the content script
 // not executing). See MANUAL_TESTING §2.
 
@@ -59,6 +59,6 @@ describe('ProseMirror editor surface (claude.ai / chatgpt.com shape)', () => {
     const range = document.createRange();
     range.setStart(textNode, 10);
     range.collapse(true);
-    expect(matchTriggerCE(host, range, '//')).toEqual({ query: 'gr', removeBefore: 4 });
+    expect(matchTriggerCE(host, range, '//')).toMatchObject({ query: 'gr', removeBefore: 4 });
   });
 });

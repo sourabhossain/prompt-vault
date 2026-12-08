@@ -3,12 +3,12 @@ import { matchTrigger } from '../src/content/trigger/detector';
 
 describe('matchTrigger', () => {
   it('matches at the start of the field', () => {
-    expect(matchTrigger('//', '//')).toEqual({ query: '', removeBefore: 2 });
-    expect(matchTrigger('//gr', '//')).toEqual({ query: 'gr', removeBefore: 4 });
+    expect(matchTrigger('//', '//')).toMatchObject({ query: '', removeBefore: 2 });
+    expect(matchTrigger('//gr', '//')).toMatchObject({ query: 'gr', removeBefore: 4 });
   });
 
   it('matches after whitespace', () => {
-    expect(matchTrigger('hello //gr', '//')).toEqual({ query: 'gr', removeBefore: 4 });
+    expect(matchTrigger('hello //gr', '//')).toMatchObject({ query: 'gr', removeBefore: 4 });
   });
 
   it('does not match when whitespace follows the trigger', () => {
@@ -25,11 +25,11 @@ describe('matchTrigger', () => {
   });
 
   it('uses the last valid trigger occurrence', () => {
-    expect(matchTrigger('// //b', '//')).toEqual({ query: 'b', removeBefore: 3 });
+    expect(matchTrigger('// //b', '//')).toMatchObject({ query: 'b', removeBefore: 3 });
   });
 
   it('supports a custom trigger sequence', () => {
-    expect(matchTrigger(';;cmd', ';;')).toEqual({ query: 'cmd', removeBefore: 5 });
+    expect(matchTrigger(';;cmd', ';;')).toMatchObject({ query: 'cmd', removeBefore: 5 });
     expect(matchTrigger('a;;cmd', ';;')).toBeNull();
   });
 

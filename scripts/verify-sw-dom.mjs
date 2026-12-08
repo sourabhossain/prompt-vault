@@ -1,6 +1,6 @@
 // Build gate: statically scan the service worker's transitive chunk graph in dist/ and
 // fail if any reachable chunk references a DOM-only global (document, window, …) at
-// MODULE TOP LEVEL — i.e. code that executes on import and would crash the SW with
+// MODULE TOP LEVEL, i.e. code that executes on import and would crash the SW with
 // "X is not defined" (status code 15). MV3 service workers have no DOM.
 //
 // Uses the TypeScript parser (already a dependency) for real scope analysis, so it does
@@ -50,7 +50,7 @@ const BANNED = new Set([
 
 // Positive marker: a distinctive identifier that ONLY the real background entry pulls
 // into its chunk (runMigrations is imported by the SW entry and by nothing the content
-// script touches). Its absence means the SW was wired to a wrong — possibly DOM-free —
+// script touches). Its absence means the SW was wired to a wrong (possibly DOM-free)
 // chunk, which the negative scan alone would not catch.
 const BACKGROUND_MARKER = 'runMigrations';
 
@@ -140,15 +140,15 @@ function scanTopLevel(sf) {
 
 const swLoader = resolve(DIST, 'service-worker-loader.js');
 if (!existsSync(swLoader)) {
-  // No module service worker in this build — nothing to check.
+  // No module service worker in this build; nothing to check.
   console.log('[verify-sw-dom] OK: no service-worker-loader.js to check.');
   process.exit(0);
 }
 
 /**
  * Guard the collision CLASS (not just this instance): no two JS entries declared in
- * manifest.config.ts may share a basename, or crxjs can cross-wire them. (HTML entries —
- * popup/options index.html — are keyed by full path by crxjs and do not collide.)
+ * manifest.config.ts may share a basename, or crxjs can cross-wire them. (HTML entries,
+ * popup/options index.html, are keyed by full path by crxjs and do not collide.)
  */
 function findEntryBasenameCollision() {
   const manifestSrc = resolve('manifest.config.ts');
@@ -195,7 +195,7 @@ if (failures.length > 0) {
     '[verify-sw-dom] FAIL: DOM globals referenced at top level in the service worker graph.',
   );
   console.error(
-    '[verify-sw-dom] MV3 service workers have no DOM — these will crash SW registration.',
+    '[verify-sw-dom] MV3 service workers have no DOM; these will crash SW registration.',
   );
   for (const { file, hits } of failures) {
     const rel = file.slice(DIST.length + 1);
@@ -220,7 +220,7 @@ if (!backgroundMarkerFound) {
 // 3. Source-level guard closing the collision class.
 const collision = findEntryBasenameCollision();
 if (collision) {
-  console.error(`[verify-sw-dom] FAIL: entry basename collision — ${collision}`);
+  console.error(`[verify-sw-dom] FAIL: entry basename collision: ${collision}`);
   console.error('[verify-sw-dom] Give each JS entry a distinct filename (e.g. service-worker.ts).');
   process.exit(1);
 }

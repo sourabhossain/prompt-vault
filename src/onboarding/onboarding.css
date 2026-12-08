@@ -1,148 +1,321 @@
-/* Palette mapped from the shared design tokens (injected on :root at runtime). */
-:root {
-  --bg: var(--pv-bg);
-  --fg: var(--pv-fg);
-  --muted: var(--pv-fg-muted);
-  --card: var(--pv-elevated);
-  --border: var(--pv-border);
-  --divider: var(--pv-divider);
-  --accent: var(--pv-accent);
-  --accent-fg: var(--pv-accent-fg);
-  --accent-tint: var(--pv-accent-tint);
-}
-
-* {
-  box-sizing: border-box;
-}
-
-body {
-  margin: 0;
-  padding: 48px 16px 64px;
-  background: var(--bg);
-  color: var(--fg);
-  font: 15px/1.6 var(--pv-font, system-ui);
-}
+/* Onboarding layout. Components come from the shared stylesheets.
+   The hero IS the product: the headline on the left, a live composer on the right where the
+   real content script runs, so the first thing a new user does is type // and see it work. */
 
 .wrap {
-  max-width: 600px;
+  max-width: 1080px;
   margin: 0 auto;
+  padding: 64px 40px 72px;
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 0;
 }
 
 .hero {
-  text-align: center;
-  margin-bottom: 12px;
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+  gap: 56px;
+  align-items: center;
+  padding-bottom: 56px;
+}
+
+.hero-copy {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 16px;
 }
 
 .logo {
-  display: inline-grid;
-  place-items: center;
-  width: 52px;
-  height: 52px;
-  margin-bottom: 14px;
-  color: var(--accent-fg);
-  background: var(--accent);
-  border-radius: 12px;
+  font-size: 34px;
+  border-radius: 13px;
+  box-shadow:
+    inset 0 -2px 0 rgba(0, 0, 0, 0.2),
+    var(--pv-shadow-raised);
 }
 
-.logo svg {
-  width: 26px;
-  height: 26px;
-  stroke-width: 1.75;
-}
-
-h1 {
-  margin: 0;
-  font-size: 25px;
-  font-weight: 600;
-  letter-spacing: -0.01em;
+.hero h1 {
+  margin: 12px 0 0;
+  font-size: clamp(34px, 4.4vw, 48px);
+  line-height: 1.04;
+  font-weight: 720;
+  letter-spacing: -0.032em;
 }
 
 .lead {
-  margin: 8px 0 0;
-  color: var(--muted);
-}
-
-.card {
-  background: var(--card);
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  padding: 18px 20px;
-}
-
-.card h2 {
-  margin: 0 0 6px;
-  font-size: 15px;
-  font-weight: 600;
-}
-
-.card p {
   margin: 0;
-  color: var(--fg);
+  font-size: 18px;
+  line-height: 1.5;
+  color: var(--pv-fg-muted);
+  max-width: 30em;
 }
 
-kbd {
-  font: inherit;
-  font-weight: 600;
-  background: var(--pv-surface);
-  border: 1px solid var(--border);
-  border-radius: 5px;
-  padding: 1px 6px;
+/* Live composer card. */
+.playground-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 24px;
+  border-radius: 18px;
+  background: var(--pv-elevated);
+  box-shadow: var(--pv-shadow-floating);
 }
 
-code {
-  font-family: var(--pv-font-mono, ui-monospace, monospace);
-  font-size: 0.92em;
-  background: var(--pv-surface);
-  border-radius: 4px;
-  padding: 1px 5px;
+.playground-panel h2 {
+  margin: 0;
+  font-size: var(--pv-fs-title);
 }
 
-.chip {
-  display: inline-grid;
-  place-items: center;
-  width: 20px;
-  height: 20px;
-  color: var(--accent-fg);
-  background: var(--accent);
-  border-radius: 5px;
-  vertical-align: middle;
+.playground-panel .panel-desc {
+  margin: 0 0 6px;
+  color: var(--pv-fg-muted);
+  font-size: var(--pv-fs-secondary);
 }
 
-.chip svg {
-  width: 12px;
-  height: 12px;
-  stroke-width: 1.75;
+.composer {
+  position: relative;
+  border: 1px solid var(--pv-border);
+  border-radius: var(--pv-radius-card);
+  background: var(--pv-bg);
+  transition:
+    border-color var(--pv-dur-fast) var(--pv-ease),
+    box-shadow var(--pv-dur-fast) var(--pv-ease);
 }
 
-.demo {
-  margin-top: 16px;
-  padding: 12px 16px;
-  background: var(--pv-surface);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  font-family: var(--pv-font-mono, ui-monospace, monospace);
+.composer:focus-within {
+  border-color: var(--pv-accent);
+  box-shadow: 0 0 0 3px var(--pv-accent-line);
 }
 
-.demo-typed {
-  color: var(--accent);
-  font-weight: 600;
+.playground,
+.playground:focus {
+  display: block;
+  min-height: 140px;
+  font-size: var(--pv-fs-emphasis);
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  outline: none;
+  resize: vertical;
+  padding: 14px 16px 8px;
 }
 
-.caret {
-  display: inline-block;
+.composer-keys {
+  display: flex;
+  gap: 6px;
+  padding: 0 14px 12px;
+  font-size: var(--pv-fs-secondary);
+  color: var(--pv-fg-subtle);
+}
+
+.composer-keys .trigger-key {
+  color: var(--pv-accent);
+  font-weight: 700;
+}
+
+/* Sections: a document, separated by hairlines. */
+.panel {
+  display: grid;
+  grid-template-columns: minmax(200px, 300px) minmax(0, 1fr);
+  gap: 16px 56px;
+  padding: 36px 0;
+  border-top: 1px solid var(--pv-divider);
+}
+
+.panel h2 {
+  margin: 0;
+  font-size: 20px;
+  line-height: 1.25;
+}
+
+.panel-desc {
+  margin: 0;
+  color: var(--pv-fg-muted);
+}
+
+/* The checklist really is a sequence, so it is numbered. */
+.steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  counter-reset: step;
+}
+
+.step {
+  position: relative;
+  display: flex;
+  gap: 16px;
+  padding: 0 0 22px;
+  counter-increment: step;
+}
+
+/* The rail connecting the steps. */
+.step:not(:last-child)::before {
+  content: '';
+  position: absolute;
+  left: 13px;
+  top: 32px;
+  bottom: 4px;
   width: 2px;
-  height: 1.1em;
-  margin-left: 1px;
-  background: var(--fg);
-  vertical-align: text-bottom;
+  border-radius: 1px;
+  background: var(--pv-border);
+}
+
+.step-check {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 1.5px solid var(--pv-border-strong);
+  background: var(--pv-elevated);
+  color: var(--pv-fg-muted);
+  font-size: var(--pv-fs-secondary);
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  transition:
+    background-color var(--pv-dur) var(--pv-ease),
+    border-color var(--pv-dur) var(--pv-ease);
+}
+
+.step-check::before {
+  content: counter(step);
+}
+
+.step-check svg {
+  display: none;
+  width: 16px;
+  height: 16px;
+  stroke-width: 2.4;
+}
+
+.step.done .step-check {
+  border-color: var(--pv-accent);
+  background: var(--pv-accent);
+  color: var(--pv-accent-fg);
+  animation: pv-step-done 320ms var(--pv-ease-spring) both;
+}
+
+.step.done .step-check::before {
+  content: none;
+}
+
+.step.done .step-check svg {
+  display: block;
+}
+
+.step.done:not(:last-child)::before {
+  background: var(--pv-accent-line);
+}
+
+@keyframes pv-step-done {
+  from {
+    transform: scale(0.7);
+  }
+  to {
+    transform: scale(1);
+  }
+}
+
+.step-body {
+  padding-top: 3px;
+  min-width: 0;
+}
+
+.step-body h3 {
+  margin: 0 0 4px;
+  font-size: var(--pv-fs-emphasis);
+  font-weight: 640;
+}
+
+.step-body p {
+  margin: 0 0 10px;
+  color: var(--pv-fg-muted);
+}
+
+.step.done h3 {
+  color: var(--pv-fg-muted);
+}
+
+/* Template variables: a definition grid, the syntax on the left. */
+.vars {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 12px 20px;
+  align-items: baseline;
+  margin: 0;
+}
+
+.vars dt {
+  margin: 0;
+}
+
+.vars dd {
+  margin: 0;
+  color: var(--pv-fg-muted);
+}
+
+.var-code {
+  display: inline-block;
+  padding: 3px 9px;
+  font: inherit;
+  font-size: var(--pv-fs-secondary);
+  font-weight: 600;
+  color: var(--pv-accent);
+  background: var(--pv-accent-tint);
+  border-radius: var(--pv-radius-chip);
+  white-space: nowrap;
 }
 
 .foot {
-  text-align: center;
-  color: var(--muted);
-  font-size: 13px;
-  margin-top: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 32px;
+  padding: 32px 0 0;
+  border-top: 1px solid var(--pv-divider);
+}
+
+.foot-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-width: 62ch;
+}
+
+.foot h2 {
+  margin: 0;
+  font-size: var(--pv-fs-emphasis);
+}
+
+.foot .panel-desc {
+  font-size: var(--pv-fs-secondary);
+}
+
+@media (max-width: 880px) {
+  .wrap {
+    padding: 40px 20px 56px;
+  }
+  .hero {
+    grid-template-columns: 1fr;
+    gap: 32px;
+    padding-bottom: 40px;
+  }
+  .panel {
+    grid-template-columns: 1fr;
+  }
+  .foot {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .step.done .step-check {
+    animation: none;
+  }
 }

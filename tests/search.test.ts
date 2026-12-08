@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { pinnedFirst, searchPrompts, sortPrompts } from '../src/shared/search';
+import { pinnedFirst, searchPrompts, searchWithMatches, sortPrompts } from '../src/shared/search';
 import type { Prompt } from '../src/shared/types';
 
 function p(partial: Partial<Prompt> & { id: string; title: string }): Prompt {
@@ -98,5 +98,39 @@ describe('pinnedFirst', () => {
       p({ id: 'c', title: 'C', usageCount: 3 }),
     ];
     expect(pinnedFirst(sortPrompts(list, 'most-used')).map((x) => x.id)).toEqual(['a', 'b', 'c']);
+  });
+});
+
+describe('repeated searches over the same prompt objects', () => {
+  it('matches a body edited in place, never the text it had before', () => {
+    const one = p({ id: '1', title: 'Note', body: 'alpha beta' });
+    expect(searchPrompts([one], 'alpha').map((x) => x.id)).toEqual(['1']);
+    one.body = 'gamma delta';
+    expect(searchPrompts([one], 'alpha')).toEqual([]);
+    expect(searchPrompts([one], 'gamma').map((x) => x.id)).toEqual(['1']);
+  });
+
+  it('matches Bangla typed in decomposed form against a composed body, and the reverse', () => {
+    const composed = 'কোড রিভিউ'.normalize('NFC');
+    const decomposed = 'য়'.normalize('NFD'); // য + nukta
+    const a = p({ id: 'a', title: 'A', body: `পর্যালোচনা ${'য়'.normalize('NFC')} ${composed}` });
+    const b = p({ id: 'b', title: 'B', body: `x ${decomposed}` });
+    for (let i = 0; i < 2; i++) {
+      expect(searchPrompts([a, b], 'য়'.normalize('NFD')).map((x) => x.id)).toEqual(['a', 'b']);
+      expect(searchPrompts([a, b], 'য়'.normalize('NFC')).map((x) => x.id)).toEqual(['a', 'b']);
+    }
+  });
+
+  it('finds prompts by category and workspace name, with names looked up once per search', () => {
+    const list = Array.from({ length: 50 }, (_v, i) =>
+      p({ id: `p${i}`, title: `T${i}`, category: i % 2 ? 'mk' : 'ops', workspace: 'w1' }),
+    );
+    let lookups = 0;
+    const hits = searchWithMatches(list, 'marketing client', {
+      categoryName: (id) => (lookups++, id === 'mk' ? 'Marketing' : 'Operations'),
+      workspaceName: (id) => (lookups++, id === 'w1' ? 'Client' : undefined),
+    });
+    expect(hits).toHaveLength(25);
+    expect(lookups).toBe(3);
   });
 });

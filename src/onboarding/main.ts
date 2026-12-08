@@ -1,11 +1,245 @@
+import '../shared/ui/app.css';
+import '../shared/ui/controls.css';
 import './onboarding.css';
-import { injectTokens } from '../shared/ui/tokens';
-import { slashMark } from '../shared/ui/icons';
+import { startContentScript } from '../content/controller';
+import { applyDocumentLocale, plural, t, uiLocale } from '../shared/i18n';
+import { defaultPackFor, packToImport } from '../shared/starterPacks';
+import { importData, isActive, readVault } from '../shared/storage';
+import { button, h } from '../shared/ui/dom';
+import { checkIcon, slashMark } from '../shared/ui/icons';
+import { toast } from '../shared/ui/toast';
+import { applyAppearance, injectTokens } from '../shared/ui/tokens';
 
-// The onboarding page is static; this entry injects the shared design tokens so the page's
-// var(--pv-*) references resolve (light/dark handled by the tokens), then stamps the product
-// signature (the // mark) into every placeholder — one icon source, used consistently.
-injectTokens();
-for (const slot of document.querySelectorAll('[data-slash-mark]')) {
-  slot.appendChild(slashMark(document));
+// First-run tour with a live playground: the real content-script controller runs on this page,
+// so the user tries the actual trigger, popup and fill-in form before visiting any site. A short
+// checklist tracks the steps that make the extension stick (try it, pin it, add prompts).
+
+const root = document.getElementById('app')!;
+
+type StepId = 'try' | 'pin' | 'prompts' | 'shortcut';
+const done = new Set<StepId>();
+const stepEls = new Map<StepId, HTMLElement>();
+
+function markDone(id: StepId): void {
+  if (done.has(id)) return;
+  done.add(id);
+  const el = stepEls.get(id);
+  el?.classList.add('done');
+  el?.querySelector('.step-check')?.setAttribute('aria-label', t('onbStepDone'));
 }
+
+function step(id: StepId, title: string, body: Array<HTMLElement | string>): HTMLElement {
+  const el = h(
+    'li',
+    { class: 'step' },
+    h(
+      'span',
+      { class: 'step-check', attrs: { role: 'img', 'aria-label': t('onbStepTodo') } },
+      checkIcon(document),
+    ),
+    h(
+      'div',
+      { class: 'step-body' },
+      h('h3', { text: title }),
+      ...body.map((b) => (typeof b === 'string' ? h('p', { text: b }) : b)),
+    ),
+  );
+  stepEls.set(id, el);
+  return el;
+}
+
+function playground(trigger: string): HTMLElement {
+  const area = h('textarea', {
+    class: 'input playground',
+    attrs: {
+      rows: '5',
+      placeholder: t('onbPlaygroundPlaceholder', trigger),
+      'aria-label': t('onbPlaygroundLabel'),
+    },
+  });
+  let lastLength = 0;
+  area.addEventListener('input', () => {
+    // An insertion adds many characters at once; typing adds one.
+    if (area.value.length - lastLength > 6) markDone('try');
+    lastLength = area.value.length;
+  });
+  return h(
+    'section',
+    { class: 'playground-panel', attrs: { 'aria-labelledby': 'pv-play' } },
+    h('h2', { text: t('onbPlaygroundTitle'), attrs: { id: 'pv-play' } }),
+    h('p', { class: 'panel-desc', text: t('onbPlaygroundHelp', trigger) }),
+    h(
+      'div',
+      { class: 'composer' },
+      area,
+      h(
+        'div',
+        { class: 'composer-keys', attrs: { 'aria-hidden': 'true' } },
+        h('kbd', { class: 'trigger-key', text: trigger }),
+        h('kbd', { text: '↑↓' }),
+        h('kbd', { text: 'Tab' }),
+      ),
+    ),
+  );
+}
+
+async function render(): Promise<void> {
+  const read = await readVault();
+  const settings = read.data.settings;
+  applyAppearance(document.documentElement, settings.theme, settings.density);
+  const trigger = settings.triggerSequence;
+  const activeCount = read.data.prompts.filter(isActive).length;
+  const pack = defaultPackFor(uiLocale());
+
+  const addPrompts = button(t('onbAddStarter', t(pack.nameKey)), {
+    class: 'btn primary',
+    onClick: () =>
+      void (async () => {
+        const res = await importData(packToImport(pack), 'merge');
+        markDone('prompts');
+        toast(plural('packAdded', res.imported), { tone: 'ok' });
+        addPrompts.disabled = true;
+      })(),
+  });
+
+  const shortcutText = h('kbd', { text: '…' });
+  void chrome.commands?.getAll?.().then((cmds) => {
+    const key = cmds.find((c) => c.name === 'open-browse')?.shortcut;
+    shortcutText.textContent = key || t('shortcutUnset');
+  });
+
+  const logo = h(
+    'div',
+    { class: 'brand-mark logo', attrs: { 'aria-hidden': 'true' } },
+    slashMark(document),
+  );
+  const variable = (code: string, text: string): HTMLElement[] => [
+    h('dt', {}, h('code', { class: 'var-code', text: code })),
+    h('dd', { text }),
+  ];
+  root.replaceChildren(
+    h(
+      'header',
+      { class: 'hero' },
+      h(
+        'div',
+        { class: 'hero-copy' },
+        logo,
+        h('h1', { text: t('onbTitle') }),
+        h('p', { class: 'lead', text: t('onbLead') }),
+      ),
+      playground(trigger),
+    ),
+    h(
+      'section',
+      { class: 'panel' },
+      h('h2', { text: t('onbChecklist') }),
+      h(
+        'ol',
+        { class: 'steps' },
+        step('try', t('onbStepTry'), [t('onbStepTryBody', trigger)]),
+        step('pin', t('onbStepPin'), [t('onbStepPinBody')]),
+        step('prompts', t('onbStepPrompts'), [t('onbStepPromptsBody'), h('div', {}, addPrompts)]),
+        step('shortcut', t('onbStepShortcut'), [
+          h('p', {}, t('onbStepShortcutBody'), ' ', shortcutText),
+          h(
+            'div',
+            {},
+            button(t('actionCustomizeShortcuts'), {
+              class: 'btn tiny',
+              onClick: () => {
+                markDone('shortcut');
+                void chrome.tabs.create({ url: 'chrome://extensions/shortcuts' });
+              },
+            }),
+          ),
+        ]),
+      ),
+    ),
+    h(
+      'section',
+      { class: 'panel' },
+      h('h2', { text: t('onbTemplatesTitle') }),
+      h(
+        'dl',
+        { class: 'vars' },
+        ...variable('{{name}}', t('onbVarText')),
+        ...variable('{{tone:formal|friendly}}', t('onbVarChoice')),
+        ...variable('{{clipboard}}', t('onbVarClipboard')),
+        ...variable('{{cursor}}', t('onbVarCursor')),
+        ...variable('{{@date}}', t('onbVarDate')),
+        ...variable('{{topic!}}', t('onbVarRequired')),
+        ...variable('{{block:signature}}', t('onbVarBlock')),
+        ...variable('{{profile.company}}', t('onbVarProfile')),
+      ),
+    ),
+    h(
+      'section',
+      { class: 'panel' },
+      h('h2', { text: t('onbMoreTitle') }),
+      h('p', { class: 'panel-desc', text: t('onbMoreBody') }),
+      h(
+        'div',
+        { class: 'row gap wrap' },
+        ...(
+          [
+            ['templates', 'navTemplates'],
+            ['blocks', 'navBlocks'],
+            ['categories', 'navOrganize'],
+            ['sites', 'navSites'],
+          ] as const
+        ).map(([hash, key]) =>
+          button(t(key), {
+            class: 'btn tiny',
+            onClick: () =>
+              void chrome.tabs.create({
+                url: chrome.runtime.getURL(`src/options/index.html#${hash}`),
+              }),
+          }),
+        ),
+      ),
+    ),
+    h(
+      'footer',
+      { class: 'foot' },
+      h(
+        'div',
+        { class: 'foot-copy' },
+        h('h2', { text: t('onbPrivacyTitle') }),
+        h('p', { class: 'panel-desc', text: t('onbPrivacyBody') }),
+      ),
+      button(t('actionOpenOptions'), {
+        class: 'btn',
+        onClick: () => void chrome.runtime.openOptionsPage(),
+      }),
+    ),
+  );
+
+  if (activeCount > 0) {
+    markDone('prompts');
+    addPrompts.disabled = true;
+  }
+  void checkPinned();
+}
+
+async function checkPinned(): Promise<void> {
+  try {
+    const s = await chrome.action.getUserSettings();
+    if (s.isOnToolbar) markDone('pin');
+  } catch {
+    /* API unavailable: leave the step as a suggestion */
+  }
+}
+
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') void checkPinned();
+});
+window.addEventListener('focus', () => void checkPinned());
+
+injectTokens();
+applyDocumentLocale();
+document.title = t('onbDocTitle');
+void render();
+// The real in-page experience, running on this page so the playground behaves exactly like
+// any website.
+startContentScript();

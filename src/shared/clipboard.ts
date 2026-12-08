@@ -2,9 +2,9 @@
 // clones the prompt inside the vault): copying puts the raw template text on the clipboard.
 //
 // Rules (both unit-tested):
-//   • {{name}} / {{clipboard}} placeholders are copied VERBATIM — resolving them would need
+//   • {{name}} / {{clipboard}} placeholders are copied VERBATIM; resolving them would need
 //     the fill-in form, but a user copying a prompt usually wants the reusable template.
-//   • {{cursor}} is stripped — it marks a caret position and is meaningless outside insertion.
+//   • {{cursor}} is stripped; it marks a caret position and is meaningless outside insertion.
 //
 // Copying deliberately does NOT touch usageCount / lastUsedAt: "usage" means insertion.
 

@@ -1,837 +1,571 @@
-import './options.css';
+import '../shared/ui/app.css';
 import '../shared/ui/controls.css';
 import '../shared/ui/rows.css';
-import { injectTokens } from '../shared/ui/tokens';
-import { plusIcon } from '../shared/ui/icons';
-import { button, clear, h } from '../popup/dom';
+import './options.css';
+import { DEFAULT_SETTINGS, STORAGE_KEYS } from '../shared/constants';
+import { emptyExtras, readActiveContext, readExtras, setActiveContext } from '../shared/extras';
+import { applyDocumentLocale, t } from '../shared/i18n';
+import { clearSyncNotice, readSyncRecovery } from '../shared/localData';
+import { toast } from '../shared/ui/toast';
 import {
-  armConfirmDismiss,
-  renderEmpty,
-  renderPromptRow,
-  type RowHandlers,
-} from '../popup/promptRow';
-import {
-  clearDraft,
-  createCategory,
-  createPrompt,
-  deleteCategory,
-  deletePrompt,
-  duplicatePrompt,
-  importData,
-  readDraft,
+  applySyncRecovery,
+  getSyncStatus,
+  isActive,
+  isRestorable,
+  readManagedPolicy,
   readVault,
-  renameCategory,
-  setPinned,
-  updatePrompt,
-  updateSettings,
   type StorageWarning,
 } from '../shared/storage';
-import { pinnedFirst, searchPrompts, sortPrompts, type SortMode } from '../shared/search';
-import { DEFAULT_FOCUS_ICON_ALLOWLIST, MAX_DRAFT_LENGTH, STORAGE_KEYS } from '../shared/constants';
-import { downloadExport, readImportFile } from '../shared/dataTransfer';
+import { confirmDialog } from '../shared/ui/dialog';
+import { button, clear, h, selectEl } from '../shared/ui/dom';
 import {
-  normalizeHostList,
-  normalizeHostname,
-  validateTriggerSequence,
-} from '../shared/settingsRules';
-import { ONBOARDING_PATH } from '../background/onboarding';
-import type { Category, FocusIconMode, Prompt, Settings } from '../shared/types';
+  blockIcon,
+  bracesIcon,
+  chartIcon,
+  dashedCircleIcon,
+  globeIcon,
+  healthIcon,
+  infoIcon,
+  layersIcon,
+  pinIcon,
+  playIcon,
+  settingsIcon,
+  shieldIcon,
+  slashMark,
+  syncIcon,
+  tagIcon,
+  templateIcon,
+  trashIcon,
+  workflowIcon,
+} from '../shared/ui/icons';
+import { syncPill, warningText, warningTone } from '../shared/ui/status';
+import { applyAppearance, injectTokens } from '../shared/ui/tokens';
+import { buildAbout } from './about';
+import type { OptionsContext, OptionsState, View } from './context';
+import { buildData } from './data';
+import { buildLibrary, consumePendingDraft } from './library';
+import { buildCategories, buildSettings } from './settings';
+import { buildBlocks } from './blocks';
+import { buildVariables } from './variablesView';
+import { buildWorkflows } from './workflows';
+import { buildTemplates } from './templates';
+import { buildPlayground } from './playground';
+import { buildHealth } from './healthView';
+import { buildInsights } from './insights';
+import { buildSites } from './sites';
+import { buildPrivacy } from './privacy';
+import { setUndoHooks, undoLast } from './undo';
+
+// Options page shell: sidebar navigation (hash-routed, so links like #data deep-link), a
+// localized two-pane library, settings, data & sync, and about. Re-reads the vault whenever
+// storage changes in another context (popup, side panel, another device).
 
 const root = document.getElementById('app');
 if (!root) throw new Error('Prompt Vault: options root #app not found');
 
-const NEW_CATEGORY = '__new__';
+const VIEWS: View[] = [
+  'library',
+  'pinned',
+  'unused',
+  'trash',
+  'templates',
+  'blocks',
+  'variables',
+  'workflows',
+  'playground',
+  'health',
+  'insights',
+  'categories',
+  'sites',
+  'settings',
+  'data',
+  'privacy',
+  'about',
+];
 
-interface Banner {
-  kind: 'ok' | 'warn' | 'error' | 'info';
-  text: string;
-}
-
-interface State {
-  prompts: Prompt[];
-  categories: Category[];
-  settings: Settings;
-  query: string;
-  sort: SortMode;
-  categoryFilter: string;
-  view: { mode: 'list' } | { mode: 'edit'; prompt: Prompt | null };
-  deletingPromptId: string | null;
-  deletingCategoryId: string | null;
-  banner: Banner | null;
-}
-
-const state: State = {
-  prompts: [],
+const state: OptionsState = {
+  all: [],
   categories: [],
-  settings: {
-    triggerSequence: '//',
-    contentEditableEnabled: true,
-    showFocusIcon: true,
-    focusIconMode: 'allowlist',
-    focusIconAllowlist: [],
-    blocklist: [],
-    backupHintDismissed: false,
-  },
+  settings: { ...DEFAULT_SETTINGS },
+  policy: {},
+  sync: null,
+  view: 'library',
   query: '',
   sort: 'recent',
   categoryFilter: 'all',
-  view: { mode: 'list' },
-  deletingPromptId: null,
-  deletingCategoryId: null,
-  banner: null,
+  tagFilter: null,
+  workspaceFilter: 'all',
+  collection: 'all',
+  selecting: false,
+  selection: new Set<string>(),
+  extras: emptyExtras(),
+  active: { workspaceId: null, profileId: null },
+  selectedId: null,
+  creating: false,
+  editorDirty: () => false,
+  warning: null,
+  draftNotice: null,
+  initial: null,
 };
 
-let promptListHost: HTMLElement | null = null;
-// A captured selection waiting to become a new prompt (consumed by the editor).
-let pendingDraft: { body: string; truncated: boolean } | null = null;
+function viewFromHash(): View {
+  const v = location.hash.replace('#', '').split('?')[0] as View;
+  return VIEWS.includes(v) ? v : 'library';
+}
+
+/** `#library?id=<prompt>` (Quick Capture's "Open", health check links) opens that prompt. */
+function idFromHash(): string | null {
+  const q = location.hash.split('?')[1];
+  return q ? new URLSearchParams(q).get('id') : null;
+}
+
+let sortInitialized = false;
 
 async function reload(): Promise<void> {
-  const { data } = await readVault();
-  state.prompts = data.prompts;
-  state.categories = data.categories;
-  state.settings = data.settings;
+  const [read, policy, sync, extras, active] = await Promise.all([
+    readVault(),
+    readManagedPolicy(),
+    getSyncStatus().catch(() => null),
+    readExtras().catch(() => emptyExtras()),
+    readActiveContext(),
+  ]);
+  state.extras = extras;
+  state.active = active;
+  if (!sortInitialized) {
+    state.sort = read.data.settings.defaultSort;
+    sortInitialized = true;
+  }
+  state.all = read.data.prompts;
+  state.categories = read.data.categories;
+  state.settings = read.data.settings;
+  state.policy = policy;
+  state.sync = sync;
+  if (read.warning) state.warning = read.warning;
+  applyAppearance(document.documentElement, state.settings.theme, state.settings.density);
+  dropStaleFilters();
 }
 
-function setBanner(banner: Banner | null): void {
-  state.banner = banner;
+/** A filter on a deleted category or a tag no prompt has any more would show an empty list
+ * with no visible way out (the select or chip for it no longer exists). */
+function dropStaleFilters(): void {
+  if (
+    state.categoryFilter !== 'all' &&
+    !state.categories.some((c) => c.id === state.categoryFilter)
+  )
+    state.categoryFilter = 'all';
+  const tag = state.tagFilter;
+  if (tag && !state.all.some((p) => isActive(p) && p.tags.includes(tag))) state.tagFilter = null;
+  const ws = state.workspaceFilter;
+  if (ws !== 'all' && ws !== 'none' && !state.extras.workspaces.some((w) => w.id === ws))
+    state.workspaceFilter = 'all';
+  const col = state.collection;
+  if (col.startsWith('saved:') && !state.extras.savedSearches.some((s) => `saved:${s.id}` === col))
+    state.collection = 'all';
+  // A selected prompt that was deleted elsewhere must not stay in a bulk action.
+  const live = new Set(state.all.map((p) => p.id));
+  for (const id of state.selection) if (!live.has(id)) state.selection.delete(id);
 }
 
-function warn(warning?: StorageWarning): void {
-  if (warning) setBanner({ kind: 'warn', text: warning.message });
-}
-
-function categoryName(id: string): string {
-  return state.categories.find((c) => c.id === id)?.name ?? 'General';
-}
-
-function visiblePrompts(): Prompt[] {
-  let list = state.prompts;
-  if (state.categoryFilter !== 'all')
-    list = list.filter((p) => p.category === state.categoryFilter);
-  const ordered =
-    state.query.trim() !== '' ? searchPrompts(list, state.query) : sortPrompts(list, state.sort);
-  return pinnedFirst(ordered);
-}
-
-function optionEl(value: string, label: string, selected: string): HTMLOptionElement {
-  const opt = h('option', { text: label, attrs: { value } });
-  if (value === selected) opt.selected = true;
-  return opt;
-}
-
-// --- Prompt list + editor ------------------------------------------------------------
-
-// Cleanup for the Esc/outside-click dismiss while a delete confirm is showing.
-let disarmConfirm: (() => void) | null = null;
-function clearConfirmArm(): void {
-  disarmConfirm?.();
-  disarmConfirm = null;
-}
-
-const rowHandlers: RowHandlers = {
-  onEdit: (p) => {
-    clearConfirmArm();
-    state.deletingPromptId = null;
-    state.view = { mode: 'edit', prompt: p };
-    render();
+const ctx: OptionsContext = {
+  state,
+  reload,
+  render: () => render(),
+  note: (warning?: StorageWarning) => {
+    if (warning) state.warning = warning;
   },
-  onDuplicate: (p) => {
-    void (async () => {
-      const { warning } = await duplicatePrompt(p.id);
-      warn(warning);
-      await reload();
+  navigate: (view: View) => {
+    if (location.hash !== `#${view}`) location.hash = view;
+    else {
+      state.view = view;
       render();
-    })();
-  },
-  onTogglePin: (p) => {
-    void (async () => {
-      const { warning } = await setPinned(p.id, !p.pinned);
-      warn(warning);
-      await reload();
-      render();
-    })();
-  },
-  onDeleteRequest: (p) => {
-    clearConfirmArm();
-    state.deletingPromptId = p.id;
-    renderPromptList();
-    disarmConfirm = armConfirmDismiss(() => rowHandlers.onDeleteCancel());
-  },
-  onDeleteCancel: () => {
-    clearConfirmArm();
-    state.deletingPromptId = null;
-    renderPromptList();
-  },
-  onDeleteConfirm: (p) => {
-    clearConfirmArm();
-    void (async () => {
-      const { warning } = await deletePrompt(p.id);
-      warn(warning);
-      state.deletingPromptId = null;
-      await reload();
-      render();
-    })();
+    }
   },
 };
 
-function renderPromptList(): void {
-  if (!promptListHost) return;
-  clear(promptListHost);
-  const list = visiblePrompts();
-  if (list.length === 0) {
-    const message =
-      state.query.trim() !== ''
-        ? 'Nothing matches that search yet.'
-        : 'No prompts yet. Create your first one.';
-    promptListHost.append(renderEmpty(message));
-    return;
-  }
-  const now = Date.now();
-  const results = h('div', { class: 'results' });
-  for (const p of list) {
-    results.append(
-      renderPromptRow(
-        p,
-        categoryName(p.category),
-        state.deletingPromptId === p.id,
-        rowHandlers,
-        now,
-      ),
-    );
-  }
-  promptListHost.append(results);
-}
-
-function buildPromptsSection(): HTMLElement {
-  const search = h('input', {
-    class: 'grow',
-    attrs: { type: 'search', placeholder: 'Search prompts…', value: state.query },
-  });
-  search.addEventListener('input', () => {
-    state.query = search.value;
-    state.deletingPromptId = null;
-    renderPromptList();
-  });
-
-  const sortSelect = h(
-    'select',
-    {},
-    optionEl('recent', 'Recently used', state.sort),
-    optionEl('most-used', 'Most used', state.sort),
-    optionEl('alphabetical', 'A–Z', state.sort),
-  );
-  sortSelect.addEventListener('change', () => {
-    state.sort = sortSelect.value as SortMode;
-    renderPromptList();
-  });
-
-  const catSelect = h(
-    'select',
-    {},
-    optionEl('all', 'All categories', state.categoryFilter),
-    ...state.categories.map((c) => optionEl(c.id, c.name, state.categoryFilter)),
-  );
-  catSelect.addEventListener('change', () => {
-    state.categoryFilter = catSelect.value;
-    state.deletingPromptId = null;
-    renderPromptList();
-  });
-
-  promptListHost = h('div', {});
-  const section = h(
-    'section',
-    {},
-    h(
-      'div',
-      { class: 'row', attrs: { style: 'margin-bottom:12px' } },
-      h('h2', { text: 'Prompts', attrs: { style: 'margin:0' } }),
-      h('div', { class: 'spacer' }),
-      h(
-        'button',
-        {
-          class: 'btn primary',
-          attrs: { type: 'button' },
-          on: {
-            click: () => {
-              state.view = { mode: 'edit', prompt: null };
-              render();
-            },
-          },
-        },
-        plusIcon(document),
-        h('span', { text: 'New prompt' }),
-      ),
-    ),
-    h('div', { class: 'controls' }, search, sortSelect, catSelect),
-    promptListHost,
-  );
-  renderPromptList();
-  return section;
-}
-
-function buildEditorView(prompt: Prompt | null): HTMLElement {
-  const titleInput = h('input', {
-    attrs: { type: 'text', placeholder: 'Title', value: prompt?.title ?? '' },
-  });
-  const bodyInput = h('textarea', {
-    attrs: {
-      placeholder: 'Prompt body. Use {{variable}}, {{clipboard}}, or {{cursor}} placeholders.',
-      rows: '12',
+function navItem(view: View, icon: SVGSVGElement, label: string, count?: number): HTMLElement {
+  const a = h(
+    'a',
+    {
+      class: state.view === view ? 'nav-item active' : 'nav-item',
+      attrs: { href: `#${view}` },
     },
-  });
-  bodyInput.value = prompt?.body ?? '';
-
-  // Prefill a new prompt's body from a captured selection draft.
-  let draftNotice: HTMLElement | null = null;
-  if (prompt === null && pendingDraft) {
-    bodyInput.value = pendingDraft.body;
-    if (pendingDraft.truncated) {
-      draftNotice = h('div', {
-        class: 'inline-warn',
-        text: `The selection was long and was truncated to ${MAX_DRAFT_LENGTH} characters.`,
-      });
-    }
-    pendingDraft = null; // consumed
-    // The body is prefilled; drop the caret into the empty title so the user can name it
-    // immediately. rAF defers until after render() has appended the field to the document.
-    requestAnimationFrame(() => titleInput.focus());
-  }
-
-  const tagsInput = h('input', {
-    attrs: {
-      type: 'text',
-      placeholder: 'tags, comma, separated',
-      value: prompt?.tags.join(', ') ?? '',
-    },
-  });
-
-  const catSelect = h(
-    'select',
-    {},
-    ...state.categories.map((c) => {
-      const opt = h('option', { text: c.name, attrs: { value: c.id } });
-      if (prompt ? prompt.category === c.id : c.id === 'general') opt.selected = true;
-      return opt;
-    }),
-    h('option', { text: 'New category…', attrs: { value: NEW_CATEGORY } }),
+    h('span', { class: 'nav-icon', attrs: { 'aria-hidden': 'true' } }, icon),
+    h('span', { class: 'nav-label', text: label }),
+    count !== undefined ? h('span', { class: 'nav-count num', text: String(count) }) : null,
   );
-  const newCatInput = h('input', {
-    class: 'hidden',
-    attrs: { type: 'text', placeholder: 'New category name' },
-  });
-  catSelect.addEventListener('change', () => {
-    newCatInput.classList.toggle('hidden', catSelect.value !== NEW_CATEGORY);
-  });
-
-  const error = h('div', { class: 'inline-error hidden' });
-
-  function save(): void {
-    const title = titleInput.value.trim();
-    const body = bodyInput.value;
-    if (title === '' && body.trim() === '') {
-      error.textContent = 'Add a title or body before saving.';
-      error.classList.remove('hidden');
-      return;
-    }
-    const tags = tagsInput.value
-      .split(',')
-      .map((t) => t.trim())
-      .filter((t) => t !== '');
-
-    void (async () => {
-      let categoryId = catSelect.value;
-      if (categoryId === NEW_CATEGORY) {
-        const name = newCatInput.value.trim();
-        if (name === '') {
-          error.textContent = 'Name the new category.';
-          error.classList.remove('hidden');
-          return;
-        }
-        const { category, warning } = await createCategory(name);
-        warn(warning);
-        categoryId = category.id;
-      }
-      if (prompt) {
-        const { warning } = await updatePrompt(prompt.id, {
-          title: title || '(untitled)',
-          body,
-          category: categoryId,
-          tags,
-        });
-        warn(warning);
-      } else {
-        const { warning } = await createPrompt({
-          title: title || '(untitled)',
-          body,
-          category: categoryId,
-          tags,
-        });
-        warn(warning);
-      }
-      state.view = { mode: 'list' };
-      await reload();
-      render();
-    })();
-  }
-
-  return h(
-    'section',
-    {},
-    h('h2', { text: prompt ? 'Edit prompt' : 'New prompt' }),
-    h('label', { class: 'field' }, h('span', { text: 'Title' }), titleInput),
-    h('label', { class: 'field' }, h('span', { text: 'Body' }), bodyInput),
-    ...(draftNotice ? [draftNotice] : []),
-    h('label', { class: 'field' }, h('span', { text: 'Category' }), catSelect),
-    newCatInput,
-    h(
-      'label',
-      { class: 'field', attrs: { style: 'margin-top:12px' } },
-      h('span', { text: 'Tags' }),
-      tagsInput,
-    ),
-    error,
-    h(
-      'div',
-      { class: 'row', attrs: { style: 'margin-top:12px' } },
-      button('Save prompt', { class: 'btn primary', onClick: save }),
-      button('Cancel', {
-        class: 'btn',
-        onClick: () => {
-          state.view = { mode: 'list' };
-          render();
-        },
-      }),
-    ),
-  );
+  if (state.view === view) a.setAttribute('aria-current', 'page');
+  return a;
 }
 
-// --- Categories ----------------------------------------------------------------------
-
-function buildCategoriesSection(): HTMLElement {
-  const rows = state.categories.map((c) => {
-    const nameInput = h('input', { class: 'cat-name', attrs: { type: 'text', value: c.name } });
-    const isDefault = c.id === 'general';
-    const affected = state.prompts.filter((p) => p.category === c.id).length;
-
-    const actions =
-      state.deletingCategoryId === c.id
-        ? [
-            h('span', {
-              class: 'inline-warn',
-              text: `Delete "${c.name}"? ${affected} prompt(s) move to General.`,
-            }),
-            button('Delete', {
-              class: 'btn danger',
-              onClick: () => {
-                void (async () => {
-                  const { reassigned, warning } = await deleteCategory(c.id);
-                  warn(warning);
-                  state.deletingCategoryId = null;
-                  setBanner({
-                    kind: 'ok',
-                    text: `Category deleted; ${reassigned} prompt(s) moved to General.`,
-                  });
-                  await reload();
-                  render();
-                })();
-              },
-            }),
-            button('Cancel', {
-              class: 'btn',
-              onClick: () => {
-                state.deletingCategoryId = null;
-                render();
-              },
-            }),
-          ]
-        : [
-            button('Rename', {
-              class: 'btn',
-              onClick: () => {
-                void (async () => {
-                  const name = nameInput.value.trim();
-                  if (name === '') return;
-                  const { warning } = await renameCategory(c.id, name);
-                  warn(warning);
-                  await reload();
-                  render();
-                })();
-              },
-            }),
-            isDefault
-              ? h('span', { class: 'muted', text: 'default' })
-              : button('Delete', {
-                  class: 'btn danger-outline',
-                  onClick: () => {
-                    state.deletingCategoryId = c.id;
-                    render();
-                  },
-                }),
-          ];
-
-    return h('div', { class: 'cat-row' }, nameInput, ...actions);
-  });
-
-  return h('section', {}, h('h2', { text: 'Categories' }), ...rows);
-}
-
-// --- Settings ------------------------------------------------------------------------
-
-function buildSettingsSection(): HTMLElement {
-  // Trigger sequence
-  const triggerInput = h('input', {
-    attrs: { type: 'text', value: state.settings.triggerSequence, maxlength: '3' },
-  });
-  const triggerMsg = h('div', {});
-  function refreshTriggerMsg(): void {
-    const v = validateTriggerSequence(triggerInput.value);
-    clear(triggerMsg);
-    if (!v.ok) triggerMsg.append(h('div', { class: 'inline-error', text: v.error ?? 'Invalid.' }));
-    else if (v.warning) triggerMsg.append(h('div', { class: 'inline-warn', text: v.warning }));
-  }
-  triggerInput.addEventListener('input', refreshTriggerMsg);
-  const saveTrigger = button('Save trigger', {
-    class: 'btn',
-    onClick: () => {
-      const v = validateTriggerSequence(triggerInput.value);
-      if (!v.ok) {
-        refreshTriggerMsg();
-        return;
-      }
-      void (async () => {
-        const { warning } = await updateSettings({ triggerSequence: triggerInput.value });
-        warn(warning);
+/** The active workspace (per device): ranks its prompts first and picks its variable profile. */
+function workspaceSwitcher(): HTMLElement | null {
+  const list = state.extras.workspaces;
+  if (list.length === 0) return null;
+  const select = selectEl(
+    [{ value: '', label: t('workspaceAll') }, ...list.map((w) => ({ value: w.id, label: w.name }))],
+    state.active.workspaceId ?? '',
+    (v) =>
+      void setActiveContext({ workspaceId: v || null }).then(async () => {
+        state.workspaceFilter = v || 'all';
         await reload();
-        setBanner({ kind: 'ok', text: `Trigger set to "${triggerInput.value}".` });
         render();
-      })();
-    },
-  });
-
-  // contentEditable toggle
-  const toggle = h('input', { attrs: { type: 'checkbox' } });
-  toggle.checked = state.settings.contentEditableEnabled;
-  toggle.addEventListener('change', () => {
-    void (async () => {
-      const { warning } = await updateSettings({ contentEditableEnabled: toggle.checked });
-      warn(warning);
-      await reload();
-    })();
-  });
-
-  // Focus-icon mode (three-way): allowlist (default) | all sites | off.
-  function setIconMode(mode: FocusIconMode): void {
-    if (mode === state.settings.focusIconMode) return;
-    void (async () => {
-      const { warning } = await updateSettings({ focusIconMode: mode });
-      warn(warning);
-      await reload();
-      render();
-    })();
-  }
-  function modeRadio(mode: FocusIconMode, label: string): HTMLElement {
-    const input = h('input', { attrs: { type: 'radio', name: 'pv-focus-icon-mode' } });
-    input.checked = state.settings.focusIconMode === mode;
-    input.addEventListener('change', () => {
-      if (input.checked) setIconMode(mode);
-    });
-    return h('label', { class: 'toggle' }, input, h('span', { text: label }));
-  }
-
-  // Allowlist editor (only rendered in allowlist mode).
-  const allowInput = h('input', {
-    class: 'grow',
-    attrs: { type: 'text', placeholder: 'chatgpt.com' },
-  });
-  function addAllowHost(): void {
-    const host = normalizeHostname(allowInput.value);
-    if (!host) return;
-    if (state.settings.focusIconAllowlist.includes(host)) {
-      allowInput.value = '';
-      return;
-    }
-    void (async () => {
-      const next = [...state.settings.focusIconAllowlist, host];
-      const { warning } = await updateSettings({ focusIconAllowlist: next });
-      warn(warning);
-      await reload();
-      render();
-    })();
-  }
-  const allowRows = state.settings.focusIconAllowlist.map((host) =>
-    h(
-      'div',
-      { class: 'block-row' },
-      h('span', { class: 'host', text: host }),
-      button('Remove', {
-        class: 'btn',
-        onClick: () => {
-          void (async () => {
-            const next = state.settings.focusIconAllowlist.filter((x) => x !== host);
-            const { warning } = await updateSettings({ focusIconAllowlist: next });
-            warn(warning);
-            await reload();
-            render();
-          })();
-        },
       }),
-    ),
   );
-  function restoreAllowDefaults(): void {
-    void (async () => {
-      const { warning } = await updateSettings({
-        focusIconAllowlist: normalizeHostList(DEFAULT_FOCUS_ICON_ALLOWLIST),
-      });
-      warn(warning);
-      await reload();
-      render();
-    })();
-  }
-
-  // Blocklist
-  const blockInput = h('input', {
-    class: 'grow',
-    attrs: { type: 'text', placeholder: 'example.com' },
-  });
-  function addHost(): void {
-    const host = normalizeHostname(blockInput.value);
-    if (!host) return;
-    if (state.settings.blocklist.includes(host)) {
-      blockInput.value = '';
-      return;
-    }
-    void (async () => {
-      const next = [...state.settings.blocklist, host];
-      const { warning } = await updateSettings({ blocklist: next });
-      warn(warning);
-      await reload();
-      render();
-    })();
-  }
-  const blockRows = state.settings.blocklist.map((host) =>
-    h(
-      'div',
-      { class: 'block-row' },
-      h('span', { class: 'host', text: host }),
-      button('Remove', {
-        class: 'btn',
-        onClick: () => {
-          void (async () => {
-            const next = state.settings.blocklist.filter((x) => x !== host);
-            const { warning } = await updateSettings({ blocklist: next });
-            warn(warning);
-            await reload();
-            render();
-          })();
-        },
-      }),
-    ),
-  );
-
-  return h(
-    'section',
-    {},
-    h('h2', { text: 'Settings' }),
-    h(
-      'label',
-      { class: 'field' },
-      h('span', { text: 'Trigger sequence' }),
-      h('div', { class: 'row' }, triggerInput, saveTrigger),
-    ),
-    triggerMsg,
-    h(
-      'div',
-      { class: 'toggle', attrs: { style: 'margin:14px 0 8px' } },
-      toggle,
-      h('span', { text: 'Enable insertion into rich (contenteditable) editors' }),
-    ),
-    h('label', { class: 'field' }, h('span', { text: 'Floating focus icon' })),
-    h(
-      'div',
-      { class: 'muted', attrs: { style: 'margin:0 0 8px' } },
-      'This only controls the floating icon. The slash trigger works on every site.',
-    ),
-    modeRadio('allowlist', 'AI chat sites (default)'),
-    modeRadio('all', 'All sites'),
-    modeRadio('off', 'Off'),
-    ...(state.settings.focusIconMode === 'allowlist'
-      ? [
-          h(
-            'div',
-            { class: 'row', attrs: { style: 'margin:10px 0 8px' } },
-            allowInput,
-            button('Add', { class: 'btn', onClick: addAllowHost }),
-          ),
-          ...(allowRows.length > 0
-            ? allowRows
-            : [h('div', { class: 'muted', text: 'No sites in the list.' })]),
-          h(
-            'div',
-            { attrs: { style: 'margin:8px 0 14px' } },
-            button('Restore defaults', { class: 'btn', onClick: restoreAllowDefaults }),
-          ),
-        ]
-      : [h('div', { attrs: { style: 'margin-bottom:14px' } })]),
-    h('label', { class: 'field' }, h('span', { text: 'Disabled sites (blocklist)' })),
-    h(
-      'div',
-      { class: 'row', attrs: { style: 'margin-bottom:8px' } },
-      blockInput,
-      button('Add', { class: 'btn', onClick: addHost }),
-    ),
-    ...(blockRows.length > 0
-      ? blockRows
-      : [h('div', { class: 'muted', text: 'No sites blocked.' })]),
-    h(
-      'div',
-      { class: 'muted', attrs: { style: 'margin-top:8px' } },
-      'Changes apply the next time a page loads.',
-    ),
-  );
-}
-
-// --- Data (export / import) ----------------------------------------------------------
-
-function doExport(): void {
-  downloadExport({
-    prompts: state.prompts,
-    categories: state.categories,
-    settings: state.settings,
-  });
-}
-
-function doImport(file: File): void {
-  void (async () => {
-    const result = await readImportFile(file);
-    if (!result.ok) {
-      setBanner({
-        kind: 'error',
-        text:
-          result.kind === 'invalid-json'
-            ? 'Import failed: file is not valid JSON.'
-            : `Import rejected: ${result.error}.`,
-      });
-      render();
-      return;
-    }
-    const { imported, skipped, warning } = await importData({
-      prompts: result.data.prompts,
-      categories: result.data.categories,
-    });
-    warn(warning);
-    await reload();
-    if (!warning) {
-      setBanner({
-        kind: 'ok',
-        text: `Imported ${imported} prompt(s); skipped ${skipped} duplicate(s).`,
-      });
-    }
-    render();
-  })();
-}
-
-function buildDataSection(): HTMLElement {
-  const fileInput = h('input', {
-    class: 'hidden',
-    attrs: { type: 'file', accept: 'application/json,.json' },
-  });
-  fileInput.addEventListener('change', () => {
-    const file = fileInput.files?.[0];
-    if (file) doImport(file);
-    fileInput.value = '';
-  });
-
-  return h(
-    'section',
-    {},
-    h('h2', { text: 'Data' }),
-    h(
-      'div',
-      { class: 'row wrap' },
-      button('Export all as JSON', { class: 'btn', onClick: doExport }),
-      button('Import from JSON…', { class: 'btn', onClick: () => fileInput.click() }),
-      fileInput,
-    ),
-    h(
-      'div',
-      { class: 'muted', attrs: { style: 'margin-top:8px' } },
-      'Import skips prompts whose id already exists; it never overwrites.',
-    ),
-  );
-}
-
-// --- Top-level render ----------------------------------------------------------------
-
-function renderBanner(banner: Banner): HTMLElement {
+  select.setAttribute('aria-label', t('workspaceActive'));
   return h(
     'div',
-    { class: `banner ${banner.kind}` },
-    h('span', { class: 'spacer', text: banner.text }),
-    button('Dismiss', {
-      class: 'btn',
+    { class: 'workspace-switch' },
+    h('span', { class: 'nav-heading', text: t('workspaceActive') }),
+    select,
+  );
+}
+
+function navGroup(label: string, ...items: HTMLElement[]): HTMLElement {
+  return h(
+    'div',
+    { class: 'nav-group', attrs: { role: 'group', 'aria-label': label } },
+    h('span', { class: 'nav-heading', text: label, attrs: { 'aria-hidden': 'true' } }),
+    ...items,
+  );
+}
+
+function sidebar(): HTMLElement {
+  const active = state.all.filter((p) => isActive(p));
+  const trashed = state.all.filter((p) => isRestorable(p)).length;
+  return h(
+    'nav',
+    { class: 'sidebar', attrs: { 'aria-label': t('navLabel') } },
+    h(
+      'div',
+      { class: 'brand' },
+      h('span', { class: 'brand-mark', attrs: { 'aria-hidden': 'true' } }, slashMark(document)),
+      h('span', { class: 'brand-name', text: t('extName') }),
+    ),
+    workspaceSwitcher(),
+    navGroup(
+      t('navGroupPrompts'),
+      navItem('library', layersIcon(document), t('navLibrary'), active.length),
+      navItem('pinned', pinIcon(document), t('navPinned'), active.filter((p) => p.pinned).length),
+      navItem(
+        'unused',
+        dashedCircleIcon(document),
+        t('navUnused'),
+        active.filter((p) => p.usageCount === 0).length,
+      ),
+      navItem('trash', trashIcon(document), t('navTrash'), trashed),
+    ),
+    navGroup(
+      t('navGroupBuild'),
+      navItem('templates', templateIcon(document), t('navTemplates')),
+      navItem('blocks', blockIcon(document), t('navBlocks'), state.extras.blocks.length),
+      navItem('variables', bracesIcon(document), t('navVariables')),
+      navItem(
+        'workflows',
+        workflowIcon(document),
+        t('navWorkflows'),
+        state.extras.workflows.length,
+      ),
+      navItem('playground', playIcon(document), t('navPlayground')),
+    ),
+    navGroup(
+      t('navGroupReview'),
+      navItem('health', healthIcon(document), t('navHealth')),
+      navItem('insights', chartIcon(document), t('navInsights')),
+    ),
+    navGroup(
+      t('navGroupSetup'),
+      navItem('categories', tagIcon(document), t('navOrganize')),
+      navItem('sites', globeIcon(document), t('navSites')),
+      navItem('settings', settingsIcon(document), t('navSettings')),
+      navItem('data', syncIcon(document), t('navData')),
+      navItem('privacy', shieldIcon(document), t('navPrivacy')),
+      navItem('about', infoIcon(document), t('navAbout')),
+    ),
+    state.sync
+      ? h(
+          'div',
+          { class: 'sidebar-foot' },
+          syncPill(state.sync, () => ctx.navigate('data')),
+        )
+      : null,
+  );
+}
+
+function renderBanner(warning: StorageWarning): HTMLElement {
+  return h(
+    'div',
+    { class: `banner ${warningTone(warning)}`, attrs: { role: 'status' } },
+    h('span', { class: 'banner-text', text: warningText(warning) }),
+    button(t('actionDismiss'), {
+      class: 'btn tiny',
       onClick: () => {
-        state.banner = null;
+        state.warning = null;
         render();
       },
     }),
   );
 }
 
-function render(): void {
-  clear(root!);
-  promptListHost = null;
-  root!.append(h('h1', { text: 'Prompt Vault Options' }));
-  if (state.banner) root!.append(renderBanner(state.banner));
+function content(): HTMLElement {
+  switch (state.view) {
+    case 'library':
+    case 'pinned':
+    case 'unused':
+    case 'trash':
+      return buildLibrary(ctx);
+    case 'templates':
+      return buildTemplates(ctx);
+    case 'blocks':
+      return buildBlocks(ctx);
+    case 'variables':
+      return buildVariables(ctx);
+    case 'workflows':
+      return buildWorkflows(ctx);
+    case 'playground':
+      return buildPlayground(ctx);
+    case 'health':
+      return buildHealth(ctx);
+    case 'insights':
+      return buildInsights(ctx);
+    case 'sites':
+      return buildSites(ctx);
+    case 'privacy':
+      return buildPrivacy(ctx);
+    case 'categories':
+      return buildCategories(ctx);
+    case 'settings':
+      return buildSettings(ctx);
+    case 'data':
+      return buildData(ctx);
+    case 'about':
+      return buildAbout(ctx);
+  }
+}
 
-  if (state.view.mode === 'edit') {
-    root!.append(buildEditorView(state.view.prompt));
+// --- Re-rendering without losing the user's place ----------------------------------------------
+// Every change re-renders the page. Two things must survive that: keyboard focus (a toggle,
+// button or field the user just used) and anything the user is in the middle of typing.
+
+const FOCUSABLE = 'a[href], button, input, select, textarea, [tabindex]:not([tabindex="-1"])';
+
+interface FocusKey {
+  index: number;
+  tag: string;
+  label: string;
+}
+
+/** Identify the focused control by position, tag and label, so its twin can be re-focused. */
+function focusKey(): FocusKey | null {
+  const active = document.activeElement;
+  if (!(active instanceof HTMLElement) || !root?.contains(active)) return null;
+  const all = [...root.querySelectorAll<HTMLElement>(FOCUSABLE)];
+  const index = all.indexOf(active);
+  if (index < 0) return null;
+  return { index, tag: active.tagName, label: controlLabel(active) };
+}
+
+function controlLabel(el: HTMLElement): string {
+  // `id` is "" (not null) when absent, so `||` rather than `??`.
+  return el.getAttribute('aria-label') || el.id || (el.textContent ?? '').trim().slice(0, 60);
+}
+
+function restoreFocus(key: FocusKey | null): void {
+  if (!key || !root) return;
+  const all = [...root.querySelectorAll<HTMLElement>(FOCUSABLE)];
+  // Same control first; if the list above it changed, find it by label instead.
+  const twin =
+    [all[key.index]].find((el) => el?.tagName === key.tag && controlLabel(el) === key.label) ??
+    all.find((el) => el.tagName === key.tag && controlLabel(el) === key.label);
+  twin?.focus({ preventScroll: true });
+}
+
+/** The user is typing (or has unsaved editor changes); a background refresh must wait. */
+function userIsEditing(): boolean {
+  if (state.editorDirty()) return true;
+  const a = document.activeElement;
+  if (a instanceof HTMLTextAreaElement) return true;
+  return (
+    a instanceof HTMLInputElement &&
+    !['checkbox', 'radio', 'button', 'submit', 'file', 'range', 'color'].includes(a.type)
+  );
+}
+
+let renderDeferred = false;
+
+function renderWhenIdle(): void {
+  if (!userIsEditing()) {
+    render();
     return;
   }
-  root!.append(
-    buildPromptsSection(),
-    buildCategoriesSection(),
-    buildSettingsSection(),
-    buildDataSection(),
-    buildFooter(),
-  );
+  renderDeferred = true;
 }
 
-function buildFooter(): HTMLElement {
-  return h(
-    'footer',
-    { class: 'row', attrs: { style: 'justify-content:center;margin-top:4px' } },
-    button('View onboarding again', {
-      class: 'btn',
-      onClick: () => {
-        void chrome.tabs.create({ url: chrome.runtime.getURL(ONBOARDING_PATH) });
-      },
-    }),
-  );
+// A deferred refresh runs as soon as the user leaves the field (save and cancel render anyway).
+document.addEventListener('focusout', () => {
+  if (!renderDeferred) return;
+  window.setTimeout(() => {
+    if (renderDeferred && !userIsEditing()) render();
+  }, 0);
+});
+
+function render(): void {
+  renderDeferred = false;
+  const focus = focusKey();
+  const scroll = document.querySelector('.content')?.scrollTop ?? 0;
+  clear(root!);
+  const main = h('main', { class: 'content', attrs: { id: 'main', tabindex: '-1' } });
+  if (state.warning) main.append(renderBanner(state.warning));
+  main.append(content());
+  // The URL hash selects the view, so the skip link must not follow "#main" (that would read as
+  // an unknown view and open the library); it moves focus to the content instead.
+  const skip = h('a', { class: 'skip-link', text: t('skipToContent'), attrs: { href: '#main' } });
+  skip.addEventListener('click', (e) => {
+    e.preventDefault();
+    main.focus();
+  });
+  root!.append(skip, sidebar(), main);
+  main.scrollTop = scroll;
+  restoreFocus(focus);
 }
 
-/** If a captured-selection draft is pending, open the new-prompt editor on it. */
-async function loadDraftIfAny(): Promise<void> {
-  const draft = await readDraft();
-  if (draft === null) return;
-  await clearDraft();
-  pendingDraft = { body: draft, truncated: draft.length >= MAX_DRAFT_LENGTH };
-  state.view = { mode: 'edit', prompt: null };
+let askingToLeave = false;
+window.addEventListener('hashchange', () => {
+  const next = viewFromHash();
+  const id = idFromHash();
+  if (id && next === 'library' && !state.editorDirty()) {
+    openById(id);
+    return;
+  }
+  if (next === state.view || askingToLeave) return;
+  if (!state.editorDirty()) {
+    showView(next);
+    return;
+  }
+  // Stay on the current view while asking, with the same in-page dialog the rest of the
+  // editor uses (window.confirm is unstyled, untranslated chrome and blocks the page).
+  history.replaceState(null, '', `#${state.view}`);
+  askingToLeave = true;
+  void confirmDialog({
+    title: t('discardTitle'),
+    message: t('confirmLeaveEditor'),
+    confirmLabel: t('actionDiscard'),
+    danger: true,
+  })
+    .then((leave) => {
+      if (!leave) return;
+      history.replaceState(null, '', `#${next}`);
+      showView(next);
+    })
+    .finally(() => {
+      askingToLeave = false;
+    });
+});
+
+function openById(id: string): void {
+  const p = state.all.find((x) => x.id === id && isActive(x));
+  state.view = 'library';
+  state.selectedId = p ? p.id : null;
+  state.creating = false;
+  state.editorDirty = () => false;
+  history.replaceState(null, '', '#library');
   render();
+}
+
+function showView(next: View): void {
+  // "Customize first" in the gallery opens the library with a new prompt prefilled.
+  const carry = next === 'library' && state.creating && state.initial !== null;
+  state.view = next;
+  state.selectedId = null;
+  state.selecting = false;
+  state.selection.clear();
+  state.creating = carry;
+  state.editorDirty = () => false;
+  render();
+  document.getElementById('main')?.focus({ preventScroll: true });
+}
+
+window.addEventListener('beforeunload', (e) => {
+  if (state.editorDirty()) e.preventDefault();
+});
+
+// Keep the page in sync with edits made elsewhere (another tab, the popup, sync, a page using a
+// prompt), without clobbering an open editor or a half-typed field: the data refreshes at once,
+// the re-render waits until the user is not typing.
+let refreshTimer: number | undefined;
+chrome.storage.onChanged.addListener((changes, area) => {
+  const keys = Object.keys(changes);
+  const relevant =
+    area === 'managed' ||
+    keys.some(
+      (k) =>
+        k === 'pv:meta' ||
+        k === 'pv:local' ||
+        k === 'pv:stats' ||
+        k === 'pv:draft' ||
+        k === STORAGE_KEYS.extrasMeta ||
+        k === STORAGE_KEYS.extrasLocal ||
+        k === STORAGE_KEYS.activeContext,
+    );
+  if (area === 'local' && keys.includes(STORAGE_KEYS.syncRecovery)) void showSyncNotice();
+  if (!relevant) return;
+  window.clearTimeout(refreshTimer);
+  refreshTimer = window.setTimeout(() => {
+    void (async () => {
+      await reload();
+      if (keys.includes('pv:draft')) await consumePendingDraft(ctx);
+      renderWhenIdle();
+    })();
+  }, 150);
+});
+
+/**
+ * PV-080: when a sync clash replaced changes made on this device, say once what was kept (newer
+ * text in Earlier versions, removed prompts as device-only prompts here).
+ */
+async function showSyncNotice(): Promise<void> {
+  await applySyncRecovery().catch(() => 0);
+  const { notice } = await readSyncRecovery();
+  if (notice.edits === 0 && notice.kept === 0) return;
+  await clearSyncNotice();
+  toast(t('syncClashNotice', String(notice.edits), String(notice.kept)), {
+    tone: 'info',
+    duration: 15000,
+  });
 }
 
 async function init(): Promise<void> {
   injectTokens();
-  const { warning } = await readVault();
-  await reload();
-  warn(warning);
-  render();
-  await loadDraftIfAny();
-  // If the options page is already open when the context-menu draft is saved, react to it.
-  chrome.storage.onChanged.addListener((changes, area) => {
-    if (area === 'local' && changes[STORAGE_KEYS.draft]?.newValue !== undefined) {
-      void loadDraftIfAny();
-    }
+  applyDocumentLocale();
+  document.title = t('optionsTitle');
+  state.view = viewFromHash();
+  setUndoHooks({
+    refresh: async () => {
+      await reload();
+      render();
+    },
+    warning: (w) => ctx.note(w),
   });
+  await reload();
+  await consumePendingDraft(ctx);
+  const id = idFromHash();
+  if (id) openById(id);
+  else render();
+  void showSyncNotice();
 }
+
+// Ctrl/Cmd+Z outside text fields undoes the last library action (text fields keep their own).
+document.addEventListener('keydown', (e) => {
+  if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey || e.key.toLowerCase() !== 'z') return;
+  const a = document.activeElement;
+  if (
+    a instanceof HTMLTextAreaElement ||
+    (a instanceof HTMLInputElement && !['checkbox', 'radio', 'button'].includes(a.type)) ||
+    (a instanceof HTMLElement && a.isContentEditable) ||
+    document.querySelector('dialog[open]')
+  )
+    return;
+  e.preventDefault();
+  void undoLast();
+});
 
 void init();

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { clipboardText, copyPromptBody } from '../src/shared/clipboard';
 
-describe('clipboardText — what goes on the clipboard', () => {
+describe('clipboardText: what goes on the clipboard', () => {
   it('copies {{name}} and {{clipboard}} placeholders VERBATIM (does not resolve)', () => {
     const body = 'Hi {{name}}, paste {{clipboard}} here.';
     expect(clipboardText(body)).toBe('Hi {{name}}, paste {{clipboard}} here.');

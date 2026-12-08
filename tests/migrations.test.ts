@@ -30,6 +30,17 @@ function baseVault(schemaVersion = 1): VaultData {
       focusIconAllowlist: [],
       blocklist: [],
       backupHintDismissed: false,
+      acceptKeys: 'enter-tab',
+      expanderEnabled: true,
+      theme: 'auto',
+      density: 'compact',
+      rememberValues: true,
+      ratePromptDismissed: false,
+      contextRanking: true,
+      historyEnabled: true,
+      historyDays: 30,
+      statsEnabled: true,
+      defaultSort: 'recent',
     },
   };
 }

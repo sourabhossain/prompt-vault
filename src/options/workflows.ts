@@ -1,0 +1,443 @@
+import { EXTRAS_LIMITS, mutateExtras, newId } from '../shared/extras';
+import { plural, t } from '../shared/i18n';
+import { resolveBody } from '../shared/resolve';
+import { isActive } from '../shared/storage';
+import type { Workflow, WorkflowRun, WorkflowStep } from '../shared/types';
+import { fillVariables, parseVariables } from '../shared/variables';
+import { advance, back, isFinished, readRuns, saveRun, startRun } from '../shared/workflowRuns';
+import { actionButton } from '../shared/ui/actions';
+import { confirmDialog } from '../shared/ui/dialog';
+import { button, field, h, section, selectEl, toggle } from '../shared/ui/dom';
+import { chevronDownIcon, chevronUpIcon } from '../shared/ui/icons';
+import { renderEmpty } from '../shared/ui/promptRow';
+import { toast } from '../shared/ui/toast';
+import type { OptionsContext } from './context';
+import { offerUndo } from './undo';
+
+// Workflows: an ordered list of prompts the user works through by hand (research, outline,
+// draft, review...). The runner shows one step at a time with its text ready to copy. Nothing is
+// sent, submitted or read from a page; progress is kept on this device.
+
+let editing: string | null = null; // workflow id or 'new'
+let draft: Workflow | null = null;
+let running: string | null = null;
+let runs: Record<string, WorkflowRun> = {};
+let runsLoaded = false;
+
+function stepText(ctx: OptionsContext, step: WorkflowStep): string {
+  const prompt = step.promptId
+    ? ctx.state.all.find((p) => p.id === step.promptId && isActive(p))
+    : undefined;
+  return prompt?.body ?? step.text ?? '';
+}
+
+function editorFor(ctx: OptionsContext): HTMLElement {
+  const { state } = ctx;
+  const w = draft!;
+  const prompts = state.all.filter(isActive).sort((a, b) => a.title.localeCompare(b.title));
+  const name = h('input', {
+    class: 'input',
+    attrs: { type: 'text', maxlength: String(EXTRAS_LIMITS.WORKFLOW_NAME) },
+  });
+  name.value = w.name;
+  name.addEventListener('input', () => (w.name = name.value));
+  const desc = h('textarea', {
+    class: 'input',
+    attrs: { rows: '2', maxlength: String(EXTRAS_LIMITS.WORKFLOW_DESCRIPTION) },
+  });
+  desc.value = w.description ?? '';
+  desc.addEventListener('input', () => (w.description = desc.value));
+  const ws = selectEl(
+    [
+      { value: '', label: t('workspaceNone') },
+      ...state.extras.workspaces.map((x) => ({ value: x.id, label: x.name })),
+    ],
+    w.workspace ?? '',
+    (v) => {
+      if (v) w.workspace = v;
+      else delete w.workspace;
+    },
+    'input',
+  );
+
+  const steps = w.steps.map((s, i) => {
+    const title = h('input', {
+      class: 'input',
+      attrs: {
+        type: 'text',
+        maxlength: String(EXTRAS_LIMITS.STEP_TITLE),
+        'aria-label': t('stepTitleN', i + 1),
+        placeholder: t('stepTitlePlaceholder'),
+      },
+    });
+    title.value = s.title;
+    title.addEventListener('input', () => (s.title = title.value));
+    const source = selectEl(
+      [
+        { value: '', label: t('stepInlineText') },
+        ...prompts.map((p) => ({ value: p.id, label: p.title || t('untitled') })),
+      ],
+      s.promptId ?? '',
+      (v) => {
+        if (v) {
+          s.promptId = v;
+          delete s.text;
+        } else delete s.promptId;
+        ctx.render();
+      },
+      'input',
+    );
+    source.setAttribute('aria-label', t('stepSourceN', i + 1));
+    const text = h('textarea', {
+      class: 'input',
+      attrs: {
+        rows: '3',
+        maxlength: String(EXTRAS_LIMITS.STEP_TEXT),
+        'aria-label': t('stepTextN', i + 1),
+      },
+    });
+    text.value = s.text ?? '';
+    text.addEventListener('input', () => (s.text = text.value));
+    const notes = h('input', {
+      class: 'input',
+      attrs: {
+        type: 'text',
+        maxlength: String(EXTRAS_LIMITS.STEP_NOTES),
+        placeholder: t('stepNotesPlaceholder'),
+        'aria-label': t('stepNotesN', i + 1),
+      },
+    });
+    notes.value = s.notes ?? '';
+    notes.addEventListener('input', () => (s.notes = notes.value));
+    const move = (d: -1 | 1): void => {
+      const j = i + d;
+      if (j < 0 || j >= w.steps.length) return;
+      [w.steps[i], w.steps[j]] = [w.steps[j]!, w.steps[i]!];
+      ctx.render();
+    };
+    const up = button(chevronUpIcon(document), {
+      class: 'btn tiny',
+      onClick: () => move(-1),
+      disabled: i === 0,
+    });
+    up.setAttribute('aria-label', t('stepMoveUpN', i + 1));
+    const down = button(chevronDownIcon(document), {
+      class: 'btn tiny',
+      onClick: () => move(1),
+      disabled: i === w.steps.length - 1,
+    });
+    down.setAttribute('aria-label', t('stepMoveDownN', i + 1));
+    return h(
+      'li',
+      { class: 'wf-step-edit' },
+      h(
+        'div',
+        { class: 'row gap' },
+        h('span', { class: 'wf-num', text: String(i + 1) }),
+        title,
+        up,
+        down,
+        button(t('actionRemove'), {
+          class: 'btn tiny',
+          onClick: () => {
+            w.steps.splice(i, 1);
+            ctx.render();
+          },
+        }),
+      ),
+      source,
+      s.promptId ? h('div', { class: 'history-body', text: stepText(ctx, s).slice(0, 200) }) : text,
+      notes,
+      toggle(t('stepOptional'), s.optional === true, (v) => {
+        if (v) s.optional = true;
+        else delete s.optional;
+      }),
+    );
+  });
+
+  return h(
+    'div',
+    { class: 'stack wf-editor' },
+    field(t('workflowName'), name),
+    field(t('workflowDescription'), desc),
+    state.extras.workspaces.length > 0 ? field(t('editorWorkspace'), ws) : null,
+    h('ol', { class: 'wf-steps' }, ...steps),
+    button(t('stepAdd'), {
+      class: 'btn tiny',
+      disabled: w.steps.length >= EXTRAS_LIMITS.STEPS,
+      onClick: () => {
+        w.steps.push({ id: newId(), title: '' });
+        ctx.render();
+      },
+    }),
+    h(
+      'div',
+      { class: 'row gap' },
+      button(t('actionCancel'), {
+        class: 'btn',
+        onClick: () => {
+          editing = null;
+          draft = null;
+          ctx.render();
+        },
+      }),
+      actionButton(t('actionSave'), {
+        class: 'btn primary',
+        run: async () => {
+          w.name = w.name.trim();
+          if (!w.name) {
+            toast(t('workflowNeedName'), { tone: 'error' });
+            name.focus();
+            return;
+          }
+          w.steps = w.steps.filter((s) => s.title.trim() || s.promptId || s.text?.trim());
+          for (const s of w.steps) if (!s.title.trim()) s.title = t('stepDefaultTitle');
+          w.updatedAt = Date.now();
+          const saved = structuredClone(w);
+          await mutateExtras((x) => {
+            const i = x.workflows.findIndex((y) => y.id === saved.id);
+            if (i >= 0) x.workflows[i] = saved;
+            else x.workflows.push(saved);
+            return { value: null };
+          });
+          editing = null;
+          draft = null;
+          await ctx.reload();
+          ctx.render();
+          toast(t('workflowSaved', saved.name), { tone: 'ok' });
+        },
+      }),
+    ),
+  );
+}
+
+function runner(ctx: OptionsContext, w: Workflow): HTMLElement {
+  const run = runs[w.id] ?? startRun(w);
+  const env = { extras: ctx.state.extras, active: ctx.state.active };
+  const persist = async (next: WorkflowRun | null): Promise<void> => {
+    if (next) runs[w.id] = next;
+    else delete runs[w.id];
+    await saveRun(next, w.id);
+    ctx.render();
+  };
+  const progress = h('p', {
+    class: 'subtle',
+    attrs: { role: 'status' },
+    text: t(
+      'workflowProgress',
+      Math.min(run.step + 1, w.steps.length),
+      w.steps.length,
+      run.done.length,
+      run.skipped.length,
+    ),
+  });
+  if (isFinished(run, w)) {
+    return h(
+      'div',
+      { class: 'wf-runner stack' },
+      h('h3', { text: t('workflowFinished') }),
+      progress,
+      h(
+        'div',
+        { class: 'row gap' },
+        actionButton(t('workflowRestart'), { class: 'btn', run: () => persist(startRun(w)) }),
+        button(t('workflowClose'), {
+          class: 'btn',
+          onClick: () => {
+            running = null;
+            ctx.render();
+          },
+        }),
+      ),
+    );
+  }
+  const step = w.steps[run.step]!;
+  // The step's text with blocks and global variables expanded; fill-in fields get their
+  // defaults and stay visible as [name] so the user sees what still needs a value.
+  const composed = resolveBody(stepText(ctx, step), env).text;
+  const values: Record<string, string> = {};
+  for (const f of parseVariables(composed).fields) values[f.name] = f.default || `[${f.name}]`;
+  const out = h('textarea', {
+    class: 'input',
+    attrs: { rows: '8', 'aria-label': t('workflowStepText') },
+  });
+  out.value = fillVariables(composed, { values, context: { locale: navigator.language } }).text;
+  return h(
+    'div',
+    { class: 'wf-runner stack' },
+    progress,
+    h(
+      'ol',
+      { class: 'wf-progress' },
+      ...w.steps.map((s, i) =>
+        h('li', {
+          class:
+            i === run.step
+              ? 'current'
+              : run.done.includes(s.id)
+                ? 'done'
+                : run.skipped.includes(s.id)
+                  ? 'skipped'
+                  : '',
+          text: s.title,
+          attrs: i === run.step ? { 'aria-current': 'step' } : {},
+        }),
+      ),
+    ),
+    h('h3', { text: step.title }),
+    step.notes ? h('p', { class: 'subtle', text: step.notes }) : null,
+    out,
+    h('p', { class: 'subtle', text: t('workflowNoAutoSend') }),
+    h(
+      'div',
+      { class: 'row gap wrap' },
+      button(t('actionCopy'), {
+        class: 'btn primary',
+        onClick: () =>
+          void navigator.clipboard.writeText(out.value).then(
+            () => toast(t('toastCopied'), { tone: 'ok' }),
+            () => toast(t('toastCopyFailed'), { tone: 'error' }),
+          ),
+      }),
+      actionButton(t('workflowMarkDone'), {
+        class: 'btn',
+        run: () => persist(advance(run, w, 'done')),
+      }),
+      step.optional
+        ? actionButton(t('workflowSkip'), {
+            class: 'btn',
+            run: () => persist(advance(run, w, 'skip')),
+          })
+        : null,
+      actionButton(t('workflowBack'), {
+        class: 'btn',
+        disabled: run.step === 0,
+        run: () => persist(back(run)),
+      }),
+      actionButton(t('workflowReset'), { class: 'btn tiny', run: () => persist(null) }),
+      button(t('workflowClose'), {
+        class: 'btn tiny',
+        onClick: () => {
+          running = null;
+          ctx.render();
+        },
+      }),
+    ),
+  );
+}
+
+export function buildWorkflows(ctx: OptionsContext): HTMLElement {
+  const { state } = ctx;
+  if (!runsLoaded) {
+    runsLoaded = true;
+    void readRuns().then((r) => {
+      runs = r;
+      ctx.render();
+    });
+  }
+  const list = state.extras.workflows;
+  const rows = list.map((w) => {
+    if (editing === w.id && draft) return h('li', { class: 'wf-row editing' }, editorFor(ctx));
+    if (running === w.id)
+      return h('li', { class: 'wf-row' }, h('strong', { text: w.name }), runner(ctx, w));
+    const run = runs[w.id];
+    const missing = w.steps.filter(
+      (s) => s.promptId && !state.all.some((p) => p.id === s.promptId && isActive(p)),
+    ).length;
+    return h(
+      'li',
+      { class: 'wf-row' },
+      h(
+        'div',
+        { class: 'block-head' },
+        h('strong', { text: w.name }),
+        h('span', { class: 'subtle', text: plural('workflowSteps', w.steps.length) }),
+        run && !isFinished(run, w)
+          ? h('span', { class: 'badge', text: t('workflowInProgress', run.step + 1) })
+          : null,
+        missing > 0
+          ? h('span', { class: 'badge warn', text: plural('workflowMissing', missing) })
+          : null,
+      ),
+      w.description ? h('p', { class: 'subtle', text: w.description }) : null,
+      h(
+        'div',
+        { class: 'row gap' },
+        button(run && !isFinished(run, w) ? t('workflowContinue') : t('workflowStart'), {
+          class: 'btn tiny primary',
+          disabled: w.steps.length === 0,
+          onClick: () => {
+            running = w.id;
+            ctx.render();
+          },
+        }),
+        button(t('actionEdit'), {
+          class: 'btn tiny',
+          onClick: () => {
+            editing = w.id;
+            draft = structuredClone(w);
+            ctx.render();
+          },
+        }),
+        actionButton(t('actionDelete'), {
+          class: 'btn tiny danger-outline',
+          run: async () => {
+            const ok = await confirmDialog({
+              title: t('workflowDeleteTitle'),
+              message: t('workflowDeleteMessage', w.name),
+              confirmLabel: t('actionDelete'),
+              danger: true,
+            });
+            if (!ok) return;
+            const back2 = structuredClone(w);
+            await mutateExtras((x) => {
+              x.workflows = x.workflows.filter((y) => y.id !== w.id);
+              return { value: null };
+            });
+            await saveRun(null, w.id);
+            await ctx.reload();
+            ctx.render();
+            void offerUndo(t('workflowDeleted', w.name), { kind: 'workflow', workflow: back2 });
+          },
+        }),
+      ),
+    );
+  });
+  return h(
+    'div',
+    { class: 'workflows' },
+    h(
+      'header',
+      { class: 'page-head' },
+      h('h1', { text: t('navWorkflows') }),
+      h('span', { class: 'grow' }),
+      button(t('workflowNew'), {
+        class: 'btn',
+        disabled: editing === 'new' || list.length >= EXTRAS_LIMITS.WORKFLOWS,
+        onClick: () => {
+          const now = Date.now();
+          editing = 'new';
+          draft = {
+            id: newId(),
+            name: '',
+            steps: [{ id: newId(), title: '' }],
+            createdAt: now,
+            updatedAt: now,
+          };
+          if (state.active.workspaceId) draft.workspace = state.active.workspaceId;
+          ctx.render();
+        },
+      }),
+    ),
+    section(
+      t('navWorkflows'),
+      t('workflowsHelp'),
+      editing === 'new' && draft ? editorFor(ctx) : null,
+      rows.length > 0
+        ? h('ul', { class: 'block-list' }, ...rows)
+        : editing === 'new'
+          ? null
+          : renderEmpty(t('workflowsEmpty'), null, t('workflowsEmptyHint')),
+    ),
+  );
+}

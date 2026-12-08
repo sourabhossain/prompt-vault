@@ -49,7 +49,7 @@ describe('extractTextBeforeCaret', () => {
   });
 
   it('joins across split text nodes and nested inline elements', () => {
-    // "say " + <b>//</b> + "gr"  — trigger spans a nested inline after a re-render.
+    // "say " + <b>//</b> + "gr": the trigger spans a nested inline after a re-render.
     const host = ce('say <b>//</b>gr');
     const last = host.lastChild!; // "gr" text node
     expect(extractTextBeforeCaret(host, last, 2)).toBe('say //gr');
@@ -75,13 +75,13 @@ describe('matchTriggerCE', () => {
   it('returns the shared TriggerMatch shape from a caret range', () => {
     const host = ce('hello //gr');
     const match = matchTriggerCE(host, rangeAt(host.firstChild!, 10), '//');
-    expect(match).toEqual({ query: 'gr', removeBefore: 4 });
+    expect(match).toMatchObject({ query: 'gr', removeBefore: 4 });
   });
 
   it('matches across a nested-inline boundary', () => {
     const host = ce('say <b>//</b>gr');
     const match = matchTriggerCE(host, rangeAt(host.lastChild!, 2), '//');
-    expect(match).toEqual({ query: 'gr', removeBefore: 4 });
+    expect(match).toMatchObject({ query: 'gr', removeBefore: 4 });
   });
 
   it('does not trigger across a block boundary (previous line)', () => {

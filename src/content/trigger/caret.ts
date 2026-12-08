@@ -41,7 +41,7 @@ const MIRROR_PROPS = [
  * cannot be determined (e.g. no window).
  *
  * NOTE: pixel-exact positioning depends on real layout, so it can only be verified
- * manually in a browser (jsdom reports zero offsets) — see MANUAL_TESTING.md.
+ * manually in a browser (jsdom reports zero offsets); see MANUAL_TESTING.md.
  */
 export function caretRect(el: TextField): DOMRect | null {
   const doc = el.ownerDocument;

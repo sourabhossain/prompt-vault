@@ -89,16 +89,15 @@ paste straight into the store screenshot description.
   **full list** of prompts with their pin indicators and category dots. The
   footer shows the result count.
 - **Theme:** **Light**.
-- **Caption:** _Browse your whole prompt library right inside ChatGPT and save
-  selected text as a new prompt._
+- **Caption:** _Browse your whole prompt library right on the page and save selected text
+  as a new prompt._ (Name the site only after it passes HV-01 to HV-04.)
 
 ### Shot 5 - Onboarding page (Dark)
 
 - **Surface:** the extension **onboarding / welcome page**.
 - **Do:** open the onboarding page (`chrome-extension://<id>/onboarding/index.html`)
   in dark mode. Show the **// signature mark** logo, the "Welcome to Prompt
-  Vault" heading, and the numbered step cards (1. Type the slash trigger,
-  2. Or click the focus icon, 3. Fill in the blanks, etc.).
+  Vault" heading, and the numbered step cards (1. Type the slash trigger, 2. Or click the focus icon, 3. Fill in the blanks, etc.).
 - **Theme:** **Dark**.
 - **Caption:** _A friendly onboarding page walks you through the // trigger, the
   focus icon, and variable placeholders._
