@@ -116,3 +116,24 @@ describe('required fields inside sections (PV-107)', () => {
     expect(isFieldActive(both, { a: '' })).toBe(true);
   });
 });
+
+describe('a field repeated many times (SEC-04)', () => {
+  it('parses and fills in linear time', () => {
+    const body = '{{a}}'.repeat(40000);
+    const start = performance.now();
+    const fields = parseVariables(body).fields;
+    const text = fillVariables(body, { values: { a: 'x' } }).text;
+    expect(performance.now() - start).toBeLessThan(1000);
+    expect(fields.map((f) => f.name)).toEqual(['a']);
+    expect(text).toBe('x'.repeat(40000));
+  });
+
+  it('keeps the section conditions of every use', async () => {
+    const { isFieldActive } = await import('../src/shared/variables');
+    const body = '{{#if a}}{{x!}}{{/if}}'.repeat(3) + '{{#unless b}}{{x}}{{/unless}}';
+    const x = parseVariables(body).fields.find((f) => f.name === 'x')!;
+    expect(isFieldActive(x, { a: '', b: 'yes' })).toBe(false);
+    expect(isFieldActive(x, { a: 'yes', b: 'yes' })).toBe(true);
+    expect(isFieldActive(x, { a: '', b: '' })).toBe(true);
+  });
+});

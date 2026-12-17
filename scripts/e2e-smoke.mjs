@@ -861,6 +861,27 @@ try {
     String(await evaluate(pg, `document.getElementById('ta').value`)),
   );
 
+  // SEC-01: the page's own script types the trigger with execCommand (trusted input events, no
+  // key press, no user gesture). Neither the expander nor the list may react, or the page could
+  // read prompt bodies back out of its own field. Waits out the window after the real typing.
+  await sleep(1500);
+  await send(
+    'Runtime.evaluate',
+    {
+      expression: `(() => { const t = document.getElementById('ta'); t.value=''; t.focus(); document.execCommand('insertText', false, '//smk '); return true; })()`,
+      userGesture: false,
+    },
+    pg,
+  );
+  await sleep(1500);
+  const pageTyped = await evaluate(pg, `document.getElementById('ta').value`);
+  const pageMode = await mode(pg);
+  check(
+    'page script typing the trigger with execCommand expands nothing and opens no list',
+    pageTyped === '//smk ' && pageMode !== 'list',
+    `value ${JSON.stringify(pageTyped)}, mode ${pageMode}`,
+  );
+
   // Fill-in form on a page that steals typing ("type to focus composer"), like ChatGPT.
   await evaluate(
     pg,

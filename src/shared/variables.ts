@@ -317,7 +317,9 @@ export function parseVariables(body: string): ParsedVariables {
     else if (token.kind === 'field') {
       const name = token.field.name;
       const conditions = open.map((c) => ({ name: c.name, truthy: c.negate === c.inElse }));
-      uses.set(name, [...(uses.get(name) ?? []), conditions]);
+      const list = uses.get(name);
+      if (list) list.push(conditions);
+      else uses.set(name, [conditions]);
       if (!seen.has(name)) {
         seen.add(name);
         fields.push({ ...token.field });

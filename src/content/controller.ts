@@ -32,7 +32,8 @@ import { resolvePageTheme } from './ui/theme';
 import { shortcutKey } from '../shared/shortcut';
 
 // The content-script brain. Injected into every frame (all_frames), it stays fully lazy:
-//   - load: three passive listeners (input, focusin, compositionend) + a message listener.
+//   - load: passive listeners (input, beforeinput, focusin, compositionend, and timestamp-only
+//     keydown/composition/paste/drop listeners) + a message listener.
 //   - first input/focus on an editable surface: the first worker request (settings).
 //   - first trigger/browse: the Shadow DOM host. Prompt data arrives as summaries; a prompt's
 //     full text is fetched only when the user picks it.
@@ -355,11 +356,34 @@ function isUserEvent(ev: Event): boolean {
   return ev.isTrusted || acceptSyntheticEvents;
 }
 
+// A page can also call document.execCommand('insertText') on its own field: the browser then
+// fires trusted input events with no key press behind them, so isTrusted alone would let a page
+// type "//<shortcut> " and read the expansion back. Field changes count only right after real
+// typing, composition, paste or drop in that same field.
+const USER_INPUT_WINDOW_MS = 1000;
+let lastUserInput: { target: EventTarget | null; at: number } = { target: null, at: -Infinity };
+
+function noteUserInput(ev: Event): void {
+  if (ev.isTrusted) lastUserInput = { target: eventTarget(ev), at: performance.now() };
+}
+
+function followsUserInput(target: EventTarget | null): boolean {
+  if (acceptSyntheticEvents) return true;
+  if (performance.now() - lastUserInput.at > USER_INPUT_WINDOW_MS) return false;
+  const from = lastUserInput.target;
+  return (
+    from === target ||
+    (from instanceof Node &&
+      target instanceof Node &&
+      (from.contains(target) || target.contains(from)))
+  );
+}
+
 async function onInput(ev: Event): Promise<void> {
   if (!isUserEvent(ev)) return;
   if ((ev as InputEvent).isComposing) return; // IME composition: wait for compositionend
   const target = eventTarget(ev);
-  if (!isEditableTarget(target)) return;
+  if (!isEditableTarget(target) || !followsUserInput(target)) return;
   if (state.popup?.contains(ev)) return; // typing inside our own UI
   await onEditableChange(target);
 }
@@ -375,6 +399,7 @@ function onBeforeInput(ev: Event): void {
   if (!(ev as InputEvent).inputType?.startsWith('insert')) return;
   const target = eventTarget(ev);
   if (!(target instanceof Element) || !target.closest('[data-slate-editor="true"]')) return;
+  if (!followsUserInput(target)) return;
   if (!isEditableTarget(target) || state.popup?.contains(ev)) return;
   // Slate's own listener runs after this one; look once the event is over.
   window.setTimeout(() => {
@@ -1099,6 +1124,7 @@ function detachGuard(): void {
   window.removeEventListener('mousedown', onPointerGuard, { capture: true });
 }
 
+const USER_INPUT_EVENTS = ['keydown', 'compositionstart', 'compositionend', 'paste', 'drop'];
 const onInputListener = (ev: Event): void => void onInput(ev);
 const onBeforeInputListener = (ev: Event): void => onBeforeInput(ev);
 const onFocusListener = (ev: Event): void => void onFocusIn(ev as FocusEvent);
@@ -1111,6 +1137,9 @@ export function startContentScript(): void {
   if (started) return;
   started = true;
   attachGuard();
+  for (const type of USER_INPUT_EVENTS) {
+    document.addEventListener(type, noteUserInput, { passive: true, capture: true });
+  }
   document.addEventListener('input', onInputListener, { passive: true, capture: true });
   document.addEventListener('beforeinput', onBeforeInputListener, { passive: true, capture: true });
   document.addEventListener('focusin', onFocusListener, { passive: true, capture: true });
@@ -1137,6 +1166,9 @@ export function stopContentScript(): void {
   detachGuard();
   document.removeEventListener('input', onInputListener, { capture: true });
   document.removeEventListener('beforeinput', onBeforeInputListener, { capture: true });
+  for (const type of USER_INPUT_EVENTS) {
+    document.removeEventListener(type, noteUserInput, { capture: true });
+  }
   document.removeEventListener('focusin', onFocusListener, { capture: true });
   document.removeEventListener('compositionend', onCompositionListener, { capture: true });
   detachPopupListeners();
