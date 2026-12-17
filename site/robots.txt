@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://sourabhossain.github.io/prompt-vault/sitemap.xml

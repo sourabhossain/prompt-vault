@@ -1,0 +1,396 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <!-- Everything is served from this site: no third-party fonts, scripts, images or analytics. -->
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'"
+    />
+    <meta name="referrer" content="strict-origin-when-cross-origin" />
+    <title>Prompt Vault: AI Prompt Manager and Templates for Chrome</title>
+    <meta
+      name="description"
+      content="Prompt Vault is a free Chrome extension for your AI prompts and text templates. Type // in a text box to insert a saved prompt, fill in its blanks, and keep your library in sync."
+    />
+    <link rel="canonical" href="https://sourabhossain.github.io/prompt-vault/" />
+    <meta name="theme-color" content="#0b3d30" />
+    <link rel="icon" type="image/png" sizes="32x32" href="img/icon-32.png" />
+    <link rel="icon" type="image/png" sizes="128x128" href="img/icon-128.png" />
+    <link rel="apple-touch-icon" href="img/icon-128.png" />
+
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Prompt Vault" />
+    <meta property="og:title" content="Prompt Vault: AI Prompt Manager and Templates for Chrome" />
+    <meta
+      property="og:description"
+      content="Save a prompt once, then type // in a text box to insert it. Fill-in fields, fast search, English and Bangla."
+    />
+    <meta property="og:url" content="https://sourabhossain.github.io/prompt-vault/" />
+    <meta property="og:image" content="https://sourabhossain.github.io/prompt-vault/img/og.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="627" />
+    <meta
+      property="og:image:alt"
+      content="Prompt Vault inserting a saved prompt into a message box"
+    />
+    <meta name="twitter:card" content="summary_large_image" />
+
+    <link
+      rel="preload"
+      href="fonts/anek-bangla-latin-standard-normal.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link rel="stylesheet" href="styles.css" />
+    <script src="demo.js" defer></script>
+
+    <!-- Facts only: no rating or review counts until real ones exist. -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "SoftwareApplication",
+        "name": "Prompt Vault",
+        "description": "A Chrome extension to save, organize and insert AI prompts and text templates with fill-in fields.",
+        "applicationCategory": "BrowserApplication",
+        "operatingSystem": "Chrome",
+        "inLanguage": ["en", "bn"],
+        "url": "https://sourabhossain.github.io/prompt-vault/",
+        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+        "license": "https://opensource.org/licenses/MIT"
+      }
+    </script>
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+
+    <header class="top">
+      <div class="wrap top-row">
+        <a class="brand" href="./" aria-label="Prompt Vault home">
+          <img src="img/icon-32.png" width="32" height="32" alt="" />
+          <span>Prompt Vault</span>
+        </a>
+        <nav aria-label="Main">
+          <ul class="nav">
+            <li><a href="#how">How it works</a></li>
+            <li><a href="#features">Features</a></li>
+            <li><a href="#bangla" lang="bn">বাংলা</a></li>
+            <li><a href="#faq">FAQ</a></li>
+            <li>
+              <a href="https://github.com/sourabhossain/prompt-vault">GitHub</a>
+            </li>
+          </ul>
+        </nav>
+      </div>
+    </header>
+
+    <main id="main">
+      <section class="hero" aria-labelledby="hero-title">
+        <div class="wrap hero-grid">
+          <div class="hero-copy">
+            <h1 id="hero-title">
+              Your best prompts, right where you
+              <span class="nowrap">write <i aria-hidden="true">//</i></span>
+            </h1>
+            <p class="lede">
+              Prompt Vault is an AI prompt manager and template library for Chrome. Save a prompt
+              once, then type <kbd>//</kbd> in a text box to find it and insert it.
+            </p>
+            <div class="actions">
+              <!-- Store search until the item URL is known. Replace every STORE_URL link with
+                   https://chromewebstore.google.com/detail/<item-id> once the listing is live. -->
+              <a
+                class="btn btn-primary"
+                data-store-link
+                href="https://chromewebstore.google.com/search/Prompt%20Vault"
+                >Add to Chrome</a
+              >
+              <a class="btn btn-ghost" href="https://github.com/sourabhossain/prompt-vault"
+                >View the source</a
+              >
+            </div>
+            <ul class="facts-inline" aria-label="At a glance">
+              <li>Free</li>
+              <li>No account</li>
+              <li>English and Bangla</li>
+              <li>Open source (MIT)</li>
+            </ul>
+          </div>
+
+          <div class="demo" id="demo">
+            <p class="demo-label" id="demo-hint">
+              Try it here: type <kbd>//</kbd> in the message below.
+            </p>
+            <div class="composer">
+              <div class="composer-head">New message</div>
+              <div class="composer-body">
+                <label class="sr-only" for="demo-input">Demo message box</label>
+                <textarea
+                  id="demo-input"
+                  rows="6"
+                  spellcheck="false"
+                  autocomplete="off"
+                  aria-describedby="demo-hint"
+                  placeholder="Type // to see your prompts"
+                ></textarea>
+                <div class="pv-pop" id="demo-pop" hidden>
+                  <ul class="pv-list" id="demo-list" role="listbox" aria-label="Prompts"></ul>
+                  <p class="pv-foot">
+                    <kbd>↑</kbd><kbd>↓</kbd> choose <kbd>Tab</kbd> insert <kbd>Esc</kbd> close
+                  </p>
+                </div>
+                <form class="pv-form" id="demo-form" hidden></form>
+              </div>
+            </div>
+            <p class="demo-note">
+              A small copy of the real thing, running on this page with sample prompts. Nothing you
+              type here is saved or sent.
+            </p>
+            <p class="sr-only" id="demo-status" role="status" aria-live="polite"></p>
+            <noscript><p class="demo-note">The demo needs JavaScript.</p></noscript>
+          </div>
+        </div>
+      </section>
+
+      <section class="section" id="how" aria-labelledby="how-title">
+        <div class="wrap">
+          <h2 id="how-title">Three steps, then it is muscle memory</h2>
+          <ol class="steps">
+            <li>
+              <figure>
+                <img
+                  src="img/step-save.webp"
+                  width="640"
+                  height="400"
+                  loading="lazy"
+                  alt="The Prompt Vault toolbar popup listing saved prompts with their shortcuts and categories"
+                />
+              </figure>
+              <h3>Save it once</h3>
+              <p>
+                Click New prompt in the toolbar popup, or select text on a page and save it from the
+                right-click menu. Add a shortcut, a category and tags.
+              </p>
+            </li>
+            <li>
+              <figure>
+                <img
+                  src="img/step-type.webp"
+                  width="640"
+                  height="400"
+                  loading="lazy"
+                  alt="Typing two slashes in a message box opens a list of matching prompts"
+                />
+              </figure>
+              <h3>Type // where you write</h3>
+              <p>
+                A list opens right at the text box. Keep typing to search and press Tab to insert.
+                Or press Alt+Shift+P on a web page to search the whole library.
+              </p>
+            </li>
+            <li>
+              <figure>
+                <img
+                  src="img/step-fill.webp"
+                  width="640"
+                  height="400"
+                  loading="lazy"
+                  alt="A short form asks for the prompt's blanks, then the finished text appears in the message"
+                />
+              </figure>
+              <h3>Fill in the blanks</h3>
+              <p>
+                Placeholders such as <code>{{name}}</code> become a short form. The finished text
+                lands in the box, and Ctrl+Z takes it back.
+              </p>
+            </li>
+          </ol>
+        </div>
+      </section>
+
+      <section class="section section-alt" id="features" aria-labelledby="features-title">
+        <div class="wrap">
+          <h2 id="features-title">Everything a prompt library needs</h2>
+          <div class="keys" aria-label="Keyboard shortcuts">
+            <span><kbd>//</kbd> search and insert</span>
+            <span><kbd>//hi</kbd><kbd>Space</kbd> expand a shortcut</span>
+            <span><kbd>Alt</kbd><kbd>Shift</kbd><kbd>P</kbd> search on any page</span>
+            <span><kbd>Ctrl</kbd><kbd>Z</kbd> undo an insert</span>
+          </div>
+          <div class="feature-cols">
+            <div>
+              <h3>Insert where you write</h3>
+              <ul>
+                <li>Works in text fields and rich editors on web pages.</li>
+                <li>
+                  If an editor refuses inserted text, the prompt is copied so you can paste it.
+                </li>
+                <li>Toolbar popup and side panel for one-click insert.</li>
+                <li>Bangla conjuncts and emoji insert exactly.</li>
+              </ul>
+            </div>
+            <div>
+              <h3>Templates with fill-in fields</h3>
+              <ul>
+                <li>Defaults, long notes and choices: <code>{{tone:formal|casual}}</code>.</li>
+                <li>Clipboard, cursor position, date, page title and page address.</li>
+                <li>Required fields, switches, dates and conditional text.</li>
+                <li>Live preview, a playground and version history.</li>
+              </ul>
+            </div>
+            <div>
+              <h3>Organize your library</h3>
+              <ul>
+                <li>Categories, tags, pins and fast fuzzy search.</li>
+                <li>Workspaces, smart collections and saved searches.</li>
+                <li>68 ready-made templates in English and Bangla.</li>
+                <li>Bulk actions with Undo, and a Trash for deleted prompts.</li>
+              </ul>
+            </div>
+            <div>
+              <h3>Backups and data control</h3>
+              <ul>
+                <li>Plain or passphrase-encrypted backups, CSV and Markdown export.</li>
+                <li>
+                  A warning before saving text that looks like a card number, key or password.
+                </li>
+                <li>Keep a prompt on this device only, outside Chrome sync.</li>
+                <li>Optional on-device AI to improve a prompt, where Chrome provides it.</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="section bangla" id="bangla" lang="bn" aria-labelledby="bangla-title">
+        <div class="wrap bangla-grid">
+          <div>
+            <h2 id="bangla-title">বাংলায়ও পুরোপুরি</h2>
+            <p>
+              পুরো ইন্টারফেস বাংলায়, সঙ্গে ২৫টি তৈরি বাংলা টেমপ্লেট। যুক্তাক্ষর আর ইমোজি যেমন
+              লিখেছেন, ঠিক তেমনই বসে।
+            </p>
+            <p>
+              Chrome-এর ভাষা বাংলা হলে Prompt Vault নিজে থেকেই বাংলায় চলে। চাইলে সেটিংস থেকে
+              ইংরেজিতেও রাখা যায়।
+            </p>
+          </div>
+          <figure>
+            <img
+              src="img/bangla.webp"
+              width="640"
+              height="400"
+              loading="lazy"
+              alt="বাংলা ইন্টারফেসে Prompt Vault-এর প্রম্পট তালিকা"
+            />
+          </figure>
+        </div>
+      </section>
+
+      <section class="section" id="data" aria-labelledby="data-title">
+        <div class="wrap">
+          <h2 id="data-title">Your prompts, under your control</h2>
+          <ul class="data-facts">
+            <li>
+              <strong>No account.</strong>
+              Install it and start. There is nothing to sign up for.
+            </li>
+            <li>
+              <strong>No Prompt Vault servers.</strong>
+              Prompts sync only through your own Chrome account, or stay on one device if you
+              choose.
+            </li>
+            <li>
+              <strong>No analytics, no remote code.</strong>
+              The extension makes no network requests of its own.
+            </li>
+            <li>
+              <strong>Stays out of sensitive fields.</strong>
+              It does not open in the password and payment fields it recognizes.
+            </li>
+          </ul>
+          <p class="more">
+            <a href="https://github.com/sourabhossain/prompt-vault/blob/main/PRIVACY.md"
+              >Read the privacy policy</a
+            >
+          </p>
+        </div>
+      </section>
+
+      <section class="section section-alt" id="faq" aria-labelledby="faq-title">
+        <div class="wrap narrow">
+          <h2 id="faq-title">Questions</h2>
+          <details>
+            <summary>Is Prompt Vault free?</summary>
+            <p>Yes. It is free and open source under the MIT license.</p>
+          </details>
+          <details>
+            <summary>Where does it work?</summary>
+            <p>
+              In text fields and rich editors on web pages, such as chat boxes, email composers and
+              forms. A few editors do not accept inserted text. There, the prompt is copied so you
+              can paste it. You can pause it or change the trigger on any site.
+            </p>
+          </details>
+          <details>
+            <summary>Do I need an account?</summary>
+            <p>No. Your prompts are stored in Chrome's extension storage.</p>
+          </details>
+          <details>
+            <summary>What happens to my prompts if I change computers?</summary>
+            <p>
+              With Chrome sync on, they follow your Chrome account. You can also export a backup,
+              with an optional passphrase, and import it anywhere.
+            </p>
+          </details>
+          <details>
+            <summary>How does the on-device AI work?</summary>
+            <p>
+              It uses the model built into Chrome, where Chrome provides one. Chrome downloads it
+              once, the first time it is used. It is optional, and not yet available for Bangla
+              text.
+            </p>
+          </details>
+          <details>
+            <summary>Can I use it in Bangla?</summary>
+            <p lang="bn">হ্যাঁ। পুরো ইন্টারফেস বাংলায়, আর ২৫টি বাংলা টেমপ্লেট আছে।</p>
+          </details>
+        </div>
+      </section>
+
+      <section class="cta" aria-labelledby="cta-title">
+        <div class="wrap cta-inner">
+          <h2 id="cta-title">Stop retyping the same prompts</h2>
+          <a
+            class="btn btn-primary"
+            data-store-link
+            href="https://chromewebstore.google.com/search/Prompt%20Vault"
+            >Add to Chrome</a
+          >
+        </div>
+      </section>
+    </main>
+
+    <footer class="foot">
+      <div class="wrap foot-row">
+        <p>Prompt Vault. Made in Bangladesh. MIT license.</p>
+        <ul>
+          <li>
+            <a href="https://github.com/sourabhossain/prompt-vault/blob/main/PRIVACY.md">Privacy</a>
+          </li>
+          <li>
+            <a href="https://github.com/sourabhossain/prompt-vault/blob/main/CHANGELOG.md"
+              >Changelog</a
+            >
+          </li>
+          <li><a href="https://github.com/sourabhossain/prompt-vault">Source</a></li>
+          <li>
+            <a href="https://github.com/sourabhossain/prompt-vault/issues">Report a problem</a>
+          </li>
+        </ul>
+      </div>
+    </footer>
+  </body>
+</html>
