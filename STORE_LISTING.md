@@ -12,13 +12,13 @@ build (`prompt-vault-1.2.1.zip`). The listing is provided in **English** and **B
 Do not submit until HV-13 in `docs/HUMAN_VERIFICATION_CHECKLIST.md` passes on the exact zip
 below.
 
-| Dashboard tab     | What to do                                                                                                                                                                                                      |
-| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Package           | Upload `release/prompt-vault-1.2.1.zip` (SHA-256 `a1a82c7cf5e75445bd0c94442b6ab6cd64ac813ee129cac3c3ecdeb7ec974574`). Do not rebuild it first.                                                                  |
-| Store listing     | Title and summary come from the package; nothing to type. Paste the English description, then switch the language to Bangla and paste the Bangla description. Category, screenshots and icons stay as they are. |
-| Privacy           | Paste the single purpose and each permission justification from this sheet, check the data usage answers and the privacy policy URL, and certify the three checkboxes.                                          |
-| Test instructions | Optional. Paste the test instructions block.                                                                                                                                                                    |
-| Distribution      | No change.                                                                                                                                                                                                      |
+| Dashboard tab     | What to do                                                                                                                                                                                                                                                                  |
+| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Package           | Upload `release/prompt-vault-1.2.1.zip` (SHA-256 `a1a82c7cf5e75445bd0c94442b6ab6cd64ac813ee129cac3c3ecdeb7ec974574`). Do not rebuild it first.                                                                                                                              |
+| Store listing     | Title and summary come from the package; nothing to type. Paste the English description, then switch the language to Bangla and paste the Bangla description. Under Additional fields, add the homepage and support URLs. Category, screenshots and icons stay as they are. |
+| Privacy           | Paste the single purpose and each permission justification from this sheet, check the data usage answers and the privacy policy URL, and certify the three checkboxes.                                                                                                      |
+| Test instructions | Optional. Paste the test instructions block.                                                                                                                                                                                                                                |
+| Distribution      | No change.                                                                                                                                                                                                                                                                  |
 
 ---
 
@@ -142,6 +142,26 @@ ChatGPT, Claude, Gemini and Gmail") is allowed only after HV-01 to HV-04 in
 to both languages together with the trademark line: "ChatGPT, Claude, Gemini and Gmail are
 trademarks of their respective owners. Prompt Vault is an independent product and is not
 affiliated with or endorsed by them."_
+
+## Additional fields (Store listing tab)
+
+Fill these only after the site loads in a browser; a link that returns 404 must not go into
+the listing.
+
+**Homepage URL**
+
+```text
+https://sourabhossain.github.io/prompt-vault/
+```
+
+**Support URL**
+
+```text
+https://github.com/sourabhossain/prompt-vault/issues
+```
+
+**Official URL:** leave empty. It only accepts a site verified in Google Search Console, and
+the homepage URL already links the store page to the site.
 
 ---
 
