@@ -1,4 +1,4 @@
-// Page behaviour: sticky nav state, the small-screen menu, and the
+// Page behaviour: sticky nav state, smooth in-page links, the small-screen menu, and the
 // Bangla preview's language switch. The page is fully readable without this script.
 (() => {
   'use strict';
@@ -11,6 +11,26 @@
     window.addEventListener('scroll', onScroll, { passive: true });
   }
 
+  // ---- In-page links: smooth scrolling only while following a link the user chose ----------
+  // A global `scroll-behavior: smooth` also animates the browser's own scroll restoration on
+  // reload, which looked like the page scrolling by itself. The browser still follows the link
+  // natively (hash, focus start point, history); this only turns smoothing on for that scroll.
+  const html = document.documentElement;
+  let followTimer = 0;
+  const stopFollowing = () => {
+    window.clearTimeout(followTimer);
+    html.classList.remove('is-following-link');
+  };
+  document.addEventListener('click', (e) => {
+    const link = e.target instanceof Element ? e.target.closest('a[href^="#"]') : null;
+    if (!link || e.defaultPrevented) return;
+    html.classList.add('is-following-link');
+    window.clearTimeout(followTimer);
+    // No scroll happens when the target is already in place, so scrollend may never come.
+    followTimer = window.setTimeout(stopFollowing, 1200);
+    window.addEventListener('scrollend', stopFollowing, { once: true });
+  });
+
   // ---- Small screens: fold the links into a menu button -------------------------------------
   const menuBtn = document.querySelector('.menu-btn');
   const links = document.getElementById('nav-links');
@@ -20,13 +40,10 @@
       links.classList.remove('is-open');
       menuBtn.setAttribute('aria-expanded', 'false');
     };
-    const apply = () => {
-      menuBtn.hidden = !narrow.matches;
+    // js/boot.js has already folded the links (CSS); this only closes the menu when widening.
+    narrow.addEventListener('change', () => {
       if (!narrow.matches) close();
-    };
-    nav.classList.add('has-menu');
-    apply();
-    narrow.addEventListener('change', apply);
+    });
     menuBtn.addEventListener('click', () => {
       const open = !links.classList.contains('is-open');
       links.classList.toggle('is-open', open);
@@ -87,7 +104,6 @@
   const seg = document.getElementById('preview-lang');
   const preview = document.getElementById('preview');
   if (seg && preview) {
-    seg.hidden = false;
     const setLang = (lang) => {
       const t = STRINGS[lang];
       const apply = () => {

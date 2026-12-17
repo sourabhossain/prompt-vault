@@ -130,6 +130,7 @@
 
   function closePicker() {
     picker.hidden = true;
+    picker.classList.remove('is-static');
     input.removeAttribute('aria-activedescendant');
   }
 

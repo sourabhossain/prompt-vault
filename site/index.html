@@ -45,6 +45,7 @@
       crossorigin
     />
     <link rel="stylesheet" href="styles.css" />
+    <script src="js/boot.js"></script>
     <script src="js/demo.js" defer></script>
     <script src="js/page.js" defer></script>
 
@@ -75,13 +76,7 @@
           <img src="img/icon-32.png" width="32" height="32" alt="" />
           <span>Prompt Vault</span>
         </a>
-        <button
-          class="menu-btn"
-          type="button"
-          aria-expanded="false"
-          aria-controls="nav-links"
-          hidden
-        >
+        <button class="menu-btn" type="button" aria-expanded="false" aria-controls="nav-links">
           <span class="sr-only">Menu</span>
           <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">
             <path d="M4 7h16M4 12h16M4 17h16" />
@@ -128,12 +123,12 @@
       <section class="hero" aria-labelledby="hero-title">
         <div class="wrap hero-grid">
           <div class="hero-copy">
-            <h1 id="hero-title" class="enter">
+            <h1 id="hero-title">
               Your best prompts,<br />
               right where you <span class="nowrap">write <i aria-hidden="true">//</i></span>
             </h1>
-            <p class="lede enter">Save once. Type <kbd>//</kbd> to find and insert your prompts.</p>
-            <div class="actions enter">
+            <p class="lede">Save once. Type <kbd>//</kbd> to find and insert your prompts.</p>
+            <div class="actions">
               <a
                 class="btn btn-mint"
                 href="https://chromewebstore.google.com/detail/prompt-vault/kpimmhpdfgmfmjbnidbnappdnnmjlddf"
@@ -151,14 +146,14 @@
               >
               <a class="btn btn-line" href="#demo" data-try-demo>Try the demo</a>
             </div>
-            <p class="trust enter">Free · No account · English + <span lang="bn">বাংলা</span></p>
+            <p class="trust">Free · No account · English + <span lang="bn">বাংলা</span></p>
           </div>
 
           <!-- ===== HeroDemo: a small copy of the in-page flow (js/demo.js) ===== -->
-          <div class="demo enter" id="demo">
+          <div class="demo" id="demo">
             <ol class="demo-steps" aria-label="Demo steps">
-              <li data-step="type" aria-current="step">Type //</li>
-              <li data-step="find">Find a prompt</li>
+              <li data-step="type" class="is-done">Type //</li>
+              <li data-step="find" aria-current="step">Find a prompt</li>
               <li data-step="fill">Fill a field</li>
               <li data-step="insert">Insert</li>
             </ol>
@@ -176,7 +171,7 @@
                   Saved prompt inserted, ready to send.
                 </p>
                 <!-- First render shows the picker open, so the product state reads without JS. -->
-                <div class="picker" id="demo-picker">
+                <div class="picker is-static" id="demo-picker">
                   <ul class="picker-list" id="demo-list" role="listbox" aria-label="Prompts">
                     <li role="option" id="demo-opt-0" aria-selected="true">
                       <span class="opt-title">Polite email reply</span>
@@ -357,7 +352,7 @@
             <h2 id="bangla-title">বাংলাতেও, স্বচ্ছন্দে।</h2>
             <p>বাংলা ইন্টারফেস, বাংলা প্রম্পট। নিজের ভাষায় কাজ করুন।</p>
             <!-- Switches only the preview's language, not the page. Shown when JS runs. -->
-            <div class="seg" role="group" aria-label="প্রিভিউয়ের ভাষা" id="preview-lang" hidden>
+            <div class="seg" role="group" aria-label="প্রিভিউয়ের ভাষা" id="preview-lang">
               <button type="button" data-lang="bn" aria-pressed="true">বাংলা</button>
               <button type="button" data-lang="en" lang="en" aria-pressed="false">English</button>
             </div>

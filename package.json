@@ -25,6 +25,7 @@
     "test:e2e": "node scripts/e2e-smoke.mjs dist",
     "test:e2e:features": "node scripts/e2e-features.mjs dist",
     "test:e2e:a11y": "node scripts/e2e-a11y.mjs dist",
+    "test:site": "node scripts/e2e-site.mjs site",
     "bench": "node scripts/perf-bench.mjs --build=current:dist",
     "verify:package": "node scripts/verify-package.mjs"
   },
