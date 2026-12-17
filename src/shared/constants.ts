@@ -18,6 +18,8 @@ export const STORAGE_KEYS = {
   chunkPrefix: `${NS}:chunk:`,
   /** local: `true` when prompt data has fallen back to local due to sync quota. */
   fallbackFlag: `${NS}:fallback`,
+  /** local: ids deleted forever while in local fallback, so returning to sync cannot revive them. */
+  fallbackRemoved: `${NS}:fallbackRemoved`,
   /** local: set when the last write to chrome.storage.sync failed (cleared by the next success). */
   syncError: `${NS}:sync-error`,
   /** local: last-known-good snapshot for torn-write recovery. */

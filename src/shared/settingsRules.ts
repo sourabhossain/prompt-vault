@@ -47,7 +47,7 @@ export function normalizeHostname(input: string): string | null {
   // Let the URL parser do the rest, so the entry has exactly the shape of location.hostname:
   // port dropped, IPv6 kept in brackets, Unicode domains in punycode. Unparseable: rejected.
   try {
-    const host = new URL(`https://${value}`).hostname;
+    const host = new URL(`https://${value}`).hostname.replace(/\.+$/, '');
     return host === '' ? null : host;
   } catch {
     return null;
@@ -78,8 +78,9 @@ export function normalizeHostList(inputs: Iterable<string>): string[] {
  * `gemini.google.com` matches `gemini.google.com` but NOT `mail.google.com` or `google.com`.
  */
 export function hostnameMatchesEntry(hostname: string, entry: string): boolean {
-  const h = hostname.trim().toLowerCase();
-  const e = entry.trim().toLowerCase();
+  // "example.com." (fully qualified, trailing dot) is the same site as "example.com".
+  const h = hostname.trim().toLowerCase().replace(/\.+$/, '');
+  const e = entry.trim().toLowerCase().replace(/\.+$/, '');
   if (h === '' || e === '') return false;
   return h === e || h.endsWith(`.${e}`);
 }

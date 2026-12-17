@@ -49,6 +49,12 @@ describe('template v2 grammar', () => {
     );
   });
 
+  it('{{@url}} leaves out the query and fragment; {{@url:full}} keeps them (PV-126)', () => {
+    const ctx = { url: 'https://example.com/reset?token=[PLACEHOLDER]#step' };
+    expect(fillVariables('{{@url}}', { context: ctx }).text).toBe('https://example.com/reset');
+    expect(fillVariables('{{@url:full}}', { context: ctx }).text).toBe(ctx.url);
+  });
+
   it('resolves built-ins from the page context and formats dates predictably', () => {
     const now = new Date(2026, 11, 6, 9, 5, 7);
     const ctx = { now, url: 'https://example.com/a', title: 'Page', locale: 'en-US' };

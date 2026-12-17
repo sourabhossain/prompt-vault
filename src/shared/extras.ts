@@ -88,7 +88,7 @@ export function emptyExtras(): Extras {
   };
 }
 
-// --- Normalization (every read and every import goes through it) -------------------------------
+// Normalization (every read and every import goes through it)
 
 const isObj = (v: unknown): v is Record<string, unknown> =>
   typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -277,7 +277,7 @@ export function normalizeExtras(raw: unknown): Extras {
   };
 }
 
-// --- Import merge (backups and packs). Never overwrites: existing ids and keys win. ----------
+// Import merge (backups and packs). Never overwrites: existing ids and keys win.
 
 export interface ExtrasMergeResult {
   next: Extras;
@@ -333,8 +333,6 @@ export function mergeExtras(base: Extras, incoming: Extras): ExtrasMergeResult {
   return { next, added, skipped };
 }
 
-// --- Split into the synced record and the device-only layer -----------------------------------
-
 /** The part of the extras that may enter Chrome Sync, and the part that must not. */
 export function splitExtras(x: Extras): { synced: Extras; local: LocalLayer } {
   const localKeys = new Set(x.localKeys);
@@ -373,8 +371,6 @@ function mergeLocal(synced: Extras, local: LocalLayer | undefined): Extras {
   }));
   return { ...synced, blocks, profiles };
 }
-
-// --- Storage ------------------------------------------------------------------------------------
 
 const EXTRAS_LOCK = 'pv-extras';
 let tail: Promise<unknown> = Promise.resolve();
@@ -443,6 +439,12 @@ interface ExtrasRead {
 async function readRaw(): Promise<ExtrasRead> {
   const { area, name } = await primaryArea();
   let read = await readArea(area);
+  // Under the managed "keep data on this device" policy the extras start out in sync: read that
+  // copy once, so the first local write carries it over.
+  if (name === 'local' && !read.ok && read.empty && (await isManagedLocal())) {
+    const synced = await readArea(chrome.storage.sync);
+    if (synced.ok) read = synced;
+  }
   if (!read.ok && !read.empty) {
     // Sync delivers keys one by one: give a half-arrived write a moment before recovering.
     await new Promise((r) => setTimeout(r, 150));
@@ -529,9 +531,35 @@ async function clearArea(area: Area): Promise<void> {
   await area.remove(keys);
 }
 
+/**
+ * The device-only layer to keep while a commit is in flight: the new layer plus any block or
+ * value that is leaving it but still exists, so a failed commit cannot drop it from both places.
+ */
+function stagedLocalLayer(next: Extras, local: LocalLayer, previous: LocalLayer | undefined) {
+  if (!previous) return local;
+  const keptIds = new Set(local.blocks.map((b) => b.id));
+  const stillThere = new Set(next.blocks.map((b) => b.id));
+  const leavingBlocks = (Array.isArray(previous.blocks) ? previous.blocks : []).filter(
+    (b) => b && !keptIds.has(b.id) && stillThere.has(b.id),
+  );
+  const values: LocalLayer['values'] = {};
+  const previousValues = isObj(previous.values) ? previous.values : {};
+  for (const profile of next.profiles) {
+    const merged = { ...cleanValues(previousValues[profile.id]), ...local.values[profile.id] };
+    if (Object.keys(merged).length > 0) values[profile.id] = merged;
+  }
+  return { blocks: [...local.blocks, ...leavingBlocks], values };
+}
+
 async function commitExtras(next: Extras, base: ExtrasRead): Promise<void> {
   next.updatedAt = Date.now();
   const { synced, local } = splitExtras(next);
+  const previousLocal = (await chrome.storage.local.get(STORAGE_KEYS.extrasLocal))[
+    STORAGE_KEYS.extrasLocal
+  ] as LocalLayer | undefined;
+  await chrome.storage.local.set({
+    [STORAGE_KEYS.extrasLocal]: stagedLocalLayer(next, local, previousLocal),
+  });
   const managed = await isManagedLocal();
   const writeId = base.writeId + 1;
   const flag =
@@ -550,6 +578,8 @@ async function commitExtras(next: Extras, base: ExtrasRead): Promise<void> {
   if (wrote === 'local') {
     await commitArea(chrome.storage.local, synced, writeId);
     if (!managed) await chrome.storage.local.set({ [STORAGE_KEYS.extrasFallback]: true });
+    // The policy forbids a copy in Chrome Sync; the local write above already holds it.
+    if (managed) await clearArea(chrome.storage.sync).catch(() => undefined);
   } else if (flag) {
     await chrome.storage.local.remove(STORAGE_KEYS.extrasFallback);
     await clearArea(chrome.storage.local);
@@ -593,7 +623,7 @@ export async function extrasStatus(): Promise<{ local: boolean; bytes: number }>
   return { local: flag[STORAGE_KEYS.extrasFallback] === true, bytes: syncedExtrasBytes(x) };
 }
 
-// --- Device context (active workspace and profile; never synced) -----------------------------
+// Device context (active workspace and profile; never synced)
 
 export interface ActiveContext {
   workspaceId: string | null;
@@ -625,8 +655,6 @@ export function activeProfile(x: Extras, ctx: ActiveContext): VariableProfile | 
     null
   );
 }
-
-// --- CRUD helpers ---------------------------------------------------------------------------
 
 export function newId(): string {
   return uuid();

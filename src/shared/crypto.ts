@@ -82,7 +82,11 @@ export async function encryptJson(
   };
 }
 
-/** Throws Error('wrong-passphrase') when the passphrase is wrong or the file was altered. */
+/**
+ * Throws Error('wrong-passphrase') when the passphrase is wrong or the file was altered after
+ * it was written, Error('unsupported-format') for a format this version does not read, and
+ * Error('damaged-file') when the envelope's fields are not valid base64 or numbers.
+ */
 export async function decryptJson(
   envelope: EncryptedEnvelope,
   passphrase: string,
@@ -90,15 +94,22 @@ export async function decryptJson(
   if (envelope.v !== 1 || envelope.kdf?.name !== 'PBKDF2' || envelope.cipher?.name !== 'AES-GCM') {
     throw new Error('unsupported-format');
   }
+  let salt: Uint8Array<ArrayBuffer>;
+  let iv: Uint8Array<ArrayBuffer>;
+  let data: Uint8Array<ArrayBuffer>;
+  try {
+    salt = unb64(envelope.kdf.salt);
+    iv = unb64(envelope.cipher.iv);
+    data = unb64(envelope.data);
+  } catch {
+    throw new Error('damaged-file');
+  }
+  if (!Number.isFinite(envelope.kdf.iterations)) throw new Error('damaged-file');
   const iterations = Math.min(Math.max(envelope.kdf.iterations, 100_000), 5_000_000);
-  const key = await deriveKey(passphrase, unb64(envelope.kdf.salt), iterations);
+  const key = await deriveKey(passphrase, salt, iterations);
   let plain: ArrayBuffer;
   try {
-    plain = await crypto.subtle.decrypt(
-      { name: 'AES-GCM', iv: unb64(envelope.cipher.iv) },
-      key,
-      unb64(envelope.data),
-    );
+    plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, key, data);
   } catch {
     throw new Error('wrong-passphrase');
   }

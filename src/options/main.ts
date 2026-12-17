@@ -342,7 +342,6 @@ function content(): HTMLElement {
   }
 }
 
-// --- Re-rendering without losing the user's place ----------------------------------------------
 // Every change re-renders the page. Two things must survive that: keyboard focus (a toggle,
 // button or field the user just used) and anything the user is in the middle of typing.
 

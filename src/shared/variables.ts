@@ -38,6 +38,35 @@ export interface VariableField {
   options: string[];
   /** The form refuses to insert until this field has a value. */
   required?: boolean;
+  /**
+   * Set when every use of the field sits inside {{#if}} / {{#unless}} sections: one list of
+   * conditions per use. The field matters only while one of those lists holds.
+   */
+  activeWhen?: Condition[][];
+}
+
+/** One enclosing section: the switch `name` must be truthy (or, if `truthy` is false, not). */
+export interface Condition {
+  name: string;
+  truthy: boolean;
+}
+
+/** False when the field is used only inside sections that the current values switch off. */
+export function isFieldActive(field: VariableField, values: Record<string, string>): boolean {
+  if (!field.activeWhen) return true;
+  return field.activeWhen.some((conditions) =>
+    conditions.every((c) => isTruthy(values[c.name]) === c.truthy),
+  );
+}
+
+/**
+ * The value a preview shows for a field before the user fills it: its default, or "[name]".
+ * A yes/no field starts as the form starts it (unchecked unless it has a default), so a preview
+ * picks the same {{#if}} branch as a real insert.
+ */
+export function previewFieldValue(field: VariableField): string {
+  if (field.kind === 'bool') return field.default;
+  return field.default || `[${field.name}]`;
 }
 
 export type Builtin = 'date' | 'time' | 'url' | 'title' | 'selection' | 'language';
@@ -113,7 +142,8 @@ export function parseToken(inner: string): Token | null {
     const name = Object.hasOwn(BUILTIN_ALIASES, raw) ? BUILTIN_ALIASES[raw] : undefined;
     if (!name) return null;
     const format = colon === -1 ? undefined : s.slice(colon + 1).trim();
-    if (format && name !== 'date' && name !== 'time') return null;
+    if (format && name !== 'date' && name !== 'time' && !(name === 'url' && format === 'full'))
+      return null;
     return format ? { kind: 'builtin', name, format } : { kind: 'builtin', name };
   }
 
@@ -179,8 +209,6 @@ export function parseToken(inner: string): Token | null {
   }
   return null;
 }
-
-// --- Conditionals -------------------------------------------------------------------------------
 
 interface CondNode {
   kind: 'cond';
@@ -270,6 +298,8 @@ export function parseVariables(body: string): ParsedVariables {
   let hasClipboard = false;
   let hasCursor = false;
   const conditionNames: string[] = [];
+  const open: { name: string; negate: boolean; inElse: boolean }[] = [];
+  const uses = new Map<string, Condition[][]>();
 
   for (const match of body.matchAll(new RegExp(TOKEN_SOURCE, 'g'))) {
     const token = parseToken(match[1]!);
@@ -277,11 +307,26 @@ export function parseVariables(body: string): ParsedVariables {
     if (token.kind === 'clipboard') hasClipboard = true;
     else if (token.kind === 'cursor') hasCursor = true;
     else if (token.kind === 'builtin') builtins.add(token.name);
-    else if (token.kind === 'if') conditionNames.push(token.name);
-    else if (token.kind === 'field' && !seen.has(token.field.name)) {
-      seen.add(token.field.name);
-      fields.push(token.field);
+    else if (token.kind === 'if') {
+      conditionNames.push(token.name);
+      open.push({ name: token.name, negate: token.negate, inElse: false });
+    } else if (token.kind === 'else') {
+      const top = open.at(-1);
+      if (top) top.inElse = !top.inElse;
+    } else if (token.kind === 'endif') open.pop();
+    else if (token.kind === 'field') {
+      const name = token.field.name;
+      const conditions = open.map((c) => ({ name: c.name, truthy: c.negate === c.inElse }));
+      uses.set(name, [...(uses.get(name) ?? []), conditions]);
+      if (!seen.has(name)) {
+        seen.add(name);
+        fields.push({ ...token.field });
+      }
     }
+  }
+  for (const field of fields) {
+    const lists = uses.get(field.name) ?? [];
+    if (lists.length > 0 && lists.every((l) => l.length > 0)) field.activeWhen = lists;
   }
   // A name used only in {{#if name}} is a yes/no switch the form asks for.
   for (const name of conditionNames) {
@@ -377,6 +422,16 @@ export function formatDateTime(date: Date, format: string, locale = 'en'): strin
   });
 }
 
+/** Origin and path of a page address, without query, fragment or sign-in details. */
+function pageAddress(href: string): string {
+  try {
+    const u = new URL(href);
+    return u.protocol === 'http:' || u.protocol === 'https:' ? `${u.origin}${u.pathname}` : href;
+  } catch {
+    return href;
+  }
+}
+
 function resolveBuiltin(name: Builtin, format: string | undefined, context: FillContext): string {
   const now = context.now ?? new Date();
   const locale = context.locale ?? 'en';
@@ -390,7 +445,9 @@ function resolveBuiltin(name: Builtin, format: string | undefined, context: Fill
         ? formatDateTime(now, format, locale)
         : new Intl.DateTimeFormat(locale, { timeStyle: 'short' }).format(now);
     case 'url':
-      return context.url ?? '';
+      // The query and fragment often carry tokens (password resets, sign-in codes) and the
+      // prompt usually goes to another site: only {{@url:full}} includes them.
+      return format === 'full' ? (context.url ?? '') : pageAddress(context.url ?? '');
     case 'title':
       return context.title ?? '';
     case 'selection':

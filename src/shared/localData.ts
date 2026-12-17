@@ -6,6 +6,7 @@ import {
   STORAGE_KEYS,
 } from './constants';
 import type { HistoryEntry, Prompt, PromptVersion, UsageStat } from './types';
+import { isSecretValue } from './secrets';
 
 // Device-local data that must NEVER enter Chrome Sync: usage statistics, earlier versions,
 // remembered form values, weekly insights, the editor autosave draft, diagnostics and the
@@ -44,8 +45,6 @@ function sessionArea(): chrome.storage.StorageArea {
   };
   return storage.session ?? chrome.storage.local;
 }
-
-// --- Usage stats ---------------------------------------------------------------------------
 
 export type UsageStats = Record<string, UsageStat>;
 
@@ -146,7 +145,7 @@ export async function readInsights(now = Date.now()): Promise<{
   return { thisWeek: { inserts: current.n, chars: current.c }, total: { inserts, chars } };
 }
 
-// --- Usage history (id + time only; retention and an off switch in Settings) ----------------
+// Usage history (id + time only; retention and an off switch in Settings)
 
 const DAY_MS = 86_400_000;
 
@@ -195,7 +194,7 @@ export async function clearUsageStats(): Promise<void> {
   );
 }
 
-// --- Recent library searches (device-local, follow the history switch) ---------------------
+// Recent library searches (device-local, follow the history switch)
 
 export async function readRecentSearches(): Promise<string[]> {
   const v = await getLocal<unknown>(STORAGE_KEYS.recentSearches, []);
@@ -219,8 +218,6 @@ export async function clearRecentSearches(): Promise<void> {
   await withLocalLock(() => chrome.storage.local.remove(STORAGE_KEYS.recentSearches));
 }
 
-// --- History -------------------------------------------------------------------------------
-
 type HistoryMap = Record<string, PromptVersion[]>;
 
 /** Save the version being replaced (newest first, capped). Skips exact duplicates. */
@@ -240,8 +237,6 @@ export async function readHistory(id: string): Promise<PromptVersion[]> {
   return history[id] ?? [];
 }
 
-// --- Remembered form values ------------------------------------------------------------------
-
 type ValuesMap = Record<string, Record<string, string>>;
 
 export async function readLastValues(id: string): Promise<Record<string, string>> {
@@ -250,9 +245,13 @@ export async function readLastValues(id: string): Promise<Record<string, string>
 }
 
 export async function saveLastValues(id: string, entry: Record<string, string>): Promise<void> {
+  const kept = Object.fromEntries(
+    Object.entries(entry).filter(([name, value]) => !isSecretValue(name, value)),
+  );
   await withLocalLock(async () => {
     const values = await getLocal<ValuesMap>(STORAGE_KEYS.lastValues, {});
-    values[id] = entry;
+    if (Object.keys(kept).length > 0) values[id] = kept;
+    else delete values[id];
     await chrome.storage.local.set({ [STORAGE_KEYS.lastValues]: values });
   });
 }
@@ -289,7 +288,7 @@ export async function forgetPromptLocalData(ids: string[]): Promise<void> {
   });
 }
 
-// --- Editor autosave (device-local; survives closing the popup and a browser restart) ----------
+// Editor autosave (device-local; survives closing the popup and a browser restart)
 
 export interface EditorDraft {
   /** The prompt being edited, or null for a new prompt. */
@@ -333,7 +332,7 @@ export async function clearEditorDraft(): Promise<void> {
   await chrome.storage.local.remove(STORAGE_KEYS.editorDraft);
 }
 
-// --- Diagnostics (session ring buffer; event names and codes only, never prompt content) -----
+// Diagnostics (session ring buffer; event names and codes only, never prompt content)
 
 export interface DiagnosticEntry {
   t: number;
@@ -358,8 +357,6 @@ export async function readDiagnostics(): Promise<DiagnosticEntry[]> {
   return (res[STORAGE_KEYS.diagnostics] as DiagnosticEntry[] | undefined) ?? [];
 }
 
-// --- What's new --------------------------------------------------------------------------------
-
 export async function setWhatsNew(version: string): Promise<void> {
   await chrome.storage.local.set({ [STORAGE_KEYS.whatsNew]: version });
 }
@@ -373,7 +370,7 @@ export async function clearWhatsNew(): Promise<void> {
   await chrome.storage.local.remove(STORAGE_KEYS.whatsNew);
 }
 
-// --- Sync clash recovery (PV-080) --------------------------------------------------------------
+// Sync clash recovery (PV-080)
 
 export interface SyncRecovery {
   /** Prompts another device's sync removed while they were active here; kept device-only. */

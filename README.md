@@ -28,8 +28,9 @@ as `{{name}}` and `{{tone:formal|casual}}`. English and Bangla (বাংলা)
 
 - `{{name}}`, `{{name=default}}`, `{{notes:long}}` and `{{tone:formal|casual}}` open a quick
   form. Values can be remembered per prompt.
-- `{{clipboard}}` (the preview stays masked until you reveal it), `{{cursor}}`,
-  `{{@date:YYYY-MM-DD}}`, `{{@time}}`, `{{@url}}` and `{{@title}}`.
+- `{{clipboard}}` (the form always opens first, with the clipboard masked until you reveal
+  it), `{{cursor}}`, `{{@date:YYYY-MM-DD}}`, `{{@time}}`, `{{@url}}` (the page address without
+  anything after `?` or `#`; `{{@url:full}}` keeps them) and `{{@title}}`.
 - The editor highlights template syntax, shows a live preview, and keeps version history for
   restoring earlier text.
 

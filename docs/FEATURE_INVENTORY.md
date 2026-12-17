@@ -4,10 +4,10 @@ Every user-facing feature, the surface it lives on, and whether it is new in 1.2
 
 | Area     | Feature                                                           | Surface                    |    New     |
 | -------- | ----------------------------------------------------------------- | -------------------------- | :--------: |
-| Insert   | Trigger (`//` by default) and in-page suggestion list             | Any text box               |            |
-| Insert   | Text-expander shortcuts (`//shortcut` + space)                    | Any text box               |            |
-| Insert   | Browse all prompts from the page (Alt+Shift+P)                    | Any text box               |            |
-| Insert   | Fill-in form for variables, remembered values                     | Any text box               |            |
+| Insert   | Trigger (`//` by default) and in-page suggestion list             | Supported text fields      |            |
+| Insert   | Text-expander shortcuts (`//shortcut` + space)                    | Supported text fields      |            |
+| Insert   | Browse all prompts from the page (Alt+Shift+P)                    | Supported text fields      |            |
+| Insert   | Fill-in form for variables, remembered values                     | Supported text fields      |            |
 | Insert   | Required, checkbox, number and date fields; conditionals; filters | Fill-in form               |    Yes     |
 | Insert   | `{{@selection}}`, `{{@language}}`                                 | Fill-in form               |    Yes     |
 | Insert   | Insert the last used prompt (command and popup button)            | Page, popup                |    Yes     |

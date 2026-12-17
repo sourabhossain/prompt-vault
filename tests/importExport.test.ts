@@ -196,3 +196,21 @@ describe('export → import round-trip (Bangla + emoji)', () => {
     expect(merged.prompts).toEqual(prompts);
   });
 });
+
+describe('PV-125 a same-name category from another device is not added twice', () => {
+  it('files the imported prompts under the existing category', () => {
+    const existing = {
+      prompts: [],
+      categories: [
+        { id: 'general', name: 'General', createdAt: 0 },
+        { id: 'work-here', name: 'Work', createdAt: 1 },
+      ],
+    };
+    const res = mergeImport(existing, {
+      prompts: [mkPrompt('p1', { body: 'x', category: 'work-there' })],
+      categories: [{ id: 'work-there', name: ' work ', createdAt: 2 }],
+    });
+    expect(res.categories.map((c) => c.name)).toEqual(['General', 'Work']);
+    expect(res.prompts[0]!.category).toBe('work-here');
+  });
+});

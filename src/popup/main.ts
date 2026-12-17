@@ -160,8 +160,6 @@ function visible(): Array<{ prompt: Prompt; titleMatches?: number[] }> {
   return pinnedFirst(sortPrompts(list, state.sort)).map((prompt) => ({ prompt }));
 }
 
-// --- Insert into the page ------------------------------------------------------------------
-
 async function insertIntoPage(p: Prompt): Promise<void> {
   let response: TabResponse | undefined;
   try {
@@ -272,8 +270,6 @@ async function setSitePaused(host: string, paused: boolean): Promise<void> {
   toast(paused ? t('toastSitePaused', host) : t('toastSiteResumed', host), { tone: 'ok' });
 }
 
-// --- Row actions ---------------------------------------------------------------------------
-
 /**
  * Row actions finish asynchronously (and Undo runs seconds later). If the user has opened the
  * editor in the meantime, re-rendering would replace it and lose what they typed; the list is
@@ -359,8 +355,6 @@ function updateResults(): void {
   resultsHost.append(list);
 }
 
-// --- Editor ---------------------------------------------------------------------------------
-
 function openEditor(prompt: Prompt | null, draft: EditorDraft | null = null): void {
   state.view = { mode: 'edit', prompt, draft };
   render();
@@ -382,14 +376,18 @@ async function saveFromEditor(prompt: Prompt | null, data: EditorSaveData): Prom
     localOnly: data.localOnly,
     workspace: data.workspace,
   };
-  const res = prompt ? await updatePrompt(prompt.id, fields) : await createPrompt(fields);
+  const updated = prompt ? await updatePrompt(prompt.id, fields) : null;
+  const savedAsNew = prompt !== null && updated?.prompt === null;
+  const res = updated && !savedAsNew ? updated : await createPrompt(fields);
   noteWarning(res.warning);
   await clearEditorDraft();
   state.pendingDraft = null;
   state.view = { mode: 'list' };
   await reload();
   render();
-  toast(prompt ? t('toastSaved') : t('toastCreated'), { tone: 'ok' });
+  toast(savedAsNew ? t('toastSavedAsNew') : prompt ? t('toastSaved') : t('toastCreated'), {
+    tone: 'ok',
+  });
 }
 
 function buildEditorView(
@@ -458,6 +456,10 @@ function buildEditorView(
                     if (!ok) return;
                     const res = await updatePrompt(id, { body: d.body });
                     noteWarning(res.warning);
+                    if (!res.prompt) {
+                      toast(t('toastReplaceGone'), { tone: 'error' });
+                      return;
+                    }
                     await clearEditorDraft();
                     state.pendingDraft = null;
                     state.view = { mode: 'list' };
@@ -492,8 +494,6 @@ function buildEditorView(
   });
   return h('div', { class: 'editor-view' }, editor.element);
 }
-
-// --- Header, cards, list -------------------------------------------------------------------------
 
 function header(): HTMLElement {
   const actions = h('div', { class: 'header-actions' });

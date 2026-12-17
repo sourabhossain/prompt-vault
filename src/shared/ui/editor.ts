@@ -8,7 +8,7 @@ import { diffStats, diffWords } from '../diff';
 import type { DuplicateMatch } from '../duplicates';
 import type { HealthCode, HealthIssue } from '../health';
 import type { Category, Prompt, PromptVersion, Workspace } from '../types';
-import { fillVariables, parseVariables, tokenizeTemplate } from '../variables';
+import { fillVariables, parseVariables, previewFieldValue, tokenizeTemplate } from '../variables';
 import { renderBuilder } from './builderView';
 import { button, field, h, selectEl, toggle } from './dom';
 
@@ -181,7 +181,6 @@ export function renderEditor(props: EditorProps): EditorHandle {
     workspace: p?.workspace ?? '',
   };
 
-  // --- Controls -------------------------------------------------------------------------
   const titleInput = h('input', {
     class: 'input',
     attrs: {
@@ -349,7 +348,7 @@ export function renderEditor(props: EditorProps): EditorHandle {
 
   const error = h('div', { class: 'inline-error hidden', attrs: { role: 'alert' } });
 
-  // --- AI assist (feature-detected) -----------------------------------------------------
+  // AI assist (feature-detected)
   const aiRow = h('div', { class: 'ai-row hidden' });
   const aiResult = h('div', { class: 'ai-result hidden', attrs: { 'aria-live': 'polite' } });
   let aiAbort: AbortController | null = null;
@@ -386,8 +385,41 @@ export function renderEditor(props: EditorProps): EditorHandle {
     if (ok) syncAiLanguage();
   });
 
+  /**
+   * Show a suggestion with Use this / Discard. If the field changed after the request was made,
+   * the first click only explains that accepting replaces those edits; a second click replaces.
+   */
+  function offer(text: string, field: HTMLInputElement | HTMLTextAreaElement, asked: string): void {
+    const stale = h('p', { class: 'subtle hidden', text: t('aiStale') });
+    let confirmed = false;
+    const accept = button(t('aiAccept'), {
+      class: 'btn tiny primary',
+      onClick: () => {
+        if (field.value !== asked && !confirmed) {
+          confirmed = true;
+          stale.classList.remove('hidden');
+          accept.textContent = t('aiAcceptAnyway');
+          return;
+        }
+        field.value = text;
+        aiResult.classList.add('hidden');
+        changed();
+      },
+    });
+    const discard = button(t('aiDiscard'), {
+      class: 'btn tiny',
+      onClick: () => aiResult.classList.add('hidden'),
+    });
+    aiResult.replaceChildren(
+      h('div', { class: 'ai-suggestion', text }),
+      stale,
+      h('div', { class: 'row gap' }, accept, discard),
+    );
+  }
+
   async function runTask(task: AiTask): Promise<void> {
     const body = bodyInput.value;
+    const title = titleInput.value;
     if (body.trim() === '') {
       fail(t('aiNeedsBody'));
       return;
@@ -420,31 +452,19 @@ export function renderEditor(props: EditorProps): EditorHandle {
       // The model is on this computer now: the "first use downloads it" note no longer applies.
       aiDownloadNote.classList.add('hidden');
       if (task === 'title') {
-        titleInput.value = out.replace(/^["'“”]+|["'“”]+$/g, '').slice(0, 120);
-        aiResult.classList.add('hidden');
-        changed();
+        const suggested = out.replace(/^["'“”]+|["'“”]+$/g, '').slice(0, 120);
+        if (titleInput.value === title) {
+          titleInput.value = suggested;
+          aiResult.classList.add('hidden');
+          changed();
+        } else offer(suggested, titleInput, title); // never overwrite a title typed meanwhile
       } else if (task === 'tags') {
         const merged = new Set([...currentTags(), ...parseTags(out)]);
         tagsInput.value = [...merged].join(', ');
         aiResult.classList.add('hidden');
         changed();
       } else {
-        const accept = button(t('aiAccept'), {
-          class: 'btn tiny primary',
-          onClick: () => {
-            bodyInput.value = out;
-            aiResult.classList.add('hidden');
-            changed();
-          },
-        });
-        const discard = button(t('aiDiscard'), {
-          class: 'btn tiny',
-          onClick: () => aiResult.classList.add('hidden'),
-        });
-        aiResult.replaceChildren(
-          h('div', { class: 'ai-suggestion', text: out }),
-          h('div', { class: 'row gap' }, accept, discard),
-        );
+        offer(out, bodyInput, body);
       }
     } catch {
       // A newer request (or closing the editor) aborted this one; its status is not ours.
@@ -453,7 +473,7 @@ export function renderEditor(props: EditorProps): EditorHandle {
     }
   }
 
-  // --- History (options) ------------------------------------------------------------------
+  // History (options)
   let historyEl: HTMLElement | null = null;
   if (props.history && props.history.length > 0) {
     const now = Date.now();
@@ -521,7 +541,6 @@ export function renderEditor(props: EditorProps): EditorHandle {
     box.classList.remove('hidden');
   }
 
-  // --- Behaviour ----------------------------------------------------------------------------
   function currentTags(): string[] {
     return [
       ...new Set(
@@ -595,10 +614,10 @@ export function renderEditor(props: EditorProps): EditorHandle {
     if (!previewOn) return;
     const parsed = parseVariables(bodyInput.value);
     const values: Record<string, string> = {};
-    for (const f of parsed.fields) values[f.name] = f.default || `[${f.name}]`;
+    for (const f of parsed.fields) values[f.name] = previewFieldValue(f);
     const composed = props.compose ? props.compose(bodyInput.value) : bodyInput.value;
     const parsedComposed = parseVariables(composed);
-    for (const f of parsedComposed.fields) values[f.name] ??= f.default || `[${f.name}]`;
+    for (const f of parsedComposed.fields) values[f.name] ??= previewFieldValue(f);
     const { text } = fillVariables(composed, {
       values,
       clipboard: `[${t('varClipboard')}]`,

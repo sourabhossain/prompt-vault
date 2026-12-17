@@ -96,7 +96,7 @@ function validated(raw: unknown): ImportParse {
 /** Read a picked file, parse JSON, and run the strict whole-file validation. */
 export async function readImportFile(file: File): Promise<ImportParse> {
   if (file.size > IMPORT_LIMITS.FILE_BYTES) {
-    return { ok: false, kind: 'too-large', error: 'file is larger than 5 MB' };
+    return { ok: false, kind: 'too-large', error: 'file is larger than 16 MB' };
   }
   let raw: unknown;
   try {
@@ -110,7 +110,10 @@ export async function readImportFile(file: File): Promise<ImportParse> {
   return validated(raw);
 }
 
-/** Decrypt an encrypted backup and validate it. Wrong passphrase → kind 'invalid-data'. */
+/**
+ * Decrypt an encrypted backup and validate it. Only a failed authentication check asks for the
+ * passphrase again; a damaged or unsupported file is reported as invalid data.
+ */
 export async function decryptImport(
   envelope: EncryptedEnvelope,
   passphrase: string,
@@ -118,8 +121,16 @@ export async function decryptImport(
   let raw: unknown;
   try {
     raw = await decryptJson(envelope, passphrase);
-  } catch {
-    return { ok: false, kind: 'wrong-passphrase', error: 'wrong passphrase or damaged file' };
+  } catch (e) {
+    const reason = e instanceof Error ? e.message : String(e);
+    if (reason === 'wrong-passphrase') {
+      return { ok: false, kind: 'wrong-passphrase', error: 'wrong passphrase or damaged file' };
+    }
+    const error =
+      reason === 'unsupported-format'
+        ? 'it was made by a newer version of Prompt Vault'
+        : 'the encrypted file is damaged';
+    return { ok: false, kind: 'invalid-data', error };
   }
   return validated(raw);
 }

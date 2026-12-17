@@ -805,9 +805,10 @@ async function save(
     localOnly: data.localOnly,
     workspace: data.workspace ?? '',
   };
-  if (prompt) {
-    const res = await updatePrompt(prompt.id, fields);
-    ctx.note(res.warning);
+  const updated = prompt ? await updatePrompt(prompt.id, fields) : null;
+  const savedAsNew = prompt !== null && updated?.prompt === null;
+  if (prompt && updated?.prompt) {
+    ctx.note(updated.warning);
     history = { id: prompt.id, versions: await readHistory(prompt.id) };
   } else {
     const res = await createPrompt(fields);
@@ -820,7 +821,9 @@ async function save(
   ctx.state.editorDirty = () => false;
   await ctx.reload();
   ctx.render();
-  toast(prompt ? t('toastSaved') : t('toastCreated'), { tone: 'ok' });
+  toast(savedAsNew ? t('toastSavedAsNew') : prompt ? t('toastSaved') : t('toastCreated'), {
+    tone: 'ok',
+  });
 }
 
 /**
@@ -898,6 +901,10 @@ function buildEditorPane(ctx: OptionsContext, prompt: Prompt | null): HTMLElemen
             if (!ok) return;
             const res = await updatePrompt(id, { body: d.body });
             ctx.note(res.warning);
+            if (!res.prompt) {
+              toast(t('toastReplaceGone'), { tone: 'error' });
+              return;
+            }
             state.creating = false;
             state.initial = null;
             state.editorDirty = () => false;

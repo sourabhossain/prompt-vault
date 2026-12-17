@@ -119,7 +119,11 @@ async function init(): Promise<void> {
           confirmLabel: t('dupReplace'),
         });
         if (!ok) return;
-        await updatePrompt(id, { body: d.body });
+        const res = await updatePrompt(id, { body: d.body });
+        if (!res.prompt) {
+          toast(t('toastReplaceGone'), { tone: 'error' });
+          return;
+        }
         await clearCapture();
         showDone(t('captureReplaced'), null);
       },

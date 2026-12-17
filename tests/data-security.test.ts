@@ -117,6 +117,34 @@ describe('encrypted backups', () => {
     expect(ok.ok && ok.data.prompts.map((p) => p.id)).toEqual(['1']);
   });
 
+  it('does not ask for the passphrase again when the file itself is damaged (PV-118)', async () => {
+    const env = await encryptJson({ any: 1 }, 'correct horse', 100_000);
+    const notBase64 = await decryptImport({ ...env, data: '%%% not base64 %%%' }, 'correct horse');
+    expect(notBase64).toMatchObject({ ok: false, kind: 'invalid-data' });
+    const newer = await decryptImport({ ...env, v: 2 } as unknown as typeof env, 'correct horse');
+    expect(newer).toMatchObject({ ok: false, kind: 'invalid-data' });
+    expect(await decryptImport(env, 'wrong horse')).toMatchObject({ kind: 'wrong-passphrase' });
+  });
+
+  it('restores an encrypted backup of a library that fills local storage (PV-110)', async () => {
+    // About 5 MB of compact JSON: what the local area holds next to its last-good copy.
+    const big = Array.from({ length: 2_500 }, (_, i) => ({
+      ...prompt(String(i)),
+      body: `Synthetic body ${i} `.repeat(100),
+    }));
+    const file = buildExport(
+      { prompts: big, categories: [general], settings: DEFAULT_SETTINGS },
+      new Date(0).toISOString(),
+    );
+    expect(JSON.stringify(file).length).toBeGreaterThan(4.5 * 1024 * 1024);
+    const env = await encryptJson(file, 'correct horse', 100_000);
+    const parsed = await readImportFile(new File([JSON.stringify(env)], 'backup.json'));
+    expect(parsed).toMatchObject({ ok: false, kind: 'encrypted' });
+    if (parsed.ok || parsed.kind !== 'encrypted') return;
+    const restored = await decryptImport(parsed.envelope, 'correct horse');
+    expect(restored.ok && restored.data.prompts).toHaveLength(2_500);
+  });
+
   it('reports invalid JSON distinctly', async () => {
     expect(await readImportFile(new File(['{nope'], 'x.json'))).toMatchObject({
       ok: false,

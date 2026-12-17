@@ -3,12 +3,12 @@
   "properties": {
     "disableSync": {
       "title": "Keep data on this device",
-      "description": "When true, Prompt Vault never writes prompts to Chrome Sync; the library stays in local storage on each device.",
+      "description": "When true, Prompt Vault never writes prompts to Chrome Sync; the library stays in local storage on each device. A library already in Chrome Sync is moved to the device on first use and then removed from Chrome Sync.",
       "type": "boolean"
     },
     "forcedBlocklist": {
       "title": "Always-disabled sites",
-      "description": "Hostnames (and their subdomains) where Prompt Vault is always inactive, in addition to each user's own list.",
+      "description": "Hostnames (and their subdomains) where Prompt Vault is always inactive, in addition to each user's own list. Quick Capture takes no text, address or title from these sites.",
       "type": "array",
       "items": { "type": "string" }
     },

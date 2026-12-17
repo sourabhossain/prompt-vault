@@ -165,6 +165,25 @@ describe('buildVariableForm: v1.2 field kinds', () => {
   });
 });
 
+describe('required fields inside a switched-off section (PV-107)', () => {
+  it('submits while the section is off and asks for the field once it is on', async () => {
+    const { parseVariables } = await import('../src/shared/variables');
+    const onSubmit = vi.fn();
+    const fields = parseVariables('{{#if extra}}Details: {{details!}}{{/if}}').fields;
+    const { element } = buildVariableForm(document, fields, {
+      onSubmit,
+      onCancel: () => undefined,
+    });
+    document.body.appendChild(element);
+    element.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+    element.querySelector<HTMLInputElement>('input[type="checkbox"]')!.checked = true;
+    element.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+    element.remove();
+  });
+});
+
 describe('buildVariableForm and an open dropdown', () => {
   const choiceForm = (onSubmit = vi.fn(), onCancel = vi.fn()) => {
     const form = buildVariableForm(

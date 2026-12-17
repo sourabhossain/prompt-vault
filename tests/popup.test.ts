@@ -111,6 +111,26 @@ describe('popup', () => {
     expect(document.querySelector('.editor-view')).toBeTruthy();
   });
 
+  it('keeps an edit as a new prompt when the original was deleted elsewhere (PV-100)', async () => {
+    await loadPopup();
+    await createPromptViaUi('Original', 'first text');
+    findByLabel('Edit', document.querySelector('.card')!).click();
+    await waitFor(() => !!document.querySelector('.editor-view'));
+    const { listPrompts, deletePrompt, emptyTrash } = await import('../src/shared/storage');
+    const [stored] = await listPrompts();
+    await deletePrompt(stored!.id);
+    await emptyTrash();
+    const body = document.querySelector<HTMLTextAreaElement>('.editor-view textarea.body-input')!;
+    body.value = 'my careful edit';
+    body.dispatchEvent(new Event('input', { bubbles: true }));
+    findButton('Save changes').click();
+    await waitFor(() => document.querySelector('.editor-view') === null);
+    const after = await listPrompts();
+    expect(after.map((p) => p.body)).toEqual(['my careful edit']);
+    expect(after[0]!.id).not.toBe(stored!.id);
+    expect(toastText()).toContain('new prompt');
+  });
+
   it('moves a prompt to the trash and restores it with Undo', async () => {
     await loadPopup();
     await createPromptViaUi('Doomed');

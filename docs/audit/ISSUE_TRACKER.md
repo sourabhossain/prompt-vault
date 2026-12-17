@@ -1,5 +1,12 @@
 # Issue Tracker: Prompt Vault 1.2.0 (with the 1.1.0 audit)
 
+## Round 3 audit (2026-12-17)
+
+PV-100 to PV-133 are listed in `docs/AUDIT_REPORT.md` with problem, fix and status. Summary: 34
+found, no P0; P1 3 fixed and 1 open for the owner (PV-131, version bump before upload); P2 8
+fixed; P3 16 fixed, 1 partly fixed, 4 open, 1 documented. Each fix has a regression test that
+fails on the old code and passes on the new code.
+
 ## 1.2.0 final quality gate (2026-12-07)
 
 The last round before release: the three issues left partial or documented (PV-062, PV-067,

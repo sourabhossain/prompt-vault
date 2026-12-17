@@ -416,6 +416,73 @@ async function flows({ extId, ps, pg, op }) {
     `${await evaluate(pg, `document.getElementById('ta').value.length`)} chars, ${await mode(pg)}`,
   );
 
+  // 7b. Escape stays in force with more than 256 characters before the caret (PV-108).
+  await resetField(pg);
+  await evaluate(
+    pg,
+    `(() => { const t = document.getElementById('ta'); t.value = 'x'.repeat(300) + ' '; t.setSelectionRange(301, 301); return true; })()`,
+  );
+  await typeText(pg, '//lo');
+  await waitEval(
+    pg,
+    `document.querySelector('[data-prompt-vault-host]')?.dataset.pvMode === 'list'`,
+  );
+  await key(pg, 'Escape', 'Escape', 27);
+  await typeText(pg, 'n');
+  await sleep(400);
+  const stayedClosed = (await mode(pg)) !== 'list';
+  check('Escape holds with 300 characters before the caret', stayedClosed, String(await mode(pg)));
+
+  // 7c. A prompt whose only variable is {{clipboard}} stops at the form first (PV-105).
+  await send('Browser.grantPermissions', {
+    origin: `http://127.0.0.1:${pagePort}`,
+    permissions: ['clipboardReadWrite', 'clipboardSanitizedWrite'],
+  });
+  await clickButton(ps, 'New prompt');
+  await waitEval(ps, `!!document.getElementById('pv-shortcut')`);
+  await evaluate(
+    ps,
+    `(() => {
+      const set = (el, v) => { el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); };
+      set(document.querySelector('.editor-view input.input'), 'Clip explain');
+      set(document.querySelector('.editor-view textarea.body-input'), 'Explain: {{clipboard}}');
+      [...document.querySelectorAll('button')].find(b => b.textContent.trim() === 'Create prompt').click();
+      return true;
+    })()`,
+  );
+  await waitEval(
+    ps,
+    `[...document.querySelectorAll('.card-title')].some(e => e.textContent === 'Clip explain')`,
+  );
+  await send('Page.bringToFront', {}, pg);
+  await resetField(pg);
+  await evaluate(pg, `navigator.clipboard.writeText('synthetic clip text').then(() => true)`);
+  await typeText(pg, '//clip');
+  await sleep(500);
+  await key(pg, 'Tab', 'Tab', 9);
+  const formFirst = await waitEval(
+    pg,
+    `document.querySelector('[data-prompt-vault-host]')?.dataset.pvMode === 'form'`,
+  );
+  const untouched = await evaluate(pg, `document.getElementById('ta').value`);
+  // Focus is on Insert (no fields to fill): a real Enter press, with its "\r" keypress.
+  await send(
+    'Input.dispatchKeyEvent',
+    { type: 'keyDown', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, text: '\r' },
+    pg,
+  );
+  await send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Enter', code: 'Enter' }, pg);
+  const inserted = await waitEval(
+    pg,
+    `document.getElementById('ta').value === 'Explain: synthetic clip text'`,
+  );
+  check(
+    'clipboard-only prompt opens the form first, then inserts',
+    formFirst === true && untouched === '//clip' && inserted === true,
+    `${untouched} -> ${await evaluate(pg, `document.getElementById('ta').value`)}`,
+  );
+  await key(pg, 'Escape', 'Escape', 27);
+
   // 8. Settings: a new trigger works on an open page without reloading it.
   await evaluate(op, `location.hash = '#settings', true`);
   await waitEval(op, `!!document.querySelector('.trigger-input')`);

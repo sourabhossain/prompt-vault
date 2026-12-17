@@ -8,9 +8,10 @@ export type ImportMode = 'merge' | 'update' | 'replace';
 
 /** Hard limits that keep a hostile or accidental file from bloating storage. */
 export const IMPORT_LIMITS = {
-  FILE_BYTES: 5 * 1024 * 1024,
-  // Above what a library can hold (chrome.storage.local is 10 MB including the last-good copy),
-  // so a backup the app made always restores; FILE_BYTES still bounds a hostile file.
+  // A library can fill chrome.storage.local (10 MB); its pretty-printed or encrypted backup
+  // (base64 adds a third) must still restore. FILE_BYTES still bounds a hostile file.
+  FILE_BYTES: 16 * 1024 * 1024,
+  // Above what a library can hold, so a backup the app made always restores.
   PROMPTS: 20_000,
   TITLE_CHARS: 500,
   BODY_CHARS: 100_000,
@@ -272,13 +273,23 @@ export function mergeImport(
   const recordsWorkspaces = incoming.recordsWorkspaces === true;
   const categories = existing.categories.slice();
   const categoryIds = new Set(categories.map((c) => c.id));
+  // A category made separately on another device has the same name but its own id: file its
+  // prompts under the existing one instead of adding a second "Work".
+  const nameKey = (name: string): string => name.trim().normalize('NFC').toLowerCase();
+  const byName = new Map(categories.map((c) => [nameKey(c.name), c.id]));
+  const sameAs = new Map<string, string>();
   let categoriesAdded = 0;
   for (const c of incoming.categories) {
-    if (!categoryIds.has(c.id)) {
-      categories.push({ id: c.id, name: c.name, createdAt: c.createdAt });
-      categoryIds.add(c.id);
-      categoriesAdded += 1;
+    if (categoryIds.has(c.id)) continue;
+    const existingId = byName.get(nameKey(c.name));
+    if (existingId) {
+      sameAs.set(c.id, existingId);
+      continue;
     }
+    categories.push({ id: c.id, name: c.name, createdAt: c.createdAt });
+    categoryIds.add(c.id);
+    byName.set(nameKey(c.name), c.id);
+    categoriesAdded += 1;
   }
 
   const prompts = existing.prompts.map((p) => ({ ...p }));
@@ -297,6 +308,7 @@ export function mergeImport(
     }
     incomingIds.add(raw.id);
     const next = sanitizeIncoming(raw);
+    next.category = sameAs.get(next.category) ?? next.category;
     if (!categoryIds.has(next.category)) next.category = DEFAULT_CATEGORY.id;
     const at = index.get(next.id);
     if (at === undefined) {
@@ -374,25 +386,29 @@ function dropCollidingShortcuts(prompts: Prompt[], touched: Set<string>): void {
  * Union two copies of a library, per-prompt last-writer-wins on updatedAt (ties keep `local`).
  * Used when a device returns from local fallback to sync, so neither side's edits are lost.
  */
-export function mergeVaultPrompts(local: Prompt[], remote: Prompt[]): Prompt[] {
+export function mergeVaultPrompts(
+  local: Prompt[],
+  remote: Prompt[],
+  deletedHere: ReadonlySet<string> = new Set(),
+): Prompt[] {
+  const changedAt = (p: Prompt): number => Math.max(p.updatedAt, p.deletedAt ?? 0);
   const byId = new Map<string, Prompt>();
-  for (const p of remote) byId.set(p.id, p);
+  for (const p of remote) if (!deletedHere.has(p.id)) byId.set(p.id, p);
   for (const p of local) {
     const other = byId.get(p.id);
     // A prompt made device-only here always keeps the local copy: a newer remote edit from
     // another device must not turn it back into a synced prompt.
-    if (!other || p.localOnly || p.updatedAt >= other.updatedAt) byId.set(p.id, p);
+    if (!other || p.localOnly || changedAt(p) >= changedAt(other)) byId.set(p.id, p);
   }
   return [...byId.values()];
 }
 
-// --- Share codes ----------------------------------------------------------------------------
 // A compact, server-free way to hand a prompt to someone: "PV1." + base64url(UTF-8 JSON).
 // Importing a share code always creates NEW prompts (fresh ids), so nothing is overwritten.
 
 const SHARE_PREFIX = 'PV1.';
-/** A share code can never be larger than a backup file (base64 grows data by 4/3). */
-const SHARE_MAX_CHARS = Math.ceil((IMPORT_LIMITS.FILE_BYTES * 4) / 3) + SHARE_PREFIX.length;
+/** A share code carries a few prompts, never a library: at most 5 MB once decoded. */
+const SHARE_MAX_CHARS = Math.ceil((5 * 1024 * 1024 * 4) / 3) + SHARE_PREFIX.length;
 
 export interface SharedPrompt {
   title: string;

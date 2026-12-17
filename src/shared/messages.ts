@@ -73,7 +73,7 @@ export async function request<K extends MessageType>(
   return envelope;
 }
 
-// --- Messages sent TO content scripts (from the worker, popup or side panel) ---------------
+// Messages sent TO content scripts (from the worker, popup or side panel)
 
 export type TabMessage =
   /** Keyboard shortcut: open browse on the focused field (or in copy mode). */

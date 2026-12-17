@@ -271,7 +271,6 @@ const handlers: { [K in MessageType]: Handler<K> } = {
   GET_SYNC_STATUS: async () => ({ status: await getSyncStatus() }),
 };
 
-// --- Runtime validation -------------------------------------------------------------------------
 // TypeScript only describes what well-behaved callers send. Every request is checked at runtime
 // too, so a malformed message (or one from a compromised renderer) can never reach storage with
 // the wrong shape or an unbounded size.

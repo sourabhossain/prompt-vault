@@ -5,7 +5,11 @@ import { signature } from '../src/content/insertion/contentEditable';
 import { STORAGE_KEYS, TRASH_RETENTION_DAYS } from '../src/shared/constants';
 import { mergeImport, mergeVaultPrompts, validateImport } from '../src/shared/importExport';
 import { detectSecrets } from '../src/shared/secrets';
-import { normalizeHostname, hostnameMatchesEntry } from '../src/shared/settingsRules';
+import {
+  normalizeHostname,
+  hostnameMatchesEntry,
+  isHostBlocked,
+} from '../src/shared/settingsRules';
 import {
   createPrompt,
   deletePrompt,
@@ -220,6 +224,13 @@ describe('PV-013 password-like fields are ignored even without type=password', (
     expect(isSensitiveField(input({ type: 'text', name: 'spinner' }))).toBe(false);
     expect(isSensitiveField(input({ type: 'text', placeholder: 'Message' }))).toBe(false);
   });
+  it('matches camelCase field names (PV-116)', () => {
+    expect(isSensitiveField(input({ type: 'text', name: 'otpInput' }))).toBe(true);
+    expect(isSensitiveField(input({ type: 'text', id: 'cvvField' }))).toBe(true);
+    expect(isSensitiveField(input({ type: 'text', name: 'creditCardNumber' }))).toBe(true);
+    expect(isSensitiveField(input({ type: 'text', name: 'topicInput' }))).toBe(false);
+    expect(isSensitiveField(input({ type: 'text', name: 'chatMessage' }))).toBe(false);
+  });
   it('matches PIN only as the whole value', () => {
     expect(isSensitiveField(input({ type: 'text', placeholder: 'PIN' }))).toBe(true);
     expect(isSensitiveField(input({ type: 'text', placeholder: 'Enter your PIN' }))).toBe(true);
@@ -358,6 +369,72 @@ describe('PV-039 on-device AI declares its languages when it creates a session',
       expect(calls.create?.expectedInputs).toEqual(
         (calls.availability as Record<string, unknown>).expectedInputs,
       );
+    } finally {
+      delete g.LanguageModel;
+    }
+  });
+});
+
+describe('PV-115 a fully qualified hostname (trailing dot) is the same site', () => {
+  it('blocks "example.com." when "example.com" is blocked, and the other way round', () => {
+    expect(isHostBlocked(['example.com'], 'example.com.')).toBe(true);
+    expect(isHostBlocked(['example.com'], 'mail.example.com.')).toBe(true);
+    expect(isHostBlocked([normalizeHostname('example.com.')!], 'example.com')).toBe(true);
+    expect(normalizeHostname('https://Example.com./x')).toBe('example.com');
+    expect(isHostBlocked(['example.com'], 'example.org.')).toBe(false);
+  });
+});
+
+describe('PV-122 an AI suggestion never silently replaces edits made while it was written', () => {
+  it('asks again before replacing a body or title the user changed meanwhile', async () => {
+    const { renderEditor } = await import('../src/shared/ui/editor');
+    let answer: (s: string) => void = () => {};
+    const g = globalThis as { LanguageModel?: unknown };
+    g.LanguageModel = {
+      availability: async () => 'available',
+      create: async () => ({
+        prompt: () => new Promise<string>((r) => (answer = r)),
+        destroy: () => {},
+      }),
+    };
+    try {
+      const handle = renderEditor({
+        prompt: null,
+        initial: { title: 'Draft', body: 'Write a note' },
+        categories,
+        takenShortcuts: new Set(),
+        onSave: () => {},
+        onCancel: () => {},
+      });
+      document.body.append(handle.element);
+      const el = handle.element;
+      const body = el.querySelector<HTMLTextAreaElement>('.body-input')!;
+      const title = el.querySelector<HTMLInputElement>('input[maxlength="500"]')!;
+      const aiButton = (label: string): HTMLButtonElement =>
+        [...el.querySelectorAll<HTMLButtonElement>('.ai-row button')].find(
+          (b) => b.textContent === label,
+        )!;
+      const settle = (): Promise<void> => new Promise((r) => setTimeout(r, 0));
+
+      aiButton('Improve').click();
+      await settle();
+      body.value = 'Write a note to the team'; // typed while the model was working
+      answer('Improved note');
+      await settle();
+      const accept = el.querySelector<HTMLElement>('.ai-result .btn.primary')!;
+      accept.click();
+      expect(body.value).toBe('Write a note to the team');
+      expect(el.querySelector('.ai-result')!.textContent).toContain('replaces those changes');
+      accept.click();
+      expect(body.value).toBe('Improved note');
+
+      aiButton('Suggest title').click();
+      await settle();
+      title.value = 'My own title';
+      answer('Generated title');
+      await settle();
+      expect(title.value).toBe('My own title');
+      handle.element.remove();
     } finally {
       delete g.LanguageModel;
     }

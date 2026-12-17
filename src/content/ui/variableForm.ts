@@ -1,6 +1,6 @@
 import { humanizeLabel } from '../../shared/humanize';
 import { t } from '../../shared/i18n';
-import { isTruthy, type VariableField } from '../../shared/variables';
+import { isFieldActive, isTruthy, type VariableField } from '../../shared/variables';
 
 // The fill-in form shown (inside the popup's closed Shadow DOM) when a chosen prompt contains
 // {{variables}}. Built as a real <form> so Enter/submit behavior is native and testable.
@@ -200,7 +200,10 @@ export function buildVariableForm(
       const control = controls.get(field.name);
       const error = control?.parentElement?.querySelector<HTMLElement>('.pv-field-error');
       if (!control || !error) return;
-      const missing = field.required === true && (values[field.name] ?? '').trim() === '';
+      const missing =
+        field.required === true &&
+        isFieldActive(field, values) &&
+        (values[field.name] ?? '').trim() === '';
       error.hidden = !missing;
       error.textContent = missing ? t('formRequiredMissing') : '';
       if (missing) {
