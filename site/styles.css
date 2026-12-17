@@ -218,6 +218,14 @@ kbd {
   transform: translateY(-1px);
 }
 
+/* Generic extension mark (own drawing, not the Chrome logo); the text stays the button's name. */
+.btn-icon {
+  flex: none;
+  width: 1.2em;
+  height: 1.2em;
+  margin-inline-end: 0.5rem;
+}
+
 .btn:active {
   transform: none;
 }
@@ -1616,6 +1624,11 @@ mark {
   .nav-cta {
     padding: 0 0.85rem;
     font-size: 0.9375rem;
+  }
+
+  /* Keeps brand, install button and menu button on one row; the hero button keeps its icon. */
+  .nav-cta .btn-icon {
+    display: none;
   }
 
   .brand span {
