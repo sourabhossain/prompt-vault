@@ -229,7 +229,7 @@ export interface SyncStatus {
   quota: number;
 }
 
-// --- Workspace extras (v1.2) -------------------------------------------------------------
+// Workspace extras (v1.2)
 // Stored in their own chunked record (pv:x:*), separate from the prompt library, so devices
 // still on an older version never read, rewrite or drop them.
 

@@ -1,7 +1,8 @@
+import { openCaptureWindow } from '../src/background/captureWindow';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { handleMessage } from '../src/background/router';
 import { aiUnsupportedText } from '../src/shared/ai';
-import { suggestTitle } from '../src/shared/capture';
+import { readCapture, setCapture, suggestTitle } from '../src/shared/capture';
 import { csvCell, parseCsv, promptsToCsv, rowsFromCsv, guessMapping } from '../src/shared/csv';
 import { emptyExtras, mergeExtras, mutateExtras } from '../src/shared/extras';
 import {
@@ -191,6 +192,45 @@ describe('small helpers', () => {
     expect(siteRuleFor(rules, 'docs.example.com')?.host).toBe('docs.example.com');
     expect(siteRuleFor(rules, 'a.b.example.com')?.host).toBe('example.com');
     expect(siteRuleFor(rules, 'notexample.com')).toBeNull();
+  });
+
+  it('never stores a captured page query string or fragment, and drops stale captures (PV-104)', async () => {
+    installFakeChrome();
+    await setCapture({ text: 'sel', url: 'https://a.com/reset?token=SECRET#t=1', at: Date.now() });
+    const raw = JSON.stringify(await chrome.storage.local.get(null));
+    expect(raw).not.toContain('SECRET');
+    expect((await readCapture())?.url).toBe('https://a.com/reset');
+    await setCapture({ text: 'old', at: Date.now() - 8 * 24 * 60 * 60 * 1000 });
+    expect(await readCapture()).toBeNull();
+    expect(JSON.stringify(await chrome.storage.local.get(null))).not.toContain('"old"');
+  });
+
+  it('takes nothing from a page on the admin "always disabled" list (PV-119)', async () => {
+    const fake = installFakeChrome();
+    await fake.managed.set({ forcedBlocklist: ['corp.example'] });
+    const opened: unknown[] = [];
+    (chrome as unknown as { windows: unknown }).windows = {
+      create: async (o: unknown) => void opened.push(o),
+    };
+    await openCaptureWindow({
+      text: 'internal figures',
+      url: 'https://wiki.corp.example/page',
+      pageTitle: 'Internal',
+      at: Date.now(),
+    });
+    expect(opened).toHaveLength(1);
+    expect(await readCapture()).toMatchObject({ text: '' });
+    expect(JSON.stringify(await chrome.storage.local.get(null))).not.toContain('internal figures');
+
+    // A frame embedded in a blocked page is covered by the page's address.
+    await openCaptureWindow(
+      { text: 'frame text', url: 'https://widget.example/x', at: Date.now() },
+      'https://corp.example/home',
+    );
+    expect(await readCapture()).toMatchObject({ text: '' });
+
+    await openCaptureWindow({ text: 'public', url: 'https://news.example/a', at: Date.now() });
+    expect(await readCapture()).toMatchObject({ text: 'public' });
   });
 
   it('keeps only origin and path of a source URL', () => {

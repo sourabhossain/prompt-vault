@@ -90,3 +90,15 @@ export function detectSecrets(text: string): SecretFinding[] {
 export function looksSensitive(text: string): boolean {
   return detectSecrets(text).length > 0;
 }
+
+const SECRET_FIELD_NAME =
+  /(?:^|[^a-z])(?:password|passwd|pwd|passphrase|secret|token|api[ _-]?key|otp|pin|cvv|cvc|card[ _-]?number)(?:$|[^a-z])/i;
+
+/**
+ * A filled value that should not be remembered for next time: the field is named like a secret
+ * ("password", "API key", "otp"), or the value itself looks like one (a card number, a token).
+ */
+export function isSecretValue(fieldName: string, value: string): boolean {
+  const name = fieldName.replace(/([a-z0-9])([A-Z])/g, '$1 $2');
+  return SECRET_FIELD_NAME.test(name) || looksSensitive(value);
+}

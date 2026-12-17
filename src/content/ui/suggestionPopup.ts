@@ -205,7 +205,6 @@ export class SuggestionPopup {
     return typeof ev.composedPath === 'function' && ev.composedPath().includes(this.host);
   }
 
-  // --- Event isolation ----------------------------------------------------------------------
   // Host pages often watch keys at the document level, e.g. "type anywhere to focus the chat
   // box". Our UI lives in a closed shadow root, so to the page `document.activeElement` is our
   // host <div> ("nothing editable is focused"), and it would steal the keystroke. The content
@@ -286,8 +285,6 @@ export class SuggestionPopup {
     }
   }
 
-  // --- Focus icon ------------------------------------------------------------------------
-
   showIcon(fieldRect: DOMRect, onClick: () => void): void {
     this.iconOnClick = onClick;
     const left = Math.max(
@@ -311,7 +308,7 @@ export class SuggestionPopup {
     this.maybeDemote();
   }
 
-  // --- List mode (typed trigger) -----------------------------------------------------------
+  // List mode (typed trigger)
 
   showList(
     items: PromptSummary[],
@@ -375,8 +372,6 @@ export class SuggestionPopup {
     }
     this.schedulePreview();
   }
-
-  // --- Browse mode ---------------------------------------------------------------------------
 
   showBrowse(options: BrowseOptions, anchor: DOMRect | null): void {
     this.setMode('browse');
@@ -627,8 +622,6 @@ export class SuggestionPopup {
     return el;
   }
 
-  // --- Form mode -----------------------------------------------------------------------------
-
   showForm(
     fields: ReadonlyArray<string | VariableField>,
     options: VariableFormOptions,
@@ -650,8 +643,6 @@ export class SuggestionPopup {
     form.focusFirst();
     this.guardFocus = true;
   }
-
-  // --- Feedback ------------------------------------------------------------------------------
 
   /** A transient message. Positioned near `near` when given, else bottom-centre. */
   toast(
@@ -742,8 +733,6 @@ export class SuggestionPopup {
     clearTimeout(this.toastTimer);
     this.host.remove();
   }
-
-  // --- Internals -----------------------------------------------------------------------------
 
   private isPopoverShown(): boolean {
     return safeMatches(this.host, ':popover-open');

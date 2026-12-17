@@ -408,6 +408,84 @@ ${tokensCss(':host')}
 .pv-field-area { height: auto; min-height: 72px; padding: 6px 10px; resize: vertical; line-height: 1.5; }
 .pv-field-select { padding-right: var(--pv-space-1); }
 
+/* Choice dropdown (customizable select, Chrome 135+): the open list matches the list above,
+   a floating card with roomy rows, the keyboard row tinted and an accent check on the current
+   value. Still a native <select>; the form leaves keys from an open list to the list. Older
+   Chrome keeps the native list. */
+@supports (appearance: base-select) {
+  .pv-field-select,
+  .pv-field-select::picker(select) { appearance: base-select; }
+  .pv-field-select {
+    display: flex;
+    align-items: center;
+    gap: var(--pv-space-2);
+    padding-right: 10px;
+    cursor: pointer;
+  }
+  .pv-field-select:hover { background-color: var(--pv-surface-hover); }
+  .pv-field-select:open { border-color: var(--pv-accent); }
+  .pv-field-select::picker-icon {
+    content: '';
+    flex: none;
+    width: 12px;
+    height: 12px;
+    margin-inline-start: auto;
+    background-color: currentColor;
+    color: var(--pv-fg-subtle);
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") center / 12px no-repeat;
+    transition: rotate var(--pv-dur) var(--pv-ease);
+  }
+  .pv-field-select:open::picker-icon { rotate: 180deg; color: var(--pv-accent); }
+  .pv-field-select::picker(select) {
+    margin-block: 6px;
+    padding: 5px;
+    max-block-size: min(300px, 50vh);
+    overflow-y: auto;
+    font-family: var(--pv-font);
+    color: var(--pv-fg);
+    background: var(--pv-elevated);
+    border: 1px solid var(--pv-border);
+    border-radius: var(--pv-radius-card);
+    box-shadow: var(--pv-shadow-floating);
+    scrollbar-width: thin;
+  }
+  .pv-field-select:open::picker(select) { animation: pv-picker-in var(--pv-dur) var(--pv-ease); }
+  .pv-field-select option {
+    display: flex;
+    align-items: center;
+    gap: var(--pv-space-3);
+    min-height: 34px;
+    padding: 6px 10px;
+    border-radius: var(--pv-radius-control);
+    color: var(--pv-fg);
+    font-size: var(--pv-fs-secondary);
+    cursor: pointer;
+    transition: background-color var(--pv-dur-fast) var(--pv-ease);
+  }
+  .pv-field-select option:hover { background: var(--pv-surface-hover); }
+  .pv-field-select option:focus-visible {
+    outline: none;
+    background: var(--pv-accent-tint);
+    box-shadow: inset 0 0 0 1px var(--pv-accent-line);
+  }
+  .pv-field-select option:checked { font-weight: 600; }
+  .pv-field-select option::checkmark {
+    order: 1;
+    margin-inline-start: auto;
+    color: var(--pv-accent);
+    font-weight: 700;
+  }
+}
+@keyframes pv-picker-in { from { opacity: 0; translate: 0 -4px; } }
+@media (prefers-reduced-motion: reduce) {
+  .pv-field-select:open::picker(select) { animation: none; }
+  .pv-field-select::picker-icon { transition: none; }
+}
+@media (forced-colors: active) {
+  .pv-field-select::picker(select) { border: 1px solid CanvasText; }
+  .pv-field-select option:focus-visible { outline: 2px solid Highlight; outline-offset: -2px; }
+}
+
 .pv-field-required {
   align-self: flex-start;
   font-size: var(--pv-fs-meta);
@@ -517,6 +595,8 @@ ${tokensCss(':host')}
 /* High-contrast / forced-colors: never rely on background color alone for selection. */
 @media (forced-colors: active) {
   .pv-item.selected { outline: 2px solid Highlight; }
+  /* Field focus is a border color and a halo, which forced colors discard. */
+  .pv-field-input:focus { outline: 2px solid Highlight; outline-offset: 1px; }
   .pv-popup { border: 1px solid CanvasText; }
 }
 `;

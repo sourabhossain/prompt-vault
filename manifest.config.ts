@@ -88,8 +88,9 @@ export default defineManifest((env) => ({
         content_security_policy: {
           // connect-src 'self' keeps the "no servers" promise enforced by the browser (only the
           // extension's own files can be fetched); extension pages embed no frames or forms.
+          // Images and fonts come from the package or inlined data: URIs, never the network.
           extension_pages:
-            "script-src 'self'; object-src 'none'; base-uri 'none'; connect-src 'self'; frame-src 'none'; form-action 'none'",
+            "script-src 'self'; object-src 'none'; base-uri 'none'; connect-src 'self'; frame-src 'none'; form-action 'none'; img-src 'self' data:; font-src 'self' data:; media-src 'none'",
         },
       }
     : {}),

@@ -1,12 +1,12 @@
 {
   "extName": {
-    "message": "Prompt Vault"
+    "message": "Prompt Vault: AI Prompt Manager & Templates"
   },
   "extShortName": {
     "message": "Prompt Vault"
   },
   "extDescription": {
-    "message": "Save, organize and reuse your prompts in supported text fields and editors. Insert with // or a keyboard shortcut."
+    "message": "Your AI prompt library and text templates. Type // where you write to insert one, with fill-in fields, fast search and Chrome sync."
   },
   "actionTitle": {
     "message": "Prompt Vault"
@@ -154,6 +154,9 @@
   },
   "formClipboardHide": {
     "message": "Hide"
+  },
+  "noteClipboardEmpty": {
+    "message": "The clipboard is empty, so {{clipboard}} will be left empty."
   },
   "noteClipboardDenied": {
     "message": "Clipboard access was blocked, so {{clipboard}} will be left empty."
@@ -367,6 +370,12 @@
   },
   "toastSaved": {
     "message": "Saved"
+  },
+  "toastSavedAsNew": {
+    "message": "The original was deleted, so your changes were saved as a new prompt."
+  },
+  "toastReplaceGone": {
+    "message": "That prompt was deleted, so nothing was replaced. Your text is still here."
   },
   "toastCreated": {
     "message": "Prompt created"
@@ -628,6 +637,12 @@
   },
   "aiAccept": {
     "message": "Use this"
+  },
+  "aiStale": {
+    "message": "You changed this after asking. Using the suggestion replaces those changes."
+  },
+  "aiAcceptAnyway": {
+    "message": "Replace my changes"
   },
   "aiDiscard": {
     "message": "Discard"
@@ -930,7 +945,7 @@
     "message": "That file isn't a valid backup (not JSON)."
   },
   "importTooLarge": {
-    "message": "That file is larger than 5 MB."
+    "message": "That file is larger than 16 MB."
   },
   "importInvalidData": {
     "message": "That backup can't be imported: {0}."
@@ -2441,6 +2456,9 @@
   },
   "csvColPinned": {
     "message": "Pinned (yes or no)"
+  },
+  "csvColDeviceOnly": {
+    "message": "Device only"
   },
   "csvColWorkspace": {
     "message": "Workspace"

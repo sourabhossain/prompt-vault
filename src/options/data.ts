@@ -306,6 +306,7 @@ const CSV_LABEL: Record<
   | 'csvColShortcut'
   | 'csvColPinned'
   | 'csvColWorkspace'
+  | 'csvColDeviceOnly'
 > = {
   title: 'csvColTitle',
   body: 'csvColBody',
@@ -314,6 +315,7 @@ const CSV_LABEL: Record<
   shortcut: 'csvColShortcut',
   pinned: 'csvColPinned',
   workspace: 'csvColWorkspace',
+  'device only': 'csvColDeviceOnly',
 };
 
 /** Turn mapped CSV rows into new prompts, creating missing categories and workspaces by name. */
@@ -372,6 +374,7 @@ async function importCsv(ctx: OptionsContext, csv: PendingCsv): Promise<void> {
       usageCount: 0,
     };
     if (r.shortcut) p.shortcut = r.shortcut;
+    if (r.localOnly) p.localOnly = true;
     const ws = workspaceFor(r.workspace);
     if (ws) p.workspace = ws;
     return p;

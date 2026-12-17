@@ -111,6 +111,26 @@ describe('popup', () => {
     expect(document.querySelector('.editor-view')).toBeTruthy();
   });
 
+  it('keeps an edit as a new prompt when the original was deleted elsewhere (PV-100)', async () => {
+    await loadPopup();
+    await createPromptViaUi('Original', 'first text');
+    findByLabel('Edit', document.querySelector('.card')!).click();
+    await waitFor(() => !!document.querySelector('.editor-view'));
+    const { listPrompts, deletePrompt, emptyTrash } = await import('../src/shared/storage');
+    const [stored] = await listPrompts();
+    await deletePrompt(stored!.id);
+    await emptyTrash();
+    const body = document.querySelector<HTMLTextAreaElement>('.editor-view textarea.body-input')!;
+    body.value = 'my careful edit';
+    body.dispatchEvent(new Event('input', { bubbles: true }));
+    findButton('Save changes').click();
+    await waitFor(() => document.querySelector('.editor-view') === null);
+    const after = await listPrompts();
+    expect(after.map((p) => p.body)).toEqual(['my careful edit']);
+    expect(after[0]!.id).not.toBe(stored!.id);
+    expect(toastText()).toContain('new prompt');
+  });
+
   it('moves a prompt to the trash and restores it with Undo', async () => {
     await loadPopup();
     await createPromptViaUi('Doomed');
@@ -260,6 +280,50 @@ describe('popup', () => {
     }
   });
 
+  it('does not claim a download when the model is already on this computer', async () => {
+    // Chrome fires downloadprogress 0 and 1 from every create(), downloaded model or not.
+    const g = globalThis as { LanguageModel?: unknown };
+    let release: (() => void) | null = null;
+    g.LanguageModel = {
+      availability: async () => 'available',
+      create: (opts: { monitor?: (m: EventTarget) => void }) => {
+        const target = new EventTarget();
+        opts.monitor?.(target);
+        for (const loaded of [0, 1]) {
+          target.dispatchEvent(Object.assign(new Event('downloadprogress'), { loaded }));
+        }
+        return new Promise((res) => {
+          release = () => res({ prompt: async () => 'Better text', destroy: () => {} });
+        });
+      },
+    };
+    try {
+      vi.resetModules();
+      document.body.innerHTML = '<main id="app"></main>';
+      await loadPopup();
+      findButton('New prompt').click();
+      await waitFor(() => !!document.querySelector('.editor-view'));
+      const editorText = (): string => document.querySelector('.editor-view')!.textContent ?? '';
+      const note = [...document.querySelectorAll('.editor-view span')].find((n) =>
+        n.textContent?.includes('one-time download'),
+      );
+      await waitFor(() => note!.classList.contains('hidden'));
+      const body = document.querySelector<HTMLTextAreaElement>('.editor-view textarea')!;
+      body.value = 'Write a reply to {{name}}.';
+      body.dispatchEvent(new Event('input', { bubbles: true }));
+      await new Promise((r) => setTimeout(r, 20));
+      findButton('Improve').click();
+      await waitFor(() => release !== null);
+      await new Promise((r) => setTimeout(r, 20));
+      expect(editorText()).toContain('Thinking on your device');
+      expect(editorText()).not.toMatch(/downloading|Model downloaded/i);
+      release!();
+      await waitFor(() => editorText().includes('Better text'));
+    } finally {
+      delete g.LanguageModel;
+    }
+  });
+
   it('filters the list with the search box', async () => {
     await createPrompt({ title: 'Email reply', body: 'a' });
     await createPrompt({ title: 'Bug report', body: 'b' });
@@ -290,5 +354,17 @@ describe('popup', () => {
     findButton('Dismiss', note!).click();
     await waitFor(() => !document.body.textContent?.includes('Keep a backup'));
     expect(fake.sent).toEqual([]); // the popup talks to storage directly, not via the worker
+  });
+});
+
+describe('popup shortcuts and an open menu', () => {
+  it('ignores "n" and "/" typed into an open menu (keys come from the option)', async () => {
+    await loadPopup();
+    const option = document.querySelector('select.control option') as HTMLOptionElement;
+    for (const key of ['n', '/'])
+      option.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+    await new Promise((r) => setTimeout(r, 50));
+    expect(document.querySelector('textarea')).toBeNull();
+    expect(document.querySelector('.list-view')).not.toBeNull();
   });
 });

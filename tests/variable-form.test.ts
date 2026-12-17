@@ -164,3 +164,66 @@ describe('buildVariableForm: v1.2 field kinds', () => {
     expect(onSubmit).toHaveBeenCalledWith({ topic: 'Pricing' });
   });
 });
+
+describe('required fields inside a switched-off section (PV-107)', () => {
+  it('submits while the section is off and asks for the field once it is on', async () => {
+    const { parseVariables } = await import('../src/shared/variables');
+    const onSubmit = vi.fn();
+    const fields = parseVariables('{{#if extra}}Details: {{details!}}{{/if}}').fields;
+    const { element } = buildVariableForm(document, fields, {
+      onSubmit,
+      onCancel: () => undefined,
+    });
+    document.body.appendChild(element);
+    element.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+    element.querySelector<HTMLInputElement>('input[type="checkbox"]')!.checked = true;
+    element.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+    element.remove();
+  });
+});
+
+describe('buildVariableForm and an open dropdown', () => {
+  const choiceForm = (onSubmit = vi.fn(), onCancel = vi.fn()) => {
+    const form = buildVariableForm(
+      document,
+      [{ name: 'tone', kind: 'choice', options: ['formal', 'friendly'], default: 'formal' }],
+      { onSubmit, onCancel },
+    );
+    document.body.appendChild(form.element);
+    return { form, onSubmit, onCancel };
+  };
+
+  it('Escape and Enter from an option of the open list neither cancel nor submit', () => {
+    const { form, onSubmit, onCancel } = choiceForm();
+    const option = form.element.querySelector('option')!;
+    for (const key of ['Escape', 'Enter']) {
+      const e = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
+      form.handleKeydown(e, option);
+      expect(e.defaultPrevented).toBe(false);
+    }
+    expect(onCancel).not.toHaveBeenCalled();
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
+  it('keys from the select itself while its list is open are left to the list', () => {
+    const { form, onSubmit, onCancel } = choiceForm();
+    const select = form.element.querySelector('select')!;
+    const matches = select.matches.bind(select);
+    vi.spyOn(select, 'matches').mockImplementation((q: string) => q === ':open' || matches(q));
+    form.handleKeydown(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true }), select);
+    form.handleKeydown(new KeyboardEvent('keydown', { key: 'Enter', cancelable: true }), select);
+    expect(onCancel).not.toHaveBeenCalled();
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
+  it('a closed select still submits on Enter and cancels on Escape', () => {
+    const { form, onSubmit, onCancel } = choiceForm();
+    const select = form.element.querySelector('select')!;
+    form.handleKeydown(new KeyboardEvent('keydown', { key: 'Enter', cancelable: true }), select);
+    expect(onSubmit).toHaveBeenCalledWith({ tone: 'formal' });
+    form.handleKeydown(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true }), select);
+    expect(onCancel).toHaveBeenCalledTimes(1);
+  });
+});

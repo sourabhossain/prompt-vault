@@ -836,7 +836,20 @@ button.chip[aria-pressed='true'] {
   min-height: 30px;
   padding: 2px 28px 2px 10px;
   font-size: var(--pv-fs-secondary);
-  max-width: 190px;
+  /* Gives way first in a narrow editor (popup, side panel), so Builder and Preview always fit
+     instead of running under the scrollbar. */
+  flex: 0 1 190px;
+  min-width: 0;
+}
+
+.row.gap:has(> .insert-var) {
+  min-width: 0;
+}
+
+@supports (appearance: base-select) {
+  .insert-var {
+    padding-right: 8px;
+  }
 }
 
 .preview-box {
@@ -941,6 +954,12 @@ button.chip[aria-pressed='true'] {
 }
 
 @media (forced-colors: active) {
+  /* Field focus is a border color and a halo, which forced colors discard: add an outline. */
+  .input:focus,
+  .control:focus {
+    outline: 2px solid Highlight;
+    outline-offset: 1px;
+  }
   .card.selected {
     outline: 2px solid Highlight;
   }
@@ -1157,4 +1176,191 @@ button.chip[aria-pressed='true'] {
   background: var(--pv-warn-bg);
   color: var(--pv-warn-fg);
   border-radius: 3px;
+}
+
+/* --- Dropdown menus (customizable select, Chrome 135+) ------------------------------------
+   The open list echoes the in-page "//" popup: a floating card, roomy rows, an accent tint for
+   the row under the keyboard and an accent check on the current value. It is still a native
+   <select>, so keyboard use, screen readers and form behavior are unchanged. Older Chrome keeps
+   the native list and the closed look above. */
+@supports (appearance: base-select) {
+  select.input,
+  select.control,
+  select.input::picker(select),
+  select.control::picker(select) {
+    appearance: base-select;
+  }
+
+  select.input,
+  select.control {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--pv-space-2);
+    padding-right: 10px;
+    background-image: none;
+  }
+
+  select.input {
+    display: flex;
+  }
+
+  select.input:hover,
+  select.control:hover {
+    background-color: var(--pv-surface-hover);
+  }
+
+  select.input:open,
+  select.control:open {
+    border-color: var(--pv-accent);
+  }
+
+  /* The chevron, drawn with the same icon as before; it turns over while the list is open. */
+  select.input::picker-icon,
+  select.control::picker-icon {
+    content: '';
+    flex: none;
+    width: 12px;
+    height: 12px;
+    margin-inline-start: auto;
+    background-color: currentColor;
+    color: var(--pv-fg-subtle);
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")
+      center / 12px no-repeat;
+    transition: rotate var(--pv-dur) var(--pv-ease);
+  }
+
+  select.input:open::picker-icon,
+  select.control:open::picker-icon {
+    rotate: 180deg;
+    color: var(--pv-accent);
+  }
+
+  select.input::picker(select),
+  select.control::picker(select) {
+    margin-block: 6px;
+    padding: 5px;
+    max-block-size: min(340px, 60vh);
+    overflow-y: auto;
+    color: var(--pv-fg);
+    background: var(--pv-elevated);
+    border: 1px solid var(--pv-border);
+    border-radius: var(--pv-radius-card);
+    box-shadow: var(--pv-shadow-floating);
+    scrollbar-width: thin;
+  }
+
+  select.input:open::picker(select),
+  select.control:open::picker(select) {
+    animation: pv-picker-in var(--pv-dur) var(--pv-ease);
+  }
+
+  select.input option,
+  select.control option {
+    display: flex;
+    align-items: center;
+    gap: var(--pv-space-3);
+    min-height: 34px;
+    padding: 6px 10px;
+    border-radius: var(--pv-radius-control);
+    color: var(--pv-fg);
+    font-size: var(--pv-fs-secondary);
+    cursor: pointer;
+    transition: background-color var(--pv-dur-fast) var(--pv-ease);
+  }
+
+  select.input option:hover,
+  select.control option:hover {
+    background: var(--pv-surface-hover);
+  }
+
+  /* The row under the keyboard: the same tint as the selected row of the "//" popup. */
+  select.input option:focus-visible,
+  select.control option:focus-visible {
+    outline: none;
+    background: var(--pv-accent-tint);
+    box-shadow: inset 0 0 0 1px var(--pv-accent-line);
+  }
+
+  select.input option:checked,
+  select.control option:checked {
+    font-weight: 600;
+  }
+
+  select.input option::checkmark,
+  select.control option::checkmark {
+    order: 1;
+    margin-inline-start: auto;
+    color: var(--pv-accent);
+    font-weight: 700;
+  }
+
+  select.input option:disabled,
+  select.control option:disabled {
+    color: var(--pv-fg-subtle);
+    cursor: default;
+  }
+
+  select.input optgroup,
+  select.control optgroup {
+    margin-top: 5px;
+    padding-top: 5px;
+    border-top: 1px solid var(--pv-divider);
+    font-size: var(--pv-fs-meta);
+    font-weight: 600;
+    color: var(--pv-fg-subtle);
+  }
+
+  /* "Insert..." is the menu's label, not a choice: keep it out of the open list. The menu
+     resets after each pick, so a check mark would mean nothing there either. */
+  select.insert-var option[value=''],
+  select.insert-var option::checkmark {
+    display: none;
+  }
+
+  select.insert-var option:checked {
+    font-weight: inherit;
+  }
+
+  /* Insert menu rows: the name, then its token as a quiet keycap on the right. */
+  .opt-token {
+    margin-inline-start: auto;
+    padding: 1px 6px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, 'Cascadia Code', monospace;
+    font-size: var(--pv-fs-meta);
+    font-weight: 500;
+    color: var(--pv-fg-muted);
+    background: var(--pv-surface);
+    border: 1px solid var(--pv-border);
+    border-radius: var(--pv-radius-chip);
+  }
+}
+
+@keyframes pv-picker-in {
+  from {
+    opacity: 0;
+    translate: 0 -4px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  select.input:open::picker(select),
+  select.control:open::picker(select) {
+    animation: none;
+  }
+  select.input::picker-icon,
+  select.control::picker-icon {
+    transition: none;
+  }
+}
+
+@media (forced-colors: active) {
+  select.input::picker(select),
+  select.control::picker(select) {
+    border: 1px solid CanvasText;
+  }
+  select.input option:focus-visible,
+  select.control option:focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
 }

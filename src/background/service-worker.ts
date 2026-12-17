@@ -70,12 +70,10 @@ chrome.contextMenus.onClicked.addListener((info, tab) => {
   if (info.menuItemId !== SAVE_SELECTION_ID) return;
   const text = info.selectionText ?? '';
   if (text.trim() === '') return;
-  void openCaptureWindow({
-    text,
-    url: info.frameUrl ?? info.pageUrl,
-    pageTitle: tab?.title,
-    at: Date.now(),
-  });
+  void openCaptureWindow(
+    { text, url: info.frameUrl ?? info.pageUrl, pageTitle: tab?.title, at: Date.now() },
+    info.pageUrl,
+  );
 });
 
 /** Quick Capture shortcut: ask the focused frame for its selection (only now), then open. */

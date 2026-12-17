@@ -18,6 +18,7 @@ import {
   validateAndAssemble,
 } from './chunking';
 import { mergeImport, mergeVaultPrompts, type ImportMode } from './importExport';
+import { sanitizeSourceUrl } from './capture';
 import { normalizeSettings } from './settingsRules';
 import { shortcutKey } from './shortcut';
 import {
@@ -52,6 +53,8 @@ import { uuid } from './uuid';
 //     Web Lock (shared by the service worker, popup, options and side panel, which all live on
 //     the extension origin) PLUS an optimistic-concurrency check on writeId, so a write from
 //     another device that lands mid-mutation is re-applied instead of being overwritten.
+
+export { sanitizeSourceUrl };
 
 export type StorageWarning =
   | { kind: 'quota-fallback'; message: string }
@@ -94,7 +97,7 @@ class WriteConflictError extends Error {
 
 type Area = chrome.storage.StorageArea;
 
-// --- Tunables (overridable in tests) -------------------------------------------------------
+// Tunables (overridable in tests)
 
 const tunables = {
   /** Re-reads of a torn sync record before falling back to LKG (sync propagates per key). */
@@ -109,8 +112,6 @@ const tunables = {
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
-
-// --- Cross-context lock ----------------------------------------------------------------
 
 const VAULT_LOCK = 'pv-vault';
 let localTail: Promise<unknown> = Promise.resolve();
@@ -133,7 +134,7 @@ export function withVaultLock<T>(task: () => Promise<T>): Promise<T> {
   return result;
 }
 
-// --- Managed (enterprise) policy ----------------------------------------------------------
+// Managed (enterprise) policy
 
 function cleanHostList(v: unknown): string[] | undefined {
   if (!Array.isArray(v)) return undefined;
@@ -141,6 +142,9 @@ function cleanHostList(v: unknown): string[] | undefined {
 }
 
 /** Read the admin policy. Never throws; an unmanaged browser reads as {}. */
+/** The last policy read successfully: a failed read must not switch an admin's rules off. */
+let lastManagedPolicy: ManagedPolicy = {};
+
 export async function readManagedPolicy(): Promise<ManagedPolicy> {
   const managed = (globalThis.chrome?.storage as { managed?: Area } | undefined)?.managed;
   if (!managed || typeof managed.get !== 'function') return {};
@@ -156,13 +160,12 @@ export async function readManagedPolicy(): Promise<ManagedPolicy> {
     }
     const forced = cleanHostList(raw.forcedBlocklist);
     if (forced) policy.forcedBlocklist = forced;
+    lastManagedPolicy = policy;
     return policy;
   } catch {
-    return {};
+    return { ...lastManagedPolicy };
   }
 }
-
-// --- Helpers -------------------------------------------------------------------------------
 
 function chunkKey(i: number): string {
   return `${STORAGE_KEYS.chunkPrefix}${i}`;
@@ -230,6 +233,19 @@ export function isSizeQuotaError(err: unknown): boolean {
   return /QUOTA_BYTES|MAX_ITEMS|quota/i.test(msg);
 }
 
+/** Ids deleted forever while in local fallback: the stored list plus any gone since the last write. */
+async function idsDeletedWhileLocal(data: VaultData): Promise<Set<string>> {
+  const stored = (await chrome.storage.local.get(STORAGE_KEYS.fallbackRemoved))[
+    STORAGE_KEYS.fallbackRemoved
+  ];
+  const ids = new Set<string>(
+    Array.isArray(stored) ? stored.filter((x) => typeof x === 'string') : [],
+  );
+  const present = new Set(data.prompts.map((p) => p.id));
+  for (const p of (await loadLkg())?.prompts ?? []) if (!present.has(p.id)) ids.add(p.id);
+  return ids;
+}
+
 async function isFallbackFlagSet(): Promise<boolean> {
   const res = await chrome.storage.local.get(STORAGE_KEYS.fallbackFlag);
   return res[STORAGE_KEYS.fallbackFlag] === true;
@@ -252,6 +268,21 @@ async function readLocalOnlyPrompts(): Promise<Prompt[]> {
     : [];
 }
 
+/**
+ * Writes the device-only layer before a commit: the new set plus any prompt that is leaving it
+ * but is still in the library. If the commit then fails, no prompt is missing from both the
+ * synced library and the device-only layer. Returns true when a final write is still needed.
+ */
+async function stageLocalOnlyPrompts(data: VaultData, localOnly: Prompt[]): Promise<boolean> {
+  const staying = new Set(localOnly.map((p) => p.id));
+  const inLibrary = new Set(data.prompts.map((p) => p.id));
+  const leaving = (await readLocalOnlyPrompts()).filter(
+    (p) => !staying.has(p.id) && inLibrary.has(p.id),
+  );
+  await writeLocalOnlyPrompts([...localOnly, ...leaving]);
+  return leaving.length > 0;
+}
+
 async function writeLocalOnlyPrompts(prompts: Prompt[]): Promise<void> {
   if (prompts.length === 0) {
     await chrome.storage.local.remove(STORAGE_KEYS.localPrompts);
@@ -260,7 +291,7 @@ async function writeLocalOnlyPrompts(prompts: Prompt[]): Promise<void> {
   }
 }
 
-// --- Last-known-good cache (torn-write recovery) ----------------------------------------
+// Last-known-good cache (torn-write recovery)
 
 async function loadLkg(): Promise<LkgSnapshot | undefined> {
   const res = await chrome.storage.local.get(STORAGE_KEYS.lastKnownGood);
@@ -341,7 +372,7 @@ async function recordOwnChanges(next: readonly Prompt[]): Promise<void> {
   }
 }
 
-// --- Sync clash guard (PV-080) ---------------------------------------------------------------
+// Sync clash guard (PV-080)
 //
 // Chrome Sync keeps one copy of each storage key. When two devices write before seeing each
 // other's change (an edit made offline, or two edits within seconds), one device's chunks
@@ -454,8 +485,6 @@ function stripLkg(lkg: LkgSnapshot): VaultData {
   };
 }
 
-// --- Read ------------------------------------------------------------------------------
-
 type AreaRead =
   { ok: true; meta: StorageMeta; serialized: string } | { ok: false; reason: 'no-meta' | 'torn' };
 
@@ -555,6 +584,24 @@ export async function readVault(): Promise<ReadResult> {
   }
 
   if (primary.reason === 'no-meta') {
+    // Under the managed "keep data on this device" policy the library starts out in sync:
+    // read that copy once, so the first local write carries it over.
+    if (areaName === 'local' && (await readManagedPolicy()).disableSync === true) {
+      const synced = await readFromArea(chrome.storage.sync);
+      if (synced.ok) {
+        try {
+          const base: VaultData = {
+            schemaVersion: synced.meta.schemaVersion,
+            prompts: normalizePrompts(JSON.parse(synced.serialized) as Prompt[]),
+            categories: synced.meta.categories,
+            settings: normalizeSettings(synced.meta.settings),
+          };
+          return { data: await withLocalLayers(base), writeId: null, area: areaName };
+        } catch {
+          // Unreadable: fall through to the local snapshot.
+        }
+      }
+    }
     // Nothing in the primary area. Prefer a local snapshot (e.g. sync was cleared on this
     // device) before falling back to a fresh, seeded vault.
     const lkg = await loadLkg();
@@ -576,8 +623,6 @@ export async function readVault(): Promise<ReadResult> {
   // Torn write detected by the writeId consistency check.
   return recoverFromLkg(areaName);
 }
-
-// --- Write -----------------------------------------------------------------------------
 
 interface CommitOptions {
   /** Abort with WriteConflictError if the target area's writeId is no longer this. */
@@ -626,6 +671,15 @@ async function commitToArea(
     settings: data.settings,
     updatedAt: Date.now(),
   };
+
+  // Categories and settings ride in the single meta item. If it cannot fit in one sync item,
+  // fail before any chunk is written: writing chunks first and then failing on the meta would
+  // leave sync torn (chunks at the new writeId, meta at the old one) for every other device.
+  if (areaName === 'sync') {
+    const metaJson = JSON.stringify(meta).replace(/</g, '\\u003C');
+    if (STORAGE_KEYS.meta.length + utf8ByteLength(metaJson) > SYNC_LIMITS.QUOTA_BYTES_PER_ITEM)
+      throw new Error(`QUOTA_BYTES_PER_ITEM quota exceeded (${STORAGE_KEYS.meta})`);
+  }
 
   await setWithBackoff(area, areaName, chunkObj);
   await setWithBackoff(area, areaName, { [STORAGE_KEYS.meta]: meta });
@@ -713,6 +767,7 @@ async function commitVault(data: VaultData, options: CommitOptions = {}): Promis
   const trySync = !managedLocal && (!flag || fitsForReturn);
 
   let warning: StorageWarning | undefined;
+  const deletedWhileLocal = flag ? await idsDeletedWhileLocal(data) : new Set<string>();
 
   if (trySync) {
     try {
@@ -720,12 +775,21 @@ async function commitVault(data: VaultData, options: CommitOptions = {}): Promis
       let syncSlices = slices;
       if (flag) {
         // Returning from local fallback: another device may have kept writing to sync in the
-        // meantime. Merge (per-prompt last-writer-wins) instead of overwriting it.
+        // meantime. Merge (per-prompt last-writer-wins) instead of overwriting it, without
+        // reviving prompts deleted forever here and keeping categories added elsewhere.
         const remote = await readFromArea(chrome.storage.sync);
         if (remote.ok) {
           try {
             const remotePrompts = normalizePrompts(JSON.parse(remote.serialized) as Prompt[]);
-            toWrite = { ...data, prompts: mergeVaultPrompts(data.prompts, remotePrompts) };
+            const localCategoryIds = new Set(data.categories.map((c) => c.id));
+            toWrite = {
+              ...data,
+              prompts: mergeVaultPrompts(data.prompts, remotePrompts, deletedWhileLocal),
+              categories: [
+                ...data.categories,
+                ...remote.meta.categories.filter((c) => !localCategoryIds.has(c.id)),
+              ],
+            };
             syncSlices = serializeSynced(toWrite).slices;
           } catch {
             // Unreadable remote: local is authoritative.
@@ -733,6 +797,7 @@ async function commitVault(data: VaultData, options: CommitOptions = {}): Promis
         }
       }
       let written: { writeId: number; hash: string };
+      const restage = await stageLocalOnlyPrompts(data, localOnly);
       // Marks this device's own write until the LKG matches it (see guardSyncClash).
       await chrome.storage.local.set({ [STORAGE_KEYS.writing]: Date.now() });
       await recordOwnChanges(toWrite.prompts);
@@ -746,9 +811,12 @@ async function commitVault(data: VaultData, options: CommitOptions = {}): Promis
         throw err;
       }
       await clearSyncError();
-      await writeLocalOnlyPrompts(localOnly);
+      if (restage) await writeLocalOnlyPrompts(localOnly);
       if (flag) {
-        await chrome.storage.local.remove(STORAGE_KEYS.fallbackFlag);
+        await chrome.storage.local.remove([
+          STORAGE_KEYS.fallbackFlag,
+          STORAGE_KEYS.fallbackRemoved,
+        ]);
         await clearLocalPrimary();
         warning = {
           kind: 'sync-restored',
@@ -757,7 +825,10 @@ async function commitVault(data: VaultData, options: CommitOptions = {}): Promis
       }
       await saveLkg(toWrite, written.writeId, written.hash);
       await chrome.storage.local.remove(STORAGE_KEYS.writing);
-      if (toWrite !== data) data.prompts = toWrite.prompts;
+      if (toWrite !== data) {
+        data.prompts = toWrite.prompts;
+        data.categories = toWrite.categories;
+      }
       return warning ? { warning } : {};
     } catch (err) {
       if (err instanceof WriteConflictError || err instanceof SyncThrottledError) throw err;
@@ -774,13 +845,34 @@ async function commitVault(data: VaultData, options: CommitOptions = {}): Promis
     }
   }
 
+  if (deletedWhileLocal.size > 0) {
+    await chrome.storage.local.set({ [STORAGE_KEYS.fallbackRemoved]: [...deletedWhileLocal] });
+  }
+  const restage = await stageLocalOnlyPrompts(data, localOnly);
   const written = await commitToArea('local', data, slices, options);
-  await writeLocalOnlyPrompts(localOnly);
+  if (restage) await writeLocalOnlyPrompts(localOnly);
   if (!managedLocal && !flag) {
     await chrome.storage.local.set({ [STORAGE_KEYS.fallbackFlag]: true });
   }
   await saveLkg(data, written.writeId, written.hash);
+  if (managedLocal) await removeSyncedLibrary();
   return warning ? { warning } : {};
+}
+
+/**
+ * Under the managed "keep data on this device" policy, removes the library left in Chrome Sync
+ * from before the policy. Called only after the library was saved locally; a failure is retried
+ * on the next write.
+ */
+async function removeSyncedLibrary(): Promise<void> {
+  try {
+    const keys = Object.keys(await chrome.storage.sync.get(null)).filter(
+      (k) => k === STORAGE_KEYS.meta || k.startsWith(STORAGE_KEYS.chunkPrefix),
+    );
+    if (keys.length > 0) await chrome.storage.sync.remove(keys);
+  } catch {
+    // Retried on the next write.
+  }
 }
 
 /** Locked, unconditional write of a whole vault (migrations, tests, healing). */
@@ -821,8 +913,6 @@ async function mutate<T>(
     }
   });
 }
-
-// --- Metadata helpers ------------------------------------------------------------------
 
 export async function getMeta(): Promise<StorageMeta | undefined> {
   const res = await areaOf(await primaryAreaName()).get(STORAGE_KEYS.meta);
@@ -867,7 +957,7 @@ export async function withVaultData(
   });
 }
 
-// --- Pending draft (context-menu "save selection", stored in local, never synced) --------
+// Pending draft (context-menu "save selection", stored in local, never synced)
 
 export interface PendingDraft {
   title: string;
@@ -910,8 +1000,6 @@ export async function clearDraft(): Promise<void> {
   await chrome.storage.local.remove(STORAGE_KEYS.draft);
 }
 
-// --- Prompt & category CRUD -------------------------------------------------------------
-
 export interface CreatePromptInput {
   title: string;
   body: string;
@@ -928,21 +1016,6 @@ export interface CreatePromptInput {
 export type UpdatePromptPatch = Partial<
   Pick<Prompt, 'title' | 'body' | 'category' | 'tags' | 'localOnly' | 'shortcut' | 'workspace'>
 >;
-
-/**
- * A captured page address without its query string, fragment or credentials (they often carry
- * session tokens, emails or search terms). Only http(s) is kept; anything else returns "".
- */
-export function sanitizeSourceUrl(raw: string | undefined): string {
-  if (!raw) return '';
-  try {
-    const u = new URL(raw);
-    if (u.protocol !== 'https:' && u.protocol !== 'http:') return '';
-    return `${u.protocol}//${u.host}${u.pathname}`.slice(0, 500);
-  } catch {
-    return '';
-  }
-}
 
 /** Not in the trash. */
 export function isActive(p: Prompt): boolean {
@@ -1052,7 +1125,7 @@ export async function updatePrompt(
 ): Promise<{ prompt: Prompt | null; warning?: StorageWarning }> {
   let previous: Prompt | null = null;
   const { value, warning } = await mutate((data) => {
-    const idx = data.prompts.findIndex((p) => p.id === id);
+    const idx = data.prompts.findIndex((p) => p.id === id && isActive(p));
     if (idx === -1) return { value: null, write: false };
     const existing = data.prompts[idx]!;
     previous = existing;
@@ -1298,7 +1371,7 @@ export async function importData(
   return warning ? { ...value, warning } : value;
 }
 
-// --- Bulk actions (one atomic write; the caller keeps the returned snapshot for Undo) --------
+// Bulk actions (one atomic write; the caller keeps the returned snapshot for Undo)
 
 export type BulkOp =
   | { kind: 'trash' }

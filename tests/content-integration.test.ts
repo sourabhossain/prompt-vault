@@ -211,6 +211,40 @@ describe('typed trigger', () => {
     expect(types()).not.toContain('RECORD_USAGE'); // not reported as an insertion
   });
 
+  it('copies through a hidden field when the Clipboard API is refused (PV-109)', async () => {
+    await seed();
+    navigator.clipboard.writeText = vi.fn(async () => {
+      throw new DOMException('Denied', 'NotAllowedError');
+    });
+    const selected: string[] = [];
+    vi.spyOn(HTMLTextAreaElement.prototype, 'select').mockImplementation(function (
+      this: HTMLTextAreaElement,
+    ) {
+      selected.push(this.value);
+    });
+    const exec = vi.fn((command: string) => command === 'copy');
+    Object.defineProperty(document, 'execCommand', { configurable: true, value: exec });
+    try {
+      startContentScript();
+      const el = textarea();
+      typeInto(el, 'Note: //greet');
+      await waitFor(() => items().length === 1);
+      key('Enter');
+      typeInto(el, 'Note: //greetQQ');
+      await waitFor(() => exec.mock.calls.length === 1);
+      await tick(20);
+      expect(selected).toEqual(['Hello there!']);
+      expect(toastText()).toContain('Copied. Paste it anywhere.');
+      expect(document.activeElement).toBe(el);
+      expect(el.value).toBe('Note: //greetQQ');
+      expect(
+        document.querySelectorAll('body > div, html > div:not([data-prompt-vault-host])'),
+      ).toHaveLength(0);
+    } finally {
+      delete (document as { execCommand?: unknown }).execCommand;
+    }
+  });
+
   it('moving the caret before the prompt arrives leaves the caret there and copies the prompt', async () => {
     await seed();
     startContentScript();
@@ -253,6 +287,20 @@ describe('typed trigger', () => {
     expect(el.value).toBe('//');
   });
 
+  it('gives Tab back to the page once the caret has left the trigger (PV-114)', async () => {
+    await seed();
+    startContentScript();
+    const el = textarea();
+    typeInto(el, 'Note //greet');
+    await waitFor(() => items().length === 1);
+    el.setSelectionRange(2, 2); // clicked back into "Note" before the list caught up
+    const ev = key('Tab');
+    expect(ev.defaultPrevented).toBe(false);
+    expect(popupVisible()).toBe(false);
+    await tick(40);
+    expect(el.value).toBe('Note //greet');
+  });
+
   it('never accepts with Enter when acceptKeys is "tab"', async () => {
     await seed({ acceptKeys: 'tab' });
     startContentScript();
@@ -279,6 +327,24 @@ describe('typed trigger', () => {
     expect(popupVisible()).toBe(false);
 
     typeInto(el, '//sum and //'); // a new trigger elsewhere reopens
+    await waitFor(() => popupVisible());
+  });
+
+  it('Escape stays in force with more than 256 characters before the caret (PV-108)', async () => {
+    await seed();
+    startContentScript();
+    const el = textarea();
+    const long = 'x'.repeat(300) + ' ';
+    typeInto(el, long + '//su');
+    await waitFor(() => popupVisible());
+    key('Escape');
+    expect(popupVisible()).toBe(false);
+
+    typeInto(el, long + '//sum');
+    await tick(80);
+    expect(popupVisible()).toBe(false);
+
+    typeInto(el, long + '//sum and //');
     await waitFor(() => popupVisible());
   });
 
@@ -780,7 +846,7 @@ describe('variables', () => {
     expect(popupVisible()).toBe(false);
   });
 
-  it('masks the clipboard preview and skips the form when {{clipboard}} is the only variable', async () => {
+  it('stops at the form with the clipboard masked even when {{clipboard}} is the only variable (PV-105)', async () => {
     await updateSettings({ focusIconMode: 'off' });
     await createPrompt({ title: 'Explain', body: 'Explain: {{clipboard}}' });
     startContentScript();
@@ -788,7 +854,40 @@ describe('variables', () => {
     typeInto(el, '//explain');
     await waitFor(() => items().length === 1);
     key('Tab');
+    await waitFor(() => query('.pv-form').length === 1);
+    expect(el.value).toBe('//explain');
+    expect(shadow().textContent).not.toContain('CLIPBOARD');
+    shadow().querySelector<HTMLFormElement>('.pv-form')!.requestSubmit();
     await waitFor(() => el.value === 'Explain: CLIPBOARD');
+  });
+
+  it('says so when the clipboard is empty (PV-105)', async () => {
+    await updateSettings({ focusIconMode: 'off' });
+    await createPrompt({ title: 'Explain', body: 'Explain: {{clipboard}}' });
+    clipboard.read = '';
+    startContentScript();
+    const el = textarea();
+    typeInto(el, '//explain');
+    await waitFor(() => items().length === 1);
+    key('Tab');
+    await waitFor(() => query('.pv-form-note').length === 1);
+    expect(shadow().querySelector('.pv-form-note')!.textContent).toContain('empty');
+  });
+
+  it('copies filled text as is, even when a value contains {{cursor}} (PV-113)', async () => {
+    await updateSettings({ focusIconMode: 'off' });
+    await createPrompt({ title: 'Explain', body: 'Explain: {{clipboard}} ({{tone=calm}})' });
+    clipboard.read = 'put {{cursor}} here';
+    startContentScript();
+    const el = textarea();
+    typeInto(el, '//explain');
+    await waitFor(() => items().length === 1);
+    key('Tab');
+    await waitFor(() => query('.pv-form').length === 1);
+    el.remove(); // the page swapped its editor out while the form was open
+    shadow().querySelector<HTMLFormElement>('.pv-form')!.requestSubmit();
+    await waitFor(() => clipboard.written.length === 1);
+    expect(clipboard.written).toEqual(['Explain: put {{cursor}} here (calm)']);
   });
 
   it('respects the managed "disable clipboard variable" policy', async () => {
@@ -901,6 +1000,19 @@ describe('isolation from host-page key handlers (ChatGPT-style "type to focus")'
     shadow().querySelector<HTMLFormElement>('.pv-form')!.requestSubmit();
     await waitFor(() => composer.value === 'Dear Karim');
     expect(document.activeElement).toBe(composer);
+  });
+
+  it('ignores messages that do not come from this extension (PV-117)', async () => {
+    await seed();
+    startContentScript();
+    const el = textarea();
+    el.focus();
+    el.setSelectionRange(0, 0);
+    expect(await fake.sendToContent({ type: 'OPEN_BROWSE' }, { id: 'another-extension' })).toBe(
+      undefined,
+    );
+    await tick(40);
+    expect(query('.pv-browse-search')).toHaveLength(0);
   });
 
   it('browse search typing is isolated too and still filters', async () => {
@@ -1032,6 +1144,32 @@ describe('messages from the popup / side panel / commands', () => {
     const res = await fake.sendToContent({ type: 'INSERT_PROMPT', id: prompt.id });
     expect(res).toEqual({ ok: true });
     await waitFor(() => el.value === 'Start: Regards');
+  });
+
+  it('{{@Selection}} in any letter case uses the selected text (PV-111)', async () => {
+    await seed();
+    startContentScript();
+    const el = textarea();
+    typeInto(el, 'fix this');
+    el.setSelectionRange(4, 8);
+    const { prompt } = await createPrompt({ title: 'Quote', body: '[{{@Selection}}]' });
+    expect(await fake.sendToContent({ type: 'INSERT_PROMPT', id: prompt.id })).toEqual({
+      ok: true,
+    });
+    await new Promise((r) => setTimeout(r, 200));
+    expect(el.value).toContain('[this]');
+  });
+
+  it('never reads selected text from a one-time-code field (PV-112)', async () => {
+    const { currentSelectionText } = await import('../src/content/surface');
+    const otp = document.createElement('input');
+    otp.name = 'otpInput';
+    otp.value = '123456';
+    document.body.append(otp);
+    otp.focus();
+    otp.setSelectionRange(0, 6);
+    expect(currentSelectionText()).toBe('');
+    otp.remove();
   });
 
   it('INSERT_PROMPT reports no-field when nothing editable is focused', async () => {

@@ -1,4 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
+import { readManagedPolicy as readManagedPolicyForTest } from '../src/shared/storage';
+import { saveLastValues as saveLastValuesForTest } from '../src/shared/localData';
 import {
   blockDependents,
   composeTemplate,
@@ -22,6 +24,7 @@ import {
   promptsToCsv,
   promptsToMarkdown,
   rowsFromCsv,
+  uncsvCell,
 } from '../src/shared/csv';
 import {
   buildPrompt,
@@ -318,6 +321,20 @@ describe('diff', () => {
 });
 
 describe('csv', () => {
+  it('keeps a leading apostrophe that is part of the text (PV-125)', () => {
+    for (const v of ['=x', "'=x", "''+1", "'plain", 'plain'])
+      expect(uncsvCell(parseCsv(csvCell(v))[0]![0]!)).toBe(v);
+  });
+
+  it('keeps the device-only flag through a CSV round trip (PV-124)', () => {
+    const prompts = [mk('a', { body: 'private', localOnly: true }), mk('b', { body: 'shared' })];
+    const rows = parseCsv(
+      promptsToCsv(prompts, [{ id: 'general', name: 'General', createdAt: 0 }]),
+    );
+    const back = rowsFromCsv(rows.slice(1), guessMapping(rows[0]!));
+    expect(back.map((r) => r.localOnly)).toEqual([true, false]);
+  });
+
   it('neutralizes formulas and round-trips', () => {
     expect(csvCell('=SUM(A1)')).toBe(`"'=SUM(A1)"`);
     expect(csvCell('say "hi"')).toBe('"say ""hi"""');
@@ -515,6 +532,27 @@ describe('extras store', () => {
     expect(fake.sync.__store.has(STORAGE_KEYS.meta)).toBe(false);
   });
 
+  it('never loses a block made device-only when the device-only write fails (PV-101)', async () => {
+    await mutateExtras((x) => {
+      x.blocks.push(block('b', 'KEEP-THIS-BLOCK'));
+      return { value: null };
+    });
+    const realSet = fake.local.set.bind(fake.local);
+    fake.local.set = async (obj: Record<string, unknown>) => {
+      if (STORAGE_KEYS.extrasLocal in obj) throw new Error('local write failed');
+      return realSet(obj);
+    };
+    await expect(
+      mutateExtras((x) => {
+        x.blocks[0]!.localOnly = true;
+        return { value: null };
+      }),
+    ).rejects.toThrow();
+    fake.local.set = realSet;
+    const x = await readExtras();
+    expect(x.blocks.map((b) => b.body)).toEqual(['KEEP-THIS-BLOCK']);
+  });
+
   it('recovers from a torn synced record with the last good copy', async () => {
     await mutateExtras((x) => {
       x.workspaces.push({ id: 'w', name: 'Work', createdAt: 1 });
@@ -552,6 +590,69 @@ describe('extras store', () => {
     });
     expect(syncText()).not.toContain('Work');
     expect((await readExtras()).workspaces).toHaveLength(1);
+  });
+
+  it('never remembers a secret-looking value for next time (PV-121)', async () => {
+    installFakeChrome();
+    await saveLastValuesForTest('p1', {
+      topic: 'Quarterly plan',
+      password: 'hunter2hunter2',
+      apiKey: 'abc',
+      note: 'card 4111 1111 1111 1111',
+    });
+    const raw = JSON.stringify(await chrome.storage.local.get(null));
+    expect(raw).toContain('Quarterly plan');
+    expect(raw).not.toContain('hunter2');
+    expect(raw).not.toContain('4111');
+    expect(raw).not.toContain('apiKey');
+  });
+
+  it('a failed managed-policy read keeps the last good policy (PV-120)', async () => {
+    const fake = installFakeChrome();
+    await fake.managed.set({ forcedBlocklist: ['corp.example'], disableSync: true });
+    expect(await readManagedPolicyForTest()).toMatchObject({ disableSync: true });
+    const get = fake.managed.get;
+    fake.managed.get = (async () => {
+      throw new Error('transient');
+    }) as typeof get;
+    expect(await readManagedPolicyForTest()).toEqual({
+      disableSync: true,
+      forcedBlocklist: ['corp.example'],
+    });
+    fake.managed.get = get;
+  });
+
+  it('managed disableSync carries the synced extras over, then removes them from sync (PV-102)', async () => {
+    await mutateExtras((x) => {
+      x.workspaces.push({ id: 'w', name: 'Work', createdAt: 1 });
+      return { value: null };
+    });
+    fake.managed.__store.set('disableSync', true);
+    expect((await readExtras()).workspaces.map((w) => w.name)).toEqual(['Work']);
+    await mutateExtras((x) => {
+      x.workspaces.push({ id: 'w2', name: 'Home', createdAt: 2 });
+      return { value: null };
+    });
+    expect(syncText()).not.toContain('Work');
+    expect(fake.sync.__store.has(STORAGE_KEYS.extrasMeta)).toBe(false);
+    expect((await readExtras()).workspaces.map((w) => w.name)).toEqual(['Work', 'Home']);
+  });
+
+  it('managed disableSync library: first read uses the synced copy, first write moves it (PV-102)', async () => {
+    const { createPrompt, listPrompts } = await import('../src/shared/storage');
+    await createPrompt({ title: 'Synced before policy', body: 'b' });
+    for (const k of [...fake.local.__store.keys()]) fake.local.__store.delete(k);
+    fake.managed.__store.set('disableSync', true);
+    expect((await listPrompts()).map((p) => p.title)).toEqual(['Synced before policy']);
+    await createPrompt({ title: 'After policy', body: 'c' });
+    expect(fake.sync.__store.has(STORAGE_KEYS.meta)).toBe(false);
+    expect([...fake.sync.__store.keys()].some((k) => k.startsWith(STORAGE_KEYS.chunkPrefix))).toBe(
+      false,
+    );
+    expect((await listPrompts()).map((p) => p.title).sort()).toEqual([
+      'After policy',
+      'Synced before policy',
+    ]);
   });
 
   it('write: false skips the write', async () => {

@@ -1,4 +1,5 @@
 import { clipboardText } from '../shared/clipboard';
+import { copyWithSelection } from './copy';
 import { DEFAULT_SETTINGS, STORAGE_KEYS } from '../shared/constants';
 import { t, uiLocale } from '../shared/i18n';
 import type { TabMessage, TabResponse } from '../shared/messages';
@@ -31,7 +32,8 @@ import { resolvePageTheme } from './ui/theme';
 import { shortcutKey } from '../shared/shortcut';
 
 // The content-script brain. Injected into every frame (all_frames), it stays fully lazy:
-//   - load: three passive listeners (input, focusin, compositionend) + a message listener.
+//   - load: passive listeners (input, beforeinput, focusin, compositionend, and timestamp-only
+//     keydown/composition/paste/drop listeners) + a message listener.
 //   - first input/focus on an editable surface: the first worker request (settings).
 //   - first trigger/browse: the Shadow DOM host. Prompt data arrives as summaries; a prompt's
 //     full text is fetched only when the user picks it.
@@ -43,6 +45,14 @@ const FILTER_DEBOUNCE_MS = 40;
 
 /** Where a picked prompt goes: into a field (replacing the trigger text) or the clipboard. */
 type Target = { kind: 'field'; surface: Surface; match: TriggerMatch } | { kind: 'copy' };
+
+interface DismissedTrigger {
+  el: HTMLElement;
+  /** Up to 32 characters before the trigger. */
+  context: string;
+  /** The context runs from the start of the field, so the trigger's position is exact. */
+  fromStart: boolean;
+}
 
 interface State {
   disabled: boolean;
@@ -65,8 +75,12 @@ interface State {
   iconSurface: Surface | null;
   iconBlurTimer: number | undefined;
   filterTimer: number | undefined;
-  /** Escape-dismissed trigger position, so the next keystroke doesn't instantly reopen it. */
-  dismissed: { el: HTMLElement; key: string; start: number } | null;
+  /**
+   * The Escape-dismissed trigger, so the next keystroke doesn't instantly reopen it. Kept as the
+   * text just before the trigger: positions shift once the field has more text than the
+   * 256-character window that textBefore reads.
+   */
+  dismissed: DismissedTrigger | null;
   /** True while a pick is being resolved (prevents double-inserts on key repeat). */
   busy: boolean;
   /** True while Enter/Tab waits for a fresh list (see acceptAfterRefresh). */
@@ -94,8 +108,6 @@ const state: State = {
   busy: false,
   refreshing: false,
 };
-
-// --- Settings ----------------------------------------------------------------------------
 
 /** How long to wait before asking a worker that missed a request (it may be starting up). */
 const SETTINGS_RETRY_MS = 150;
@@ -156,8 +168,6 @@ function focusIconEnabledHere(): boolean {
   return !!s && focusIconAllowsHost(s.focusIconMode, s.focusIconAllowlist, pageHostname());
 }
 
-// --- Popup lifecycle -----------------------------------------------------------------------
-
 function ensurePopup(near: Element | null): SuggestionPopup {
   if (!state.popup) {
     state.popup = new SuggestionPopup();
@@ -199,12 +209,28 @@ function restoreAnchor(): void {
   state.anchor?.restore();
 }
 
-function dismissKey(text: string, match: TriggerMatch): string {
+/** The window textBefore reads; shorter text is the whole field up to the caret. */
+const TEXT_WINDOW = 256;
+
+function dismissalOf(el: HTMLElement, text: string, match: TriggerMatch): DismissedTrigger {
   const start = text.length - match.removeBefore;
-  return `${start}:${text.slice(Math.max(0, start - 32), start)}`;
+  const from = Math.max(0, start - 32);
+  return {
+    el,
+    context: text.slice(from, start),
+    fromStart: from === 0 && text.length < TEXT_WINDOW,
+  };
 }
 
-// --- Typed trigger -------------------------------------------------------------------------
+/** Where the dismissed trigger starts in `text` now, or -1 once it is gone. */
+function dismissedStart(text: string): number {
+  const d = state.dismissed;
+  if (!d) return -1;
+  const needle = d.context + trigger();
+  if (d.fromStart) return text.startsWith(needle) ? d.context.length : -1;
+  const at = text.lastIndexOf(needle);
+  return at === -1 ? -1 : at + d.context.length;
+}
 
 /** Returns true only when it rendered a list for the text in the field right now. */
 async function update(surface: Surface): Promise<boolean> {
@@ -226,7 +252,7 @@ async function update(surface: Surface): Promise<boolean> {
     const dismissedHere =
       !!spaced &&
       state.dismissed?.el === el &&
-      state.dismissed.start === text.length - spaced.removeBefore;
+      dismissedStart(text) === text.length - spaced.removeBefore;
     if (spaced && !dismissedHere && /^\S+ $/.test(spaced.query)) {
       const keyword = shortcutKey(spaced.query.slice(0, -1));
       if (state.shortcuts === null || state.shortcuts.has(keyword)) {
@@ -245,11 +271,7 @@ async function update(surface: Surface): Promise<boolean> {
     closePopup();
     return false;
   }
-  if (
-    state.dismissed &&
-    state.dismissed.el === el &&
-    state.dismissed.key === dismissKey(text, match)
-  ) {
+  if (state.dismissed?.el === el && dismissedStart(text) === text.length - match.removeBefore) {
     return false; // the user pressed Escape on this trigger; stay closed until it changes
   }
   state.dismissed = null;
@@ -317,7 +339,6 @@ function scheduleUpdate(surface: Surface): void {
   state.filterTimer = window.setTimeout(() => void update(surface), FILTER_DEBOUNCE_MS);
 }
 
-// --- Real user input only ----------------------------------------------------------------------
 // Page scripts can dispatch synthetic input/keydown events (isTrusted === false) at their own
 // fields, or at our shadow host while browse or the form is open. If those counted, any page
 // could type "//", press Tab and read prompt bodies back out of its own field, or submit the
@@ -335,11 +356,34 @@ function isUserEvent(ev: Event): boolean {
   return ev.isTrusted || acceptSyntheticEvents;
 }
 
+// A page can also call document.execCommand('insertText') on its own field: the browser then
+// fires trusted input events with no key press behind them, so isTrusted alone would let a page
+// type "//<shortcut> " and read the expansion back. Field changes count only right after real
+// typing, composition, paste or drop in that same field.
+const USER_INPUT_WINDOW_MS = 1000;
+let lastUserInput: { target: EventTarget | null; at: number } = { target: null, at: -Infinity };
+
+function noteUserInput(ev: Event): void {
+  if (ev.isTrusted) lastUserInput = { target: eventTarget(ev), at: performance.now() };
+}
+
+function followsUserInput(target: EventTarget | null): boolean {
+  if (acceptSyntheticEvents) return true;
+  if (performance.now() - lastUserInput.at > USER_INPUT_WINDOW_MS) return false;
+  const from = lastUserInput.target;
+  return (
+    from === target ||
+    (from instanceof Node &&
+      target instanceof Node &&
+      (from.contains(target) || target.contains(from)))
+  );
+}
+
 async function onInput(ev: Event): Promise<void> {
   if (!isUserEvent(ev)) return;
   if ((ev as InputEvent).isComposing) return; // IME composition: wait for compositionend
   const target = eventTarget(ev);
-  if (!isEditableTarget(target)) return;
+  if (!isEditableTarget(target) || !followsUserInput(target)) return;
   if (state.popup?.contains(ev)) return; // typing inside our own UI
   await onEditableChange(target);
 }
@@ -355,6 +399,7 @@ function onBeforeInput(ev: Event): void {
   if (!(ev as InputEvent).inputType?.startsWith('insert')) return;
   const target = eventTarget(ev);
   if (!(target instanceof Element) || !target.closest('[data-slate-editor="true"]')) return;
+  if (!followsUserInput(target)) return;
   if (!isEditableTarget(target) || state.popup?.contains(ev)) return;
   // Slate's own listener runs after this one; look once the event is over.
   window.setTimeout(() => {
@@ -384,8 +429,7 @@ function forgetDismissedIfGone(surface: Surface): void {
   const d = state.dismissed;
   if (!d || d.el !== surfaceElement(surface)) return;
   const text = textBefore(surface);
-  const seq = trigger();
-  if (text === null || text.slice(d.start, d.start + seq.length) !== seq) state.dismissed = null;
+  if (text === null || dismissedStart(text) === -1) state.dismissed = null;
 }
 
 async function onCompositionEnd(ev: Event): Promise<void> {
@@ -396,8 +440,6 @@ async function onCompositionEnd(ev: Event): Promise<void> {
   const surface = resolveSurface(target, ceEnabled());
   if (surface) scheduleUpdate(surface);
 }
-
-// --- Picking, variables, insertion ----------------------------------------------------------
 
 async function pick(summary: PromptSummary, target: Target): Promise<void> {
   if (state.busy) return;
@@ -432,12 +474,12 @@ async function resolveAndInsert(
   lastValues: Record<string, string>,
   target: Target,
 ): Promise<void> {
+  const parsed = parseVariables(prompt.body);
   // {{@selection}}: read once, now, because the form and insertion change the selection. Only
   // read when the prompt asks for it.
-  const selection = /\{\{\s*@selection\s*\}\}/.test(prompt.body)
+  const selection = parsed.builtins.includes('selection')
     ? currentSelectionText().slice(0, SELECTION_MAX)
     : '';
-  const parsed = parseVariables(prompt.body);
   let clipboard = '';
   let note: string | null = null;
   if (parsed.hasClipboard) {
@@ -445,9 +487,12 @@ async function resolveAndInsert(
     clipboard = res.text;
     if (res.denied)
       note = state.clipboardDisabled ? t('noteClipboardPolicy') : t('noteClipboardDenied');
+    else if (clipboard === '') note = t('noteClipboardEmpty');
   }
 
-  if (parsed.fields.length === 0 && note === null) {
+  // A prompt that reads the clipboard always stops at the form, with the clipboard masked, so
+  // nothing copied (a password, a code) lands in the page without a look first.
+  if (parsed.fields.length === 0 && !parsed.hasClipboard) {
     finish(prompt, target, { clipboard, selection });
     return;
   }
@@ -645,12 +690,17 @@ function watchUserActions(): void {
   }
 }
 
-async function copyText(text: string): Promise<boolean> {
+/**
+ * Put text on the clipboard. Filled text is copied as is (a value may legitimately contain
+ * "{{cursor}}"); a raw template has its {{cursor}} marker removed first.
+ */
+async function copyText(text: string, template = false): Promise<boolean> {
+  const value = template ? clipboardText(text) : text;
   try {
-    await navigator.clipboard.writeText(clipboardText(text));
+    await navigator.clipboard.writeText(value);
     return true;
   } catch {
-    return false;
+    return copyWithSelection(value);
   }
 }
 
@@ -686,7 +736,7 @@ function applyCursorOffset(surface: Surface, text: string, cursorOffset: number)
   for (let i = 0; i < back; i++) sel.modify('move', 'backward', 'character');
 }
 
-// --- Keyboard + page listeners (attached once, on first popup) -------------------------------
+// Keyboard + page listeners (attached once, on first popup)
 
 /**
  * The list on screen was built for an earlier query: the user typed faster than the debounced
@@ -696,6 +746,12 @@ function applyCursorOffset(surface: Surface, text: string, cursorOffset: number)
 function isStale(surface: Surface, match: TriggerMatch): boolean {
   const text = textBefore(surface);
   return text === null || !text.endsWith(match.consumed);
+}
+
+/** A trigger is still right before the caret (the user did not click or arrow away from it). */
+function triggerAtCaret(surface: Surface): boolean {
+  const text = textBefore(surface);
+  return text !== null && !!matchTrigger(text, trigger(), { allowSpaces: state.listHasResults });
 }
 
 /**
@@ -744,6 +800,11 @@ function onKeyDown(ev: KeyboardEvent): void {
       closePopup();
       return;
     }
+    // The caret left the trigger before the list caught up: the key is the page's again.
+    if (!state.refreshing && isStale(surface, match) && !triggerAtCaret(surface)) {
+      closePopup();
+      return;
+    }
   }
   if ((ev.key === 'Enter' || ev.key === 'Tab') && state.refreshing) {
     // A second Enter/Tab while the fresh list loads: never let it reach the page (it would send
@@ -787,12 +848,7 @@ function onKeyDown(ev: KeyboardEvent): void {
       consume();
       if (surface && match) {
         const text = textBefore(surface);
-        if (text !== null)
-          state.dismissed = {
-            el: surfaceElement(surface),
-            key: dismissKey(text, match),
-            start: text.length - match.removeBefore,
-          };
+        if (text !== null) state.dismissed = dismissalOf(surfaceElement(surface), text, match);
       }
       closePopup();
       break;
@@ -835,8 +891,6 @@ function detachPopupListeners(): void {
   window.removeEventListener('scroll', onViewportChange, { capture: true });
   window.removeEventListener('resize', onViewportChange);
 }
-
-// --- Focus icon + browse ----------------------------------------------------------------------
 
 function showFieldIcon(surface: Surface): void {
   const el = surfaceElement(surface);
@@ -883,7 +937,7 @@ async function openBrowse(surface: Surface | null): Promise<void> {
       onTogglePin: (p) => call('SET_PINNED', { id: p.id, pinned: !p.pinned }),
       onCopy: async (p) => {
         const res = await call('GET_PROMPT', { id: p.id });
-        return res?.prompt ? copyText(res.prompt.body) : false;
+        return res?.prompt ? copyText(res.prompt.body, true) : false;
       },
       onCreate: (query) => {
         send('CREATE_FROM_QUERY', { title: query });
@@ -918,8 +972,6 @@ async function onFocusIn(ev: FocusEvent): Promise<void> {
   if (surface) showFieldIcon(surface);
 }
 
-// --- Messages from the worker / popup / side panel -----------------------------------------------
-
 /** This frame owns the keyboard focus (and it isn't just the frame hosting a focused iframe). */
 function frameHasFocus(): boolean {
   if (!document.hasFocus()) return false;
@@ -935,9 +987,11 @@ function focusedSurface(): Surface | null {
 
 function onTabMessage(
   message: TabMessage,
-  _sender: unknown,
+  sender: { id?: string } | undefined,
   sendResponse: (r: TabResponse) => void,
 ): boolean {
+  // Only this extension can message a content script, but check anyway (defense in depth).
+  if (sender?.id !== chrome.runtime.id) return false;
   if (message?.type === 'OPEN_BROWSE') {
     if (!frameHasFocus()) return false; // another frame answers
     void ensureInitialized().then((ok) => {
@@ -1011,7 +1065,6 @@ function onTabMessage(
   return false;
 }
 
-// --- Event guard -------------------------------------------------------------------------------
 // Pages may react to keys or focus changes at the document level (e.g. ChatGPT-style "type
 // anywhere to focus the composer"). Because our UI sits in a closed shadow root, such pages
 // see focus on a plain <div> and redirect the keystroke into their own editor. These window
@@ -1071,8 +1124,7 @@ function detachGuard(): void {
   window.removeEventListener('mousedown', onPointerGuard, { capture: true });
 }
 
-// --- Start ---------------------------------------------------------------------------------------
-
+const USER_INPUT_EVENTS = ['keydown', 'compositionstart', 'compositionend', 'paste', 'drop'];
 const onInputListener = (ev: Event): void => void onInput(ev);
 const onBeforeInputListener = (ev: Event): void => onBeforeInput(ev);
 const onFocusListener = (ev: Event): void => void onFocusIn(ev as FocusEvent);
@@ -1085,6 +1137,9 @@ export function startContentScript(): void {
   if (started) return;
   started = true;
   attachGuard();
+  for (const type of USER_INPUT_EVENTS) {
+    document.addEventListener(type, noteUserInput, { passive: true, capture: true });
+  }
   document.addEventListener('input', onInputListener, { passive: true, capture: true });
   document.addEventListener('beforeinput', onBeforeInputListener, { passive: true, capture: true });
   document.addEventListener('focusin', onFocusListener, { passive: true, capture: true });
@@ -1111,6 +1166,9 @@ export function stopContentScript(): void {
   detachGuard();
   document.removeEventListener('input', onInputListener, { capture: true });
   document.removeEventListener('beforeinput', onBeforeInputListener, { capture: true });
+  for (const type of USER_INPUT_EVENTS) {
+    document.removeEventListener(type, noteUserInput, { capture: true });
+  }
   document.removeEventListener('focusin', onFocusListener, { capture: true });
   document.removeEventListener('compositionend', onCompositionListener, { capture: true });
   detachPopupListeners();

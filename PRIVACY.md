@@ -55,8 +55,8 @@ to us, and contains no analytics or third-party code.**
   Nothing is sent anywhere to perform this check. Do not store payment card data, passwords or
   other credentials in prompts. Use a password manager for those.
 - **Clipboard.** The clipboard is read **only** when you insert a prompt that contains the
-  `{{clipboard}}` placeholder, at that moment, as part of your action. The preview in the
-  fill-in form is **masked** until you choose **Show**. The clipboard is written only when you
+  `{{clipboard}}` placeholder, at that moment, as part of your action. Such a prompt always
+  opens the fill-in form first, and its preview is **masked** until you choose **Show**. The clipboard is written only when you
   choose **Copy**, or as a fallback when a page does not accept inserted text. The extension
   never watches the clipboard in the background. Because the read happens in the page you are
   typing in, Chrome may ask whether _that site_ can see copied text; if you block it, the
@@ -64,15 +64,23 @@ to us, and contains no analytics or third-party code.**
 - **Selected text.** **Save selection to Prompt Vault** (right-click menu, keyboard shortcut or
   the popup's capture button) opens Quick Capture with the selected text, only when you choose
   it. The page address is saved with the prompt only if you switch on **Keep the page it came
-  from**, and then without anything after `?` or `#`, which often carry tokens. A prompt that
-  contains `{{@selection}}` reads the selected text on the page at the moment you insert it.
+  from**, and then without anything after `?` or `#`, which often carry tokens. An unsaved
+  capture is kept on this device for at most 7 days. A prompt that contains `{{@selection}}`
+  reads the selected text on the page at the moment you insert it. Selected text is never read
+  from password or one-time-code fields. On a site your administrator has disabled, Quick
+  Capture opens empty and takes nothing from the page.
+- **Page address in prompts.** `{{@url}}` inserts the page address without anything after `?`
+  or `#`; only `{{@url:full}}` inserts the whole address.
 - **Global variables are not a password manager.** Values such as your name or company are
   stored like prompts, unencrypted. Prompt Vault warns you if a value looks like a password or
   key. Never store passwords, API keys or card numbers there.
 - **Prompt packs** are for sharing and leave out device-only prompts and blocks, usage data,
   history and variable values.
+- **Remember values** never stores a value from a field named like a password, PIN, one-time
+  code, token or API key, or a value that looks like a card number or key.
 - **CSV export** puts an apostrophe before cells that start with `=`, `+`, `-` or `@`, so a
-  spreadsheet cannot run them as formulas.
+  spreadsheet cannot run them as formulas. Its **Device only** column keeps that setting, so a
+  device-only prompt stays off Chrome Sync when the file is imported again.
 
 ## Optional features
 
@@ -97,7 +105,9 @@ to us, and contains no analytics or third-party code.**
 If your organization manages your browser, an administrator can set policies through
 `chrome.storage.managed`: turn off sync for prompts, force sites onto the blocklist, turn off
 **Remember values**, or turn off the `{{clipboard}}` placeholder. These policies are read-only
-for the extension and only ever **reduce** what it does.
+for the extension and only ever **reduce** what it does. When sync is turned off by policy,
+Prompt Vault moves the library that was already in Chrome Sync to this device on first use and
+then removes it from Chrome Sync. If a policy read fails, the last policy read is kept.
 
 ## Permissions and why they are needed
 

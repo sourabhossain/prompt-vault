@@ -1,5 +1,5 @@
 import { TRASH_RETENTION_DAYS } from '../shared/constants';
-import { plural, t } from '../shared/i18n';
+import { isBangla, plural, t } from '../shared/i18n';
 import { encodeShareCode } from '../shared/importExport';
 import { pushRecentSearch, readHistory, readRecentSearches } from '../shared/localData';
 import {
@@ -267,6 +267,9 @@ function listPane(ctx: OptionsContext): HTMLElement {
     bulkHost.replaceChildren(bulkBar(ctx, fill) ?? '');
   };
   // Recent searches (device-local; follow the usage-history switch in Settings > Privacy).
+  // The datalist goes in the returned tree below: it must be in the document for the search
+  // box's `list` attribute to find it.
+  let recentList: HTMLElement | null = null;
   if (state.settings.historyEnabled) {
     const listId = 'pv-recent-searches';
     const datalist = h('datalist', { attrs: { id: listId } });
@@ -274,7 +277,7 @@ function listPane(ctx: OptionsContext): HTMLElement {
     void readRecentSearches().then((recent) =>
       datalist.replaceChildren(...recent.map((q) => h('option', { attrs: { value: q } }))),
     );
-    results.before(datalist);
+    recentList = datalist;
   }
   search.addEventListener('input', () => {
     window.clearTimeout(timer);
@@ -454,6 +457,7 @@ function listPane(ctx: OptionsContext): HTMLElement {
         { class: 'search-wrap' },
         h('span', { class: 'search-icon', attrs: { 'aria-hidden': 'true' } }, searchIcon(document)),
         search,
+        recentList,
       ),
       controls,
       state.view === 'trash' ? null : tagChips(ctx),
@@ -518,9 +522,12 @@ function bulkBar(ctx: OptionsContext, refill: () => void): HTMLElement | null {
       toast(message, { tone: 'info' });
       return;
     }
-    void offerUndo(message, { kind: 'prompts', before: res.before, after: res.after });
-    if (res.shortcutsDropped?.length)
-      toast(t('bulkShortcutsDropped', res.shortcutsDropped.join(', ')));
+    // One toast at a time: a separate "shortcuts dropped" toast would be replaced by the Undo
+    // toast at once, so the notice rides in the Undo toast's message.
+    const dropped = res.shortcutsDropped?.length
+      ? `${isBangla() ? '।' : '.'} ${t('bulkShortcutsDropped', res.shortcutsDropped.join(', '))}`
+      : '';
+    void offerUndo(message + dropped, { kind: 'prompts', before: res.before, after: res.after });
   }
 
   const count = h('span', {
@@ -798,9 +805,10 @@ async function save(
     localOnly: data.localOnly,
     workspace: data.workspace ?? '',
   };
-  if (prompt) {
-    const res = await updatePrompt(prompt.id, fields);
-    ctx.note(res.warning);
+  const updated = prompt ? await updatePrompt(prompt.id, fields) : null;
+  const savedAsNew = prompt !== null && updated?.prompt === null;
+  if (prompt && updated?.prompt) {
+    ctx.note(updated.warning);
     history = { id: prompt.id, versions: await readHistory(prompt.id) };
   } else {
     const res = await createPrompt(fields);
@@ -813,7 +821,9 @@ async function save(
   ctx.state.editorDirty = () => false;
   await ctx.reload();
   ctx.render();
-  toast(prompt ? t('toastSaved') : t('toastCreated'), { tone: 'ok' });
+  toast(savedAsNew ? t('toastSavedAsNew') : prompt ? t('toastSaved') : t('toastCreated'), {
+    tone: 'ok',
+  });
 }
 
 /**
@@ -891,6 +901,10 @@ function buildEditorPane(ctx: OptionsContext, prompt: Prompt | null): HTMLElemen
             if (!ok) return;
             const res = await updatePrompt(id, { body: d.body });
             ctx.note(res.warning);
+            if (!res.prompt) {
+              toast(t('toastReplaceGone'), { tone: 'error' });
+              return;
+            }
             state.creating = false;
             state.initial = null;
             state.editorDirty = () => false;

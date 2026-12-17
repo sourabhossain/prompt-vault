@@ -30,6 +30,10 @@ Write `{{name}}` in a prompt and Prompt Vault asks for it before inserting.
 | `{{name\|upper}}`                                           | The value in capitals (also `lower`, `capitalize`, `trim`)      |
 | `{{clipboard}}`, `{{cursor}}`, `{{@date}}`                  | Clipboard text, cursor position, today's date                   |
 | `{{@selection}}`                                            | The text selected on the page                                   |
+| `{{@url}}`, `{{@url:full}}`, `{{@title}}`                   | Page address (without `?` and `#` parts; `full` keeps them)     |
+
+A prompt with `{{clipboard}}` always opens the form first, with the clipboard text masked, so
+you can check what will be inserted. If the clipboard is empty, the form says so.
 
 ## 3. Save text from a page (Quick Capture)
 

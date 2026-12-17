@@ -86,3 +86,54 @@ describe('countGraphemes (grapheme-correct cursor math)', () => {
     expect(countGraphemes(tail)).toBe(2); // emoji + Bangla cluster
   });
 });
+
+describe('preview matches a real insert for yes/no fields (PV-106)', () => {
+  it('starts a yes/no field unchecked, so {{#if}} previews the same branch as the form', async () => {
+    const { previewFieldValue } = await import('../src/shared/variables');
+    const body = '{{#if formal}}Dear Sir{{else}}Hi{{/if}} {{agree:bool}}';
+    const values: Record<string, string> = {};
+    for (const f of parseVariables(body).fields) values[f.name] = previewFieldValue(f);
+    expect(fillVariables(body, { values }).text.trim()).toBe('Hi');
+    expect(previewFieldValue({ name: 'n', kind: 'text', default: '', options: [] })).toBe('[n]');
+  });
+});
+
+describe('required fields inside sections (PV-107)', () => {
+  it('a required field only counts while its section is switched on', async () => {
+    const { isFieldActive } = await import('../src/shared/variables');
+    const body =
+      '{{#if extra}}{{details!}}{{/if}}{{#unless short}}{{more!}}{{else}}{{brief}}{{/unless}}';
+    const fields = parseVariables(body).fields;
+    const details = fields.find((f) => f.name === 'details')!;
+    const more = fields.find((f) => f.name === 'more')!;
+    const brief = fields.find((f) => f.name === 'brief')!;
+    expect(isFieldActive(details, { extra: '' })).toBe(false);
+    expect(isFieldActive(details, { extra: 'yes' })).toBe(true);
+    expect(isFieldActive(more, { short: '' })).toBe(true);
+    expect(isFieldActive(more, { short: 'yes' })).toBe(false);
+    expect(isFieldActive(brief, { short: 'yes' })).toBe(true);
+    const both = parseVariables('{{#if a}}{{x!}}{{/if}} {{x}}').fields.find((f) => f.name === 'x')!;
+    expect(isFieldActive(both, { a: '' })).toBe(true);
+  });
+});
+
+describe('a field repeated many times (SEC-04)', () => {
+  it('parses and fills in linear time', () => {
+    const body = '{{a}}'.repeat(40000);
+    const start = performance.now();
+    const fields = parseVariables(body).fields;
+    const text = fillVariables(body, { values: { a: 'x' } }).text;
+    expect(performance.now() - start).toBeLessThan(1000);
+    expect(fields.map((f) => f.name)).toEqual(['a']);
+    expect(text).toBe('x'.repeat(40000));
+  });
+
+  it('keeps the section conditions of every use', async () => {
+    const { isFieldActive } = await import('../src/shared/variables');
+    const body = '{{#if a}}{{x!}}{{/if}}'.repeat(3) + '{{#unless b}}{{x}}{{/unless}}';
+    const x = parseVariables(body).fields.find((f) => f.name === 'x')!;
+    expect(isFieldActive(x, { a: '', b: 'yes' })).toBe(false);
+    expect(isFieldActive(x, { a: 'yes', b: 'yes' })).toBe(true);
+    expect(isFieldActive(x, { a: '', b: '' })).toBe(true);
+  });
+});

@@ -86,7 +86,7 @@ export interface FakeChrome {
   tabListeners: Set<(m: TabMessage, s: unknown, r: (x: unknown) => void) => boolean | void>;
   openedOptions: number;
   /** Deliver a message to the content script's runtime.onMessage listeners. */
-  sendToContent(message: TabMessage): Promise<unknown>;
+  sendToContent(message: TabMessage, sender?: { id?: string }): Promise<unknown>;
 }
 
 /** Install a fresh fake chrome on globalThis and reset the router cache. */
@@ -106,7 +106,7 @@ export function installFakeChrome(): FakeChrome {
     sent: [],
     tabListeners,
     openedOptions: 0,
-    sendToContent(message) {
+    sendToContent(message, sender = { id: 'test-extension' }) {
       return new Promise((resolve) => {
         let answered = false;
         const respond = (x: unknown): void => {
@@ -116,7 +116,7 @@ export function installFakeChrome(): FakeChrome {
           }
         };
         let async = false;
-        for (const l of tabListeners) if (l(message, {}, respond) === true) async = true;
+        for (const l of tabListeners) if (l(message, sender, respond) === true) async = true;
         if (!async) setTimeout(() => respond(undefined), 0);
       });
     },

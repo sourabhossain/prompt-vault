@@ -9,8 +9,13 @@ import type { Category, Prompt, Workspace } from './types';
 
 const FORMULA_START = /^[=+\-@\t\r]/;
 
+/** Starts like a formula, possibly behind apostrophes that are part of the text. */
+function formulaLike(value: string): boolean {
+  return FORMULA_START.test(value.replace(/^'+/, ''));
+}
+
 export function csvCell(value: string): string {
-  const safe = FORMULA_START.test(value) ? `'${value}` : value;
+  const safe = formulaLike(value) ? `'${value}` : value;
   return `"${safe.replace(/"/g, '""')}"`;
 }
 
@@ -22,6 +27,7 @@ export const CSV_COLUMNS = [
   'shortcut',
   'pinned',
   'workspace',
+  'device only',
 ] as const;
 export type CsvColumn = (typeof CSV_COLUMNS)[number];
 
@@ -43,6 +49,8 @@ export function promptsToCsv(
         p.shortcut ?? '',
         p.pinned ? 'yes' : '',
         p.workspace ? (ws.get(p.workspace) ?? '') : '',
+        // Kept, so importing the file again does not start syncing a device-only prompt.
+        p.localOnly ? 'yes' : '',
       ]
         .map(csvCell)
         .join(','),
@@ -92,7 +100,7 @@ export function parseCsv(text: string, maxRows = 20_001): string[][] {
 
 /** Undo csvCell's neutralizing apostrophe. */
 export function uncsvCell(value: string): string {
-  return value.startsWith("'") && FORMULA_START.test(value.slice(1)) ? value.slice(1) : value;
+  return value.startsWith("'") && formulaLike(value.slice(1)) ? value.slice(1) : value;
 }
 
 /** Guess which column holds which field from the header row. */
@@ -105,6 +113,7 @@ export function guessMapping(header: readonly string[]): Partial<Record<CsvColum
     shortcut: ['shortcut', 'keyword', 'abbreviation'],
     pinned: ['pinned', 'favorite', 'favourite', 'star'],
     workspace: ['workspace', 'project'],
+    'device only': ['device only', 'device-only', 'local only', 'this device'],
   };
   const out: Partial<Record<CsvColumn, number>> = {};
   header.forEach((h, idx) => {
@@ -123,6 +132,7 @@ export interface CsvRow {
   shortcut: string;
   pinned: boolean;
   workspace: string;
+  localOnly: boolean;
 }
 
 export function rowsFromCsv(
@@ -143,6 +153,7 @@ export function rowsFromCsv(
       shortcut: get(r, 'shortcut').trim(),
       pinned: /^(yes|true|1|x|হ্যাঁ)$/i.test(get(r, 'pinned').trim().normalize('NFC')),
       workspace: get(r, 'workspace').trim(),
+      localOnly: /^(yes|true|1|x|হ্যাঁ)$/i.test(get(r, 'device only').trim().normalize('NFC')),
     }))
     .filter((r) => r.body.trim() !== '');
 }

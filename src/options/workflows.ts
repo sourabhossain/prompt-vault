@@ -3,7 +3,7 @@ import { plural, t } from '../shared/i18n';
 import { resolveBody } from '../shared/resolve';
 import { isActive } from '../shared/storage';
 import type { Workflow, WorkflowRun, WorkflowStep } from '../shared/types';
-import { fillVariables, parseVariables } from '../shared/variables';
+import { fillVariables, parseVariables, previewFieldValue } from '../shared/variables';
 import { advance, back, isFinished, readRuns, saveRun, startRun } from '../shared/workflowRuns';
 import { actionButton } from '../shared/ui/actions';
 import { confirmDialog } from '../shared/ui/dialog';
@@ -256,7 +256,7 @@ function runner(ctx: OptionsContext, w: Workflow): HTMLElement {
   // defaults and stay visible as [name] so the user sees what still needs a value.
   const composed = resolveBody(stepText(ctx, step), env).text;
   const values: Record<string, string> = {};
-  for (const f of parseVariables(composed).fields) values[f.name] = f.default || `[${f.name}]`;
+  for (const f of parseVariables(composed).fields) values[f.name] = previewFieldValue(f);
   const out = h('textarea', {
     class: 'input',
     attrs: { rows: '8', 'aria-label': t('workflowStepText') },

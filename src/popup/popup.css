@@ -157,6 +157,19 @@ body[data-surface='sidepanel'] #app {
   box-shadow: none;
 }
 
+/* The customizable select draws its own chevron, so the room kept for the old one goes. */
+@supports (appearance: base-select) {
+  .controls .control {
+    padding-right: 8px;
+  }
+}
+
+/* The quiet look above must not hide keyboard focus (it outranks .control:focus). */
+.controls .control:focus {
+  border-color: var(--pv-accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--pv-accent) 15%, transparent);
+}
+
 .insights {
   font-size: var(--pv-fs-meta);
   color: var(--pv-fg-subtle);

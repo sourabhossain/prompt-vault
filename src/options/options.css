@@ -1046,6 +1046,8 @@ a.link {
 .tpl-card > .row:last-child {
   margin-top: auto;
   padding-top: var(--pv-space-1);
+  /* Longer labels (Bangla) wrap to a second line instead of running into the next card. */
+  flex-wrap: wrap;
 }
 
 .tpl-desc {
@@ -1072,7 +1074,34 @@ a.link {
   align-items: start;
 }
 
+/* The two columns already sit side by side, so each panel stacks its heading above its body
+   instead of splitting a half-width column again (which left a 140px editor). */
+.play-grid .panel {
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+}
+
+/* The left column is a flex stack that aligns its items to the start: span its width. */
+.play-grid > .stack > .panel {
+  align-self: stretch;
+}
+
+.play-grid .panel-body > .form-row,
+.play-grid .panel-body > .form-row > .input,
+.play-grid .panel-body > .form-row > select {
+  align-self: stretch;
+  max-width: none;
+}
+
+.play-grid .panel-body > .play-output,
+.play-grid .panel-body > .stack {
+  align-self: stretch;
+}
+
 .play-output {
+  /* Same face as the editor's preview: a <pre> would fall back to monospace, which spaces
+     Bangla letters apart. */
+  font-family: inherit;
   min-height: 160px;
   max-height: 60vh;
   overflow: auto;

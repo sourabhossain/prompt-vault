@@ -96,6 +96,11 @@ try {
   check("CSP allows connections only to 'self'", /connect-src 'self'(;|$)/.test(csp), csp);
   check('CSP has no remote or eval script source', !/script-src[^;]*(http|unsafe-eval)/.test(csp));
   check(
+    'CSP loads images and fonts only from the package',
+    /img-src 'self' data:(;|$)/.test(csp) && /font-src 'self' data:(;|$)/.test(csp),
+    csp,
+  );
+  check(
     'no sourcemaps or OS junk',
     !files.some((f) => /\.map$|\.DS_Store|Thumbs\.db|__MACOSX/.test(f)),
   );

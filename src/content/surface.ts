@@ -67,7 +67,8 @@ export function isSensitiveField(el: Element): boolean {
           (v): v is string => typeof v === 'string' && v !== '' && v.length <= MAX_LABEL_CHARS,
         )
       : [];
-  const hints = [...ids, ...labels];
+  // camelCase names ("otpInput", "cvvField") become "otp-Input" so the word boundaries match.
+  const hints = [...ids, ...labels].map((v) => v.replace(/([a-z0-9])([A-Z])/g, '$1-$2'));
   return hints.some((v) => SENSITIVE_NAME.test(v) || SENSITIVE_PIN.test(v));
 }
 
@@ -181,6 +182,7 @@ export function buildAnchor(surface: Surface): Anchor {
  */
 export function currentSelectionText(): string {
   const active = deepActiveElement();
+  if (active && isSensitiveField(active)) return '';
   const tf = asTextField(active);
   if (tf && tf.selectionStart !== null && tf.selectionEnd !== null) {
     const value = tf.value.slice(tf.selectionStart, tf.selectionEnd);

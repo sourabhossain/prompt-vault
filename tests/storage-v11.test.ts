@@ -9,10 +9,12 @@ import {
   saveLastValues,
 } from '../src/shared/localData';
 import {
+  createCategory,
   createPrompt,
   deletePrompt,
   emptyTrash,
   getSyncStatus,
+  listCategories,
   listPrompts,
   listTrash,
   purgePrompt,
@@ -179,5 +181,28 @@ describe('selection drafts', () => {
     expect((await readDraft())?.truncated).toBe(false);
     expect((await saveDraft('x'.repeat(MAX_DRAFT_LENGTH + 1))).truncated).toBe(true);
     expect((await readDraft())?.body).toHaveLength(MAX_DRAFT_LENGTH);
+  });
+});
+
+describe('sync meta item size', () => {
+  it('never leaves sync torn when categories outgrow the 8 KB meta item', async () => {
+    await createPrompt({ title: 'a', body: 'small library' });
+    const kinds: string[] = [];
+    for (let i = 0; i < 90; i++) {
+      const r = await createCategory(`Category number ${i} with a long name`);
+      if (r.warning) kinds.push(r.warning.kind);
+    }
+    expect(kinds).toContain('quota-fallback');
+    // Sync still holds one consistent record: every chunk carries the meta's writeId.
+    const meta = fake.sync.__store.get(STORAGE_KEYS.meta) as {
+      writeId: number;
+      chunkCount: number;
+    };
+    for (let i = 0; i < meta.chunkCount; i++) {
+      const chunk = fake.sync.__store.get(`${STORAGE_KEYS.chunkPrefix}${i}`) as { w: number };
+      expect(chunk.w).toBe(meta.writeId);
+    }
+    // And this device kept every category.
+    expect((await listCategories()).length).toBe(91);
   });
 });

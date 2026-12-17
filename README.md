@@ -1,10 +1,11 @@
-# Prompt Vault
+# Prompt Vault: AI prompt manager and templates for Chrome
 
-A Chrome extension to save, organize and reuse your prompts in supported text fields and
-editors, with `//`, a keyboard shortcut, the toolbar popup or the side panel.
-English and Bangla (বাংলা) UI.
+Prompt Vault is a Chrome extension that keeps your AI prompts, email replies and other reusable
+text in one searchable library. Type `//` in a supported text field or editor to insert one, or
+use a keyboard shortcut, the toolbar popup or the side panel. Templates take fill-in fields such
+as `{{name}}` and `{{tone:formal|casual}}`. English and Bangla (বাংলা) UI.
 
-[Chrome Web Store](URL) · [Privacy](PRIVACY.md) · [Changelog](CHANGELOG.md)
+[Website](https://sourabhossain.github.io/prompt-vault/) · [Chrome Web Store](https://chromewebstore.google.com/detail/prompt-vault/kpimmhpdfgmfmjbnidbnappdnnmjlddf) · [Privacy](PRIVACY.md) · [Changelog](CHANGELOG.md)
 
 ## Features
 
@@ -27,8 +28,9 @@ English and Bangla (বাংলা) UI.
 
 - `{{name}}`, `{{name=default}}`, `{{notes:long}}` and `{{tone:formal|casual}}` open a quick
   form. Values can be remembered per prompt.
-- `{{clipboard}}` (the preview stays masked until you reveal it), `{{cursor}}`,
-  `{{@date:YYYY-MM-DD}}`, `{{@time}}`, `{{@url}}` and `{{@title}}`.
+- `{{clipboard}}` (the form always opens first, with the clipboard masked until you reveal
+  it), `{{cursor}}`, `{{@date:YYYY-MM-DD}}`, `{{@time}}`, `{{@url}}` (the page address without
+  anything after `?` or `#`; `{{@url:full}}` keeps them) and `{{@title}}`.
 - The editor highlights template syntax, shows a live preview, and keeps version history for
   restoring earlier text.
 

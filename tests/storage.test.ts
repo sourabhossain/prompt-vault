@@ -10,6 +10,7 @@ import {
   importData,
   listCategories,
   listPrompts,
+  purgePrompt,
   readDraft,
   readVault,
   renameCategory,
@@ -327,6 +328,53 @@ describe('prompt & category CRUD', () => {
   it('returns null when updating a missing prompt', async () => {
     const { prompt } = await updatePrompt('nope', { title: 'x' });
     expect(prompt).toBeNull();
+  });
+
+  it('never loses a prompt made device-only when the device-only write fails (PV-101)', async () => {
+    const { prompt } = await createPrompt({ title: 'Secret', body: 'keep me' });
+    const realSet = local.set.bind(local);
+    local.set = async (obj) => {
+      if (STORAGE_KEYS.localPrompts in obj) throw new Error('local write failed');
+      return realSet(obj);
+    };
+    await expect(updatePrompt(prompt.id, { localOnly: true })).rejects.toThrow();
+    local.set = realSet;
+    expect((await listPrompts()).map((p) => p.body)).toEqual(['keep me']);
+  });
+
+  it('keeps a device-only prompt when moving it back to sync fails (PV-101)', async () => {
+    const { prompt } = await createPrompt({ title: 'Secret', body: 'keep me', localOnly: true });
+    sync.__failNextSetWith(new Error('sync unavailable'));
+    await expect(updatePrompt(prompt.id, { localOnly: false })).rejects.toThrow();
+    const after = await listPrompts();
+    expect(after.map((p) => [p.body, p.localOnly])).toEqual([['keep me', true]]);
+  });
+
+  it('returning from local fallback keeps deletes and categories made elsewhere (PV-103)', async () => {
+    await createPrompt({ title: 'A', body: 'a' });
+    const { prompt: b } = await createPrompt({ title: 'B', body: 'b' });
+    sync.__failNextSetWith(new Error('QUOTA_BYTES quota exceeded'));
+    await createPrompt({ title: 'C', body: 'c' });
+    expect(local.__store.get(STORAGE_KEYS.fallbackFlag)).toBe(true);
+    const meta = sync.__store.get(STORAGE_KEYS.meta) as StorageMeta;
+    meta.categories = [...meta.categories, { id: 'laptop', name: 'From laptop', createdAt: 5 }];
+    sync.__store.set(STORAGE_KEYS.meta, meta);
+    expect((await listPrompts()).map((p) => p.title).sort()).toEqual(['A', 'B', 'C']);
+
+    await purgePrompt(b.id);
+
+    expect(local.__store.has(STORAGE_KEYS.fallbackFlag)).toBe(false);
+    expect((await listPrompts()).map((p) => p.title).sort()).toEqual(['A', 'C']);
+    expect((await listCategories()).map((c) => c.id)).toContain('laptop');
+  });
+
+  it('does not edit a prompt that is in the Trash (PV-100)', async () => {
+    const { prompt } = await createPrompt({ title: 'A', body: 'old' });
+    await deletePrompt(prompt.id);
+    const { prompt: updated } = await updatePrompt(prompt.id, { body: 'new' });
+    expect(updated).toBeNull();
+    const raw = (await readVault()).data.prompts.find((p) => p.id === prompt.id);
+    expect(raw?.body).toBe('old');
   });
 
   it('deletes a prompt (and reports when nothing was deleted)', async () => {
