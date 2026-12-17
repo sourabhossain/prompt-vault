@@ -162,7 +162,10 @@
     form.replaceChildren();
     const heading = document.createElement('h3');
     heading.textContent = prompt.title;
-    form.append(heading);
+    // Fields sit side by side where there is room, so the form stays short.
+    const grid = document.createElement('div');
+    grid.className = 'fill-fields';
+    form.append(heading, grid);
     fields.forEach((f, i) => {
       const id = `demo-field-${i}`;
       const l = document.createElement('label');
@@ -180,7 +183,9 @@
       }
       control.id = id;
       control.name = f.name;
-      form.append(l, control);
+      const cell = document.createElement('div');
+      cell.append(l, control);
+      grid.append(cell);
     });
     const actions = document.createElement('div');
     actions.className = 'fill-actions';

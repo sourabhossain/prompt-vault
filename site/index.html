@@ -219,8 +219,8 @@
       <!-- ===== Workflow ===== -->
       <section class="section" id="how" aria-labelledby="how-title">
         <div class="wrap">
-          <h2 id="how-title" class="reveal">Save. Find. Insert.</h2>
-          <ol class="flow reveal">
+          <h2 id="how-title">Save. Find. Insert.</h2>
+          <ol class="flow">
             <li>
               <div class="frag" aria-hidden="true">
                 <span class="frag-row"
@@ -255,8 +255,8 @@
       <!-- ===== FeatureHighlights ===== -->
       <section class="section section-tight" aria-labelledby="features-title">
         <div class="wrap">
-          <h2 id="features-title" class="reveal">Small details. Smoother work.</h2>
-          <div class="bento reveal">
+          <h2 id="features-title">Small details. Smoother work.</h2>
+          <div class="bento">
             <article class="panel panel-lg">
               <div class="panel-text">
                 <h3>Find fast.</h3>
@@ -353,7 +353,7 @@
       <!-- ===== BanglaPreview ===== -->
       <section class="section bangla" id="bangla" lang="bn" aria-labelledby="bangla-title">
         <div class="wrap bangla-grid">
-          <div class="bangla-copy reveal">
+          <div class="bangla-copy">
             <h2 id="bangla-title">বাংলাতেও, স্বচ্ছন্দে।</h2>
             <p>বাংলা ইন্টারফেস, বাংলা প্রম্পট। নিজের ভাষায় কাজ করুন।</p>
             <!-- Switches only the preview's language, not the page. Shown when JS runs. -->
@@ -363,7 +363,7 @@
             </div>
           </div>
           <div
-            class="popup-mock reveal"
+            class="popup-mock"
             id="preview"
             role="img"
             aria-label="বাংলা ইন্টারফেসে Prompt Vault-এর প্রম্পট তালিকা"
@@ -416,8 +416,8 @@
       <!-- ===== Privacy ===== -->
       <section class="section" id="privacy" aria-labelledby="privacy-title">
         <div class="wrap">
-          <h2 id="privacy-title" class="reveal">Your prompts. Your control.</h2>
-          <ul class="trust-list reveal">
+          <h2 id="privacy-title">Your prompts. Your control.</h2>
+          <ul class="trust-list">
             <li>
               <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
                 <circle cx="12" cy="8.5" r="3.5" />
@@ -446,7 +446,7 @@
               <p>No tracking, and no Prompt Vault servers.</p>
             </li>
           </ul>
-          <p class="policy-link reveal">
+          <p class="policy-link">
             <a href="https://github.com/sourabhossain/prompt-vault/blob/main/PRIVACY.md"
               >Read the privacy policy</a
             >
@@ -457,8 +457,14 @@
       <!-- ===== FAQ ===== -->
       <section class="section section-faq" id="faq" aria-labelledby="faq-title">
         <div class="wrap faq-grid">
-          <h2 id="faq-title" class="reveal">Questions</h2>
-          <div class="faq reveal">
+          <div class="faq-intro">
+            <h2 id="faq-title">Questions, answered.</h2>
+            <p>
+              Something else?
+              <a href="https://github.com/sourabhossain/prompt-vault/issues">Ask on GitHub</a>.
+            </p>
+          </div>
+          <div class="faq">
             <details>
               <summary>Is Prompt Vault free?</summary>
               <div class="faq-a">
@@ -498,9 +504,20 @@
 
       <!-- ===== Final CTA ===== -->
       <section class="final" aria-labelledby="final-title">
-        <div class="wrap final-inner reveal">
+        <div class="wrap final-inner">
           <h2 id="final-title">Less retyping.<br />More doing.</h2>
-          <div>
+          <div class="final-actions">
+            <a
+              class="btn btn-mint btn-lg"
+              href="https://chromewebstore.google.com/detail/prompt-vault/kpimmhpdfgmfmjbnidbnappdnnmjlddf"
+              ><svg class="btn-icon" viewBox="0.4 -0.4 24 24" aria-hidden="true" focusable="false">
+                <path
+                  fill="currentColor"
+                  d="M5 7h2.6a3 3 0 1 1 4.8 0H15a2 2 0 0 1 2 2v2.6a3 3 0 1 1 0 4.8V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2Z"
+                /></svg
+              >Add to Chrome</a
+            >
+            <p class="final-note">Free for Chrome on desktop.</p>
             <a
               class="cws-badge"
               href="https://chromewebstore.google.com/detail/prompt-vault/kpimmhpdfgmfmjbnidbnappdnnmjlddf"
@@ -511,7 +528,6 @@
                 alt="Available in the Chrome Web Store"
                 decoding="async"
             /></a>
-            <p class="final-note">Free for Chrome on desktop.</p>
           </div>
         </div>
       </section>

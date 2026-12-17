@@ -41,8 +41,8 @@
   --panel: #eef3ef;
   --white: #ffffff;
   --ink: #142a23;
-  --muted: #4f675e; /* 5.4:1 or better on every light surface here */
-  --on-forest: #c3ded3; /* secondary text on forest, 8.4:1 */
+  --muted: #3f574e; /* 6.9:1 or better on every light surface here */
+  --on-forest: #d3e8df; /* secondary text on forest, 8.2:1 or better */
   --line: #dde6e1;
   --line-strong: #c3cfc8;
 
@@ -139,7 +139,7 @@ p {
 
 code {
   font-family: var(--mono);
-  font-size: 0.86em;
+  font-size: 0.9em;
   padding: 0.1em 0.4em;
   border-radius: var(--r-chip);
   background: var(--mint-surface);
@@ -318,7 +318,7 @@ kbd {
   padding: 0 0.75rem;
   border-radius: 8px;
   color: var(--on-forest);
-  font-size: 1rem;
+  font-size: 1.0625rem;
   text-decoration: none;
   transition:
     color var(--fast) var(--ease),
@@ -415,7 +415,7 @@ h1 i {
 
 .trust {
   margin-top: 1.5rem;
-  font-size: 0.9375rem;
+  font-size: 1rem;
   color: var(--on-forest);
 }
 
@@ -432,7 +432,7 @@ h1 i {
   margin: 0 0 0.9rem;
   padding: 0;
   list-style: none;
-  font-size: 0.875rem;
+  font-size: 0.9375rem;
   color: var(--on-forest);
   counter-reset: s;
 }
@@ -489,7 +489,7 @@ h1 i {
 
 .composer-body {
   position: relative;
-  min-height: 21rem;
+  min-height: 20rem;
   padding: 0.5rem;
 }
 
@@ -514,15 +514,18 @@ h1 i {
 }
 
 .inserted-note {
+  position: absolute;
+  left: 1.25rem;
+  bottom: 1rem;
   display: inline-flex;
   align-items: center;
   gap: 0.4rem;
-  margin: 0.25rem 0.75rem 0;
+  margin: 0;
   padding: 0.3rem 0.7rem;
   border-radius: 999px;
   background: var(--mint-surface);
   color: var(--emerald-hover);
-  font-size: 0.875rem;
+  font-size: 0.9375rem;
   font-weight: 600;
   animation: pop 200ms var(--ease);
 }
@@ -545,7 +548,7 @@ h1 i {
   left: 1.25rem;
   top: 3.6rem;
   z-index: 2;
-  width: min(25rem, calc(100% - 2.5rem));
+  width: min(30rem, calc(100% - 2.5rem));
   background: var(--white);
   border: 1px solid var(--line);
   border-radius: 14px;
@@ -569,8 +572,8 @@ h1 i {
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 0.1rem 0.75rem;
   align-items: center;
-  min-height: 3.5rem;
-  padding: 0.55rem 0.75rem;
+  min-height: 3.25rem;
+  padding: 0.45rem 0.75rem;
   border-radius: var(--r-control);
   cursor: pointer;
   transition: background-color 120ms var(--ease);
@@ -634,6 +637,12 @@ h1 i {
 .fill h3 {
   font-size: 1.0625rem;
   margin-bottom: 0.35rem;
+}
+
+.fill-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(6.5rem, 1fr));
+  gap: 0 0.75rem;
 }
 
 .fill label {
@@ -722,7 +731,7 @@ h1 i {
 }
 
 .demo-caption {
-  font-size: 0.875rem;
+  font-size: 0.9375rem;
   color: var(--on-forest);
 }
 
@@ -736,7 +745,7 @@ h1 i {
   background: transparent;
   color: var(--white);
   font: inherit;
-  font-size: 0.9375rem;
+  font-size: 1rem;
   font-weight: 600;
   cursor: pointer;
   transition:
@@ -854,6 +863,7 @@ h1 i {
 .flow p {
   max-width: 22rem;
   color: var(--muted);
+  font-size: 1.125rem;
 }
 
 /* ---- FeatureHighlights --------------------------------------------------------------------- */
@@ -992,7 +1002,7 @@ h1 i {
 
 mark {
   background: rgba(152, 222, 196, 0.55);
-  color: inherit;
+  color: var(--ink);
   border-radius: 3px;
   padding: 0 0.05em;
 }
@@ -1297,11 +1307,12 @@ mark {
 .trust-list p {
   color: var(--muted);
   max-width: 21rem;
+  font-size: 1.125rem;
 }
 
 .policy-link {
   margin-top: 2.25rem;
-  font-size: 1rem;
+  font-size: 1.0625rem;
 }
 
 .policy-link a {
@@ -1323,6 +1334,22 @@ mark {
   align-items: start;
 }
 
+.section .faq-intro h2 {
+  margin-bottom: 0;
+}
+
+.faq-intro p {
+  margin-top: 1rem;
+  font-size: 1.125rem;
+  color: var(--muted);
+}
+
+.faq-intro a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+}
+
 .faq details {
   border-bottom: 1px solid var(--line-strong);
 }
@@ -1339,7 +1366,7 @@ mark {
   min-height: 3.75rem;
   padding: 0.75rem 0;
   font-weight: 650;
-  font-size: 1.0625rem;
+  font-size: 1.125rem;
   cursor: pointer;
   list-style: none;
 }
@@ -1380,6 +1407,7 @@ mark {
   padding-bottom: 1.25rem;
   max-width: 40rem;
   color: var(--muted);
+  font-size: 1.125rem;
 }
 
 /* ---- Final CTA and footer ------------------------------------------------------------------ */
@@ -1415,23 +1443,39 @@ mark {
 
 .cws-badge img {
   width: auto;
-  height: 3.75rem;
+  height: 2.75rem;
 }
 
 .cws-badge:hover {
   transform: translateY(-1px);
 }
 
+.final-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.btn-lg {
+  min-height: 3.5rem;
+  padding: 0 1.75rem;
+  font-size: 1.125rem;
+}
+
+.final-actions .cws-badge {
+  margin-top: 1.5rem;
+}
+
 .final-note {
   margin-top: 0.75rem;
-  font-size: 0.9375rem;
+  font-size: 1.0625rem;
   color: var(--on-forest);
 }
 
 .foot {
   background: var(--forest-deep);
   color: var(--on-forest);
-  font-size: 0.9375rem;
+  font-size: 1rem;
   padding-block: 1.25rem;
 }
 
@@ -1466,8 +1510,8 @@ mark {
 }
 
 /* ---- Motion -------------------------------------------------------------------------------- */
-/* Content is visible by default. Motion is added only when the user has not asked to reduce it,
-   and reveals hide content only after js/page.js has set up the observer (html.reveal-ready). */
+/* Content is always visible. The hero's entrance is the only non-user-triggered motion, and only
+   when the user has not asked to reduce motion. */
 
 @media (prefers-reduced-motion: no-preference) {
   .enter {
@@ -1488,19 +1532,6 @@ mark {
 
   .demo.enter {
     animation-delay: 180ms;
-  }
-
-  .reveal-ready .reveal {
-    opacity: 0;
-    transform: translateY(10px);
-    transition:
-      opacity 520ms var(--ease),
-      transform 520ms var(--ease);
-  }
-
-  .reveal-ready .reveal.is-in {
-    opacity: 1;
-    transform: none;
   }
 
   html {
@@ -1640,7 +1671,7 @@ mark {
   }
 
   .composer-body {
-    min-height: 23rem;
+    min-height: 22.5rem;
   }
 
   .picker,

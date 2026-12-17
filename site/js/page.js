@@ -1,4 +1,4 @@
-// Page behaviour: sticky nav state, the small-screen menu, one-time section reveals and the
+// Page behaviour: sticky nav state, the small-screen menu, and the
 // Bangla preview's language switch. The page is fully readable without this script.
 (() => {
   'use strict';
@@ -41,25 +41,6 @@
         menuBtn.focus();
       }
     });
-  }
-
-  // ---- Reveal: each group fades in once, the first time it is seen --------------------------
-  const groups = document.querySelectorAll('.reveal');
-  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  if (!reduce && 'IntersectionObserver' in window && groups.length) {
-    const io = new IntersectionObserver(
-      (entries) => {
-        for (const en of entries) {
-          if (!en.isIntersecting) continue;
-          en.target.classList.add('is-in');
-          io.unobserve(en.target);
-        }
-      },
-      { rootMargin: '0px 0px -8% 0px', threshold: 0.12 },
-    );
-    for (const g of groups) io.observe(g);
-    // Only now may CSS hide not-yet-seen groups, so a failed script never leaves text hidden.
-    document.documentElement.classList.add('reveal-ready');
   }
 
   // ---- Bangla preview: switch the preview's language only ------------------------------------
@@ -117,7 +98,7 @@
       };
       for (const b of seg.querySelectorAll('button'))
         b.setAttribute('aria-pressed', String(b.dataset.lang === lang));
-      if (reduce) apply();
+      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) apply();
       else {
         // A short fade so the change of language reads as a change, not a jump.
         preview.classList.add('is-switching');

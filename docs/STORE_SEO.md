@@ -90,10 +90,12 @@ pasted into the dashboard for each language.
 A one-page site for `https://sourabhossain.github.io/prompt-vault/`: a hero with an
 interactive `//` demo (sample prompts, in memory, with a one-time guided playback that has Pause
 and Replay), three workflow steps, three feature panels, a Bangla preview whose language switch
-changes only the preview, three privacy facts, a four-question FAQ and an install button.
+changes only the preview, three privacy facts, a four-question FAQ and a closing install button
+with Google's official "Available in the Chrome Web Store" badge below it.
 
 - Plain HTML, CSS and two small scripts: `js/demo.js` (the hero demo) and `js/page.js` (sticky
-  nav, small-screen menu, one-time reveals, the preview language switch). Sections are marked
+  nav, small-screen menu, the preview language switch). Content is never hidden waiting for
+  scroll; the hero entrance is the only automatic motion. Sections are marked
   with comments in `index.html` and `styles.css`. The page is readable with JavaScript off.
 - Static files only, with a strict Content Security Policy. Fonts and script come from the site
   itself: no third-party requests, no cookies, no analytics.
@@ -102,6 +104,10 @@ changes only the preview, three privacy facts, a four-question FAQ and an instal
 - Product previews are built in HTML from the extension's own UI strings and the sample prompts
   used for the store captures. The first version of the site is kept in
   `release/superseded/site-v1/`.
+- The badge (`img/chrome-web-store-badge.png`) is used unmodified, links to the listing and is
+  smaller than the install button, per https://developer.chrome.com/docs/webstore/branding. The
+  install buttons use a generic puzzle-piece mark drawn for this site, not the Chrome logo, which
+  needs Google's written permission. Keep the badge only while the listing is live and public.
 - `.github/workflows/pages.yml` publishes `site/` when it changes on `main`, but only after
   Settings > Pages > Source is set to "GitHub Actions".
 
