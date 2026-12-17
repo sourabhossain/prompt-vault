@@ -99,12 +99,17 @@ export async function runAi(
 ): Promise<string> {
   const lm = api();
   if (!lm) throw new Error('unavailable');
+  // Chrome always fires at least two "downloadprogress" events (0 and 1) from create(), even
+  // when its model is already on this computer. Report progress only when a download is really
+  // needed, or every click would claim the model is being downloaded again.
+  const needsDownload = (await aiStatus()) !== 'available';
   const session = await lm.create({
     ...LANGUAGE_OPTIONS,
     signal,
     initialPrompts: [{ role: 'system', content: SYSTEM }],
     monitor: (m) =>
       m.addEventListener('downloadprogress', (e) => {
+        if (!needsDownload) return;
         const loaded = (e as Event & { loaded?: number }).loaded;
         if (typeof loaded === 'number') onDownload?.(loaded);
       }),

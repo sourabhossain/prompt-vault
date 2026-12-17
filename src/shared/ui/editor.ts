@@ -417,6 +417,8 @@ export function renderEditor(props: EditorProps): EditorHandle {
     };
     try {
       const out = await runAi(task, { title: titleInput.value, body }, ctrl.signal, onDownload);
+      // The model is on this computer now: the "first use downloads it" note no longer applies.
+      aiDownloadNote.classList.add('hidden');
       if (task === 'title') {
         titleInput.value = out.replace(/^["'“”]+|["'“”]+$/g, '').slice(0, 120);
         aiResult.classList.add('hidden');

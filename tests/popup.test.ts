@@ -260,6 +260,50 @@ describe('popup', () => {
     }
   });
 
+  it('does not claim a download when the model is already on this computer', async () => {
+    // Chrome fires downloadprogress 0 and 1 from every create(), downloaded model or not.
+    const g = globalThis as { LanguageModel?: unknown };
+    let release: (() => void) | null = null;
+    g.LanguageModel = {
+      availability: async () => 'available',
+      create: (opts: { monitor?: (m: EventTarget) => void }) => {
+        const target = new EventTarget();
+        opts.monitor?.(target);
+        for (const loaded of [0, 1]) {
+          target.dispatchEvent(Object.assign(new Event('downloadprogress'), { loaded }));
+        }
+        return new Promise((res) => {
+          release = () => res({ prompt: async () => 'Better text', destroy: () => {} });
+        });
+      },
+    };
+    try {
+      vi.resetModules();
+      document.body.innerHTML = '<main id="app"></main>';
+      await loadPopup();
+      findButton('New prompt').click();
+      await waitFor(() => !!document.querySelector('.editor-view'));
+      const editorText = (): string => document.querySelector('.editor-view')!.textContent ?? '';
+      const note = [...document.querySelectorAll('.editor-view span')].find((n) =>
+        n.textContent?.includes('one-time download'),
+      );
+      await waitFor(() => note!.classList.contains('hidden'));
+      const body = document.querySelector<HTMLTextAreaElement>('.editor-view textarea')!;
+      body.value = 'Write a reply to {{name}}.';
+      body.dispatchEvent(new Event('input', { bubbles: true }));
+      await new Promise((r) => setTimeout(r, 20));
+      findButton('Improve').click();
+      await waitFor(() => release !== null);
+      await new Promise((r) => setTimeout(r, 20));
+      expect(editorText()).toContain('Thinking on your device');
+      expect(editorText()).not.toMatch(/downloading|Model downloaded/i);
+      release!();
+      await waitFor(() => editorText().includes('Better text'));
+    } finally {
+      delete g.LanguageModel;
+    }
+  });
+
   it('filters the list with the search box', async () => {
     await createPrompt({ title: 'Email reply', body: 'a' });
     await createPrompt({ title: 'Bug report', body: 'b' });
