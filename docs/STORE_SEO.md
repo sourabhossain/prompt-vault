@@ -81,8 +81,7 @@ pasted into the dashboard for each language.
 4. **Outside traffic.** Installs from outside the store also count. Options include adding
    GitHub topics (`chrome-extension`, `prompt-manager`, `text-expander`, `productivity`),
    publishing the landing page (below), a Product Hunt launch, and posts in relevant
-   communities, including Bangla tech groups. The store URL replaces the `URL` placeholder in
-   the README once it is live.
+   communities, including Bangla tech groups.
 5. **Promo video.** The dashboard accepts a YouTube link per language. Record the storyboard in
    `STORE_LISTING.md` on a neutral page, or on real sites once HV passes.
 
@@ -101,12 +100,11 @@ section, data facts, a FAQ and an install button.
 - `.github/workflows/pages.yml` publishes `site/` when it changes on `main`, but only after
   Settings > Pages > Source is set to "GitHub Actions".
 
-To do when the store listing is live:
+The store listing is live at https://chromewebstore.google.com/detail/prompt-vault/kpimmhpdfgmfmjbnidbnappdnnmjlddf. The site's install buttons, its JSON-LD `installUrl`
+and the README link point there.
 
-1. Replace every `data-store-link` URL in `site/index.html` (currently a store search) with the
-   item's own URL, and the `URL` placeholder in the README.
-2. After the site is live, consider pointing the manifest's `homepage_url` at it, and add the
-   site to Google Search Console to submit the sitemap.
+After the site is live, consider pointing the manifest's `homepage_url` at it, and add the site
+to Google Search Console to submit the sitemap.
 
 ## What to measure
 

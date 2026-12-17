@@ -5,7 +5,7 @@ text in one searchable library. Type `//` in a supported text field or editor to
 use a keyboard shortcut, the toolbar popup or the side panel. Templates take fill-in fields such
 as `{{name}}` and `{{tone:formal|casual}}`. English and Bangla (বাংলা) UI.
 
-[Website](https://sourabhossain.github.io/prompt-vault/) · [Chrome Web Store](URL) · [Privacy](PRIVACY.md) · [Changelog](CHANGELOG.md)
+[Website](https://sourabhossain.github.io/prompt-vault/) · [Chrome Web Store](https://chromewebstore.google.com/detail/prompt-vault/kpimmhpdfgmfmjbnidbnappdnnmjlddf) · [Privacy](PRIVACY.md) · [Changelog](CHANGELOG.md)
 
 ## Features
 
