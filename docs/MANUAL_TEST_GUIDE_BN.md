@@ -1,4 +1,4 @@
-# Prompt Vault 1.2.0: হাতে-কলমে পরীক্ষার সহজ গাইড
+# Prompt Vault 1.2.1: হাতে-কলমে পরীক্ষার সহজ গাইড
 
 এটি `docs/HUMAN_VERIFICATION_CHECKLIST.md`-এর সংক্ষিপ্ত রূপ। প্রতিটি পরীক্ষার পূর্ণ বিবরণ, ব্যর্থতার
 মাত্রা (P0 থেকে P3) আর ফলাফলের মূল টেবিল ওই ফাইলে আছে। এখানে শুধু কোথায়, কী, কীভাবে।
@@ -12,7 +12,7 @@
 
 ## প্রস্তুতি (একবারই, ১০ মিনিট)
 
-1. `release/prompt-vault-1.2.0.zip` একটি নতুন ফোল্ডারে unzip করুন। `release/SHA256SUMS` থেকে
+1. `release/prompt-vault-1.2.1.zip` একটি নতুন ফোল্ডারে unzip করুন। `release/SHA256SUMS` থেকে
    SHA-256 লিখে রাখুন (ফলাফলের শুরুতে)। `release/quarantine/` বা `release/superseded/`-এর কোনো
    zip ব্যবহার করবেন না।
 2. Test প্রোফাইলে `chrome://extensions` খুলুন, Developer mode চালু করুন, **Load unpacked** দিয়ে
@@ -21,7 +21,7 @@
    - `PV multi` (shortcut `pvm`): তিন লাইন, `First line`, `Second line`, `{{cursor}}`
    - `PV vars` (shortcut `pvv`): `Hello {{name}}, please reply in a {{tone:formal|casual}} tone.`
    - `PV বাংলা` (shortcut `pvb`): `নমস্কার {{নাম}}, আপনার বার্তাটি পেয়েছি। 🙂👍🏽`
-4. Evidence রাখার জন্য একটি ফোল্ডার বানান, যেমন `pv-1.2.0-evidence/`। ফাইলের নাম দিন
+4. Evidence রাখার জন্য একটি ফোল্ডার বানান, যেমন `pv-1.2.1-evidence/`। ফাইলের নাম দিন
    `HV-01-chatgpt.mp4`, `HV-05-sync-step6.png` এভাবে।
 
 ## ChatGPT, Claude, Gemini, Gmail (HV-01 থেকে HV-04): প্রতিটিতে ৮টি ধাপ

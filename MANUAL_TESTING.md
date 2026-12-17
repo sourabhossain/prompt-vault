@@ -1,4 +1,4 @@
-# Manual Regression: Prompt Vault 1.2.0
+# Manual Regression: Prompt Vault 1.2.1
 
 **What is already automated** (runs in CI on every push):
 
@@ -40,7 +40,7 @@ the **packaged** build.
 
 **Setup**
 
-1. `npm run package` and confirm it prints `[package] OK: release/prompt-vault-1.2.0.zip …`,
+1. `npm run package` and confirm it prints `[package] OK: release/prompt-vault-1.2.1.zip …`,
    then `npm run verify:package` (add `-- --release` for the upload build: it must come from a
    clean, committed tree). Never use any zip under `release/quarantine/` or
    `release/superseded/`.
@@ -218,6 +218,6 @@ Not run by the automated audit (Linux only). Run §1 to §5 and §13 on each, th
 
 ## Sign-off
 
-**1.2.0 is accepted when** CI is green, §1 to §3, §5 to §11 and §13 pass, and **§4 claude.ai
+**1.2.1 is accepted when** CI is green, §1 to §3, §5 to §11 and §13 pass, and **§4 claude.ai
 and chatgpt.com** meet all five criteria (never press Send with real content). Record any ❌ with the diagnostics JSON. Recapture store
 screenshots (STORE_LISTING.md) from this build, including one with the Bangla UI.

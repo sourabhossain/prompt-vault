@@ -1,4 +1,34 @@
-# Release Readiness: Prompt Vault 1.2.0 (with the 1.1.0 assessment)
+# Release Readiness: Prompt Vault 1.2.1 (with the 1.2.0 and 1.1.0 assessments)
+
+## 1.2.1 release candidate (2026-12-17)
+
+**Verdict: CODE READY; FINAL PACKAGE AND HUMAN CHECKS PENDING. Not approved for upload.**
+1.2.1 replaces the published 1.2.0 (PV-131) and carries the round 3 fixes (PV-100 to PV-126)
+and the security fixes SEC-01 (Medium) and SEC-04 (`docs/audit/SECURITY_AUDIT_2026-12-17.md`).
+No permission, CSP or network change. Store 1.2.0 users are exposed to SEC-01 until 1.2.1 is
+live.
+
+Checks on a scratch package built from the uncommitted working tree (not in `release/`;
+verified with the plain package check, because the strict check needs a committed tree):
+
+| Gate                                     | Status                                                                                        |
+| ---------------------------------------- | --------------------------------------------------------------------------------------------- |
+| Zero known release-blocking defects      | Met. SEC-02 and SEC-03 (Low) open, not blocking                                               |
+| Unit tests                               | Met: 613/613                                                                                  |
+| Lint, format, typecheck, build verifiers | Met                                                                                           |
+| E2E on the unzipped package              | Met: smoke 42/42 (with the SEC-01 check), features 58/58, a11y 34/34 (automated), audit 30/30 |
+| SEC-01 exploit on the package            | Met: a page script read nothing; the same smoke check fails on the 1.2.0 code                 |
+| Network probe on the package (NetLog)    | Met: no destination beyond the no-extension baseline; a synthetic canary never left the page  |
+| Package check                            | Met: 17/17 (only warning: not built from a clean commit)                                      |
+| Strict `verify:package -- --release`     | **Pending**: needs the owner's commit, then the final package                                 |
+| Human checks (HV-01 to HV-13)            | **Not verified**. HV-13 now includes the typing-method check (IME, voice, on-screen keyboard) |
+| Landing site                             | `npm run test:site` 24/24 locally. Goes live only when the branch is merged into `main`       |
+
+Owner steps, in order: commit; ask for the final package (`npm run package`, then
+`npm run verify:package -- --release`); record its SHA-256 here; run HV-13 on that zip; upload
+that exact file; merge into `main` so the site and the privacy policy URL show 1.2.1.
+
+---
 
 ## Pre-upload verification (2026-12-07)
 

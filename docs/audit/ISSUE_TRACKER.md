@@ -1,4 +1,17 @@
-# Issue Tracker: Prompt Vault 1.2.0 (with the 1.1.0 audit)
+# Issue Tracker: Prompt Vault 1.2.1 (with the 1.2.0 and 1.1.0 audits)
+
+## Security audit (2026-12-17)
+
+Details, evidence and the test matrix: `docs/audit/SECURITY_AUDIT_2026-12-17.md`.
+
+| ID     | Severity | Problem                                                                                   | Status                                                                                                                 |
+| ------ | -------- | ----------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| SEC-01 | Medium   | A page script could type `//<shortcut> ` with `execCommand` and read the expanded prompt  | Fixed in 1.2.1. Regression: `scripts/e2e-smoke.mjs` (fails on the old build). Manual typing-method check: HV-13 step 5 |
+| SEC-02 | Low      | A failed managed-policy read let extras (blocks, profiles, site rules) be written to sync | Open, not a release blocker                                                                                            |
+| SEC-03 | Low      | Malformed synced prompt or settings data stops the extension (fails closed)               | Open, not a release blocker                                                                                            |
+| SEC-04 | Low      | A field repeated thousands of times made parsing quadratic (seconds of freeze)            | Fixed in 1.2.1. Regression: `tests/variables.test.ts`                                                                  |
+
+PV-131 (version bump before upload) is resolved: the version is 1.2.1.
 
 ## Round 3 audit (2026-12-17)
 

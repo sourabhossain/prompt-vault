@@ -1,4 +1,4 @@
-# Human Verification Checklist: Prompt Vault 1.2.0
+# Human Verification Checklist: Prompt Vault 1.2.1
 
 These checks need a person, real accounts or another operating system, so the automated
 audit could not run them. Each one says what you need, what to do, what should happen, what
@@ -6,14 +6,14 @@ counts as a failure, what to save as evidence, and how serious a failure is.
 
 **Before you start**
 
-- Use the release package: `release/prompt-vault-1.2.0.zip`, built from a committed tree, with
+- Use the release package: `release/prompt-vault-1.2.1.zip`, built from a committed tree, with
   `npm run verify:package -- --release` passing. Note its SHA-256 at the top of your results.
   Never use a zip from `release/quarantine/` or `release/superseded/`.
-- Current release candidate (2026-12-07): version 1.2.0, commit `54ad320`, SHA-256
-  `d7f2900c31da9110a3d3916e138b4f99858b1183ec5077bdb5720c06a25ff88e`. Check it with
-  `sha256sum release/prompt-vault-1.2.0.zip` before you start. If the SHA-256 differs, the
-  package was rebuilt: use the value in `release/SHA256SUMS` and redo any check already run on
-  the old package.
+- Current release candidate: version 1.2.1. Its commit and SHA-256 are recorded in
+  `docs/audit/RELEASE_READINESS.md` and `release/SHA256SUMS` once the package is built from the
+  committed tree. Check it with `sha256sum release/prompt-vault-1.2.1.zip` before you start. If
+  the SHA-256 differs, the package was rebuilt: use the value in `release/SHA256SUMS` and redo
+  any check already run on the old package.
 - Use a test Chrome profile and test accounts, not your everyday profile.
 - **Never press Send, Post or Submit with real content.** Every check below stops before sending.
   The only exception is HV-01 to HV-04 step S13, which is optional and uses a harmless test
@@ -128,7 +128,7 @@ for any failure, and the Chrome version (`chrome://version`).
 - Result: S1 ☐ S2 ☐ S3 ☐ S4 ☐ S5 ☐ S6 ☐ S7 ☐ S8 ☐ S9 ☐ S10 ☐ S11 ☐ S12 ☐ S13 ☐ S14 ☐ Subject ☐
 
 **If any of HV-01 to HV-04 fails at P1:** fix it before upload. The listing and store images do
-not name any site in 1.2.0; do not add a site's name unless its check passes.
+not name any site in 1.2.1; do not add a site's name unless its check passes.
 
 ## HV-05 Two-device Chrome Sync
 
@@ -271,14 +271,19 @@ not name any site in 1.2.0; do not add a site's name unless its check passes.
 
 - **Environment:** a fresh Chrome profile; the release zip.
 - **Steps:**
-  1. `sha256sum release/prompt-vault-1.2.0.zip` matches the hash in RELEASE_READINESS.md and
+  1. `sha256sum release/prompt-vault-1.2.1.zip` matches the hash in RELEASE_READINESS.md and
      `release/SHA256SUMS`.
   2. Unzip, Load unpacked, confirm no errors. Onboarding opens.
   3. Run MANUAL_TESTING.md sections 1 to 3 and 5 to 13.
   4. Check `chrome://extensions`, Details: permissions are only "Read and change all your data
      on all websites" (needed to insert text), with no others requested.
-  5. Upload this exact file (same hash) to the Chrome Web Store, never a rebuilt one.
-- **Expected:** hash matches; all sections pass.
+  5. Typing methods (1.2.1 only reacts to real typing, composition, paste or drop): in a plain
+     text box, insert `//pvv` + Space with (a) a Bangla IME (Avro or Google Input Tools), (b)
+     Windows voice typing (Win+H) or macOS dictation, and (c) the Windows on-screen keyboard.
+     Also paste `//pvv ` with Ctrl+V. Note for each whether the list or the expansion appears.
+  6. Upload this exact file (same hash) to the Chrome Web Store, never a rebuilt one.
+- **Expected:** hash matches; all sections pass; the trigger works with the IME, the on-screen
+  keyboard and paste. Voice typing may not open the trigger; record the result either way.
 - **Failure signs:** different hash; any error on load; an extra permission warning.
 - **Evidence:** terminal output of step 1; screenshot of the extension details page.
 - **Severity if failed:** hash mismatch or extra permission P0 (do not upload); a failing section
