@@ -45,6 +45,9 @@ jobs:
       - uses: actions/upload-artifact@v7
         with:
           name: prompt-vault-${{ github.sha }}
-          path: '*.zip'
+          # scripts/package.mjs writes into release/.
+          path: |
+            release/prompt-vault-*.zip
+            release/prompt-vault-*.build.json
           if-no-files-found: error
           retention-days: 14
