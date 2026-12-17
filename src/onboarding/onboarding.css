@@ -87,6 +87,13 @@
   box-shadow: 0 0 0 3px var(--pv-accent-line);
 }
 
+@media (forced-colors: active) {
+  .composer:focus-within {
+    outline: 2px solid Highlight;
+    outline-offset: 1px;
+  }
+}
+
 .playground,
 .playground:focus {
   display: block;

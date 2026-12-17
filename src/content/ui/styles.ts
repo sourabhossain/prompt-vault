@@ -517,6 +517,8 @@ ${tokensCss(':host')}
 /* High-contrast / forced-colors: never rely on background color alone for selection. */
 @media (forced-colors: active) {
   .pv-item.selected { outline: 2px solid Highlight; }
+  /* Field focus is a border color and a halo, which forced colors discard. */
+  .pv-field-input:focus { outline: 2px solid Highlight; outline-offset: 1px; }
   .pv-popup { border: 1px solid CanvasText; }
 }
 `;

@@ -836,7 +836,14 @@ button.chip[aria-pressed='true'] {
   min-height: 30px;
   padding: 2px 28px 2px 10px;
   font-size: var(--pv-fs-secondary);
-  max-width: 190px;
+  /* Gives way first in a narrow editor (popup, side panel), so Builder and Preview always fit
+     instead of running under the scrollbar. */
+  flex: 0 1 190px;
+  min-width: 0;
+}
+
+.row.gap:has(> .insert-var) {
+  min-width: 0;
 }
 
 .preview-box {
@@ -941,6 +948,12 @@ button.chip[aria-pressed='true'] {
 }
 
 @media (forced-colors: active) {
+  /* Field focus is a border color and a halo, which forced colors discard: add an outline. */
+  .input:focus,
+  .control:focus {
+    outline: 2px solid Highlight;
+    outline-offset: 1px;
+  }
   .card.selected {
     outline: 2px solid Highlight;
   }
