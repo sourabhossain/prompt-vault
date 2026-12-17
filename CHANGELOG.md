@@ -2,6 +2,56 @@
 
 All notable changes to Prompt Vault. Versions follow [Semantic Versioning](https://semver.org).
 
+## 1.2.1 (2026-12-17)
+
+A security and reliability update. No new permissions, no new features, and still no network
+requests.
+
+### Security
+
+- A web page could type a shortcut into its own text field with a script and read back the
+  prompt Prompt Vault expanded there, without any click or key press from you. The trigger and
+  the shortcut expander now react only to your own typing, composition, paste or drop in that
+  field.
+- Selected text is never taken from password or one-time-code fields, and "Remember values"
+  never stores password-like or card-like values.
+- Prompt Vault's in-page script accepts messages only from Prompt Vault itself, and the
+  extension pages' security policy also locks down images, fonts and media.
+- Quick Capture keeps only the page's origin and path (never anything after `?` or `#`), and an
+  unsaved capture expires after 7 days.
+- `{{@url}}` now inserts the origin and path only. Use `{{@url:full}}` for the full address.
+- A site written with a trailing dot (`example.com.`) no longer slips past the blocklist.
+
+### Fixed
+
+- Saving an edit to a prompt that was deleted on another device now saves it as a new prompt
+  and says so, instead of reporting "Saved" and dropping the edit.
+- A device-only prompt is no longer lost when the device-only write fails.
+- With the "keep data on this device" admin policy, the existing library moves to this device
+  instead of starting empty, and a failed policy read no longer switches the admin's rules off.
+  The admin blocklist now also covers Quick Capture and the right-click menu.
+- Returning from the storage-full fallback no longer brings back prompts deleted elsewhere.
+- A prompt whose only variable is `{{clipboard}}` always shows the form first; an empty
+  clipboard is announced.
+- Required fields inside a switched-off `{{#if}}` section no longer block the form, and the
+  preview treats yes/no fields the same way insertion does.
+- Escape works with long text before the trigger, and a stale list no longer swallows Enter or
+  Tab.
+- Copy works when the browser refuses the Clipboard API.
+- Encrypted backups of a large library (up to 16 MB) can be restored, and a damaged or newer
+  backup says so instead of asking for the passphrase again.
+- CSV export keeps the device-only flag, and a leading apostrophe survives a round trip.
+- Accepting an AI suggestion asks before replacing edits made while it was generated, and
+  Suggest title never overwrites a title you typed.
+- A prompt that repeats one field thousands of times no longer freezes the page.
+
+### Known limitations
+
+- Detecting sensitive fields is a heuristic. Fields named only like a national ID, account
+  number or API key are not recognized yet.
+- Real two-device Chrome Sync and real-site editors still need manual verification
+  (`docs/HUMAN_VERIFICATION_CHECKLIST.md`).
+
 ## 1.2.0 (2026-12-07)
 
 Prompt Vault becomes a full local prompt workspace. Everything still stays in your browser: no

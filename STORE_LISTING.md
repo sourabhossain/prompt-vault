@@ -1,7 +1,7 @@
-# Chrome Web Store Submission Sheet: Prompt Vault 1.2.0
+# Chrome Web Store Submission Sheet: Prompt Vault 1.2.1
 
 Everything the reviewer form asks for. Copy fields verbatim, and capture the assets from the
-real packaged build (`prompt-vault-1.2.0.zip`). The listing is provided in **English** and
+real packaged build (`prompt-vault-1.2.1.zip`). The listing is provided in **English** and
 **Bangla (বাংলা)**. The extension itself is localized in both languages (`default_locale: en`).
 
 ---
@@ -144,15 +144,16 @@ _মালিকের নোট (লিস্টিং-এর অংশ নয�
 (`storage.sync`, falling back reversibly to `storage.local` when the sync quota is full).
 Blocks, workspaces, variable profiles, workflows and site rules are stored the same way.
 Device-local data (usage counts and usage history, version history, remembered form values,
-unsaved drafts and pending Quick Capture text) uses `storage.local`. Nothing is transmitted off
-the device. An
-optional `storage.managed` schema lets administrators restrict features.
+unsaved drafts and pending Quick Capture text) uses `storage.local`. Nothing is sent to us or
+to any server; synced data travels only through the user's own Chrome Sync. An optional
+`storage.managed` schema lets administrators restrict features.
 
 **Host access to all sites (`<all_urls>`).** The core feature is a typed trigger that must work
 in the text box the user is already typing in, on any website (AI chats, webmail, intranet
 apps). The content script reads only the characters right before the caret to detect the
 trigger, and writes only the prompt text the user picks. It is idle until the user types in an
-editable field, never activates in password, one-time-code or payment fields, and contains no
+editable field, reacts only to the user's own typing (not to text a page script inserts), does
+not activate in fields it detects as password, one-time-code or payment fields, and contains no
 remote code. It has no web-accessible resources and makes no network requests. `activeTab` is
 insufficient because insertion is triggered by keystrokes and must work without first clicking
 the toolbar icon on each page. Users can block any site in Settings.
@@ -189,8 +190,10 @@ network access and no extra permission.)_
 - **Used or transferred for purposes unrelated to the single purpose:** No.
 - **Used or transferred to determine creditworthiness / for lending:** No.
 - **Remote code:** No. Production CSP: `script-src 'self'; object-src 'none'; base-uri 'none';
-connect-src 'self'; frame-src 'none'; form-action 'none'`.
-- **Privacy policy URL:** _(host `PRIVACY.md` and paste the public URL here)_
+connect-src 'self'; frame-src 'none'; form-action 'none'; img-src 'self' data:; font-src 'self'
+data:; media-src 'none'`.
+- **Privacy policy URL:** `https://github.com/sourabhossain/prompt-vault/blob/main/PRIVACY.md`
+  (shows the 1.2.1 policy only after this branch is merged into `main`).
 - Certify the three developer-program-policy checkboxes.
 
 ---

@@ -1,6 +1,6 @@
 # Prompt Vault Privacy Policy
 
-_Last updated: 2026-12-07 · Applies to Prompt Vault version 1.2.0_
+_Last updated: 2026-12-17 · Applies to Prompt Vault version 1.2.1_
 
 Prompt Vault is a browser extension that saves reusable text prompts and inserts them into the
 text box you are typing in. This policy explains exactly what the extension does with your
@@ -19,7 +19,7 @@ to us, and contains no analytics or third-party code.**
 | A last-good copy of the whole library, used to repair an interrupted sync write                                                                                                                                                                                                    | `chrome.storage.local`                                            | No. Replaced on every save.                                                                                                        |
 | When two of your devices saved at almost the same time and Chrome Sync kept the other device's copy: your lost edits (kept in Earlier versions) and prompts that would have vanished (added back as **Keep on this device only**), plus a short marker while a save is in progress | `chrome.storage.local`                                            | **No.** Never written back to sync. Recovered prompts stay on this device until you choose to sync them.                           |
 | Selected text you chose to save as a new prompt (draft)                                                                                                                                                                                                                            | `chrome.storage.local`                                            | No. Removed once you open it in the editor.                                                                                        |
-| Unsaved editor draft and pending Quick Capture text                                                                                                                                                                                                                                | `chrome.storage.local`                                            | No. Kept until you save or discard it, so a restart does not lose it. Listed on the Privacy page with **Clear**.                   |
+| Unsaved editor draft and pending Quick Capture text (with the page's address, without anything after `?` or `#`, and its title)                                                                                                                                                    | `chrome.storage.local`                                            | No. Kept until you save or discard it, so a restart does not lose it. Listed on the Privacy page with **Clear**.                   |
 | A small error log (event names only, never prompt text or page content)                                                                                                                                                                                                            | `chrome.storage.session`                                          | No. Cleared when the browser closes.                                                                                               |
 | Undo list: copies of the prompts, blocks and values your last 20 changes touched (up to 30 minutes), so Undo still works after a page reload                                                                                                                                       | `chrome.storage.session` (memory only, never written to disk)     | No. Never synced. Cleared when the browser closes or the extension is updated or reloaded, and with **Clear** on the Privacy page. |
 | Blocks, workspaces, variable profiles, workflows, saved searches, site rules                                                                                                                                                                                                       | Same place as your prompts (sync, or local if sync is full)       | Only through **your own** Chrome Sync, like prompts. Never to us.                                                                  |
@@ -64,7 +64,8 @@ to us, and contains no analytics or third-party code.**
 - **Selected text.** **Save selection to Prompt Vault** (right-click menu, keyboard shortcut or
   the popup's capture button) opens Quick Capture with the selected text, only when you choose
   it. The page address is saved with the prompt only if you switch on **Keep the page it came
-  from**, and then without anything after `?` or `#`, which often carry tokens. An unsaved
+  from**, and then without anything after `?` or `#`, which often carry tokens. A kept address
+  is part of the prompt, so it syncs with it unless the prompt is kept on this device only. An unsaved
   capture is kept on this device for at most 7 days. A prompt that contains `{{@selection}}`
   reads the selected text on the page at the moment you insert it. Selected text is never read
   from password or one-time-code fields. On a site your administrator has disabled, Quick
