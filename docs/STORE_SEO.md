@@ -87,16 +87,21 @@ pasted into the dashboard for each language.
 
 ## Landing page (`site/`)
 
-A one-page site for `https://sourabhossain.github.io/prompt-vault/`, in the extension's own
-design: an interactive `//` demo with sample prompts, the three steps, features, a Bangla
-section, data facts, a FAQ and an install button.
+A one-page site for `https://sourabhossain.github.io/prompt-vault/`: a hero with an
+interactive `//` demo (sample prompts, in memory, with a one-time guided playback that has Pause
+and Replay), three workflow steps, three feature panels, a Bangla preview whose language switch
+changes only the preview, three privacy facts, a four-question FAQ and an install button.
 
-- Static files only, with a strict Content Security Policy. Fonts, images and script come from
-  the site itself: no third-party requests, no cookies, no analytics.
+- Plain HTML, CSS and two small scripts: `js/demo.js` (the hero demo) and `js/page.js` (sticky
+  nav, small-screen menu, one-time reveals, the preview language switch). Sections are marked
+  with comments in `index.html` and `styles.css`. The page is readable with JavaScript off.
+- Static files only, with a strict Content Security Policy. Fonts and script come from the site
+  itself: no third-party requests, no cookies, no analytics.
 - Search basics: title, description, canonical URL, Open Graph image (`img/og.png`), a
   `SoftwareApplication` JSON-LD block with no ratings, `robots.txt` and `sitemap.xml`.
-- Step and Bangla images are real captures of the built extension from
-  `scripts/store-assets.mjs --raw`, placed on the brand's mint ground.
+- Product previews are built in HTML from the extension's own UI strings and the sample prompts
+  used for the store captures. The first version of the site is kept in
+  `release/superseded/site-v1/`.
 - `.github/workflows/pages.yml` publishes `site/` when it changes on `main`, but only after
   Settings > Pages > Source is set to "GitHub Actions".
 
