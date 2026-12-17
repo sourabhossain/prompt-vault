@@ -229,6 +229,10 @@ export function buildVariableForm(
   });
 
   function handleKeydown(e: KeyboardEvent, target: Element | null): void {
+    // An open dropdown owns its keys: Escape closes only the list, Enter picks the option
+    // under the keyboard, letters jump to a match. With a customizable select those keys come
+    // from the focused <option>, so the form must neither cancel nor submit from there.
+    if (fromOpenMenu(target)) return;
     if (e.key === 'Escape') {
       e.preventDefault();
       e.stopPropagation();
@@ -279,6 +283,20 @@ export function buildVariableForm(
       }
     },
   };
+}
+
+/** The key came from inside an open dropdown list (customizable select). */
+function fromOpenMenu(target: Element | null): boolean {
+  if (!target) return false;
+  // Options only take focus while the list is open.
+  if (target.closest('option')) return true;
+  const select = target.closest('select');
+  if (!select) return false;
+  try {
+    return select.matches(':open');
+  } catch {
+    return false; // Chrome without :open: the native list never sends keys to the page
+  }
 }
 
 /**
