@@ -1,12 +1,12 @@
 {
   "extName": {
-    "message": "Prompt Vault"
+    "message": "Prompt Vault: AI Prompt Manager & Templates"
   },
   "extShortName": {
     "message": "Prompt Vault"
   },
   "extDescription": {
-    "message": "Save, organize and reuse your prompts in supported text fields and editors. Insert with // or a keyboard shortcut."
+    "message": "Your AI prompt library and text templates. Type // where you write to insert one, with fill-in fields, fast search and Chrome sync."
   },
   "actionTitle": {
     "message": "Prompt Vault"

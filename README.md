@@ -1,8 +1,9 @@
-# Prompt Vault
+# Prompt Vault: AI prompt manager and templates for Chrome
 
-A Chrome extension to save, organize and reuse your prompts in supported text fields and
-editors, with `//`, a keyboard shortcut, the toolbar popup or the side panel.
-English and Bangla (বাংলা) UI.
+Prompt Vault is a Chrome extension that keeps your AI prompts, email replies and other reusable
+text in one searchable library. Type `//` in a supported text field or editor to insert one, or
+use a keyboard shortcut, the toolbar popup or the side panel. Templates take fill-in fields such
+as `{{name}}` and `{{tone:formal|casual}}`. English and Bangla (বাংলা) UI.
 
 [Chrome Web Store](URL) · [Privacy](PRIVACY.md) · [Changelog](CHANGELOG.md)
 

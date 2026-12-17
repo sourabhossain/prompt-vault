@@ -539,7 +539,7 @@ function header(): HTMLElement {
       'div',
       { class: 'brand' },
       h('span', { class: 'brand-mark', attrs: { 'aria-hidden': 'true' } }, slashMark(document)),
-      h('h1', { class: 'app-title', text: t('extName') }),
+      h('h1', { class: 'app-title', text: t('extShortName') }),
     ),
     actions,
   );
@@ -929,7 +929,7 @@ document.addEventListener('keydown', (e) => {
 async function init(): Promise<void> {
   injectTokens();
   applyDocumentLocale();
-  document.title = t('extName');
+  document.title = t('extShortName');
   await reload();
   const [sync, whatsNew, draft, insights, runs, tab] = await Promise.all([
     getSyncStatus().catch(() => null),

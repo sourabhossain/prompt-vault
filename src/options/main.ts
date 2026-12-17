@@ -239,7 +239,7 @@ function sidebar(): HTMLElement {
       'div',
       { class: 'brand' },
       h('span', { class: 'brand-mark', attrs: { 'aria-hidden': 'true' } }, slashMark(document)),
-      h('span', { class: 'brand-name', text: t('extName') }),
+      h('span', { class: 'brand-name', text: t('extShortName') }),
     ),
     workspaceSwitcher(),
     navGroup(

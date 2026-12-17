@@ -8,34 +8,41 @@ real packaged build (`prompt-vault-1.2.0.zip`). The listing is provided in **Eng
 
 ## Product identity
 
-- **Name (from `_locales`):** Prompt Vault
-- **Category:** Productivity
+- **Name (from `extName`):** Prompt Vault: AI Prompt Manager & Templates _(43 characters)_.
+  Bangla: Prompt Vault: AI প্রম্পট ম্যানেজার ও টেমপ্লেট. The extension's own pages show the
+  short name, Prompt Vault (`extShortName`).
+- **Category:** Productivity (pick the Tools subcategory if the dashboard offers one)
 - **Languages:** English, Bangla
 - **Single purpose (required statement):** Prompt Vault lets you save reusable text prompts and
   insert them into editable fields on web pages.
 
+Search wording and the reasons behind it are in `docs/STORE_SEO.md`.
+
 ## Short description (≤132 characters, from `extDescription`)
 
-- **en:** Save, organize and reuse your prompts in supported text fields and editors. Insert with // or a keyboard shortcut. _(114 characters)_
-- **bn:** আপনার প্রম্পট সংরক্ষণ, সাজানো ও পুনরায় ব্যবহার করুন সমর্থিত টেক্সট ফিল্ড ও এডিটরে। // বা কিবোর্ড শর্টকাট দিয়ে বসান। _(117 characters)_
+- **en:** Your AI prompt library and text templates. Type // where you write to insert one, with fill-in fields, fast search and Chrome sync. _(131 characters)_
+- **bn:** আপনার AI প্রম্পট লাইব্রেরি ও টেমপ্লেট। যেখানে লিখছেন সেখানে // টাইপ করে বসান, সঙ্গে ফিল-ইন ঘর, দ্রুত সার্চ ও Chrome সিঙ্ক। _(122 characters)_
 
 A unit test enforces the 132-character limit for both locales.
 
 ## Detailed description: English
 
-Save, organize and reuse your prompts in supported text fields and editors.
+Prompt Vault is a prompt manager and template library for the text you write again and again:
+AI prompts, email replies, support answers, review checklists and more. Save it once, then type
+`//` in a text box to find it and insert it in a second.
 
 **Insert where you write**
 
-- Type `//` in a supported text field or editor to search your prompts inline, and press Tab
-  to insert. If an editor does not accept inserted text, the prompt is copied so you can paste
-  it.
-- Give a prompt a shortcut and type `//hi` followed by a space to expand it instantly.
+- Type `//` in a supported text field or editor to search your saved prompts inline, and press
+  Tab to insert. If an editor does not accept inserted text, the prompt is copied so you can
+  paste it.
+- Text expansion: give a prompt a shortcut and type `//hi` followed by a space to expand it
+  instantly.
 - Press Alt+Shift+P on a web page to search, or pick a prompt from the toolbar popup or the side
   panel.
 - Ctrl+Z undoes an insertion. Bangla conjuncts and emoji insert exactly.
 
-**Smart templates**
+**Templates with fill-in fields**
 
 - Fill-in fields with defaults, multi-line notes and choices: `{{name}}`, `{{tone:formal|casual}}`.
 - `{{clipboard}}`, `{{cursor}}`, today's date, the page title and the page URL.
@@ -45,27 +52,32 @@ Save, organize and reuse your prompts in supported text fields and editors.
   suggest a variation or suggest a title, where Chrome provides its built-in model (not for
   Bangla text).
 
-**Your prompt workspace**
+**Organize your library**
 
-- Save selected text from a web page with Quick Capture, with a duplicate check.
-- Workspaces, smart collections, saved searches and bulk actions with Undo.
+- Categories, tags, pins and fast fuzzy search, plus workspaces, smart collections and saved
+  searches.
+- Save selected text from a web page with Quick Capture (right-click), with a duplicate check.
 - 68 ready-made templates in English and Bangla, step-by-step workflows, and a health check.
+- Bulk actions with Undo. Deleting moves a prompt to the Trash.
 - Pause suggestions or change the trigger on any site.
 
-**Organize and stay safe**
+**Made for**
 
-- Categories, tags, pins and fast fuzzy search.
-- Deleting moves a prompt to the Trash, with Undo.
-- A warning before you save something that looks like a card number, API key or password,
-  with the option to keep that prompt on this device only.
+- People who use AI chat tools and want their best prompts one keystroke away.
+- Support and sales teams who send canned responses and email templates.
+- Developers, writers, students and recruiters who reuse the same instructions every day.
+- Bangla speakers: a full Bangla interface and Bangla templates.
+
+**Backups and data control**
+
 - Plain or passphrase-encrypted backups, an import preview, CSV and Markdown export, share
   codes and prompt packs.
-- A Privacy page that shows everything stored and clears it.
-
-**Private by design**
-
-No account, no servers, no analytics, no remote code. Your prompts sync only through your own
-Chrome account, and the extension stays out of the password and payment fields it recognizes.
+- A warning before you save something that looks like a card number, API key or password,
+  with the option to keep that prompt on this device only.
+- A data page that shows everything stored and clears it.
+- No account, no servers, no analytics and no remote code. Your prompts sync only through your
+  own Chrome account, and the extension stays out of the password and payment fields it
+  recognizes.
 
 _Owner note (not part of the listing text): naming specific sites (for example "Works in
 ChatGPT, Claude, Gemini and Gmail") is allowed only after HV-01 to HV-04 in
@@ -75,7 +87,9 @@ Prompt Vault is an independent product and is not affiliated with or endorsed by
 
 ## Detailed description: Bangla (বাংলা)
 
-সমর্থিত টেক্সট ফিল্ড ও এডিটরে আপনার প্রম্পট সংরক্ষণ, সাজানো ও পুনরায় ব্যবহার করুন।
+Prompt Vault একটি প্রম্পট ম্যানেজার ও টেমপ্লেট লাইব্রেরি, সেই সব লেখার জন্য যা আপনি বারবার লেখেন: AI
+প্রম্পট, ইমেইলের উত্তর, সাপোর্টের উত্তর, রিভিউ চেকলিস্ট আর আরও অনেক কিছু। একবার সংরক্ষণ করুন, তারপর
+টেক্সট বক্সে `//` টাইপ করে খুঁজে নিন আর এক মুহূর্তে বসিয়ে দিন।
 
 **যেখানে লিখছেন, সেখানেই বসান**
 
@@ -85,7 +99,7 @@ Prompt Vault is an independent product and is not affiliated with or endorsed by
 - ওয়েব পেজে Alt+Shift+P চাপুন, অথবা টুলবার পপআপ বা সাইড প্যানেল থেকে প্রম্পট বেছে নিন।
 - Ctrl+Z দিয়ে আগের অবস্থায় ফেরা যায়। বাংলা যুক্তাক্ষর ও ইমোজি নিখুঁতভাবে বসে।
 
-**স্মার্ট টেমপ্লেট**
+**ফিল-ইন ঘরসহ টেমপ্লেট**
 
 - ডিফল্ট মানসহ ঘর, বড় নোট ও অপশন: `{{নাম}}`, `{{tone:formal|casual}}`।
 - `{{clipboard}}`, `{{cursor}}`, আজকের তারিখ, পেজের শিরোনাম ও ঠিকানা।
@@ -93,27 +107,31 @@ Prompt Vault is an independent product and is not affiliated with or endorsed by
   প্রোফাইলে নিজের নাম বা কোম্পানির মতো ভেরিয়েবল।
 - লাইভ প্রিভিউ, প্লেগ্রাউন্ড, সংস্করণের ইতিহাস, এবং ডিভাইসেই চলা ঐচ্ছিক AI (এখনো বাংলা লেখায় নয়)।
 
-**আপনার প্রম্পট ওয়ার্কস্পেস**
+**আপনার লাইব্রেরি গুছিয়ে রাখুন**
 
-- দ্রুত সংরক্ষণ (Quick Capture) দিয়ে ওয়েব পেজের নির্বাচিত লেখা সংরক্ষণ করুন; একই লেখা আগে থেকে থাকলে তা জানিয়ে দেয়।
-- ওয়ার্কস্পেস, স্মার্ট কালেকশন, সংরক্ষিত সার্চ, আর একসঙ্গে অনেক প্রম্পটে কাজ (ফিরিয়ে আনার সুবিধাসহ)।
+- ক্যাটাগরি, ট্যাগ, পিন ও দ্রুত সার্চ, সঙ্গে ওয়ার্কস্পেস, স্মার্ট কালেকশন ও সংরক্ষিত সার্চ।
+- দ্রুত সংরক্ষণ (Quick Capture, রাইট-ক্লিক) দিয়ে ওয়েব পেজের নির্বাচিত লেখা সংরক্ষণ করুন; একই লেখা আগে
+  থেকে থাকলে তা জানিয়ে দেয়।
 - ইংরেজি ও বাংলায় ৬৮টি তৈরি টেমপ্লেট, ধাপে ধাপে ওয়ার্কফ্লো, আর স্বাস্থ্য পরীক্ষা।
+- একসঙ্গে অনেক প্রম্পটে কাজ, ফিরিয়ে আনার সুবিধাসহ। মুছলে প্রম্পট ট্র্যাশে যায়।
 - যেকোনো সাইটে সাজেশন থামিয়ে রাখুন বা ট্রিগার বদলে নিন।
 
-**গোছানো ও নিরাপদ**
+**কাদের জন্য**
 
-- ক্যাটাগরি, ট্যাগ, পিন ও দ্রুত সার্চ।
-- মুছলে প্রম্পট ট্র্যাশে যায়, চাইলে ফিরিয়েও আনা যায়।
-- কার্ড নম্বর, API key বা পাসওয়ার্ডের মতো কিছু থাকলে সংরক্ষণের আগে সতর্ক করে, আর শুধু এই
-  ডিভাইসে রাখার সুযোগ দেয়।
+- যাঁরা AI চ্যাট টুল ব্যবহার করেন আর নিজের সেরা প্রম্পটগুলো এক কিস্ট্রোক দূরে রাখতে চান।
+- সাপোর্ট ও সেলস টিম, যাঁরা তৈরি উত্তর আর ইমেইল টেমপ্লেট পাঠান।
+- ডেভেলপার, লেখক, শিক্ষার্থী ও রিক্রুটার, যাঁরা প্রতিদিন একই নির্দেশনা বারবার লেখেন।
+- বাংলাভাষী ব্যবহারকারী: পুরো বাংলা ইন্টারফেস আর বাংলা টেমপ্লেট।
+
+**ব্যাকআপ ও ডেটার নিয়ন্ত্রণ**
+
 - সাধারণ বা পাসফ্রেজ দিয়ে এনক্রিপ্ট করা ব্যাকআপ, ইমপোর্টের আগে প্রিভিউ, CSV ও Markdown এক্সপোর্ট, শেয়ার
   কোড ও প্রম্পট প্যাক।
-- গোপনীয়তা পেজে দেখা যায় কী কী সংরক্ষিত আছে, আর চাইলে মুছে ফেলা যায়।
-
-**গোপনীয়তা সবার আগে**
-
-কোনো অ্যাকাউন্ট, সার্ভার, অ্যানালিটিক্স বা রিমোট কোড নেই। আপনার প্রম্পট শুধু আপনার নিজের
-Chrome অ্যাকাউন্টে সিঙ্ক হয়, আর যেসব পাসওয়ার্ড বা পেমেন্টের ঘর এক্সটেনশন চিনতে পারে, সেখানে এটি চলে না।
+- কার্ড নম্বর, API key বা পাসওয়ার্ডের মতো কিছু থাকলে সংরক্ষণের আগে সতর্ক করে, আর শুধু এই
+  ডিভাইসে রাখার সুযোগ দেয়।
+- একটি পেজে দেখা যায় কী কী সংরক্ষিত আছে, আর চাইলে মুছে ফেলা যায়।
+- কোনো অ্যাকাউন্ট, সার্ভার, অ্যানালিটিক্স বা রিমোট কোড নেই। আপনার প্রম্পট শুধু আপনার নিজের Chrome
+  অ্যাকাউন্টে সিঙ্ক হয়, আর যেসব পাসওয়ার্ড বা পেমেন্টের ঘর এক্সটেনশন চিনতে পারে, সেখানে এটি চলে না।
 
 _মালিকের নোট (লিস্টিং-এর অংশ নয়): HV-01 থেকে HV-04 পাস করার পরেই নির্দিষ্ট সাইটের নাম যোগ করুন, সঙ্গে
 ট্রেডমার্ক লাইনটিও।_

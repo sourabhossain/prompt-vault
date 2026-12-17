@@ -1,12 +1,12 @@
 {
   "extName": {
-    "message": "Prompt Vault"
+    "message": "Prompt Vault: AI প্রম্পট ম্যানেজার ও টেমপ্লেট"
   },
   "extShortName": {
     "message": "Prompt Vault"
   },
   "extDescription": {
-    "message": "আপনার প্রম্পট সংরক্ষণ, সাজানো ও পুনরায় ব্যবহার করুন সমর্থিত টেক্সট ফিল্ড ও এডিটরে। // বা কিবোর্ড শর্টকাট দিয়ে বসান।"
+    "message": "আপনার AI প্রম্পট লাইব্রেরি ও টেমপ্লেট। যেখানে লিখছেন সেখানে // টাইপ করে বসান, সঙ্গে ফিল-ইন ঘর, দ্রুত সার্চ ও Chrome সিঙ্ক।"
   },
   "actionTitle": {
     "message": "Prompt Vault"
