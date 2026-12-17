@@ -317,6 +317,14 @@ kbd {
     background-color var(--fast) var(--ease);
 }
 
+.gh-link {
+  gap: 0.5rem;
+}
+
+.gh-link svg {
+  flex: none;
+}
+
 .nav-links a:hover {
   color: var(--white);
   background: rgba(195, 222, 211, 0.08);
@@ -1386,6 +1394,24 @@ mark {
   font-size: clamp(2.25rem, 1.2rem + 3.6vw, 3.75rem);
   font-stretch: 86%;
   line-height: 0.98;
+}
+
+/* Google's official badge, used unmodified (resized with its ratio kept, no shadow or tint).
+   Rules: https://developer.chrome.com/docs/webstore/branding */
+.cws-badge {
+  display: inline-block;
+  border-radius: 10px;
+  line-height: 0;
+  transition: transform var(--fast) var(--ease);
+}
+
+.cws-badge img {
+  width: auto;
+  height: 3.75rem;
+}
+
+.cws-badge:hover {
+  transform: translateY(-1px);
 }
 
 .final-note {
