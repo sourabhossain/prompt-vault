@@ -910,10 +910,12 @@ chrome.storage.onChanged.addListener((changes) => {
 document.addEventListener('keydown', (e) => {
   if (state.view.mode !== 'list') return;
   const target = e.target as HTMLElement;
+  // An open customizable select sends its keys (type-to-select letters too) from the <option>
+  // under the keyboard, so anything inside a <select> counts as typing.
   const typing =
     target instanceof HTMLInputElement ||
     target instanceof HTMLTextAreaElement ||
-    target instanceof HTMLSelectElement;
+    !!target.closest?.('select');
   if (typing || e.ctrlKey || e.metaKey || e.altKey) return;
   if (e.key === '/') {
     e.preventDefault();

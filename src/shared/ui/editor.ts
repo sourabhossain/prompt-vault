@@ -217,17 +217,21 @@ export function renderEditor(props: EditorProps): EditorHandle {
     attrs: { 'aria-label': t('editorInsertVariable') },
   });
   insertMenu.append(h('option', { text: t('editorInsertVariable'), attrs: { value: '' } }));
-  for (const item of INSERTABLE) {
-    insertMenu.append(
-      h('option', { text: `${item.label()}  ${item.token}`, attrs: { value: item.token } }),
+  // The name, then the token in its own span: the open list shows the token as a quiet keycap
+  // (customizable select). The text stays "name  token", as a native list or a screen reader
+  // reads it.
+  const insertOption = (label: string, token: string): HTMLOptionElement =>
+    h(
+      'option',
+      { attrs: { value: token } },
+      h('span', { text: label }),
+      document.createTextNode('  '),
+      h('span', { class: 'opt-token', text: token }),
     );
-  }
+  for (const item of INSERTABLE) insertMenu.append(insertOption(item.label(), item.token));
   if (props.insertables && props.insertables.length > 0) {
     const group = h('optgroup', { attrs: { label: t('editorInsertLibrary') } });
-    for (const item of props.insertables)
-      group.append(
-        h('option', { text: `${item.label}  ${item.token}`, attrs: { value: item.token } }),
-      );
+    for (const item of props.insertables) group.append(insertOption(item.label, item.token));
     insertMenu.append(group);
   }
   insertMenu.addEventListener('change', () => {
@@ -892,7 +896,9 @@ export function renderEditor(props: EditorProps): EditorHandle {
       e.key === 'Escape' &&
       !e.isComposing && // Escape that cancels an IME composition must not discard the form
       e.keyCode !== 229 &&
-      !(e.target instanceof HTMLSelectElement)
+      // Escape inside a menu only closes the menu. With a customizable select the key comes
+      // from the <option> under the keyboard, so test the ancestor, not the target itself.
+      !(e.target instanceof Element && e.target.closest('select'))
     ) {
       e.preventDefault();
       cancel();

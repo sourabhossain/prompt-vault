@@ -292,3 +292,15 @@ describe('popup', () => {
     expect(fake.sent).toEqual([]); // the popup talks to storage directly, not via the worker
   });
 });
+
+describe('popup shortcuts and an open menu', () => {
+  it('ignores "n" and "/" typed into an open menu (keys come from the option)', async () => {
+    await loadPopup();
+    const option = document.querySelector('select.control option') as HTMLOptionElement;
+    for (const key of ['n', '/'])
+      option.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+    await new Promise((r) => setTimeout(r, 50));
+    expect(document.querySelector('textarea')).toBeNull();
+    expect(document.querySelector('.list-view')).not.toBeNull();
+  });
+});
