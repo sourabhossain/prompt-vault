@@ -8,7 +8,12 @@ import type { Block } from './types';
 // A reference that cannot be resolved stays in the text verbatim, so it is visible instead of
 // silently disappearing, and is reported to the caller (playground, health check, editor).
 
-export const COMPOSE_LIMITS = { MAX_DEPTH: 8, MAX_CHARS: 200_000 } as const;
+/**
+ * MAX_EXPANSIONS bounds the total number of block expansions in one compose. Without it,
+ * blocks that fan out to empty text (say 9 references per level, 8 levels deep) never trip
+ * MAX_CHARS and expand exponentially, which hangs the page or the service worker.
+ */
+export const COMPOSE_LIMITS = { MAX_DEPTH: 8, MAX_CHARS: 200_000, MAX_EXPANSIONS: 10_000 } as const;
 
 export type ComposeIssue =
   | { kind: 'missing-block'; key: string }
@@ -58,11 +63,13 @@ export function composeTemplate(body: string, ctx: ComposeContext): ComposeResul
     issues.push(issue);
   };
   let tooLong = false;
+  let expansions = 0;
 
   const expand = (text: string, chain: string[]): string => {
     let out = '';
     let last = 0;
     for (const m of text.matchAll(REF_RE)) {
+      if (tooLong) break;
       out += text.slice(last, m.index);
       last = m.index + m[0].length;
       const [whole, blockKey, varKey, filter] = m;
@@ -77,6 +84,9 @@ export function composeTemplate(body: string, ctx: ComposeContext): ComposeResul
         } else if (chain.length >= COMPOSE_LIMITS.MAX_DEPTH) {
           report({ kind: 'too-deep', key: blockKey }, `td:${blockKey}`);
           out += whole;
+        } else if (++expansions > COMPOSE_LIMITS.MAX_EXPANSIONS) {
+          tooLong = true;
+          break;
         } else {
           if (!blocksUsed.includes(blockKey)) blocksUsed.push(blockKey);
           out += expand(block.body, [...chain, blockKey]);

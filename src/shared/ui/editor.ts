@@ -888,7 +888,12 @@ export function renderEditor(props: EditorProps): EditorHandle {
     if ((mod && e.key.toLowerCase() === 's') || (mod && e.key === 'Enter')) {
       e.preventDefault();
       void submit();
-    } else if (e.key === 'Escape' && !(e.target instanceof HTMLSelectElement)) {
+    } else if (
+      e.key === 'Escape' &&
+      !e.isComposing && // Escape that cancels an IME composition must not discard the form
+      e.keyCode !== 229 &&
+      !(e.target instanceof HTMLSelectElement)
+    ) {
       e.preventDefault();
       cancel();
     }
@@ -896,6 +901,12 @@ export function renderEditor(props: EditorProps): EditorHandle {
 
   changed();
   clearTimeout(draftTimer); // rendering the initial state is not an edit
+
+  // What the selects show at start is the baseline: a new prompt pre-filed in the active
+  // workspace, or a prompt whose category or workspace no longer exists (the select falls
+  // back), has not been edited. Values the caller passed for an existing prompt still count.
+  if (!p || props.initial?.category === undefined) original.category = categorySelect.value;
+  if (!p || props.initial?.workspace === undefined) original.workspace = workspaceSelect.value;
 
   return {
     element,

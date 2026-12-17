@@ -627,6 +627,15 @@ async function commitToArea(
     updatedAt: Date.now(),
   };
 
+  // Categories and settings ride in the single meta item. If it cannot fit in one sync item,
+  // fail before any chunk is written: writing chunks first and then failing on the meta would
+  // leave sync torn (chunks at the new writeId, meta at the old one) for every other device.
+  if (areaName === 'sync') {
+    const metaJson = JSON.stringify(meta).replace(/</g, '\\u003C');
+    if (STORAGE_KEYS.meta.length + utf8ByteLength(metaJson) > SYNC_LIMITS.QUOTA_BYTES_PER_ITEM)
+      throw new Error(`QUOTA_BYTES_PER_ITEM quota exceeded (${STORAGE_KEYS.meta})`);
+  }
+
   await setWithBackoff(area, areaName, chunkObj);
   await setWithBackoff(area, areaName, { [STORAGE_KEYS.meta]: meta });
 
