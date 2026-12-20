@@ -223,6 +223,21 @@
                   >
                   <textarea id="demo-input" rows="3" spellcheck="false" autocomplete="off">
 //</textarea>
+                  <!-- The confirmation sits just below the text it is about (js/demo.js places it). -->
+                  <p class="inserted-note" id="demo-inserted" hidden>
+                    <span class="note-main"
+                      ><svg
+                        viewBox="0 0 16 16"
+                        width="14"
+                        height="14"
+                        aria-hidden="true"
+                        focusable="false"
+                      >
+                        <path d="M3.5 8.5l3 3 6-7" /></svg
+                      >Prompt inserted</span
+                    >
+                    <span class="note-sub">Saved prompt</span>
+                  </p>
                 </div>
                 <div class="picker is-static" id="demo-picker">
                   <div class="picker-results" id="demo-results">
@@ -276,20 +291,6 @@
                 </div>
               </div>
               <div class="composer-foot">
-                <p class="inserted-note" id="demo-inserted" hidden>
-                  <span class="note-main"
-                    ><svg
-                      viewBox="0 0 16 16"
-                      width="14"
-                      height="14"
-                      aria-hidden="true"
-                      focusable="false"
-                    >
-                      <path d="M3.5 8.5l3 3 6-7" /></svg
-                    >Prompt inserted</span
-                  >
-                  <span class="note-sub">Ready to use</span>
-                </p>
                 <p class="composer-hint">Type <kbd>//</kbd> to find a prompt</p>
               </div>
             </div>

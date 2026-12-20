@@ -583,6 +583,19 @@ async function main() {
   await sleep(5000);
   const p3 = await D();
   const afterResume = JSON.parse(await evaluate(`clearInterval(__tick), JSON.stringify(__after)`));
+  await sleep(4500); // the highlight fades over 4.2 s after the insert
+  const marks = JSON.parse(
+    await evaluate(
+      `JSON.stringify([...document.querySelectorAll('#demo-mirror .val')].map((v) => [v.textContent, getComputedStyle(v).textDecorationStyle, getComputedStyle(v).backgroundColor]))`,
+    ),
+  );
+  check(
+    'after the walkthrough the filled-in values stay quietly marked (dotted line, no tint)',
+    marks.length === 2 &&
+      marks.every(([, line, bg]) => line === 'dotted' && /rgba\(.*, 0\)$/.test(bg)) &&
+      marks.some(([t]) => t === 'Rahim'),
+    JSON.stringify(marks),
+  );
   const restarted = afterResume.filter((v) => v.length < p1.v.length && p1.v.startsWith(v));
   check(
     'Resume continues from where the playback paused, not from the start',
@@ -806,6 +819,24 @@ async function main() {
       `JSON.stringify({ note: document.getElementById('demo-inserted').textContent.replace(/\\s+/g, ' ').trim(), said: document.getElementById('demo-status').textContent, all: document.getElementById('demo').textContent })`,
     ),
   );
+  // The confirmation sits under the last line of text (" bye" here), inside the box, on no text.
+  const notePlace = JSON.parse(
+    await evaluate(`JSON.stringify((() => {
+      const r = (e) => e.getBoundingClientRect();
+      const note = r(document.getElementById('demo-inserted'));
+      const end = r(document.getElementById('demo-mirror').lastElementChild);
+      const box = r(document.querySelector('#demo .field'));
+      return { gap: Math.round(note.top - end.bottom), inside: note.left >= box.left && note.right <= box.right + 1 && note.bottom <= box.bottom + 1 };
+    })())`),
+  );
+  check(
+    'the confirmation sits just under the text it is about, inside the box, and names the prompt',
+    notePlace.gap >= 0 &&
+      notePlace.gap <= 16 &&
+      notePlace.inside &&
+      /Polite email reply/.test(words.note),
+    JSON.stringify(notePlace),
+  );
   check(
     'the result says "Prompt inserted", never that a message was sent or an answer generated',
     /^Prompt inserted\b/.test(words.note) &&
@@ -893,6 +924,35 @@ async function main() {
     'a double click on Insert prompt, or a double Enter, inserts the prompt once',
     count('reply to Ana.') === 1 && count('reply to Bo.') === 1 && !r3.v.includes('//rep'),
     JSON.stringify(r3.v),
+  );
+
+  // A long draft: after the insert the box scrolls to the prompt, and the note never covers text.
+  await freshTab({ width: 390, height: 844 });
+  await navigate(HTTP, 600);
+  await evaluate(`document.querySelector('[data-try-demo]').click(), true`);
+  await sleep(800);
+  const draft = Array.from({ length: 14 }, (_, i) => `Line ${i + 1} of a long draft`).join('\n');
+  await b.send('Input.insertText', { text: `${draft}\n//rep` }, sid);
+  await sleep(200);
+  await enter(); // Customize
+  await b.typeText(sid, 'Ana');
+  await enter(); // Insert prompt
+  const long = JSON.parse(
+    await evaluate(`JSON.stringify((() => {
+      const R = (e) => e.getBoundingClientRect();
+      const box = R(document.getElementById('demo-input'));
+      const ins = R(document.querySelector('#demo-mirror .ins'));
+      const noteEl = document.getElementById('demo-inserted');
+      const note = R(noteEl);
+      return { insSeen: ins.top >= box.top && ins.bottom <= box.bottom, noteBelow: note.top >= ins.bottom - 1,
+        noteSeen: getComputedStyle(noteEl).visibility === 'visible' && note.bottom <= box.bottom + 1,
+        scrolled: document.getElementById('demo-input').scrollTop };
+    })())`),
+  );
+  check(
+    'a long draft: the box scrolls to the inserted prompt and the note sits under it, on no text',
+    long.insSeen && long.noteBelow && long.noteSeen && long.scrolled > 0,
+    JSON.stringify(long),
   );
 
   // Reduced motion: Play shows whole states, never a half-typed one.

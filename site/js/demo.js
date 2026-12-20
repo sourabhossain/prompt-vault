@@ -39,6 +39,7 @@
     keys: $('demo-keys'),
     form: $('demo-form'),
     note: $('demo-inserted'),
+    noteSub: root && root.querySelector('#demo-inserted .note-sub'),
     status: $('demo-status'),
     state: $('demo-state'),
     play: $('demo-play'),
@@ -176,6 +177,8 @@
   // inserted prompt with the values that were filled into it. It also anchors the panel.
 
   function render() {
+    // While the note shows, the box keeps room under the last line for it (CSS).
+    input.parentElement.classList.toggle('has-note', !el.note.hidden);
     const v = input.value;
     const parts = [];
     let at = 0;
@@ -216,10 +219,34 @@
       parts.push(node('span', 'caret'));
     }
     plain(v.length);
-    parts.push('\u200b'); // keeps the line box of a trailing line break
+    const end = node('span', '', '\u200b'); // keeps the line box of a trailing line break
+    parts.push(end);
     mirror.replaceChildren(...parts);
     mirror.scrollTop = input.scrollTop;
     placePanel(anchor);
+    placeNote(end);
+  }
+
+  /** "Prompt inserted" sits just below the last line of text, inside the box. */
+  function placeNote(end) {
+    if (el.note.hidden || !end) return;
+    const below = end.offsetTop + end.offsetHeight - mirror.scrollTop + 8;
+    const room = mirror.clientHeight - el.note.offsetHeight - 8;
+    // Scrolled so that its line is out of view: the note is not drawn over other text.
+    el.note.classList.toggle('is-offscreen', below > room || below < 8);
+    el.note.style.setProperty('--note-top', `${Math.max(8, Math.min(below, room))}px`);
+  }
+
+  /** After an insert, scroll the box so the inserted prompt and the note under it are seen. */
+  function revealInsert() {
+    const ins = mirror.querySelector('.ins');
+    if (!ins) return;
+    const bottom = ins.offsetTop + ins.offsetHeight + el.note.offsetHeight + 16;
+    if (bottom > input.scrollTop + input.clientHeight) {
+      input.scrollTop = bottom - input.clientHeight;
+      mirror.scrollTop = input.scrollTop;
+      placeNote(mirror.lastElementChild);
+    }
   }
 
   /** Open the panel just below the line the trigger is on. */
@@ -507,8 +534,10 @@
       fills: fills.map(([s, e]) => [start + s, start + e]),
       at: performance.now(),
     };
+    el.noteSub.textContent = prompt.title;
     el.note.hidden = false;
     setPhase('inserted');
+    revealInsert();
     announce(`Prompt inserted: ${prompt.title}.`);
   }
 
@@ -758,7 +787,13 @@
   });
 
   input.addEventListener('click', () => (sync(), render()));
-  input.addEventListener('scroll', () => (mirror.scrollTop = input.scrollTop));
+  // A new width rewraps the text: keep the panel and the note on the lines they belong to.
+  if ('ResizeObserver' in window) new ResizeObserver(() => render()).observe(input);
+
+  input.addEventListener('scroll', () => {
+    mirror.scrollTop = input.scrollTop;
+    placeNote(mirror.lastElementChild);
+  });
   input.addEventListener('focus', () => {
     if (!picker.hidden && !results.hidden && matches.length)
       input.setAttribute('aria-activedescendant', `demo-opt-${active}`);

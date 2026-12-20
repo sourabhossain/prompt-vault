@@ -112,11 +112,16 @@
   --font: 'PV Anek', 'PV Anek Bengali', 'PV Anek Fallback', var(--font-system);
   --mono: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
 
+  /* Radii, smallest to largest: chips, fields, buttons, panels, cards. */
   --r-chip: 6px;
+  --r-field: 8px;
   --r-control: 10px;
+  --r-panel: 12px;
   --r-card: 16px;
+  /* One shadow family in three depths: resting, raised panel, floating preview. */
   --shadow-soft: 0 1px 2px rgba(18, 61, 49, 0.05), 0 8px 24px -12px rgba(18, 61, 49, 0.18);
-  --shadow-float: 0 24px 56px -24px rgba(5, 30, 22, 0.55), 0 2px 8px rgba(5, 30, 22, 0.12);
+  --shadow-panel: 0 1px 2px rgba(18, 61, 49, 0.06), 0 12px 28px -16px rgba(18, 61, 49, 0.3);
+  --shadow-float: 0 1px 3px rgba(18, 61, 49, 0.07), 0 20px 44px -24px rgba(18, 61, 49, 0.34);
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
   --fast: 170ms;
 
@@ -379,7 +384,7 @@ kbd {
   align-items: center;
   min-height: 2.75rem;
   padding: 0 0.75rem;
-  border-radius: 8px;
+  border-radius: var(--r-field);
   color: var(--on-forest);
   font-size: 1.0625rem;
   text-decoration: none;
@@ -483,12 +488,9 @@ h1 i {
 /* Spacing follows 4/8/12/16/24/32px. Radii: workspace 16px, panel 12px, controls 8px. */
 
 .demo {
-  --r-workspace: 16px;
-  --r-panel: 12px;
-  --r-field: 8px;
+  --r-workspace: var(--r-card);
   --danger: #b42318; /* 6.5:1 on white */
   --control-border: #7a8a83; /* 3.6:1 on white: visible field edges */
-  --shadow-panel: 0 1px 2px rgba(18, 61, 49, 0.06), 0 12px 28px -16px rgba(18, 61, 49, 0.3);
   scroll-margin-top: 6rem;
 }
 
@@ -655,10 +657,10 @@ h1 i {
   display: block;
   width: 100%;
   margin: 0;
-  padding: 0.75rem;
+  padding: 0.75rem 0.5rem; /* with the body's 8px, text starts 16px in, like head and foot */
   border: 0;
   font: inherit;
-  font-size: 1rem;
+  font-size: 1.0625rem;
   line-height: 1.6;
   white-space: pre-wrap;
   overflow-wrap: break-word;
@@ -719,21 +721,21 @@ h1 i {
 
 .mirror .val {
   border-radius: 3px;
-  text-decoration: underline 2px;
-  text-underline-offset: 0.3em;
+  text-decoration: underline dotted 2px;
+  text-decoration-color: var(--emerald);
+  text-underline-offset: 0.28em;
   text-decoration-skip-ink: none;
   animation: pv-value 4200ms var(--ease) both;
 }
 
+/* The tint fades; the dotted line stays (as in the preview) until the text is edited. */
 @keyframes pv-value {
   0%,
   70% {
     background-color: rgba(152, 222, 196, 0.4);
-    text-decoration-color: var(--emerald);
   }
   100% {
     background-color: rgba(152, 222, 196, 0);
-    text-decoration-color: rgba(43, 106, 83, 0);
   }
 }
 
@@ -856,8 +858,6 @@ h1 i {
 /* Why a result matched: the typed part, marked in the title or the shortcut. */
 .picker-list mark {
   color: inherit;
-  background: rgba(152, 222, 196, 0.6);
-  border-radius: 2px;
 }
 
 .picker-list kbd mark {
@@ -1100,17 +1100,29 @@ h1 i {
   font-size: 0.8125rem;
 }
 
-.inserted-note:not([hidden]) + .composer-hint {
-  display: none;
-}
-
 .inserted-note {
+  position: absolute;
+  z-index: 2;
+  top: var(--note-top, 3rem);
+  left: 0.5rem;
+  right: 0.5rem;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.25rem 0.75rem;
+  gap: 0.25rem 0.625rem;
   margin: 0;
+  pointer-events: none; /* clicks reach the text box under it */
   animation: pop 180ms var(--ease);
+}
+
+.inserted-note.is-offscreen {
+  visibility: hidden;
+}
+
+/* Room under the last line for the note, in the box and its mirror alike (same scroll range). */
+.field.has-note textarea,
+.field.has-note .mirror {
+  padding-bottom: 4.5rem;
 }
 
 .inserted-note[hidden] {
@@ -1344,16 +1356,14 @@ h1 i {
   border-radius: var(--r-card);
 }
 
-/* The main panel spans the row: text on the left, the library preview on the right. */
+/* The main panel spans the row: text on the left, the library preview on the right. Same card
+   as the two below; its heading starts at the top like theirs. */
 .panel-lg {
   grid-column: 1 / -1;
   display: grid;
   grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
-  align-items: center;
+  align-items: start;
   gap: 2rem 3rem;
-  padding: 2.25rem;
-  background: var(--panel);
-  border-color: transparent;
 }
 
 .panel-lg .panel-text p {
@@ -1375,10 +1385,10 @@ h1 i {
 }
 
 .mock-library {
-  padding: 1rem;
+  padding: 1rem 1.25rem 0.5rem;
   background: var(--white);
   border: 1px solid var(--line);
-  border-radius: 14px;
+  border-radius: var(--r-panel);
   box-shadow: var(--shadow-soft);
 }
 
@@ -1460,8 +1470,14 @@ h1 i {
   color: var(--muted);
 }
 
+/* A highlighter band around the letters. A plain background would fill Anek's tall line box. */
 mark {
-  background: rgba(152, 222, 196, 0.55);
+  background: linear-gradient(
+    transparent 24%,
+    rgba(152, 222, 196, 0.6) 24%,
+    rgba(152, 222, 196, 0.6) 78%,
+    transparent 78%
+  );
   color: var(--ink);
   border-radius: 3px;
   padding: 0 0.05em;
@@ -1481,8 +1497,8 @@ mark {
 .mock-input {
   display: flex;
   align-items: center;
-  min-height: 2.6rem;
-  padding: 0 0.75rem;
+  min-height: 2.75rem;
+  padding: 0 0.85rem;
   border: 1px solid #7a8a83;
   border-radius: var(--r-control);
   font-size: 1rem;
@@ -1514,7 +1530,7 @@ mark {
   display: flex;
   align-items: center;
   gap: 0.55rem;
-  min-height: 2.6rem;
+  min-height: 2.75rem;
   padding: 0 0.85rem;
   border: 1px solid var(--line-strong);
   border-radius: var(--r-control);
@@ -1568,7 +1584,7 @@ mark {
   padding: 0.25rem;
   background: var(--white);
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: var(--r-panel);
 }
 
 html:not(.js) .seg {
@@ -1580,7 +1596,7 @@ html:not(.js) .seg {
   min-width: 6rem;
   padding: 0 1rem;
   border: 0;
-  border-radius: 9px;
+  border-radius: var(--r-field);
   background: transparent;
   color: var(--muted);
   font: inherit;
@@ -1608,7 +1624,7 @@ html:not(.js) .seg {
   padding: 1.25rem;
   background: var(--paper);
   border: 1px solid var(--line);
-  border-radius: 18px;
+  border-radius: var(--r-card);
   box-shadow: var(--shadow-float);
   transition: opacity 160ms var(--ease);
 }
@@ -1628,7 +1644,7 @@ html:not(.js) .seg {
   place-items: center;
   width: 2.1rem;
   height: 2.1rem;
-  border-radius: 9px;
+  border-radius: var(--r-field);
   background: var(--emerald);
   color: var(--white);
   font-weight: 800;
@@ -1644,7 +1660,7 @@ html:not(.js) .seg {
 
 .pm-new {
   padding: 0.45rem 0.85rem;
-  border-radius: 9px;
+  border-radius: var(--r-field);
   background: var(--emerald);
   color: var(--white);
   font-weight: 650;
@@ -1831,6 +1847,14 @@ html:not(.js) .seg {
   list-style: none;
 }
 
+.faq summary:hover {
+  color: var(--emerald-hover);
+}
+
+.faq summary:focus-visible {
+  outline-offset: 2px;
+}
+
 .faq summary::-webkit-details-marker {
   display: none;
 }
@@ -1881,7 +1905,7 @@ html:not(.js) .seg {
 .final-inner {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-end;
+  align-items: center;
   justify-content: space-between;
   gap: 2rem;
 }
@@ -2005,7 +2029,6 @@ html:not(.js) .seg {
   .mirror .val {
     animation: none;
     background-color: rgba(152, 222, 196, 0.4);
-    text-decoration-color: var(--emerald);
   }
 }
 
