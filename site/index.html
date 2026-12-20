@@ -144,77 +144,178 @@
                   /></svg
                 >Add to Chrome</a
               >
-              <a class="btn btn-line" href="#demo" data-try-demo>Try the demo</a>
+              <a class="btn btn-line" href="#demo" data-try-demo>Try it yourself</a>
             </div>
             <p class="trust">Free · No account · English + <span lang="bn">বাংলা</span></p>
           </div>
 
-          <!-- ===== HeroDemo: a small copy of the in-page flow (js/demo.js) ===== -->
+          <!-- ===== HeroDemo: a small copy of the in-page flow (js/demo.js) =====
+               Without JS it shows the open prompt list, so the product still reads. -->
           <div class="demo" id="demo">
             <ol class="demo-steps" aria-label="Demo steps">
-              <li data-step="type" class="is-done">Type //</li>
-              <li data-step="find" aria-current="step">Find a prompt</li>
-              <li data-step="fill">Fill a field</li>
-              <li data-step="insert">Insert</li>
+              <li data-step="type" class="is-done">
+                <span class="step-mark" aria-hidden="true"
+                  ><span class="step-n">1</span
+                  ><svg
+                    class="step-check"
+                    viewBox="0 0 16 16"
+                    width="12"
+                    height="12"
+                    focusable="false"
+                  >
+                    <path d="M3.5 8.5l3 3 6-7" /></svg></span
+                ><span class="step-label">Type //</span
+                ><span class="sr-only step-state">, done</span>
+              </li>
+              <li data-step="find" aria-current="step">
+                <span class="step-mark" aria-hidden="true"
+                  ><span class="step-n">2</span
+                  ><svg
+                    class="step-check"
+                    viewBox="0 0 16 16"
+                    width="12"
+                    height="12"
+                    focusable="false"
+                  >
+                    <path d="M3.5 8.5l3 3 6-7" /></svg></span
+                ><span class="step-label">Find a prompt</span
+                ><span class="sr-only step-state"></span>
+              </li>
+              <li data-step="customize">
+                <span class="step-mark" aria-hidden="true"
+                  ><span class="step-n">3</span
+                  ><svg
+                    class="step-check"
+                    viewBox="0 0 16 16"
+                    width="12"
+                    height="12"
+                    focusable="false"
+                  >
+                    <path d="M3.5 8.5l3 3 6-7" /></svg></span
+                ><span class="step-label">Customize</span><span class="sr-only step-state"></span>
+              </li>
+              <li data-step="insert">
+                <span class="step-mark" aria-hidden="true"
+                  ><span class="step-n">4</span
+                  ><svg
+                    class="step-check"
+                    viewBox="0 0 16 16"
+                    width="12"
+                    height="12"
+                    focusable="false"
+                  >
+                    <path d="M3.5 8.5l3 3 6-7" /></svg></span
+                ><span class="step-label">Insert</span><span class="sr-only step-state"></span>
+              </li>
             </ol>
             <div class="composer">
               <div class="composer-head">
-                <span>New message</span>
+                <span class="composer-title">Demo workspace</span>
+                <span class="demo-state" id="demo-state">Your turn</span>
               </div>
               <div class="composer-body">
-                <label class="sr-only" for="demo-input"
-                  >Demo message box. Type two slashes to see prompts.</label
-                >
                 <div class="field">
-                  <!-- Drawn behind the text box (js/demo.js): marks the inserted prompt, the
-                       values filled into it and the typed trigger. Text in it is transparent. -->
+                  <!-- Drawn behind the text box (js/demo.js): marks the typed trigger, the
+                       inserted prompt and the values filled into it. Its text is transparent. -->
                   <div class="mirror" id="demo-mirror" aria-hidden="true"></div>
+                  <label class="sr-only" for="demo-input"
+                    >Demo text box. Type two slashes to search the sample prompts.</label
+                  >
                   <textarea id="demo-input" rows="3" spellcheck="false" autocomplete="off">
 //</textarea>
                 </div>
-                <!-- First render shows the picker open, so the product state reads without JS. -->
                 <div class="picker is-static" id="demo-picker">
-                  <ul class="picker-list" id="demo-list" role="listbox" aria-label="Prompts">
-                    <li role="option" id="demo-opt-0" aria-selected="true">
-                      <span class="opt-title">Polite email reply</span>
-                      <kbd>//reply</kbd>
-                      <span class="opt-snippet"
-                        >Write a {{tone}} email reply to {{name}}. Keep it clear and concise.</span
-                      >
-                    </li>
-                    <li role="option" id="demo-opt-1" aria-selected="false">
-                      <span class="opt-title">Summarize this</span>
-                      <kbd>//sum</kbd>
-                      <span class="opt-snippet"
-                        >Summarize the text below in {{length}}. Keep names and numbers exact.</span
-                      >
-                    </li>
-                    <li role="option" id="demo-opt-2" aria-selected="false">
-                      <span class="opt-title">Daily stand-up</span>
-                      <kbd>//standup</kbd>
-                      <span class="opt-snippet"
-                        >Yesterday: {{yesterday}} Today: {{today}} Blockers: {{blockers}}</span
-                      >
-                    </li>
-                  </ul>
-                  <p class="picker-foot" aria-hidden="true">
-                    <kbd>↑</kbd><kbd>↓</kbd> choose <kbd>Enter</kbd> insert <kbd>Esc</kbd> close
-                  </p>
+                  <div class="picker-results" id="demo-results">
+                    <ul
+                      class="picker-list"
+                      id="demo-list"
+                      role="listbox"
+                      aria-label="Sample prompts"
+                    >
+                      <li role="option" id="demo-opt-0" aria-selected="true">
+                        <span class="opt-title">Polite email reply</span>
+                        <kbd>//reply</kbd>
+                        <span class="opt-snippet"
+                          >Write a {{tone}} email reply to {{name}}. Keep it clear and
+                          concise.</span
+                        >
+                      </li>
+                      <li role="option" id="demo-opt-1" aria-selected="false">
+                        <span class="opt-title">Summarize this</span>
+                        <kbd>//sum</kbd>
+                        <span class="opt-snippet"
+                          >Summarize the text below in {{length}}. Keep names and numbers
+                          exact.</span
+                        >
+                      </li>
+                      <li role="option" id="demo-opt-2" aria-selected="false">
+                        <span class="opt-title">Daily stand-up</span>
+                        <kbd>//standup</kbd>
+                        <span class="opt-snippet"
+                          >Yesterday: {{yesterday}} Today: {{today}} Blockers: {{blockers}}</span
+                        >
+                      </li>
+                    </ul>
+                    <div class="picker-empty" id="demo-empty" hidden>
+                      <p class="empty-title">No matching prompts</p>
+                      <p class="empty-hint">Try “reply”, “sum” or “standup”.</p>
+                    </div>
+                    <p class="picker-foot" id="demo-keys" aria-hidden="true">
+                      <span class="key-group"><kbd>↑</kbd><kbd>↓</kbd> Navigate</span> ·
+                      <span class="key-group"><kbd>Enter</kbd> Customize</span> ·
+                      <span class="key-group"><kbd>Esc</kbd> Close</span>
+                    </p>
+                  </div>
+                  <form
+                    class="fill"
+                    id="demo-form"
+                    aria-labelledby="demo-form-title"
+                    hidden
+                    novalidate
+                  ></form>
                 </div>
-                <form class="fill" id="demo-form" hidden></form>
               </div>
               <div class="composer-foot">
-                <p class="inserted-note" id="demo-inserted" hidden>Saved prompt inserted</p>
-                <p class="composer-hint">Type <kbd>//</kbd> for your prompts</p>
-                <span class="send-mark" aria-hidden="true"
-                  ><svg viewBox="0 0 20 20" width="16" height="16" focusable="false">
-                    <path d="M10 15.5v-11M5.5 9 10 4.5 14.5 9" /></svg
-                ></span>
+                <p class="inserted-note" id="demo-inserted" hidden>
+                  <span class="note-main"
+                    ><svg
+                      viewBox="0 0 16 16"
+                      width="14"
+                      height="14"
+                      aria-hidden="true"
+                      focusable="false"
+                    >
+                      <path d="M3.5 8.5l3 3 6-7" /></svg
+                    >Prompt inserted</span
+                  >
+                  <span class="note-sub">Ready to use</span>
+                </p>
+                <p class="composer-hint">Type <kbd>//</kbd> to find a prompt</p>
               </div>
             </div>
             <div class="demo-bar">
-              <p class="demo-caption">Live demo. Sample prompts only.</p>
-              <button class="btn-quiet" type="button" id="demo-play" hidden>Replay</button>
+              <p class="demo-caption">Sample prompts only. Nothing is sent.</p>
+              <div class="demo-controls">
+                <button class="btn-quiet btn-quiet-mint" type="button" id="demo-try" hidden>
+                  Try it yourself
+                </button>
+                <button class="btn-quiet" type="button" id="demo-play" hidden>Play demo</button>
+              </div>
+              <div
+                class="demo-confirm"
+                id="demo-confirm"
+                role="group"
+                aria-labelledby="demo-confirm-text"
+                hidden
+              >
+                <p id="demo-confirm-text">Replaying the demo clears your text.</p>
+                <div class="demo-controls">
+                  <button class="btn-quiet" type="button" id="demo-confirm-no">Keep my text</button>
+                  <button class="btn-quiet btn-quiet-mint" type="button" id="demo-confirm-yes">
+                    Clear and replay
+                  </button>
+                </div>
+              </div>
             </div>
             <p class="sr-only" id="demo-status" role="status" aria-live="polite"></p>
           </div>

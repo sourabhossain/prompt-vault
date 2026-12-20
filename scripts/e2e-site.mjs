@@ -167,7 +167,7 @@ async function main() {
   const typed = await evaluate(`document.getElementById('demo-input').value`);
   check(
     'reduced motion: 5 reloads stay at the top, the demo does not play by itself',
-    r.ok && label === 'Play walkthrough' && typed === '//',
+    r.ok && label === 'Play demo' && typed === '//',
     `${r.detail}; ${label}; "${typed}"`,
   );
 
@@ -274,7 +274,7 @@ async function main() {
   const focused = await evaluate(`document.activeElement.id`);
   const playing = await evaluate(`document.getElementById('demo-play').textContent`);
   check(
-    '"Try the demo" scrolls once to the demo, focuses the box and stops the walkthrough',
+    '"Try it yourself" scrolls once to the demo, focuses the box and stops the walkthrough',
     focused === 'demo-input' && reversals === 0 && trail.at(-1) > 0 && playing !== 'Pause',
     `focus ${focused}, final y ${trail.at(-1)}, reversals ${reversals}, button "${playing}"`,
   );
@@ -383,6 +383,255 @@ async function main() {
     'desktop shows the nav links and no menu button',
     wide.btn === 'none' && wide.links !== 'none' && wide.seg !== 'none',
     JSON.stringify(wide),
+  );
+
+  // --- 9. Demo: guided playback controls and the hand-over to the visitor ------------------
+  const FINAL = 'Write a friendly email reply to Rahim. Keep it clear and concise.';
+  const demo = `JSON.stringify({ v: document.getElementById('demo-input').value,
+    play: document.getElementById('demo-play').textContent.trim(),
+    state: document.getElementById('demo-state').textContent,
+    focus: document.activeElement.name || document.activeElement.id || document.activeElement.tagName,
+    caret: document.getElementById('demo-input').selectionEnd,
+    picker: !document.getElementById('demo-picker').hidden,
+    form: !document.getElementById('demo-form').hidden,
+    empty: !document.getElementById('demo-empty').hidden,
+    note: !document.getElementById('demo-inserted').hidden,
+    confirm: !document.getElementById('demo-confirm').hidden })`;
+  const D = async () => JSON.parse(await evaluate(demo));
+  const enter = async () => {
+    await b.send(
+      'Input.dispatchKeyEvent',
+      { type: 'keyDown', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, text: '\r' },
+      sid,
+    );
+    await b.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Enter', code: 'Enter' }, sid);
+    await sleep(150);
+  };
+  const press = async (k, code, kc, n = 1) => {
+    for (let i = 0; i < n; i++) await b.key(sid, k, code, kc);
+    await sleep(120);
+  };
+  const clickBox = async () => {
+    const r = JSON.parse(
+      await evaluate(
+        `JSON.stringify(document.getElementById('demo-input').getBoundingClientRect())`,
+      ),
+    );
+    const at = { x: r.x + r.width - 24, y: r.y + r.height - 16, button: 'left', clickCount: 1 };
+    await b.send('Input.dispatchMouseEvent', { type: 'mousePressed', ...at }, sid);
+    await b.send('Input.dispatchMouseEvent', { type: 'mouseReleased', ...at }, sid);
+    await sleep(150);
+  };
+  const playBtn = `document.getElementById('demo-play').click(), true`;
+
+  // Pause holds the playback exactly where it is; Resume finishes it.
+  await freshTab();
+  await navigate(HTTP, 1000);
+  await evaluate(playBtn); // Pause, mid-way through typing //rep
+  const p1 = await D();
+  await sleep(1800);
+  const p2 = await D();
+  await evaluate(playBtn); // Resume
+  await sleep(5000);
+  const p3 = await D();
+  check(
+    'Pause stops the playback where it is; Resume finishes it',
+    p1.play === 'Resume' &&
+      p1.state === 'Paused' &&
+      p2.v === p1.v &&
+      p2.play === 'Resume' &&
+      p3.v === FINAL &&
+      p3.play === 'Replay',
+    `paused "${p1.v}" then "${p2.v}", resumed to "${p3.v}"`,
+  );
+
+  // Leaving the view pauses; coming back resumes. A hidden tab does the same.
+  await evaluate(playBtn); // Replay
+  await sleep(700);
+  await evaluate(`scrollTo(0, document.body.scrollHeight), true`);
+  await sleep(400);
+  const o1 = await D();
+  await sleep(1500);
+  const o2 = await D();
+  await evaluate(`scrollTo(0, 0), true`);
+  await sleep(5200);
+  const o3 = await D();
+  check(
+    'the playback pauses while the demo is out of view and resumes when it is back',
+    o1.state === 'Paused' && o2.v === o1.v && o3.v === FINAL,
+    `out of view "${o1.v}" (${o1.state}), back "${o3.v}"`,
+  );
+
+  // (Simulated: CDP cannot hide a headless tab, so document.hidden is overridden in the page.)
+  const setHidden = (h) =>
+    evaluate(
+      `Object.defineProperty(document, 'hidden', { value: ${h}, configurable: true }), document.dispatchEvent(new Event('visibilitychange')), true`,
+    );
+  await evaluate(playBtn);
+  await sleep(700);
+  await setHidden(true);
+  const h1 = await D();
+  await sleep(1500);
+  const h2 = await D();
+  await setHidden(false);
+  await sleep(5200);
+  const h3 = await D();
+  await evaluate(playBtn); // Replay, then a Pause by the visitor
+  await sleep(700);
+  await evaluate(playBtn);
+  await setHidden(true);
+  await setHidden(false);
+  await sleep(1500);
+  const h4 = await D();
+  check(
+    'a hidden tab pauses the playback; showing it again resumes, but not after a Pause',
+    h1.state === 'Paused' && h2.v === h1.v && h3.v === FINAL && h4.play === 'Resume',
+    `hidden "${h1.v}", shown "${h3.v}", after a Pause: ${h4.play}`,
+  );
+
+  // Taking over mid-typing: no old callback may change the box afterwards.
+  await evaluate(playBtn); // Resume what was paused, then Replay from the start
+  await sleep(5000);
+  await evaluate(playBtn);
+  await sleep(1150);
+  await clickBox();
+  await b.typeText(sid, 'x');
+  const t1 = await D();
+  await sleep(6000);
+  const t2 = await D();
+  check(
+    'clicking into the box mid-playback hands it over; 6 s later nothing has changed it',
+    t1.state === 'Your turn' &&
+      t1.focus === 'demo-input' &&
+      t2.v === t1.v &&
+      t1.v.endsWith('x') &&
+      t2.play === 'Replay',
+    `"${t1.v}" then "${t2.v}", state ${t1.state}`,
+  );
+
+  // Replay must not erase the visitor's text without asking.
+  await evaluate(playBtn);
+  const c1 = await D();
+  await evaluate(`document.getElementById('demo-confirm-no').click(), true`);
+  const c2 = await D();
+  await evaluate(playBtn);
+  await evaluate(`document.getElementById('demo-confirm-yes').click(), true`);
+  await sleep(5200);
+  const c3 = await D();
+  check(
+    'Replay over the visitor\'s text asks first; "Keep my text" keeps it, "Clear and replay" replays',
+    c1.confirm && c1.v === t2.v && !c2.confirm && c2.v === t2.v && c3.v === FINAL,
+    `asked ${c1.confirm}, kept "${c2.v}", replayed "${c3.v}"`,
+  );
+
+  // The whole flow by keyboard, in the middle of the visitor's own text.
+  await freshTab();
+  await navigate(HTTP, 600);
+  await evaluate(`document.querySelector('[data-try-demo]').click(), true`);
+  await sleep(600);
+  await b.typeText(sid, 'Hi  bye');
+  await press('ArrowLeft', 'ArrowLeft', 37, 4);
+  await b.typeText(sid, '//rep');
+  await sleep(150);
+  const k1 = JSON.parse(
+    await evaluate(
+      `JSON.stringify({ n: document.querySelectorAll('#demo-list [role=option]').length, mark: [...document.querySelectorAll('#demo-list mark')].map((m) => m.textContent), keys: document.getElementById('demo-keys').textContent.replace(/\s+/g, ' ').trim() })`,
+    ),
+  );
+  await enter(); // Customize
+  const k2 = await D();
+  await enter(); // Insert prompt with an empty Name: inline error, focus stays on Name
+  const k3 = JSON.parse(
+    await evaluate(
+      `JSON.stringify({ focus: document.activeElement.name, invalid: document.activeElement.getAttribute('aria-invalid'), err: document.getElementById(document.activeElement.getAttribute('aria-describedby') || 'x')?.textContent, preview: document.querySelector('.preview-text').textContent })`,
+    ),
+  );
+  await press('Escape', 'Escape', 27); // back to the results, query kept
+  const k4 = await D();
+  await enter();
+  // Bangla through an IME: the Enter that confirms the composition must not submit.
+  await b.send('Input.imeSetComposition', { text: 'রহি', selectionStart: 3, selectionEnd: 3 }, sid);
+  await b.send(
+    'Input.dispatchKeyEvent',
+    { type: 'rawKeyDown', key: 'Process', code: 'Enter', windowsVirtualKeyCode: 229 },
+    sid,
+  );
+  await b.send('Input.insertText', { text: 'রহিম' }, sid);
+  await b.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Enter', code: 'Enter' }, sid);
+  await sleep(200);
+  const k5 = JSON.parse(
+    await evaluate(
+      `JSON.stringify({ form: !document.getElementById('demo-form').hidden, preview: document.querySelector('.preview-text').textContent, err: document.querySelector('.field-error:not([hidden])') !== null })`,
+    ),
+  );
+  await enter(); // Insert prompt
+  const k6 = await D();
+  const want = 'Hi Write a friendly email reply to রহিম. Keep it clear and concise. bye';
+  check(
+    'keyboard: //rep finds the prompt and marks why it matched; Enter customizes',
+    k1.n === 1 &&
+      k1.mark.includes('rep') &&
+      k1.keys === '↑↓ Navigate · Enter Customize · Esc Close' &&
+      k2.form &&
+      k2.focus === 'name',
+    JSON.stringify(k1),
+  );
+  check(
+    'empty Name: an inline error, focus on Name, a placeholder in the preview, nothing inserted',
+    k3.focus === 'name' &&
+      k3.invalid === 'true' &&
+      /name/i.test(k3.err ?? '') &&
+      k3.preview.includes('[Name]') &&
+      k2.v === 'Hi //rep bye',
+    JSON.stringify(k3),
+  );
+  check(
+    'Esc in the form goes back to the results with the query kept',
+    k4.picker && !k4.form && k4.v === 'Hi //rep bye' && k4.focus === 'demo-input',
+    JSON.stringify(k4),
+  );
+  check(
+    'Bangla by IME: the composing Enter does not submit; the preview updates as typed',
+    k5.form && k5.preview.includes('রহিম') && !k5.err,
+    JSON.stringify(k5),
+  );
+  check(
+    'insert replaces only //rep, keeps the text around it and puts the caret after the prompt',
+    k6.v === want && k6.caret === want.length - ' bye'.length && k6.note && !k6.picker,
+    `"${k6.v}", caret ${k6.caret}`,
+  );
+
+  // No results: a message, and Enter inserts nothing.
+  await press('End', 'End', 35);
+  await b.typeText(sid, ' //zzz');
+  const n1 = await D();
+  await enter();
+  const n2 = await D();
+  check(
+    'no matching prompts: "No matching prompts" shows and Enter inserts no prompt',
+    n1.picker && n1.empty && !n2.v.slice(want.length).includes('Write') && !n2.form,
+    `"${n2.v.slice(want.length).replace('\n', '\\n')}"`,
+  );
+  await sleep(5500);
+  check(
+    'after the visitor took over, no playback step ever changes the box',
+    (await D()).v === n2.v,
+  );
+
+  // Reduced motion: Play shows whole states, never a half-typed one.
+  await freshTab({ reduce: true });
+  await navigate(HTTP, 800);
+  await evaluate(
+    `window.__seen = new Set(); setInterval(() => { __seen.add(document.getElementById('demo-input').value); const n = document.querySelector('#demo-form [name=name]'); if (n) __seen.add('name:' + n.value); }, 30); true`,
+  );
+  await evaluate(playBtn);
+  await sleep(7500);
+  const shown = JSON.parse(await evaluate(`JSON.stringify([...__seen])`));
+  const partial = shown.filter((v) => ['/', '//r', '//re', 'name:R', 'name:Rah'].includes(v));
+  check(
+    'reduced motion: the walkthrough shows whole states, no typewriter, and ends on the result',
+    partial.length === 0 && shown.includes(FINAL),
+    JSON.stringify(shown),
   );
 }
 

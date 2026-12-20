@@ -435,7 +435,7 @@ kbd {
 
 .hero-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 31rem); /* demo about 496px */
   gap: clamp(2.5rem, 5vw, 4.5rem);
   align-items: center;
 }
@@ -477,53 +477,92 @@ h1 i {
 }
 
 /* ---- HeroDemo ------------------------------------------------------------------------------ */
+/* Spacing follows 4/8/12/16/24/32px. Radii: workspace 16px, panel 12px, controls 8px. */
 
 .demo {
+  --r-workspace: 16px;
+  --r-panel: 12px;
+  --r-field: 8px;
+  --danger: #b42318; /* 6.5:1 on white */
+  --control-border: #7a8a83; /* 3.6:1 on white: visible field edges */
+  --shadow-panel: 0 1px 2px rgba(18, 61, 49, 0.06), 0 12px 28px -16px rgba(18, 61, 49, 0.3);
   scroll-margin-top: 6rem;
 }
 
+/* Steps: done shows a check, the current step a mint ring and bold label, upcoming a muted
+   outline. Shape and weight carry the state, not colour alone. */
 .demo-steps {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.4rem 0.6rem;
-  margin: 0 0 0.9rem;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0 0 0.75rem;
   padding: 0;
   list-style: none;
   font-size: 0.9375rem;
   color: var(--on-forest);
-  counter-reset: s;
 }
 
 .demo-steps li {
-  counter-increment: s;
   display: inline-flex;
   align-items: center;
-  gap: 0.45rem;
-  transition: color var(--fast) var(--ease);
+  gap: 0.5rem;
 }
 
-.demo-steps li::before {
-  content: counter(s);
+.step-mark {
   display: inline-grid;
   place-items: center;
-  width: 1.35rem;
-  height: 1.35rem;
+  width: 1.375rem;
+  height: 1.375rem;
   border-radius: 50%;
-  border: 1px solid rgba(195, 222, 211, 0.45);
+  border: 1.5px solid rgba(195, 222, 211, 0.45);
   font-size: 0.75rem;
   font-weight: 650;
+  line-height: 1;
   transition:
     background-color var(--fast) var(--ease),
     border-color var(--fast) var(--ease),
     color var(--fast) var(--ease);
 }
 
-/* A short rule after each step, mint once that step is done: the row reads as one sequence. */
+.step-check {
+  display: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.25;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.demo-steps li.is-done .step-mark {
+  background: var(--mint);
+  border-color: var(--mint);
+  color: var(--forest);
+}
+
+.demo-steps li.is-done .step-n {
+  display: none;
+}
+
+.demo-steps li.is-done .step-check {
+  display: block;
+}
+
+.demo-steps li[aria-current='step'] {
+  color: var(--white);
+  font-weight: 650;
+}
+
+.demo-steps li[aria-current='step'] .step-mark {
+  border-color: var(--mint);
+  color: var(--mint);
+  box-shadow: 0 0 0 3px rgba(152, 222, 196, 0.2);
+}
+
 .demo-steps li:not(:last-child)::after {
   content: '';
-  width: 1.1rem;
+  width: 1rem;
   height: 2px;
-  margin-left: 0.15rem;
   border-radius: 1px;
   background: rgba(195, 222, 211, 0.28);
   transition: background-color 240ms var(--ease);
@@ -533,45 +572,78 @@ h1 i {
   background: var(--mint);
 }
 
-.demo-steps li[aria-current='step'] {
-  color: var(--white);
-  font-weight: 650;
-}
-
-.demo-steps li[aria-current='step']::before,
-.demo-steps li.is-done::before {
-  background: var(--mint);
-  border-color: var(--mint);
-  color: var(--forest);
-}
+/* ---- Workspace ---- */
 
 .composer {
   background: var(--white);
   color: var(--ink);
-  border-radius: 20px;
+  border-radius: var(--r-workspace);
   box-shadow:
-    0 0 0 1px rgba(5, 30, 22, 0.35),
-    0 2px 6px rgba(5, 30, 22, 0.2),
-    0 32px 64px -28px rgba(3, 20, 15, 0.8);
+    0 0 0 1px rgba(5, 30, 22, 0.3),
+    0 1px 3px rgba(5, 30, 22, 0.2),
+    0 24px 48px -24px rgba(3, 20, 15, 0.6);
 }
 
 .composer-head {
-  padding: 0.9rem 1.25rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  min-height: 3rem;
+  padding: 0.5rem 1rem;
   border-bottom: 1px solid var(--line);
-  border-radius: 20px 20px 0 0;
+  border-radius: var(--r-workspace) var(--r-workspace) 0 0;
   background: #f6faf7;
-  font-weight: 650;
-  font-size: 1rem;
 }
 
+.composer-title {
+  font-weight: 650;
+  font-size: 0.9375rem;
+}
+
+/* One quiet label: Playing demo, Paused or Your turn. */
+.demo-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.demo-state::before {
+  content: '';
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  border: 1.5px solid currentColor;
+}
+
+.demo.is-playing .demo-state {
+  color: var(--emerald-hover);
+}
+
+.demo.is-playing .demo-state::before {
+  background: currentColor;
+}
+
+/* The text box and the open panel share one grid cell: the panel floats over the box, and the
+   workspace grows (never clips) if the panel needs more room than the reserved height. */
 .composer-body {
-  position: relative;
-  min-height: 19.25rem; /* room for the open list or form, which float over the box */
+  display: grid;
+  grid-template-areas: 'stack';
+  min-height: 21rem;
   padding: 0.5rem;
+}
+
+.field,
+.picker {
+  grid-area: stack;
 }
 
 .field {
   position: relative;
+  display: flex;
 }
 
 /* The text box and the mirror behind it share every metric that affects wrapping. */
@@ -579,13 +651,12 @@ h1 i {
 .mirror {
   display: block;
   width: 100%;
-  height: 8.5rem;
   margin: 0;
   padding: 0.75rem;
   border: 0;
   font: inherit;
-  font-size: 1.0625rem;
-  line-height: 1.55;
+  font-size: 1rem;
+  line-height: 1.6;
   white-space: pre-wrap;
   overflow-wrap: break-word;
   scrollbar-gutter: stable;
@@ -594,11 +665,12 @@ h1 i {
 .composer textarea {
   position: relative;
   z-index: 1;
+  min-height: 8rem;
   overflow-y: auto;
   resize: none;
   color: var(--ink);
   background: transparent;
-  border-radius: var(--r-control);
+  border-radius: var(--r-field);
 }
 
 .composer textarea:focus-visible {
@@ -615,54 +687,54 @@ h1 i {
   user-select: none;
 }
 
-/* The typed //query the list is answering. */
+/* The typed //query the panel is answering. */
 .mirror .trig {
   border-radius: 4px;
   background: var(--mint-surface);
-  box-shadow: 0 0 0 3px var(--mint-surface);
+  box-shadow: 0 0 0 2px var(--mint-surface);
 }
 
-/* The inserted prompt: a mint marker sweeps across it once, then fades, leaving the values that
-   were filled in underlined. */
-@property --pv-marker {
-  syntax: '<color>';
-  inherits: false;
-  initial-value: rgba(152, 222, 196, 0);
-}
-
+/* After an insert the whole prompt is tinted briefly; the filled-in values stay marked a little
+   longer, then everything returns to plain text. */
 .mirror .ins {
   color: transparent;
-  background: linear-gradient(var(--pv-marker), var(--pv-marker)) no-repeat 0 0 / 100% 100%;
+  background: none;
   -webkit-box-decoration-break: clone;
   box-decoration-break: clone;
-  animation: pv-arrive 1800ms var(--ease) both;
+  animation: pv-arrive 1400ms var(--ease) both;
 }
 
 @keyframes pv-arrive {
-  0% {
-    background-size: 0% 100%;
-    --pv-marker: rgba(152, 222, 196, 0.7);
-  }
-  35% {
-    background-size: 100% 100%;
-    --pv-marker: rgba(152, 222, 196, 0.7);
+  0%,
+  30% {
+    background-color: rgba(152, 222, 196, 0.45);
   }
   100% {
-    background-size: 100% 100%;
-    --pv-marker: rgba(152, 222, 196, 0);
+    background-color: rgba(152, 222, 196, 0);
   }
 }
 
 .mirror .val {
   border-radius: 3px;
-  background: rgba(152, 222, 196, 0.32);
-  box-shadow: 0 0 0 2px rgba(152, 222, 196, 0.32);
-  text-decoration: underline 2px var(--emerald);
+  text-decoration: underline 2px;
   text-underline-offset: 0.3em;
   text-decoration-skip-ink: none;
+  animation: pv-value 4200ms var(--ease) both;
 }
 
-/* Playback types into the box without focusing it, so it draws its own caret. Zero advance. */
+@keyframes pv-value {
+  0%,
+  70% {
+    background-color: rgba(152, 222, 196, 0.4);
+    text-decoration-color: var(--emerald);
+  }
+  100% {
+    background-color: rgba(152, 222, 196, 0);
+    text-decoration-color: rgba(43, 106, 83, 0);
+  }
+}
+
+/* Playback types without focusing the box, so it draws its own caret. Zero advance. */
 .mirror .caret {
   display: inline-block;
   width: 0;
@@ -673,129 +745,59 @@ h1 i {
   animation: pv-blink 1s steps(1) infinite;
 }
 
+.demo.is-paused .mirror .caret {
+  animation-play-state: paused;
+}
+
 @keyframes pv-blink {
   50% {
     border-color: transparent;
   }
 }
 
-.composer-foot {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  min-height: 3.5rem;
-  padding: 0.55rem 0.7rem 0.55rem 1.25rem;
-  border-top: 1px solid var(--line);
-}
+/* ---- Panel: results, then the customize form, in the same place ---- */
 
-.composer-hint {
-  font-size: 0.9375rem;
-  color: var(--muted);
-}
-
-.composer-hint kbd {
-  margin-inline: 0.1rem;
-  font-size: 0.8125rem;
-}
-
-.inserted-note:not([hidden]) + .composer-hint {
-  display: none;
-}
-
-.inserted-note {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
-  margin: 0;
-  padding: 0.3rem 0.7rem;
-  border-radius: 999px;
-  background: var(--mint-surface);
-  color: var(--emerald-hover);
-  font-size: 0.9375rem;
-  font-weight: 600;
-  animation: pop 200ms var(--ease);
-}
-
-.inserted-note::before {
-  content: '';
-  flex: none;
-  width: 0.5rem;
-  height: 0.5rem;
-  border-radius: 50%;
-  background: var(--emerald);
-}
-
-.inserted-note[hidden] {
-  display: none;
-}
-
-/* A send mark, not a button: it only lights up once the message is ready. */
-.send-mark {
-  flex: none;
-  display: inline-grid;
-  place-items: center;
-  width: 2.25rem;
-  height: 2.25rem;
-  margin-left: auto;
-  border-radius: 50%;
-  background: var(--panel);
-  color: #7f948b;
-  transition:
-    background-color 240ms var(--ease),
-    color 240ms var(--ease);
-}
-
-.send-mark path {
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-.composer:has(.inserted-note:not([hidden])) .send-mark {
-  background: var(--emerald);
-  color: var(--white);
-}
-
-.picker,
-.fill {
-  position: absolute;
-  left: 1.25rem;
-  top: 3.6rem;
+.picker {
+  position: relative;
   z-index: 2;
-  width: min(30rem, calc(100% - 2.5rem));
+  align-self: start;
+  justify-self: start;
+  width: min(30rem, 100% - 1rem);
+  margin: var(--panel-top, 2.75rem) 0 0 0.5rem;
   background: var(--white);
   border: 1px solid var(--line);
-  border-radius: 14px;
-  box-shadow: var(--shadow-float);
-  animation: pop 160ms var(--ease);
+  border-radius: var(--r-panel);
+  box-shadow: var(--shadow-panel);
+  animation: pop 180ms var(--ease);
 }
 
-/* The picker that is open on first render is already there: it only pops in when reopened. */
+/* The panel that is open on first render is already there: it only pops in when reopened. */
 .picker.is-static {
   animation: none;
 }
 
 .picker[hidden],
+.picker-results[hidden],
+.picker-list[hidden],
+.picker-empty[hidden],
 .fill[hidden] {
   display: none;
 }
 
 .picker-list {
   margin: 0;
-  padding: 0.4rem;
+  padding: 0.25rem;
   list-style: none;
 }
 
 .picker-list li {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  gap: 0.1rem 0.75rem;
+  gap: 0.125rem 0.75rem;
   align-items: center;
   min-height: 3.25rem;
-  padding: 0.45rem 0.75rem;
-  border-radius: var(--r-control);
+  padding: 0.5rem 0.75rem;
+  border-radius: var(--r-field);
   cursor: pointer;
   transition: background-color 120ms var(--ease);
 }
@@ -804,72 +806,130 @@ h1 i {
   background: var(--panel);
 }
 
-/* Selected: tint plus an inset outline and a left bar, not colour alone. */
+/* Selected: a light mint tint, a thin outline and a left bar. */
 .picker-list li[aria-selected='true'] {
   background: var(--mint-surface);
   box-shadow:
     inset 3px 0 0 var(--emerald),
-    inset 0 0 0 1px rgba(43, 106, 83, 0.28);
+    inset 0 0 0 1px rgba(43, 106, 83, 0.25);
+}
+
+.picker-list li:active,
+.picker-list li.is-pressed {
+  background: #d5ebe1;
 }
 
 .opt-title {
+  font-size: 0.9375rem;
   font-weight: 650;
-  font-size: 1rem;
+  line-height: 1.35;
 }
 
 .opt-snippet {
   grid-column: 1;
   overflow: hidden;
-  font-size: 0.875rem;
+  font-size: 0.8125rem;
+  line-height: 1.4;
   color: var(--muted);
   white-space: nowrap;
   text-overflow: ellipsis;
 }
 
-.picker-list kbd {
+/* The shortcut is a small hint beside the title, not a second title. */
+.picker-list kbd,
+.fill-head kbd {
   grid-row: 1 / span 2;
   grid-column: 2;
-  font-size: 0.8125rem;
-  color: var(--emerald-hover);
+  min-width: 0;
+  padding: 0.0625rem 0.375rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--muted);
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: var(--r-chip);
+}
+
+/* Why a result matched: the typed part, marked in the title or the shortcut. */
+.picker-list mark {
+  color: inherit;
+  background: rgba(152, 222, 196, 0.6);
+  border-radius: 2px;
+}
+
+.picker-list kbd mark {
+  color: var(--ink);
 }
 
 .picker-empty {
-  padding: 0.85rem;
+  padding: 0.75rem 1rem;
+}
+
+.empty-title {
   font-size: 0.9375rem;
+  font-weight: 650;
+}
+
+.empty-hint {
+  margin-top: 0.25rem;
+  font-size: 0.8125rem;
   color: var(--muted);
 }
 
 .picker-foot {
-  padding: 0.55rem 0.95rem;
+  padding: 0.5rem 0.75rem;
   border-top: 1px solid var(--line);
-  font-size: 0.875rem;
+  font-size: 0.8125rem;
   color: var(--muted);
 }
 
-.picker-foot kbd {
-  font-size: 0.75rem;
-  margin-right: 0.2rem;
+.key-group {
+  white-space: nowrap;
 }
+
+.picker-foot kbd {
+  min-width: 1.5em;
+  margin-right: 0.25rem;
+  font-size: 0.75rem;
+}
+
+/* ---- Customize ---- */
 
 .fill {
-  padding: 1rem 1.1rem 1.1rem;
+  padding: 0.75rem 1rem 1rem;
+  animation: pv-swap 180ms var(--ease);
 }
 
-.fill h3 {
-  font-size: 1.0625rem;
-  margin-bottom: 0.35rem;
+@keyframes pv-swap {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+.fill-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.fill-title {
+  font-size: 0.9375rem;
+  font-weight: 650;
+  line-height: 1.35;
 }
 
 .fill-fields {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(6.5rem, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
   gap: 0 0.75rem;
 }
 
 .fill label {
   display: block;
-  margin: 0.65rem 0 0.3rem;
-  font-size: 0.9375rem;
+  margin: 0.75rem 0 0.25rem;
+  font-size: 0.8125rem;
   font-weight: 600;
 }
 
@@ -882,11 +942,20 @@ h1 i {
   font-size: 1rem;
   color: var(--ink);
   background: var(--white);
-  border: 1px solid #7a8a83;
-  border-radius: var(--r-control);
+  border: 1px solid var(--control-border);
+  border-radius: var(--r-field);
   transition:
     border-color var(--fast) var(--ease),
     box-shadow var(--fast) var(--ease);
+}
+
+.fill input::placeholder {
+  color: #6b7f77; /* 4.6:1 on white */
+}
+
+.fill input:hover,
+.fill select:hover {
+  border-color: var(--ink);
 }
 
 .fill input:focus-visible,
@@ -895,6 +964,59 @@ h1 i {
   outline: none;
   border-color: var(--emerald);
   box-shadow: 0 0 0 3px rgba(43, 106, 83, 0.22);
+}
+
+.fill [aria-invalid='true'] {
+  border-color: var(--danger);
+}
+
+.fill [aria-invalid='true']:focus-visible {
+  box-shadow: 0 0 0 3px rgba(180, 35, 24, 0.18);
+}
+
+.field-error {
+  margin-top: 0.25rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--danger);
+}
+
+.field-error[hidden] {
+  display: none;
+}
+
+.preview {
+  margin-top: 0.75rem;
+  padding: 0.5rem 0.75rem;
+  border-radius: var(--r-field);
+  background: var(--paper);
+  border: 1px solid var(--line);
+}
+
+.preview-label {
+  font-size: 0.75rem;
+  font-weight: 650;
+  color: var(--muted);
+}
+
+.preview-text {
+  font-size: 0.875rem;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+}
+
+/* Filled values: slightly heavier with a dotted line, so the sentence still reads as one. */
+.pv-var {
+  font-weight: 650;
+  color: var(--emerald-hover);
+  text-decoration: underline dotted 1px;
+  text-underline-offset: 0.2em;
+}
+
+.pv-empty {
+  color: var(--muted);
+  font-style: italic;
 }
 
 .fill-actions {
@@ -906,15 +1028,20 @@ h1 i {
 
 .fill button {
   min-height: 2.75rem;
-  padding: 0 1.1rem;
+  padding: 0 1rem;
   font: inherit;
   font-size: 0.9375rem;
   font-weight: 650;
-  border-radius: var(--r-control);
+  border-radius: var(--r-field);
   cursor: pointer;
   transition:
     background-color var(--fast) var(--ease),
-    transform 120ms var(--ease);
+    border-color var(--fast) var(--ease);
+}
+
+.fill button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
 }
 
 .fill .fill-cancel {
@@ -927,6 +1054,10 @@ h1 i {
   background: var(--panel);
 }
 
+.fill .fill-cancel:active {
+  background: var(--line);
+}
+
 .fill .fill-insert {
   background: var(--emerald);
   color: var(--white);
@@ -935,38 +1066,127 @@ h1 i {
 
 .fill .fill-insert:hover {
   background: var(--emerald-hover);
+  border-color: var(--emerald-hover);
 }
 
+.fill .fill-insert:active,
 .fill .fill-insert.is-pressed {
-  transform: scale(0.97);
-  background: var(--emerald-hover);
+  background: #1b4636;
+  border-color: #1b4636;
 }
+
+/* ---- Workspace footer: a hint, then the result ---- */
+
+.composer-foot {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 3.25rem;
+  padding: 0.5rem 1rem;
+  border-top: 1px solid var(--line);
+}
+
+.composer-hint {
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+
+.composer-hint kbd {
+  margin-inline: 0.125rem;
+  font-size: 0.8125rem;
+}
+
+.inserted-note:not([hidden]) + .composer-hint {
+  display: none;
+}
+
+.inserted-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.75rem;
+  margin: 0;
+  animation: pop 180ms var(--ease);
+}
+
+.inserted-note[hidden] {
+  display: none;
+}
+
+.note-main {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.25rem 0.75rem 0.25rem 0.5rem;
+  border-radius: 999px;
+  background: var(--mint-surface);
+  color: var(--emerald-hover);
+  font-size: 0.875rem;
+  font-weight: 650;
+}
+
+.note-main svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.25;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.note-sub {
+  font-size: 0.8125rem;
+  color: var(--muted);
+}
+
+/* ---- Below the workspace: what this is, and the playback controls ---- */
 
 .demo-bar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 1rem;
+  gap: 0.75rem 1rem;
   min-height: 2.75rem;
-  margin-top: 0.85rem;
+  margin-top: 0.75rem;
 }
 
 .demo-caption {
-  font-size: 0.9375rem;
+  font-size: 0.875rem;
   color: var(--on-forest);
+}
+
+.demo-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.demo-confirm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  font-size: 0.875rem;
+  color: var(--white);
+}
+
+.demo-confirm[hidden],
+.demo.is-confirming .demo-bar > .demo-caption,
+.demo.is-confirming .demo-bar > .demo-controls {
+  display: none;
 }
 
 .btn-quiet {
   flex: none;
   white-space: nowrap;
   min-height: 2.75rem;
-  padding: 0 0.9rem;
+  padding: 0 1rem;
   border: 1px solid rgba(195, 222, 211, 0.4);
   border-radius: var(--r-control);
   background: transparent;
   color: var(--white);
   font: inherit;
-  font-size: 1rem;
+  font-size: 0.9375rem;
   font-weight: 600;
   cursor: pointer;
   transition:
@@ -977,6 +1197,21 @@ h1 i {
 .btn-quiet:hover {
   border-color: var(--on-forest);
   background: rgba(195, 222, 211, 0.08);
+}
+
+.btn-quiet:active {
+  background: rgba(195, 222, 211, 0.16);
+}
+
+/* The local next step after the walkthrough: outlined, so Add to Chrome stays the main action. */
+.btn-quiet-mint {
+  border-color: var(--mint);
+  color: var(--mint);
+}
+
+.btn-quiet-mint:hover {
+  color: var(--mint-hover);
+  border-color: var(--mint-hover);
 }
 
 .btn-quiet[hidden] {
@@ -1757,6 +1992,17 @@ html:not(.js) .seg {
   .mirror .caret {
     animation: none;
   }
+
+  /* No marker fades: the filled values stay marked, without movement. */
+  .mirror .ins {
+    animation: none;
+  }
+
+  .mirror .val {
+    animation: none;
+    background-color: rgba(152, 222, 196, 0.4);
+    text-decoration-color: var(--emerald);
+  }
 }
 
 @media (forced-colors: active) {
@@ -1874,24 +2120,38 @@ html:not(.js) .seg {
     flex: 1 1 auto;
   }
 
+  /* Compact steps: marks and rules, with only the current step named. */
+  .demo-steps li:not([aria-current]) .step-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .demo-steps li:not(:last-child)::after {
+    width: 0.75rem;
+  }
+
+  .demo-steps li.is-done:last-child .step-label {
+    position: static;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip-path: none;
+  }
+
   .composer-body {
-    min-height: 19rem;
+    min-height: 26.75rem; /* the customize panel with stacked fields fits without a jump */
   }
 
-  .picker,
-  .fill {
-    left: 0.75rem;
-    width: calc(100% - 1.5rem);
+  .fill-fields {
+    grid-template-columns: minmax(0, 1fr);
   }
 
-  .demo-steps {
-    display: grid;
-    grid-template-columns: repeat(2, max-content);
-    gap: 0.4rem 1.25rem;
-  }
-
-  .demo-steps li::after {
-    display: none;
+  .demo-bar {
+    align-items: flex-start;
   }
 }
 
