@@ -15,8 +15,11 @@
     U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 
+/* Bangla glyphs are a family of their own. This file has a weight axis only (no width axis). While
+   it shared 'PV Anek' with the Latin face (width 75% to 125%), Chrome never loaded it and drew
+   Bangla in a system font. Every stack lists it right after 'PV Anek'. */
 @font-face {
-  font-family: 'PV Anek';
+  font-family: 'PV Anek Bengali';
   font-style: normal;
   font-display: fallback;
   font-weight: 100 800;
@@ -106,14 +109,19 @@
 
   --font-system:
     system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans Bengali', 'Nirmala UI', sans-serif;
-  --font: 'PV Anek', 'PV Anek Fallback', var(--font-system);
+  --font: 'PV Anek', 'PV Anek Bengali', 'PV Anek Fallback', var(--font-system);
   --mono: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
 
+  /* Radii, smallest to largest: chips, fields, buttons, panels, cards. */
   --r-chip: 6px;
+  --r-field: 8px;
   --r-control: 10px;
+  --r-panel: 12px;
   --r-card: 16px;
+  /* One shadow family in three depths: resting, raised panel, floating preview. */
   --shadow-soft: 0 1px 2px rgba(18, 61, 49, 0.05), 0 8px 24px -12px rgba(18, 61, 49, 0.18);
-  --shadow-float: 0 24px 56px -24px rgba(5, 30, 22, 0.55), 0 2px 8px rgba(5, 30, 22, 0.12);
+  --shadow-panel: 0 1px 2px rgba(18, 61, 49, 0.06), 0 12px 28px -16px rgba(18, 61, 49, 0.3);
+  --shadow-float: 0 1px 3px rgba(18, 61, 49, 0.07), 0 20px 44px -24px rgba(18, 61, 49, 0.34);
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
   --fast: 170ms;
 
@@ -173,7 +181,7 @@ h3 {
 h2 {
   font-size: clamp(1.875rem, 1.2rem + 2.4vw, 2.875rem);
   font-weight: 740;
-  font-family: 'PV Anek', 'PV Anek H2 Fallback', var(--font-system);
+  font-family: 'PV Anek', 'PV Anek Bengali', 'PV Anek H2 Fallback', var(--font-system);
   font-stretch: 90%;
   line-height: 1.04;
   letter-spacing: -0.02em;
@@ -376,7 +384,7 @@ kbd {
   align-items: center;
   min-height: 2.75rem;
   padding: 0 0.75rem;
-  border-radius: 8px;
+  border-radius: var(--r-field);
   color: var(--on-forest);
   font-size: 1.0625rem;
   text-decoration: none;
@@ -435,14 +443,14 @@ kbd {
 
 .hero-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 31rem); /* demo about 496px */
   gap: clamp(2.5rem, 5vw, 4.5rem);
   align-items: center;
 }
 
 h1 {
   font-size: clamp(2.5rem, 1.25rem + 3.9vw, 4.25rem);
-  font-family: 'PV Anek', 'PV Anek H1 Fallback', var(--font-system);
+  font-family: 'PV Anek', 'PV Anek Bengali', 'PV Anek H1 Fallback', var(--font-system);
   font-weight: 760;
   font-stretch: 80%;
   line-height: 0.98;
@@ -477,45 +485,72 @@ h1 i {
 }
 
 /* ---- HeroDemo ------------------------------------------------------------------------------ */
+/* Spacing follows 4/8/12/16/24/32px. Radii: workspace 16px, panel 12px, controls 8px. */
 
 .demo {
+  --r-workspace: var(--r-card);
+  --danger: #b42318; /* 6.5:1 on white */
+  --control-border: #7a8a83; /* 3.6:1 on white: visible field edges */
   scroll-margin-top: 6rem;
 }
 
+/* Steps: done shows a check, the current step a mint ring and bold label, upcoming a muted
+   outline. Shape and weight carry the state, not colour alone. */
 .demo-steps {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.4rem 1.1rem;
-  margin: 0 0 0.9rem;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0 0 0.75rem;
   padding: 0;
   list-style: none;
   font-size: 0.9375rem;
   color: var(--on-forest);
-  counter-reset: s;
 }
 
 .demo-steps li {
-  counter-increment: s;
   display: inline-flex;
   align-items: center;
-  gap: 0.45rem;
-  transition: color var(--fast) var(--ease);
+  gap: 0.5rem;
 }
 
-.demo-steps li::before {
-  content: counter(s);
+.step-mark {
   display: inline-grid;
   place-items: center;
-  width: 1.35rem;
-  height: 1.35rem;
+  width: 1.375rem;
+  height: 1.375rem;
   border-radius: 50%;
-  border: 1px solid rgba(195, 222, 211, 0.45);
+  border: 1.5px solid rgba(195, 222, 211, 0.45);
   font-size: 0.75rem;
   font-weight: 650;
+  line-height: 1;
   transition:
     background-color var(--fast) var(--ease),
     border-color var(--fast) var(--ease),
     color var(--fast) var(--ease);
+}
+
+.step-check {
+  display: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.25;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.demo-steps li.is-done .step-mark {
+  background: var(--mint);
+  border-color: var(--mint);
+  color: var(--forest);
+}
+
+.demo-steps li.is-done .step-n {
+  display: none;
+}
+
+.demo-steps li.is-done .step-check {
+  display: block;
 }
 
 .demo-steps li[aria-current='step'] {
@@ -523,46 +558,124 @@ h1 i {
   font-weight: 650;
 }
 
-.demo-steps li[aria-current='step']::before,
-.demo-steps li.is-done::before {
-  background: var(--mint);
+.demo-steps li[aria-current='step'] .step-mark {
   border-color: var(--mint);
-  color: var(--forest);
+  color: var(--mint);
+  box-shadow: 0 0 0 3px rgba(152, 222, 196, 0.2);
 }
+
+.demo-steps li:not(:last-child)::after {
+  content: '';
+  width: 1rem;
+  height: 2px;
+  border-radius: 1px;
+  background: rgba(195, 222, 211, 0.28);
+  transition: background-color 240ms var(--ease);
+}
+
+.demo-steps li.is-done:not(:last-child)::after {
+  background: var(--mint);
+}
+
+/* ---- Workspace ---- */
 
 .composer {
   background: var(--white);
   color: var(--ink);
-  border-radius: var(--r-card);
-  box-shadow: var(--shadow-float);
+  border-radius: var(--r-workspace);
+  box-shadow:
+    0 0 0 1px rgba(5, 30, 22, 0.3),
+    0 1px 3px rgba(5, 30, 22, 0.2),
+    0 24px 48px -24px rgba(3, 20, 15, 0.6);
 }
 
 .composer-head {
-  padding: 0.9rem 1.25rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  min-height: 3rem;
+  padding: 0.5rem 1rem;
   border-bottom: 1px solid var(--line);
-  font-weight: 650;
-  font-size: 1rem;
+  border-radius: var(--r-workspace) var(--r-workspace) 0 0;
+  background: #f6faf7;
 }
 
+.composer-title {
+  font-weight: 650;
+  font-size: 0.9375rem;
+}
+
+/* One quiet label: Playing demo, Paused or Your turn. */
+.demo-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.demo-state::before {
+  content: '';
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  border: 1.5px solid currentColor;
+}
+
+.demo.is-playing .demo-state {
+  color: var(--emerald-hover);
+}
+
+.demo.is-playing .demo-state::before {
+  background: currentColor;
+}
+
+/* The text box and the open panel share one grid cell: the panel floats over the box, and the
+   workspace grows (never clips) if the panel needs more room than the reserved height. */
 .composer-body {
-  position: relative;
-  min-height: 20rem;
+  display: grid;
+  grid-template-areas: 'stack';
+  min-height: 21rem;
   padding: 0.5rem;
 }
 
-.composer textarea {
+.field,
+.picker {
+  grid-area: stack;
+}
+
+.field {
+  position: relative;
+  display: flex;
+}
+
+/* The text box and the mirror behind it share every metric that affects wrapping. */
+.composer textarea,
+.mirror {
   display: block;
   width: 100%;
-  min-height: 5.25rem;
-  padding: 0.75rem;
+  margin: 0;
+  padding: 0.75rem 0.5rem; /* with the body's 8px, text starts 16px in, like head and foot */
   border: 0;
-  resize: none;
   font: inherit;
   font-size: 1.0625rem;
-  line-height: 1.55;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  scrollbar-gutter: stable;
+}
+
+.composer textarea {
+  position: relative;
+  z-index: 1;
+  min-height: 8rem;
+  overflow-y: auto;
+  resize: none;
   color: var(--ink);
   background: transparent;
-  border-radius: var(--r-control);
+  border-radius: var(--r-field);
 }
 
 .composer textarea:focus-visible {
@@ -570,73 +683,126 @@ h1 i {
   outline-offset: -2px;
 }
 
-.inserted-note {
+.mirror {
   position: absolute;
-  left: 1.25rem;
-  bottom: 1rem;
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
-  margin: 0;
-  padding: 0.3rem 0.7rem;
-  border-radius: 999px;
+  inset: 0;
+  overflow: hidden;
+  color: transparent;
+  pointer-events: none;
+  user-select: none;
+}
+
+/* The typed //query the panel is answering. */
+.mirror .trig {
+  border-radius: 4px;
   background: var(--mint-surface);
-  color: var(--emerald-hover);
-  font-size: 0.9375rem;
-  font-weight: 600;
-  animation: pop 200ms var(--ease);
+  box-shadow: 0 0 0 2px var(--mint-surface);
 }
 
-.inserted-note::before {
-  content: '';
-  width: 0.5rem;
-  height: 0.5rem;
-  border-radius: 50%;
-  background: var(--emerald);
+/* After an insert the whole prompt is tinted briefly; the filled-in values stay marked a little
+   longer, then everything returns to plain text. */
+.mirror .ins {
+  color: transparent;
+  background: none;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+  animation: pv-arrive 1400ms var(--ease) both;
 }
 
-.inserted-note[hidden] {
-  display: none;
+@keyframes pv-arrive {
+  0%,
+  30% {
+    background-color: rgba(152, 222, 196, 0.45);
+  }
+  100% {
+    background-color: rgba(152, 222, 196, 0);
+  }
 }
 
-.picker,
-.fill {
-  position: absolute;
-  left: 1.25rem;
-  top: 3.6rem;
+.mirror .val {
+  border-radius: 3px;
+  text-decoration: underline dotted 2px;
+  text-decoration-color: var(--emerald);
+  text-underline-offset: 0.28em;
+  text-decoration-skip-ink: none;
+  animation: pv-value 4200ms var(--ease) both;
+}
+
+/* The tint fades; the dotted line stays (as in the preview) until the text is edited. */
+@keyframes pv-value {
+  0%,
+  70% {
+    background-color: rgba(152, 222, 196, 0.4);
+  }
+  100% {
+    background-color: rgba(152, 222, 196, 0);
+  }
+}
+
+/* Playback types without focusing the box, so it draws its own caret. Zero advance. */
+.mirror .caret {
+  display: inline-block;
+  width: 0;
+  height: 1.15em;
+  margin-right: -2px;
+  border-left: 2px solid var(--emerald);
+  vertical-align: -0.2em;
+  animation: pv-blink 1s steps(1) infinite;
+}
+
+.demo.is-paused .mirror .caret {
+  animation-play-state: paused;
+}
+
+@keyframes pv-blink {
+  50% {
+    border-color: transparent;
+  }
+}
+
+/* ---- Panel: results, then the customize form, in the same place ---- */
+
+.picker {
+  position: relative;
   z-index: 2;
-  width: min(30rem, calc(100% - 2.5rem));
+  align-self: start;
+  justify-self: start;
+  width: min(30rem, 100% - 1rem);
+  margin: var(--panel-top, 2.75rem) 0 0 0.5rem;
   background: var(--white);
   border: 1px solid var(--line);
-  border-radius: 14px;
-  box-shadow: var(--shadow-float);
-  animation: pop 160ms var(--ease);
+  border-radius: var(--r-panel);
+  box-shadow: var(--shadow-panel);
+  animation: pop 180ms var(--ease);
 }
 
-/* The picker that is open on first render is already there: it only pops in when reopened. */
+/* The panel that is open on first render is already there: it only pops in when reopened. */
 .picker.is-static {
   animation: none;
 }
 
 .picker[hidden],
+.picker-results[hidden],
+.picker-list[hidden],
+.picker-empty[hidden],
 .fill[hidden] {
   display: none;
 }
 
 .picker-list {
   margin: 0;
-  padding: 0.4rem;
+  padding: 0.25rem;
   list-style: none;
 }
 
 .picker-list li {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  gap: 0.1rem 0.75rem;
+  gap: 0.125rem 0.75rem;
   align-items: center;
   min-height: 3.25rem;
-  padding: 0.45rem 0.75rem;
-  border-radius: var(--r-control);
+  padding: 0.5rem 0.75rem;
+  border-radius: var(--r-field);
   cursor: pointer;
   transition: background-color 120ms var(--ease);
 }
@@ -645,72 +811,129 @@ h1 i {
   background: var(--panel);
 }
 
-/* Selected: tint plus an inset outline and a left bar, not colour alone. */
+/* Selected: a light mint tint, a thin outline and a left bar. */
 .picker-list li[aria-selected='true'] {
   background: var(--mint-surface);
   box-shadow:
     inset 3px 0 0 var(--emerald),
-    inset 0 0 0 1px rgba(43, 106, 83, 0.28);
+    inset 0 0 0 1px rgba(43, 106, 83, 0.25);
+}
+
+.picker-list li:active,
+.picker-list li.is-pressed {
+  background: #d5ebe1;
 }
 
 .opt-title {
+  font-size: 0.9375rem;
   font-weight: 650;
-  font-size: 1rem;
+  line-height: 1.35;
 }
 
 .opt-snippet {
   grid-column: 1;
   overflow: hidden;
-  font-size: 0.875rem;
+  font-size: 0.8125rem;
+  line-height: 1.4;
   color: var(--muted);
   white-space: nowrap;
   text-overflow: ellipsis;
 }
 
-.picker-list kbd {
+/* The shortcut is a small hint beside the title, not a second title. */
+.picker-list kbd,
+.fill-head kbd {
   grid-row: 1 / span 2;
   grid-column: 2;
-  font-size: 0.8125rem;
-  color: var(--emerald-hover);
+  min-width: 0;
+  padding: 0.0625rem 0.375rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--muted);
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: var(--r-chip);
+}
+
+/* Why a result matched: the typed part, marked in the title or the shortcut. */
+.picker-list mark {
+  color: inherit;
+}
+
+.picker-list kbd mark {
+  color: var(--ink);
 }
 
 .picker-empty {
-  padding: 0.85rem;
+  padding: 0.75rem 1rem;
+}
+
+.empty-title {
   font-size: 0.9375rem;
+  font-weight: 650;
+}
+
+.empty-hint {
+  margin-top: 0.25rem;
+  font-size: 0.8125rem;
   color: var(--muted);
 }
 
 .picker-foot {
-  padding: 0.55rem 0.95rem;
+  padding: 0.5rem 0.75rem;
   border-top: 1px solid var(--line);
-  font-size: 0.875rem;
+  font-size: 0.8125rem;
   color: var(--muted);
 }
 
-.picker-foot kbd {
-  font-size: 0.75rem;
-  margin-right: 0.2rem;
+.key-group {
+  white-space: nowrap;
 }
+
+.picker-foot kbd {
+  min-width: 1.5em;
+  margin-right: 0.25rem;
+  font-size: 0.75rem;
+}
+
+/* ---- Customize ---- */
 
 .fill {
-  padding: 1rem 1.1rem 1.1rem;
+  padding: 0.75rem 1rem 1rem;
+  animation: pv-swap 180ms var(--ease);
 }
 
-.fill h3 {
-  font-size: 1.0625rem;
-  margin-bottom: 0.35rem;
+@keyframes pv-swap {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+.fill-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.fill-title {
+  font-size: 0.9375rem;
+  font-weight: 650;
+  line-height: 1.35;
+  text-wrap: balance; /* as when it was an h3 */
 }
 
 .fill-fields {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(6.5rem, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
   gap: 0 0.75rem;
 }
 
 .fill label {
   display: block;
-  margin: 0.65rem 0 0.3rem;
-  font-size: 0.9375rem;
+  margin: 0.75rem 0 0.25rem;
+  font-size: 0.8125rem;
   font-weight: 600;
 }
 
@@ -723,11 +946,20 @@ h1 i {
   font-size: 1rem;
   color: var(--ink);
   background: var(--white);
-  border: 1px solid #7a8a83;
-  border-radius: var(--r-control);
+  border: 1px solid var(--control-border);
+  border-radius: var(--r-field);
   transition:
     border-color var(--fast) var(--ease),
     box-shadow var(--fast) var(--ease);
+}
+
+.fill input::placeholder {
+  color: #6b7f77; /* 4.6:1 on white */
+}
+
+.fill input:hover,
+.fill select:hover {
+  border-color: var(--ink);
 }
 
 .fill input:focus-visible,
@@ -736,6 +968,59 @@ h1 i {
   outline: none;
   border-color: var(--emerald);
   box-shadow: 0 0 0 3px rgba(43, 106, 83, 0.22);
+}
+
+.fill [aria-invalid='true'] {
+  border-color: var(--danger);
+}
+
+.fill [aria-invalid='true']:focus-visible {
+  box-shadow: 0 0 0 3px rgba(180, 35, 24, 0.18);
+}
+
+.field-error {
+  margin-top: 0.25rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--danger);
+}
+
+.field-error[hidden] {
+  display: none;
+}
+
+.preview {
+  margin-top: 0.75rem;
+  padding: 0.5rem 0.75rem;
+  border-radius: var(--r-field);
+  background: var(--paper);
+  border: 1px solid var(--line);
+}
+
+.preview-label {
+  font-size: 0.75rem;
+  font-weight: 650;
+  color: var(--muted);
+}
+
+.preview-text {
+  font-size: 0.875rem;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+}
+
+/* Filled values: slightly heavier with a dotted line, so the sentence still reads as one. */
+.pv-var {
+  font-weight: 650;
+  color: var(--emerald-hover);
+  text-decoration: underline dotted 1px;
+  text-underline-offset: 0.2em;
+}
+
+.pv-empty {
+  color: var(--muted);
+  font-style: italic;
 }
 
 .fill-actions {
@@ -747,15 +1032,20 @@ h1 i {
 
 .fill button {
   min-height: 2.75rem;
-  padding: 0 1.1rem;
+  padding: 0 1rem;
   font: inherit;
   font-size: 0.9375rem;
   font-weight: 650;
-  border-radius: var(--r-control);
+  border-radius: var(--r-field);
   cursor: pointer;
   transition:
     background-color var(--fast) var(--ease),
-    transform 120ms var(--ease);
+    border-color var(--fast) var(--ease);
+}
+
+.fill button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
 }
 
 .fill .fill-cancel {
@@ -768,6 +1058,10 @@ h1 i {
   background: var(--panel);
 }
 
+.fill .fill-cancel:active {
+  background: var(--line);
+}
+
 .fill .fill-insert {
   background: var(--emerald);
   color: var(--white);
@@ -776,38 +1070,139 @@ h1 i {
 
 .fill .fill-insert:hover {
   background: var(--emerald-hover);
+  border-color: var(--emerald-hover);
 }
 
+.fill .fill-insert:active,
 .fill .fill-insert.is-pressed {
-  transform: scale(0.97);
-  background: var(--emerald-hover);
+  background: #1b4636;
+  border-color: #1b4636;
 }
+
+/* ---- Workspace footer: a hint, then the result ---- */
+
+.composer-foot {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 3.25rem;
+  padding: 0.5rem 1rem;
+  border-top: 1px solid var(--line);
+}
+
+.composer-hint {
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+
+.composer-hint kbd {
+  margin-inline: 0.125rem;
+  font-size: 0.8125rem;
+}
+
+.inserted-note {
+  position: absolute;
+  z-index: 2;
+  top: var(--note-top, 3rem);
+  left: 0.5rem;
+  right: 0.5rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.625rem;
+  margin: 0;
+  pointer-events: none; /* clicks reach the text box under it */
+  animation: pop 180ms var(--ease);
+}
+
+.inserted-note.is-offscreen {
+  visibility: hidden;
+}
+
+/* Room under the last line for the note, in the box and its mirror alike (same scroll range). */
+.field.has-note textarea,
+.field.has-note .mirror {
+  padding-bottom: 4.5rem;
+}
+
+.inserted-note[hidden] {
+  display: none;
+}
+
+.note-main {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.25rem 0.75rem 0.25rem 0.5rem;
+  border-radius: 999px;
+  background: var(--mint-surface);
+  color: var(--emerald-hover);
+  font-size: 0.875rem;
+  font-weight: 650;
+}
+
+.note-main svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.25;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.note-sub {
+  font-size: 0.8125rem;
+  color: var(--muted);
+}
+
+/* ---- Below the workspace: what this is, and the playback controls ---- */
 
 .demo-bar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 1rem;
+  gap: 0.75rem 1rem;
   min-height: 2.75rem;
-  margin-top: 0.85rem;
+  margin-top: 0.75rem;
 }
 
 .demo-caption {
-  font-size: 0.9375rem;
+  font-size: 0.875rem;
   color: var(--on-forest);
+}
+
+.demo-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.demo-confirm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  font-size: 0.875rem;
+  color: var(--white);
+}
+
+.demo-confirm[hidden],
+.demo.is-confirming .demo-bar > .demo-caption,
+.demo.is-confirming .demo-bar > .demo-controls {
+  display: none;
 }
 
 .btn-quiet {
   flex: none;
   white-space: nowrap;
   min-height: 2.75rem;
-  padding: 0 0.9rem;
+  padding: 0 1rem;
   border: 1px solid rgba(195, 222, 211, 0.4);
   border-radius: var(--r-control);
   background: transparent;
   color: var(--white);
   font: inherit;
-  font-size: 1rem;
+  font-size: 0.9375rem;
   font-weight: 600;
   cursor: pointer;
   transition:
@@ -818,6 +1213,21 @@ h1 i {
 .btn-quiet:hover {
   border-color: var(--on-forest);
   background: rgba(195, 222, 211, 0.08);
+}
+
+.btn-quiet:active {
+  background: rgba(195, 222, 211, 0.16);
+}
+
+/* The local next step after the walkthrough: outlined, so Add to Chrome stays the main action. */
+.btn-quiet-mint {
+  border-color: var(--mint);
+  color: var(--mint);
+}
+
+.btn-quiet-mint:hover {
+  color: var(--mint-hover);
+  border-color: var(--mint-hover);
 }
 
 .btn-quiet[hidden] {
@@ -946,16 +1356,14 @@ h1 i {
   border-radius: var(--r-card);
 }
 
-/* The main panel spans the row: text on the left, the library preview on the right. */
+/* The main panel spans the row: text on the left, the library preview on the right. Same card
+   as the two below; its heading starts at the top like theirs. */
 .panel-lg {
   grid-column: 1 / -1;
   display: grid;
   grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
-  align-items: center;
+  align-items: start;
   gap: 2rem 3rem;
-  padding: 2.25rem;
-  background: var(--panel);
-  border-color: transparent;
 }
 
 .panel-lg .panel-text p {
@@ -977,10 +1385,10 @@ h1 i {
 }
 
 .mock-library {
-  padding: 1rem;
+  padding: 1rem 1.25rem 0.5rem;
   background: var(--white);
   border: 1px solid var(--line);
-  border-radius: 14px;
+  border-radius: var(--r-panel);
   box-shadow: var(--shadow-soft);
 }
 
@@ -1062,8 +1470,14 @@ h1 i {
   color: var(--muted);
 }
 
+/* A highlighter band around the letters. A plain background would fill Anek's tall line box. */
 mark {
-  background: rgba(152, 222, 196, 0.55);
+  background: linear-gradient(
+    transparent 24%,
+    rgba(152, 222, 196, 0.6) 24%,
+    rgba(152, 222, 196, 0.6) 78%,
+    transparent 78%
+  );
   color: var(--ink);
   border-radius: 3px;
   padding: 0 0.05em;
@@ -1083,8 +1497,8 @@ mark {
 .mock-input {
   display: flex;
   align-items: center;
-  min-height: 2.6rem;
-  padding: 0 0.75rem;
+  min-height: 2.75rem;
+  padding: 0 0.85rem;
   border: 1px solid #7a8a83;
   border-radius: var(--r-control);
   font-size: 1rem;
@@ -1116,7 +1530,7 @@ mark {
   display: flex;
   align-items: center;
   gap: 0.55rem;
-  min-height: 2.6rem;
+  min-height: 2.75rem;
   padding: 0 0.85rem;
   border: 1px solid var(--line-strong);
   border-radius: var(--r-control);
@@ -1170,7 +1584,7 @@ mark {
   padding: 0.25rem;
   background: var(--white);
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: var(--r-panel);
 }
 
 html:not(.js) .seg {
@@ -1182,7 +1596,7 @@ html:not(.js) .seg {
   min-width: 6rem;
   padding: 0 1rem;
   border: 0;
-  border-radius: 9px;
+  border-radius: var(--r-field);
   background: transparent;
   color: var(--muted);
   font: inherit;
@@ -1210,7 +1624,7 @@ html:not(.js) .seg {
   padding: 1.25rem;
   background: var(--paper);
   border: 1px solid var(--line);
-  border-radius: 18px;
+  border-radius: var(--r-card);
   box-shadow: var(--shadow-float);
   transition: opacity 160ms var(--ease);
 }
@@ -1230,7 +1644,7 @@ html:not(.js) .seg {
   place-items: center;
   width: 2.1rem;
   height: 2.1rem;
-  border-radius: 9px;
+  border-radius: var(--r-field);
   background: var(--emerald);
   color: var(--white);
   font-weight: 800;
@@ -1246,7 +1660,7 @@ html:not(.js) .seg {
 
 .pm-new {
   padding: 0.45rem 0.85rem;
-  border-radius: 9px;
+  border-radius: var(--r-field);
   background: var(--emerald);
   color: var(--white);
   font-weight: 650;
@@ -1433,6 +1847,14 @@ html:not(.js) .seg {
   list-style: none;
 }
 
+.faq summary:hover {
+  color: var(--emerald-hover);
+}
+
+.faq summary:focus-visible {
+  outline-offset: 2px;
+}
+
 .faq summary::-webkit-details-marker {
   display: none;
 }
@@ -1483,14 +1905,14 @@ html:not(.js) .seg {
 .final-inner {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-end;
+  align-items: center;
   justify-content: space-between;
   gap: 2rem;
 }
 
 .final h2 {
   font-size: clamp(2.25rem, 1.2rem + 3.6vw, 3.75rem);
-  font-family: 'PV Anek', 'PV Anek Final Fallback', var(--font-system);
+  font-family: 'PV Anek', 'PV Anek Bengali', 'PV Anek Final Fallback', var(--font-system);
   font-stretch: 86%;
   line-height: 0.98;
 }
@@ -1593,6 +2015,20 @@ html:not(.js) .seg {
 
   .btn:hover {
     transform: none;
+  }
+
+  .mirror .caret {
+    animation: none;
+  }
+
+  /* No marker fades: the filled values stay marked, without movement. */
+  .mirror .ins {
+    animation: none;
+  }
+
+  .mirror .val {
+    animation: none;
+    background-color: rgba(152, 222, 196, 0.4);
   }
 }
 
@@ -1711,20 +2147,38 @@ html:not(.js) .seg {
     flex: 1 1 auto;
   }
 
+  /* Compact steps: marks and rules, with only the current step named. */
+  .demo-steps li:not([aria-current]) .step-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .demo-steps li:not(:last-child)::after {
+    width: 0.75rem;
+  }
+
+  .demo-steps li.is-done:last-child .step-label {
+    position: static;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip-path: none;
+  }
+
   .composer-body {
-    min-height: 22.5rem;
+    min-height: 26.75rem; /* the customize panel with stacked fields fits without a jump */
   }
 
-  .picker,
-  .fill {
-    left: 0.75rem;
-    width: calc(100% - 1.5rem);
+  .fill-fields {
+    grid-template-columns: minmax(0, 1fr);
   }
 
-  .demo-steps {
-    display: grid;
-    grid-template-columns: repeat(2, max-content);
-    gap: 0.4rem 1.25rem;
+  .demo-bar {
+    align-items: flex-start;
   }
 }
 

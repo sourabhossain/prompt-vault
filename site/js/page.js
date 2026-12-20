@@ -52,6 +52,14 @@
     links.addEventListener('click', (e) => {
       if (e.target instanceof HTMLAnchorElement) close();
     });
+    // A tap anywhere outside the menu and its button closes it. Focus stays where the visitor
+    // put it, so a tap on another control keeps that control focused.
+    document.addEventListener('click', (e) => {
+      if (!links.classList.contains('is-open')) return;
+      const t = e.target;
+      if (t instanceof Node && (links.contains(t) || menuBtn.contains(t))) return;
+      close();
+    });
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape' && links.classList.contains('is-open')) {
         close();

@@ -1,5 +1,7 @@
-// HeroDemo: a small copy of Prompt Vault's in-page flow.
-// Type // to open the picker, choose a prompt, fill its fields, and the saved prompt is inserted.
+// HeroDemo: a small copy of Prompt Vault's in-page flow, in two modes.
+//   Guided: plays once when the demo comes into view (type //rep, pick the prompt, customize it,
+//   insert it) and stops on the result. Pause, Resume and Replay control it.
+//   Manual: the visitor drives the same flow. Taking over cancels every pending playback step.
 // Sample prompts only, kept in memory. Nothing is stored or sent anywhere, and nothing is
 // generated: the inserted text is the saved prompt with the fields filled in.
 (() => {
@@ -11,6 +13,7 @@
       shortcut: 'reply',
       body: 'Write a {{tone:friendly|formal|warm}} email reply to {{name}}. Keep it clear and concise.',
       order: ['name', 'tone'],
+      hints: { name: 'e.g. Rahim' },
     },
     {
       title: 'Summarize this',
@@ -26,50 +29,76 @@
 
   const $ = (id) => document.getElementById(id);
   const root = $('demo');
-  const input = $('demo-input');
-  const picker = $('demo-picker');
-  const list = $('demo-list');
-  const form = $('demo-form');
-  const note = $('demo-inserted');
-  const status = $('demo-status');
-  const playBtn = $('demo-play');
-  if (!root || !input || !picker || !list || !form || !note || !status || !playBtn) return;
+  const el = {
+    input: $('demo-input'),
+    mirror: $('demo-mirror'),
+    picker: $('demo-picker'),
+    results: $('demo-results'),
+    list: $('demo-list'),
+    empty: $('demo-empty'),
+    keys: $('demo-keys'),
+    form: $('demo-form'),
+    note: $('demo-inserted'),
+    noteSub: root && root.querySelector('#demo-inserted .note-sub'),
+    status: $('demo-status'),
+    state: $('demo-state'),
+    play: $('demo-play'),
+    tryIt: $('demo-try'),
+    confirm: $('demo-confirm'),
+    confirmYes: $('demo-confirm-yes'),
+    confirmNo: $('demo-confirm-no'),
+    composer: root && root.querySelector('.composer'),
+  };
+  if (!root || Object.values(el).some((x) => !x)) return;
+  const { input, mirror, picker, results, list, form } = el;
 
-  const STEPS = ['type', 'find', 'fill', 'insert'];
+  const STEPS = ['type', 'find', 'customize', 'insert'];
   const TRIGGER = /(?:^|\s)\/\/([^\s/]{0,30})$/;
   const FIELD = /\{\{([^}:=]+?)(?:=([^}:]*))?(?::([^}]*))?\}\}/g;
   const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
+  // ---- State ---------------------------------------------------------------------------------
+  // mode: who drives the demo. playback: the guided script. phase: where the flow is.
+  const S = {
+    mode: 'guided', // guided | manual
+    playback: 'idle', // idle | playing | paused | done
+    phase: 'searching', // idle | searching | customizing | inserted
+    started: false, // guided playback has run at least once
+    autoPaused: false, // paused because the demo left the view or the tab was hidden
+    dirty: false, // the visitor has typed into the box: Replay must not erase it silently
+  };
   let matches = PROMPTS.slice();
   let active = 0;
+  let query = '';
   let range = { start: 0, end: 2 }; // the typed //query that an insert replaces
+  let current = null; // the prompt being customized
+  let lastInsert = null; // { start, end, text, fills: [[start, end]], at }: cleared by any edit
 
   // ---- Small helpers -----------------------------------------------------------------------
 
   function announce(text) {
-    status.textContent = '';
-    window.setTimeout(() => (status.textContent = text), 40);
+    el.status.textContent = '';
+    window.setTimeout(() => (el.status.textContent = text), 40);
   }
 
-  function setStep(name, allDone = false) {
-    const at = STEPS.indexOf(name);
-    for (const li of root.querySelectorAll('.demo-steps li')) {
-      const i = STEPS.indexOf(li.dataset.step);
-      li.classList.toggle('is-done', i < at || (allDone && i === at));
-      if (i === at) li.setAttribute('aria-current', 'step');
-      else li.removeAttribute('aria-current');
-    }
+  function node(tag, cls, text) {
+    const n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text !== undefined) n.textContent = text; // always plain text, never markup
+    return n;
   }
-
-  const snippetOf = (body) =>
-    body.replace(FIELD, (_m, name) => `{{${name.trim()}}}`).replace(/\s+/g, ' ');
 
   function fieldsOf(prompt) {
     const seen = new Map();
     for (const m of prompt.body.matchAll(FIELD)) {
       const name = m[1].trim();
       if (!seen.has(name))
-        seen.set(name, { name, value: m[2] ?? '', options: m[3] ? m[3].split('|') : null });
+        seen.set(name, {
+          name,
+          value: m[2] ?? '',
+          options: m[3] ? m[3].split('|') : null,
+          required: m[2] === undefined && !m[3],
+        });
     }
     const fields = [...seen.values()];
     if (prompt.order)
@@ -78,100 +107,299 @@
   }
 
   const label = (name) => name.charAt(0).toUpperCase() + name.slice(1);
+  const snippetOf = (body) =>
+    body.replace(FIELD, (_m, name) => `{{${name.trim()}}}`).replace(/\s+/g, ' ');
 
-  // ---- Picker ------------------------------------------------------------------------------
+  /** The prompt with its fields filled in, and where each value landed. */
+  function fill(prompt, values) {
+    let text = '';
+    let last = 0;
+    const parts = [];
+    const fills = [];
+    for (const m of prompt.body.matchAll(FIELD)) {
+      const lit = prompt.body.slice(last, m.index);
+      text += lit;
+      parts.push({ text: lit });
+      const name = m[1].trim();
+      const value = String(values[name] ?? '');
+      if (value) fills.push([text.length, text.length + value.length]);
+      parts.push({ text: value, field: name });
+      text += value;
+      last = m.index + m[0].length;
+    }
+    const tail = prompt.body.slice(last);
+    parts.push({ text: tail });
+    return { text: text + tail, fills, parts };
+  }
+
+  // ---- Steps, status label and controls ----------------------------------------------------
+
+  function setPhase(phase) {
+    S.phase = phase;
+    const at = { idle: 0, searching: 1, customizing: 2, inserted: 4 }[phase];
+    for (const li of root.querySelectorAll('.demo-steps li')) {
+      const i = STEPS.indexOf(li.dataset.step);
+      const done = i < at;
+      li.classList.toggle('is-done', done);
+      li.querySelector('.step-state').textContent = done ? ', done' : '';
+      if (i === at) li.setAttribute('aria-current', 'step');
+      else li.removeAttribute('aria-current');
+    }
+    render();
+  }
+
+  function updateChrome() {
+    const guided = S.mode === 'guided';
+    el.state.textContent =
+      guided && S.playback === 'playing'
+        ? 'Playing demo'
+        : guided && S.playback === 'paused'
+          ? 'Paused'
+          : 'Your turn';
+    root.classList.toggle('is-playing', guided && S.playback === 'playing');
+    root.classList.toggle('is-paused', guided && S.playback === 'paused');
+    el.play.textContent =
+      guided && S.playback === 'playing'
+        ? 'Pause'
+        : guided && S.playback === 'paused'
+          ? 'Resume'
+          : S.started
+            ? 'Replay'
+            : 'Play demo';
+    el.play.hidden = false;
+    el.tryIt.hidden = !(guided && S.playback === 'done');
+    render();
+  }
+
+  // ---- Marks behind the text box -----------------------------------------------------------
+  // The mirror repeats the box's text in the same font and wrapping, with transparent glyphs, so
+  // its backgrounds land under the real text: the typed trigger while the panel is open, and the
+  // inserted prompt with the values that were filled into it. It also anchors the panel.
+
+  function render() {
+    // While the note shows, the box keeps room under the last line for it (CSS).
+    input.parentElement.classList.toggle('has-note', !el.note.hidden);
+    const v = input.value;
+    const parts = [];
+    let at = 0;
+    const plain = (end) => {
+      if (end > at) parts.push(v.slice(at, end));
+      at = Math.max(at, end);
+    };
+    let anchor = null;
+    const ins = lastInsert && v.slice(lastInsert.start, lastInsert.end) === lastInsert.text;
+    if (ins) {
+      const { start, end, fills } = lastInsert;
+      plain(start);
+      const mark = node('mark', 'ins');
+      // Re-renders continue the arrival fade where it is instead of starting it again.
+      const age = `${-Math.round(performance.now() - lastInsert.at)}ms`;
+      mark.style.animationDelay = age;
+      for (const [s, e] of fills) {
+        if (s > at) mark.append(v.slice(at, s));
+        const val = node('span', 'val', v.slice(s, e));
+        val.style.animationDelay = age;
+        mark.append(val);
+        at = e;
+      }
+      if (end > at) mark.append(v.slice(at, end));
+      at = end;
+      parts.push(mark);
+    } else if (!picker.hidden && v.startsWith('//', range.start)) {
+      plain(range.start);
+      anchor = node('span', 'trig', v.slice(range.start, range.end));
+      parts.push(anchor);
+      at = range.end;
+    }
+    // Playback types without focusing the box, so the box has no caret of its own: draw one.
+    const playing = S.mode === 'guided' && (S.playback === 'playing' || S.playback === 'paused');
+    const caret = playing && S.phase !== 'customizing' && !ins ? input.selectionEnd : -1;
+    if (caret >= at) {
+      plain(caret);
+      parts.push(node('span', 'caret'));
+    }
+    plain(v.length);
+    const end = node('span', '', '\u200b'); // keeps the line box of a trailing line break
+    parts.push(end);
+    mirror.replaceChildren(...parts);
+    mirror.scrollTop = input.scrollTop;
+    placePanel(anchor);
+    placeNote(end);
+  }
+
+  /** "Prompt inserted" sits just below the last line of text, inside the box. */
+  function placeNote(end) {
+    if (el.note.hidden || !end) return;
+    const below = end.offsetTop + end.offsetHeight - mirror.scrollTop + 8;
+    const room = mirror.clientHeight - el.note.offsetHeight - 8;
+    // Scrolled so that its line is out of view: the note is not drawn over other text.
+    el.note.classList.toggle('is-offscreen', below > room || below < 8);
+    el.note.style.setProperty('--note-top', `${Math.max(8, Math.min(below, room))}px`);
+  }
+
+  /** After an insert, scroll the box so the inserted prompt and the note under it are seen. */
+  function revealInsert() {
+    const ins = mirror.querySelector('.ins');
+    if (!ins) return;
+    const bottom = ins.offsetTop + ins.offsetHeight + el.note.offsetHeight + 16;
+    if (bottom > input.scrollTop + input.clientHeight) {
+      input.scrollTop = bottom - input.clientHeight;
+      mirror.scrollTop = input.scrollTop;
+      placeNote(mirror.lastElementChild);
+    }
+  }
+
+  /** Open the panel just below the line the trigger is on. */
+  function placePanel(anchor) {
+    if (picker.hidden || !anchor) return;
+    const top = anchor.offsetTop + anchor.offsetHeight - mirror.scrollTop + 8;
+    picker.style.setProperty('--panel-top', `${Math.max(top, 40)}px`);
+  }
+
+  // ---- Search results ----------------------------------------------------------------------
+
+  /** Text with the matched part marked (plain text nodes only). */
+  function marked(text, q, at) {
+    const frag = document.createDocumentFragment();
+    if (!q || at < 0) {
+      frag.append(text);
+      return frag;
+    }
+    frag.append(text.slice(0, at), node('mark', '', text.slice(at, at + q.length)));
+    frag.append(text.slice(at + q.length));
+    return frag;
+  }
+
+  function search(q) {
+    const s = q.toLowerCase();
+    return PROMPTS.map((p) => ({
+      p,
+      inShortcut: s !== '' && p.shortcut.startsWith(s),
+      inTitle: s === '' ? -1 : p.title.toLowerCase().indexOf(s),
+    }))
+      .filter((r) => s === '' || r.inShortcut || r.inTitle >= 0)
+      .sort((a, b) => Number(b.inShortcut) - Number(a.inShortcut));
+  }
+
+  /** Key hints: each key stays on one line with its action. */
+  function renderKeys() {
+    const group = (keys, text) => {
+      const g = node('span', 'key-group');
+      for (const k of keys) g.append(node('kbd', '', k));
+      g.append(` ${text}`);
+      return g;
+    };
+    const hasFields = matches[active] && fieldsOf(matches[active].p).length > 0;
+    const groups = matches.length
+      ? [
+          group(['↑', '↓'], 'Navigate'),
+          group(['Enter'], hasFields ? 'Customize' : 'Insert'),
+          group(['Esc'], 'Close'),
+        ]
+      : [group(['Esc'], 'Close')];
+    el.keys.replaceChildren();
+    groups.forEach((g, i) => el.keys.append(...(i ? [' · ', g] : [g])));
+  }
 
   function renderList() {
     list.replaceChildren();
-    if (matches.length === 0) {
-      const empty = document.createElement('li');
-      empty.className = 'picker-empty';
-      empty.textContent = 'No prompt matches. Try "reply" or "sum".';
-      list.append(empty);
-      input.removeAttribute('aria-activedescendant');
-      return;
-    }
-    matches.forEach((p, i) => {
-      const li = document.createElement('li');
+    el.empty.hidden = matches.length > 0;
+    list.hidden = matches.length === 0;
+    matches.forEach((r, i) => {
+      const li = node('li');
       li.id = `demo-opt-${i}`;
       li.setAttribute('role', 'option');
       li.setAttribute('aria-selected', String(i === active));
-      const title = document.createElement('span');
-      title.className = 'opt-title';
-      title.textContent = p.title;
-      const key = document.createElement('kbd');
-      key.textContent = `//${p.shortcut}`;
-      const snippet = document.createElement('span');
-      snippet.className = 'opt-snippet';
-      snippet.textContent = snippetOf(p.body);
+      const title = node('span', 'opt-title');
+      title.append(marked(r.p.title, query, r.inTitle));
+      const key = node('kbd');
+      key.append('//', marked(r.p.shortcut, query, r.inShortcut ? 0 : -1));
+      const snippet = node('span', 'opt-snippet', snippetOf(r.p.body));
       li.append(title, key, snippet);
-      // Keep focus in the message box when an option is clicked.
+      // Keep focus in the text box when an option is clicked or tapped.
       li.addEventListener('mousedown', (e) => e.preventDefault());
       li.addEventListener('click', () => {
-        stopPlayback();
-        choose(p, { focus: true });
+        active = i;
+        choose(r.p);
       });
       list.append(li);
     });
-    if (document.activeElement === input)
+    renderKeys();
+    if (document.activeElement === input && matches.length)
       input.setAttribute('aria-activedescendant', `demo-opt-${active}`);
+    else input.removeAttribute('aria-activedescendant');
   }
 
-  function openPicker(query) {
-    const q = query.toLowerCase();
-    matches = PROMPTS.filter(
-      (p) => q === '' || p.title.toLowerCase().includes(q) || p.shortcut.startsWith(q),
-    );
-    active = 0;
+  function openPicker(q, { keep } = {}) {
+    const wasOpen = !picker.hidden;
+    query = q;
+    matches = search(q);
+    active = keep
+      ? Math.max(
+          0,
+          matches.findIndex((r) => r.p === keep),
+        )
+      : 0;
+    form.hidden = true;
+    results.hidden = false;
     picker.hidden = false;
     renderList();
-    setStep('find');
+    setPhase('searching');
+    if (!wasOpen && S.mode === 'manual')
+      announce(`${matches.length} prompts. Use the arrow keys, then Enter.`);
+    else if (matches.length === 0 && wasOpen) announce('No matching prompts.');
   }
 
   function closePicker() {
     picker.hidden = true;
     picker.classList.remove('is-static');
+    form.hidden = true;
+    results.hidden = false;
+    current = null;
     input.removeAttribute('aria-activedescendant');
+    if (S.phase !== 'inserted') setPhase('idle');
+    else render();
   }
 
-  /** Re-read the text before the caret: open, filter or close the picker. */
+  /** Re-read the text before the caret: open, filter or close the panel. */
   function sync() {
-    if (!form.hidden) return;
+    if (S.phase === 'customizing') return;
     const caret = input.selectionStart;
     const m = caret === input.selectionEnd ? TRIGGER.exec(input.value.slice(0, caret)) : null;
     if (!m) {
-      closePicker();
-      setStep('type');
+      if (!picker.hidden) closePicker();
+      else if (S.phase === 'searching') setPhase('idle');
       return;
     }
-    const wasOpen = !picker.hidden;
     range = { start: caret - m[1].length - 2, end: caret };
-    openPicker(m[1]);
-    if (!wasOpen) announce(`${matches.length} prompts. Use the arrow keys, then Enter to insert.`);
+    if (picker.hidden || m[1] !== query) openPicker(m[1]);
   }
 
-  // ---- Fill-in form ------------------------------------------------------------------------
+  // ---- Customize (in the same panel) -------------------------------------------------------
 
-  function choose(prompt, { focus }) {
-    closePicker();
+  function choose(prompt) {
     const fields = fieldsOf(prompt);
-    if (fields.length === 0) insert(prompt.body, prompt.title, { focus });
-    else openForm(prompt, fields, { focus });
+    if (fields.length === 0) {
+      insert(fill(prompt, {}), prompt);
+      return;
+    }
+    openForm(prompt, fields);
   }
 
-  function openForm(prompt, fields, { focus }) {
+  function openForm(prompt, fields) {
+    current = prompt;
     form.replaceChildren();
-    const heading = document.createElement('h3');
-    heading.textContent = prompt.title;
-    // Fields sit side by side where there is room, so the form stays short.
-    const grid = document.createElement('div');
-    grid.className = 'fill-fields';
-    form.append(heading, grid);
+    const head = node('div', 'fill-head');
+    // The title names the form (aria-labelledby); it is a label in the mock UI, not a page heading.
+    const title = node('p', 'fill-title', prompt.title);
+    title.id = 'demo-form-title';
+    head.append(title, node('kbd', '', `//${prompt.shortcut}`));
+    const grid = node('div', 'fill-fields');
     fields.forEach((f, i) => {
       const id = `demo-field-${i}`;
-      const l = document.createElement('label');
+      const cell = node('div', 'fill-cell');
+      const l = node('label', '', label(f.name));
       l.htmlFor = id;
-      l.textContent = label(f.name);
       let control;
       if (f.options) {
         control = document.createElement('select');
@@ -181,167 +409,367 @@
         control.type = 'text';
         control.value = f.value;
         control.autocomplete = 'off';
+        control.spellcheck = false;
+        if (prompt.hints?.[f.name]) control.placeholder = prompt.hints[f.name];
+        if (f.required) control.required = true;
       }
       control.id = id;
       control.name = f.name;
-      const cell = document.createElement('div');
-      cell.append(l, control);
+      const err = node('p', 'field-error');
+      err.id = `${id}-error`;
+      err.hidden = true;
+      cell.append(l, control, err);
       grid.append(cell);
     });
-    const actions = document.createElement('div');
-    actions.className = 'fill-actions';
-    const cancel = document.createElement('button');
+    const preview = node('div', 'preview');
+    const previewText = node('p', 'preview-text');
+    preview.append(node('p', 'preview-label', 'Preview'), previewText);
+    const actions = node('div', 'fill-actions');
+    const cancel = node('button', 'fill-cancel', 'Cancel');
     cancel.type = 'button';
-    cancel.className = 'fill-cancel';
-    cancel.textContent = 'Cancel';
-    cancel.addEventListener('click', () => closeForm({ focus: true }));
-    const ok = document.createElement('button');
+    cancel.addEventListener('click', () => backToResults());
+    const ok = node('button', 'fill-insert', 'Insert prompt');
     ok.type = 'submit';
-    ok.className = 'fill-insert';
-    ok.textContent = 'Insert';
     actions.append(cancel, ok);
-    form.append(actions);
-    form.onsubmit = (e) => {
-      e.preventDefault();
-      const values = Object.fromEntries(new FormData(form));
-      const text = prompt.body.replace(FIELD, (_m, name) => values[name.trim()] ?? '');
-      form.hidden = true;
-      insert(text, prompt.title, { focus: e.isTrusted !== false && !playing });
-    };
+    form.append(head, grid, preview, actions);
+    results.hidden = true;
     form.hidden = false;
-    setStep('fill');
-    if (focus) form.querySelector('input, select')?.focus();
+    picker.hidden = false; // a //shortcut + space can open it straight from a closed panel
+    input.removeAttribute('aria-activedescendant');
+    updatePreview();
+    setPhase('customizing');
+    if (S.mode === 'manual') form.querySelector('input, select')?.focus();
   }
 
-  function closeForm({ focus }) {
+  function values() {
+    return Object.fromEntries(
+      [...form.elements].filter((c) => c.name).map((c) => [c.name, c.value]),
+    );
+  }
+
+  function updatePreview() {
+    if (!current) return;
+    const out = form.querySelector('.preview-text');
+    out.replaceChildren();
+    for (const part of fill(current, values()).parts) {
+      if (!part.field) out.append(part.text);
+      else if (part.text) out.append(node('span', 'pv-var', part.text));
+      else out.append(node('span', 'pv-empty', `[${label(part.field)}]`));
+    }
+  }
+
+  function setError(control, message) {
+    const err = $(`${control.id}-error`);
+    err.textContent = message;
+    err.hidden = !message;
+    if (message) {
+      control.setAttribute('aria-invalid', 'true');
+      control.setAttribute('aria-describedby', err.id);
+    } else {
+      control.removeAttribute('aria-invalid');
+      control.removeAttribute('aria-describedby');
+    }
+  }
+
+  form.addEventListener('input', (e) => {
+    if (e.target.getAttribute('aria-invalid') && e.target.value.trim()) setError(e.target, '');
+    updatePreview();
+  });
+  form.addEventListener('change', updatePreview);
+
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    if (!current) return;
+    const missing = [...form.querySelectorAll('input[required]')].filter((c) => !c.value.trim());
+    for (const c of form.querySelectorAll('input[required]')) {
+      const what = c.name === 'name' ? 'a name' : label(c.name);
+      setError(c, missing.includes(c) ? `Enter ${what} to insert the prompt.` : '');
+    }
+    if (missing.length) {
+      missing[0].focus();
+      return;
+    }
+    insert(fill(current, values()), current);
+  });
+
+  /** Cancel: back to the results, with the same query and the same prompt selected. */
+  function backToResults() {
+    const keep = current;
+    current = null;
     form.hidden = true;
-    setStep('type');
-    if (focus) {
+    form.replaceChildren();
+    openPicker(query, { keep });
+    if (S.mode === 'manual') {
       input.focus();
       input.setSelectionRange(range.end, range.end);
+      input.setAttribute('aria-activedescendant', `demo-opt-${active}`);
     }
   }
 
   // ---- Insert ------------------------------------------------------------------------------
 
-  function insert(text, title, { focus }) {
+  /** Replace only the typed //query; the text around it stays, the caret lands after it. */
+  function insert({ text, fills }, prompt) {
     const { start, end } = range;
-    if (focus) {
+    picker.hidden = true;
+    form.hidden = true;
+    form.replaceChildren();
+    results.hidden = false;
+    current = null;
+    if (S.mode === 'manual') {
       input.focus();
       input.setSelectionRange(start, end);
       // execCommand keeps the browser's undo stack, like the extension in plain fields.
-      if (!document.execCommand('insertText', false, text))
-        input.setRangeText(text, start, end, 'end');
+      if (!document.execCommand('insertText', false, text)) input.setRangeText(text, start, end);
     } else {
-      input.setRangeText(text, start, end, 'end'); // playback must not move the user's focus
+      input.setRangeText(text, start, end); // playback must not move the visitor's focus
     }
     const caret = start + text.length;
     input.setSelectionRange(caret, caret);
-    note.hidden = false;
-    setStep('insert', true);
-    announce(`Inserted the saved prompt "${title}".`);
+    input.removeAttribute('aria-activedescendant');
+    lastInsert = {
+      start,
+      end: caret,
+      text,
+      fills: fills.map(([s, e]) => [start + s, start + e]),
+      at: performance.now(),
+    };
+    el.noteSub.textContent = prompt.title;
+    el.note.hidden = false;
+    setPhase('inserted');
+    revealInsert();
+    announce(`Prompt inserted: ${prompt.title}.`);
   }
 
   // ---- Initial state -----------------------------------------------------------------------
 
-  function reset() {
+  function resetBox(value) {
+    lastInsert = null;
+    current = null;
+    el.note.hidden = true;
     form.hidden = true;
-    note.hidden = true;
-    input.value = '//';
-    range = { start: 0, end: 2 };
-    openPicker('');
+    form.replaceChildren();
+    results.hidden = false;
+    input.value = value;
+    input.setSelectionRange(value.length, value.length);
+    input.scrollTop = 0;
+    S.dirty = false;
+    range = { start: 0, end: value.length };
+    if (value === '//') openPicker('');
+    else closePicker();
   }
 
-  // ---- Guided playback: once, when first seen. Any interaction stops it. ------------------
+  // ---- Guided playback ---------------------------------------------------------------------
+  // One script of small steps run by one timer. Pause keeps the time left on the current step;
+  // every pending callback carries a generation number, so after Pause, Replay or a takeover an
+  // old callback can never change the text box.
 
-  let playing = false;
-  let token = 0;
-  let userTookOver = false;
+  const player = { steps: [], i: 0, timer: 0, gen: 0, due: 0, left: null };
 
-  const wait = (ms, t) =>
-    new Promise((resolve, reject) =>
-      window.setTimeout(() => (t === token ? resolve() : reject(new Error('stopped'))), ms),
-    );
-
-  function setPlayLabel(text) {
-    playBtn.textContent = text;
-    playBtn.hidden = false;
+  function cancelTimer() {
+    window.clearTimeout(player.timer);
+    player.timer = 0;
+    player.gen++;
   }
 
-  async function typeInto(el, text, t, speed) {
-    for (const ch of text) {
-      await wait(speed, t);
-      if (el === input) {
-        input.setRangeText(ch, input.value.length, input.value.length, 'end');
-        input.setSelectionRange(input.value.length, input.value.length);
-        sync();
-      } else {
-        el.value += ch;
-      }
+  function clearCues() {
+    for (const n of root.querySelectorAll('.is-typing, .is-pressed'))
+      n.classList.remove('is-typing', 'is-pressed');
+  }
+
+  function typeBox(text) {
+    const at = input.selectionEnd;
+    input.setRangeText(text, at, at, 'end');
+    sync();
+    render();
+  }
+
+  function typeField(name, text) {
+    const c = form.querySelector(`[name="${name}"]`);
+    c.value += text;
+    updatePreview();
+  }
+
+  function cue(selector, cls, on) {
+    const n = root.querySelector(selector);
+    if (n) n.classList.toggle(cls, on);
+  }
+
+  function script() {
+    const R = reduceMotion.matches; // no typewriter and no movement: whole states instead
+    const steps = [];
+    const at = (wait, run) => steps.push({ wait, run });
+    const typeIn = (text, first, each, fn) => {
+      if (R) at(first, () => fn(text));
+      else [...text].forEach((ch, i) => at(i === 0 ? first : each, () => fn(ch)));
+    };
+    at(0, () => resetBox(''));
+    typeIn('//', R ? 700 : 450, 110, typeBox);
+    typeIn('rep', R ? 1200 : 600, 130, typeBox);
+    if (!R) at(650, () => cue('#demo-list [aria-selected="true"]', 'is-pressed', true));
+    at(R ? 1300 : 180, () => {
+      clearCues();
+      choose(matches[active].p);
+    });
+    if (!R) at(450, () => cue('#demo-form [name="name"]', 'is-typing', true));
+    typeIn('Rahim', R ? 1100 : 120, 100, (t) => typeField('name', t));
+    if (!R)
+      at(300, () => {
+        cue('#demo-form [name="name"]', 'is-typing', false);
+        cue('#demo-form [name="tone"]', 'is-typing', true);
+      });
+    if (!R) at(500, () => (clearCues(), cue('#demo-form .fill-insert', 'is-pressed', true)));
+    at(R ? 1300 : 180, () => {
+      clearCues();
+      insert(fill(current, values()), current);
+    });
+    return steps;
+  }
+
+  function run() {
+    if (S.playback !== 'playing') return;
+    if (player.i >= player.steps.length) {
+      S.playback = 'done';
+      updateChrome();
+      return;
     }
+    const wait = player.left ?? player.steps[player.i].wait;
+    player.left = null;
+    const gen = player.gen;
+    player.due = performance.now() + wait;
+    player.timer = window.setTimeout(() => {
+      if (gen !== player.gen || S.playback !== 'playing') return;
+      player.timer = 0;
+      player.steps[player.i++].run();
+      run();
+    }, wait);
   }
 
-  async function play() {
-    const t = ++token;
-    playing = true;
-    setPlayLabel('Pause');
-    reset();
-    try {
-      await wait(900, t);
-      await typeInto(input, 'po', t, 180); // filters the picker to "Polite email reply"
-      await wait(650, t);
-      choose(matches[active], { focus: false });
-      const name = form.querySelector('input[name="name"]');
-      const tone = form.querySelector('select[name="tone"]');
-      await wait(450, t);
-      name.classList.add('is-typing');
-      await typeInto(name, 'Rahim', t, 120);
-      await wait(350, t);
-      name.classList.remove('is-typing');
-      tone.classList.add('is-typing');
-      tone.value = 'friendly';
-      await wait(650, t);
-      tone.classList.remove('is-typing');
-      const ok = form.querySelector('.fill-insert');
-      ok.classList.add('is-pressed');
-      await wait(200, t);
-      ok.classList.remove('is-pressed');
-      form.requestSubmit();
-      playing = false;
-      setPlayLabel('Replay');
-    } catch {
-      // Stopped by the user; the demo stays usable from wherever it is.
+  function startPlayback() {
+    cancelTimer();
+    clearCues();
+    hideConfirm();
+    Object.assign(S, { mode: 'guided', playback: 'playing', started: true, autoPaused: false });
+    player.steps = script();
+    player.i = 0;
+    player.left = null;
+    updateChrome();
+    run();
+  }
+
+  function pausePlayback(auto) {
+    if (S.playback !== 'playing') return;
+    player.left = Math.max(0, player.due - performance.now());
+    cancelTimer();
+    S.playback = 'paused';
+    S.autoPaused = auto;
+    updateChrome();
+  }
+
+  function resumePlayback() {
+    if (S.playback !== 'paused') return;
+    S.playback = 'playing';
+    S.autoPaused = false;
+    updateChrome();
+    run();
+  }
+
+  /** The visitor takes over: stop the script for good, keep whatever is on screen. */
+  function takeOver() {
+    if (S.mode === 'manual') return;
+    cancelTimer();
+    clearCues();
+    player.steps = [];
+    S.mode = 'manual';
+    S.playback = 'idle';
+    S.autoPaused = false;
+    updateChrome();
+  }
+
+  // ---- Controls ------------------------------------------------------------------------------
+
+  function hideConfirm() {
+    el.confirm.hidden = true;
+    root.classList.remove('is-confirming');
+  }
+
+  function requestReplay() {
+    if (S.mode === 'manual' && S.dirty && input.value.trim()) {
+      el.confirm.hidden = false;
+      root.classList.add('is-confirming');
+      el.confirmNo.focus();
+      return;
     }
+    startPlayback();
   }
 
-  function stopPlayback() {
-    if (!playing) return;
-    token++;
-    playing = false;
-    for (const el of form.querySelectorAll('.is-typing, .is-pressed'))
-      el.classList.remove('is-typing', 'is-pressed');
-    setPlayLabel('Replay');
-  }
-
-  playBtn.addEventListener('click', () => {
-    userTookOver = true;
-    if (playing) stopPlayback();
-    else play();
+  el.play.addEventListener('click', () => {
+    if (S.mode === 'guided' && S.playback === 'playing') pausePlayback(false);
+    else if (S.mode === 'guided' && S.playback === 'paused') resumePlayback();
+    else requestReplay();
   });
 
-  // Any real interaction inside the demo (except the playback button) stops the playback.
-  for (const type of ['pointerdown', 'keydown', 'focusin']) {
-    root.addEventListener(type, (e) => {
-      if (e.target === playBtn || !e.isTrusted) return;
-      userTookOver = true;
-      stopPlayback();
+  el.confirmYes.addEventListener('click', () => {
+    startPlayback();
+    el.play.focus();
+  });
+  el.confirmNo.addEventListener('click', () => {
+    hideConfirm();
+    el.play.focus();
+  });
+
+  /** "Try it yourself": stop the playback, clear the sample result, focus the box. */
+  function tryIt({ scroll }) {
+    takeOver();
+    hideConfirm();
+    if (!S.dirty) resetBox('');
+    if (scroll)
+      root.scrollIntoView({ behavior: reduceMotion.matches ? 'auto' : 'smooth', block: 'center' });
+    input.focus({ preventScroll: scroll });
+    const end = input.value.length;
+    input.setSelectionRange(end, end);
+    announce('Your turn. Type two slashes to find a prompt.');
+  }
+
+  el.tryIt.addEventListener('click', () => tryIt({ scroll: false }));
+  for (const link of document.querySelectorAll('[data-try-demo]')) {
+    link.addEventListener('click', (e) => {
+      e.preventDefault();
+      tryIt({ scroll: true });
     });
   }
 
-  // ---- Message box events (only while the box has focus) ----------------------------------
+  // A real click, tap, key press or focus in the workspace hands it to the visitor. The
+  // playback controls below the workspace do not.
+  // Capture phase: the takeover happens before the event's own handler runs.
+  for (const type of ['pointerdown', 'keydown', 'focusin']) {
+    el.composer.addEventListener(
+      type,
+      (e) => {
+        if (e.isTrusted) takeOver();
+      },
+      true,
+    );
+  }
+
+  // ---- Text box events -----------------------------------------------------------------------
 
   input.addEventListener('input', (e) => {
-    note.hidden = true;
+    if (e.isTrusted) S.dirty = true;
+    lastInsert = null; // an edit ends the marks; offsets would no longer match
+    if (S.phase === 'inserted') {
+      el.note.hidden = true;
+      setPhase('idle');
+    }
+    if (S.phase === 'customizing') {
+      // Editing the query while customizing goes back to the results for the new query.
+      current = null;
+      form.hidden = true;
+      form.replaceChildren();
+      results.hidden = false;
+      S.phase = 'searching';
+      query = null; // forces the results to be read again
+    }
     // "//shortcut" followed by a space inserts at once, like the extension.
     if (e.data === ' ') {
       const caret = input.selectionStart;
@@ -349,31 +777,50 @@
       const hit = m && PROMPTS.find((p) => p.shortcut === m[1].toLowerCase());
       if (hit) {
         range = { start: caret - m[1].length - 3, end: caret };
-        choose(hit, { focus: true });
+        query = m[1];
+        choose(hit);
         return;
       }
     }
     sync();
+    render();
   });
 
-  input.addEventListener('click', sync);
+  input.addEventListener('click', () => (sync(), render()));
+  // A new width rewraps the text: keep the panel and the note on the lines they belong to.
+  if ('ResizeObserver' in window) new ResizeObserver(() => render()).observe(input);
+
+  input.addEventListener('scroll', () => {
+    mirror.scrollTop = input.scrollTop;
+    placeNote(mirror.lastElementChild);
+  });
   input.addEventListener('focus', () => {
-    if (!picker.hidden) input.setAttribute('aria-activedescendant', `demo-opt-${active}`);
+    if (!picker.hidden && !results.hidden && matches.length)
+      input.setAttribute('aria-activedescendant', `demo-opt-${active}`);
   });
   input.addEventListener('blur', () => input.removeAttribute('aria-activedescendant'));
   input.addEventListener('keyup', (e) => {
     if (['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) sync();
   });
 
+  const composing = (e) => e.isComposing || e.keyCode === 229;
+
   input.addEventListener('keydown', (e) => {
-    if (picker.hidden || e.isComposing) return;
+    if (picker.hidden || composing(e)) return;
+    if (S.phase === 'customizing') {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        backToResults();
+      }
+      return;
+    }
     if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && matches.length > 0) {
       e.preventDefault();
       active = (active + (e.key === 'ArrowDown' ? 1 : -1) + matches.length) % matches.length;
       renderList();
     } else if (e.key === 'Enter' && matches.length > 0) {
       e.preventDefault();
-      choose(matches[active], { focus: true });
+      choose(matches[active].p);
     } else if (e.key === 'Escape') {
       e.preventDefault();
       closePicker();
@@ -393,42 +840,50 @@
   }
 
   form.addEventListener('keydown', (e) => {
+    // Enter that only confirms an IME composition (Bangla, for example) must not submit.
+    if (e.key === 'Enter' && composing(e)) {
+      e.preventDefault();
+      return;
+    }
     if (e.key === 'Escape' && !inOpenMenu(e.target)) {
       e.preventDefault();
-      closeForm({ focus: true });
+      backToResults();
     }
   });
 
-  // ---- "Try the demo": bring the demo into view and put the caret after // ----------------
+  // ---- Start: once in view; paused while out of view or in a hidden tab -------------------
 
-  for (const link of document.querySelectorAll('[data-try-demo]')) {
-    link.addEventListener('click', (e) => {
-      e.preventDefault();
-      userTookOver = true;
-      stopPlayback();
-      reset();
-      root.scrollIntoView({ behavior: reduceMotion.matches ? 'auto' : 'smooth', block: 'center' });
-      input.focus({ preventScroll: true });
-      input.setSelectionRange(2, 2);
-      input.setAttribute('aria-activedescendant', 'demo-opt-0');
-      announce('Demo ready. Use the arrow keys to choose a prompt, then Enter.');
-    });
+  let inView = false;
+  function maybeRun() {
+    if (!inView || document.hidden || S.mode !== 'guided') return;
+    if (!S.started && !reduceMotion.matches) startPlayback();
+    else if (S.playback === 'paused' && S.autoPaused) resumePlayback();
   }
 
-  // ---- Start -------------------------------------------------------------------------------
+  resetBox('//');
+  picker.classList.add('is-static'); // the first open list is already on screen: no pop-in
+  updateChrome();
 
-  reset();
-  setPlayLabel('Play walkthrough');
-
-  if (!reduceMotion.matches && 'IntersectionObserver' in window) {
+  if ('IntersectionObserver' in window) {
     const io = new IntersectionObserver(
       (entries) => {
-        if (!entries.some((en) => en.isIntersecting)) return;
-        io.disconnect();
-        if (!userTookOver) play();
+        const ratio = entries[entries.length - 1].intersectionRatio;
+        if (ratio >= 0.6) {
+          inView = true;
+          maybeRun();
+        } else if (ratio < 0.2) {
+          inView = false;
+          if (S.playback === 'playing') pausePlayback(true);
+        }
       },
-      { threshold: 0.6 },
+      { threshold: [0, 0.2, 0.6] },
     );
-    io.observe(root.querySelector('.composer'));
+    io.observe(el.composer);
   }
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) {
+      if (S.playback === 'playing') pausePlayback(true);
+    } else maybeRun();
+  });
 })();
