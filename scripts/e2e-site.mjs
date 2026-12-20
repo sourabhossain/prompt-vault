@@ -535,7 +535,7 @@ async function main() {
   await sleep(150);
   const k1 = JSON.parse(
     await evaluate(
-      `JSON.stringify({ n: document.querySelectorAll('#demo-list [role=option]').length, mark: [...document.querySelectorAll('#demo-list mark')].map((m) => m.textContent), keys: document.getElementById('demo-keys').textContent.replace(/\s+/g, ' ').trim() })`,
+      `JSON.stringify({ n: document.querySelectorAll('#demo-list [role=option]').length, mark: [...document.querySelectorAll('#demo-list mark')].map((m) => m.textContent), keys: document.getElementById('demo-keys').textContent.replace(/\\s+/g, ' ').trim() })`,
     ),
   );
   await enter(); // Customize
@@ -602,7 +602,8 @@ async function main() {
   );
 
   // No results: a message, and Enter inserts nothing.
-  await press('End', 'End', 35);
+  await b.key(sid, 'End', 'End', 35, 2); // Ctrl+End: the end of the text, not of the line
+  await sleep(120);
   await b.typeText(sid, ' //zzz');
   const n1 = await D();
   await enter();
