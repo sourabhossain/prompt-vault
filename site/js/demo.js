@@ -363,7 +363,8 @@
     current = prompt;
     form.replaceChildren();
     const head = node('div', 'fill-head');
-    const title = node('h3', 'fill-title', prompt.title);
+    // The title names the form (aria-labelledby); it is a label in the mock UI, not a page heading.
+    const title = node('p', 'fill-title', prompt.title);
     title.id = 'demo-form-title';
     head.append(title, node('kbd', '', `//${prompt.shortcut}`));
     const grid = node('div', 'fill-fields');

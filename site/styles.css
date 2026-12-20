@@ -15,8 +15,11 @@
     U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 
+/* Bangla glyphs are a family of their own. This file has a weight axis only (no width axis). While
+   it shared 'PV Anek' with the Latin face (width 75% to 125%), Chrome never loaded it and drew
+   Bangla in a system font. Every stack lists it right after 'PV Anek'. */
 @font-face {
-  font-family: 'PV Anek';
+  font-family: 'PV Anek Bengali';
   font-style: normal;
   font-display: fallback;
   font-weight: 100 800;
@@ -106,7 +109,7 @@
 
   --font-system:
     system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans Bengali', 'Nirmala UI', sans-serif;
-  --font: 'PV Anek', 'PV Anek Fallback', var(--font-system);
+  --font: 'PV Anek', 'PV Anek Bengali', 'PV Anek Fallback', var(--font-system);
   --mono: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
 
   --r-chip: 6px;
@@ -173,7 +176,7 @@ h3 {
 h2 {
   font-size: clamp(1.875rem, 1.2rem + 2.4vw, 2.875rem);
   font-weight: 740;
-  font-family: 'PV Anek', 'PV Anek H2 Fallback', var(--font-system);
+  font-family: 'PV Anek', 'PV Anek Bengali', 'PV Anek H2 Fallback', var(--font-system);
   font-stretch: 90%;
   line-height: 1.04;
   letter-spacing: -0.02em;
@@ -442,7 +445,7 @@ kbd {
 
 h1 {
   font-size: clamp(2.5rem, 1.25rem + 3.9vw, 4.25rem);
-  font-family: 'PV Anek', 'PV Anek H1 Fallback', var(--font-system);
+  font-family: 'PV Anek', 'PV Anek Bengali', 'PV Anek H1 Fallback', var(--font-system);
   font-weight: 760;
   font-stretch: 80%;
   line-height: 0.98;
@@ -918,6 +921,7 @@ h1 i {
   font-size: 0.9375rem;
   font-weight: 650;
   line-height: 1.35;
+  text-wrap: balance; /* as when it was an h3 */
 }
 
 .fill-fields {
@@ -1884,7 +1888,7 @@ html:not(.js) .seg {
 
 .final h2 {
   font-size: clamp(2.25rem, 1.2rem + 3.6vw, 3.75rem);
-  font-family: 'PV Anek', 'PV Anek Final Fallback', var(--font-system);
+  font-family: 'PV Anek', 'PV Anek Bengali', 'PV Anek Final Fallback', var(--font-system);
   font-stretch: 86%;
   line-height: 0.98;
 }

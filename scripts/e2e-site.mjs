@@ -204,6 +204,59 @@ async function main() {
     );
   }
 
+  // Bangla text must be drawn by Anek Bangla, not by a system font. Normal load and scroll only;
+  // nothing here asks the page to load a font. The rendered font comes from the browser itself
+  // (CSS.getPlatformFontsForNode), so a computed font-family or document.fonts.check() cannot
+  // pass for it. Every element checked is Bangla text, whose glyphs the Latin file does not have.
+  for (const [width, height] of [
+    [1366, 768],
+    [390, 844],
+  ]) {
+    await freshTab({ width, height });
+    const fontFiles = [];
+    const offFonts = b.onEvent((m) => {
+      if (m.sessionId === sid && m.method === 'Network.requestWillBeSent') {
+        const name = m.params.request.url.split('/').pop();
+        if (name.endsWith('.woff2')) fontFiles.push(name);
+      }
+    });
+    await navigate(HTTP, 2500);
+    await evaluate(`document.getElementById('bangla').scrollIntoView(), true`);
+    await sleep(1500);
+    offFonts();
+    await b.send('DOM.enable', {}, sid);
+    await b.send('CSS.enable', {}, sid);
+    const { root } = await b.send('DOM.getDocument', { depth: -1 }, sid);
+    const drawn = {};
+    for (const sel of [
+      '.hero [lang=bn]',
+      '#bangla h2',
+      '#bangla p',
+      '#preview [data-t=p1]',
+      '#preview [data-t=s2]',
+    ]) {
+      const { nodeId } = await b.send(
+        'DOM.querySelector',
+        { nodeId: root.nodeId, selector: sel },
+        sid,
+      );
+      const fonts = nodeId
+        ? (await b.send('CSS.getPlatformFontsForNode', { nodeId }, sid)).fonts
+        : [];
+      drawn[sel] = {
+        custom: fonts.filter((f) => f.isCustomFont).reduce((n, f) => n + f.glyphCount, 0),
+        system: fonts.filter((f) => !f.isCustomFont).map((f) => `${f.familyName}=${f.glyphCount}`),
+      };
+    }
+    const all = Object.values(drawn);
+    check(
+      `Bangla text (${width}px) is drawn in Anek Bangla, loaded by the page itself`,
+      fontFiles.includes('anek-bangla-bengali-wght-normal.woff2') &&
+        all.every((d) => d.custom > 0 && d.system.length === 0),
+      `fonts ${JSON.stringify(fontFiles)} ${JSON.stringify(drawn)}`,
+    );
+  }
+
   // --- 4. Intentional positions are kept -----------------------------------------------------
   await freshTab();
   await navigate(HTTP);
@@ -365,6 +418,97 @@ async function main() {
     `closed ${JSON.stringify(closed)}, opened links ${opened.links}, aria-expanded ${expanded}`,
   );
 
+  // Real (trusted) clicks and keys at real coordinates, as a visitor would tap.
+  const clickAt = async (selector, { dx = 0.5, dy = 0.5, scroll = false } = {}) => {
+    if (scroll) {
+      await evaluate(
+        `document.querySelector(${JSON.stringify(selector)}).scrollIntoView({ block: 'center' }), true`,
+      );
+      await sleep(200);
+    }
+    const r = JSON.parse(
+      await evaluate(
+        `JSON.stringify(document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect())`,
+      ),
+    );
+    const at = { x: r.x + r.width * dx, y: r.y + r.height * dy, button: 'left', clickCount: 1 };
+    await b.send('Input.dispatchMouseEvent', { type: 'mousePressed', ...at }, sid);
+    await b.send('Input.dispatchMouseEvent', { type: 'mouseReleased', ...at }, sid);
+    await sleep(200);
+  };
+  const menu = async () =>
+    JSON.parse(
+      await evaluate(`JSON.stringify({ open: document.getElementById('nav-links').classList.contains('is-open'),
+        shown: getComputedStyle(document.getElementById('nav-links')).display !== 'none',
+        expanded: document.querySelector('.menu-btn').getAttribute('aria-expanded'),
+        focus: document.activeElement.id || document.activeElement.className || document.activeElement.tagName,
+        y: Math.round(scrollY) })`),
+    );
+  await clickAt('.menu-btn'); // the menu from the check above is open; this closes it
+  const m0 = await menu();
+  await clickAt('.menu-btn');
+  const m1 = await menu();
+  await clickAt('.menu-btn');
+  const m2 = await menu();
+  check(
+    'mobile menu: repeated taps on the button toggle it, aria-expanded follows',
+    !m0.open &&
+      m0.expanded === 'false' &&
+      m1.open &&
+      m1.shown &&
+      m1.expanded === 'true' &&
+      !m2.open &&
+      !m2.shown &&
+      m2.expanded === 'false',
+    JSON.stringify([m0, m1, m2]),
+  );
+
+  const openMenu = async () => {
+    if (!(await menu()).open) await clickAt('.menu-btn');
+  };
+  await openMenu();
+  await clickAt('#nav-links', { dx: 0.5, dy: 0.98 }); // inside the menu, below the last link
+  const m3 = await menu();
+  await clickAt('.lede'); // outside, on plain text
+  const m4 = await menu();
+  check(
+    'mobile menu: a tap inside keeps it open; a tap outside closes it',
+    m3.open && m3.expanded === 'true' && !m4.open && !m4.shown && m4.expanded === 'false',
+    JSON.stringify([m3, m4]),
+  );
+
+  await openMenu();
+  const m5a = await menu();
+  await clickAt('#demo-play', { scroll: true }); // outside, on another control
+  const m5 = await menu();
+  check(
+    'mobile menu: tapping another control outside closes it and leaves focus on that control',
+    m5a.open && !m5.open && m5.expanded === 'false' && m5.focus === 'demo-play',
+    JSON.stringify(m5),
+  );
+
+  await evaluate(`scrollTo(0, 0), document.activeElement.blur(), true`);
+  await sleep(200);
+  await openMenu();
+  await b.key(sid, 'Escape', 'Escape', 27);
+  await sleep(150);
+  const m6 = await menu();
+  await openMenu();
+  await clickAt('#nav-links a[href="#faq"]');
+  await sleep(1200);
+  const m7 = await menu();
+  check(
+    'mobile menu: Escape closes it and returns focus to the button; a link closes it and goes there',
+    !m6.open &&
+      m6.expanded === 'false' &&
+      m6.focus === 'menu-btn' &&
+      !m7.open &&
+      m7.expanded === 'false' &&
+      m7.y > 0 &&
+      (await evaluate(`location.hash`)) === '#faq',
+    JSON.stringify([m6, m7]),
+  );
+
   await freshTab({ width: 390, height: 844 });
   await b.send('Emulation.setScriptExecutionDisabled', { value: true }, sid);
   await navigate(HTTP, 1500);
@@ -426,14 +570,25 @@ async function main() {
 
   // Pause holds the playback exactly where it is; Resume finishes it.
   await freshTab();
-  await navigate(HTTP, 1000);
+  await navigate(HTTP, 600);
+  await b.waitEval(sid, `document.getElementById('demo-input').value.startsWith('//r')`);
   await evaluate(playBtn); // Pause, mid-way through typing //rep
   const p1 = await D();
   await sleep(1800);
   const p2 = await D();
+  await evaluate(
+    `window.__after = []; window.__tick = setInterval(() => __after.push(document.getElementById('demo-input').value), 20); true`,
+  );
   await evaluate(playBtn); // Resume
   await sleep(5000);
   const p3 = await D();
+  const afterResume = JSON.parse(await evaluate(`clearInterval(__tick), JSON.stringify(__after)`));
+  const restarted = afterResume.filter((v) => v.length < p1.v.length && p1.v.startsWith(v));
+  check(
+    'Resume continues from where the playback paused, not from the start',
+    p1.v.length > 2 && afterResume.length > 0 && afterResume[0] === p1.v && restarted.length === 0,
+    `paused at "${p1.v}", first after Resume "${afterResume[0]}", shorter states ${JSON.stringify(restarted)}`,
+  );
   check(
     'Pause stops the playback where it is; Resume finishes it',
     p1.play === 'Resume' &&
@@ -520,7 +675,12 @@ async function main() {
   const c3 = await D();
   check(
     'Replay over the visitor\'s text asks first; "Keep my text" keeps it, "Clear and replay" replays',
-    c1.confirm && c1.v === t2.v && !c2.confirm && c2.v === t2.v && c3.v === FINAL,
+    c1.confirm &&
+      c1.v === t2.v &&
+      !c2.confirm &&
+      c2.v === t2.v &&
+      c2.state === 'Your turn' &&
+      c3.v === FINAL,
     `asked ${c1.confirm}, kept "${c2.v}", replayed "${c3.v}"`,
   );
 
@@ -540,10 +700,46 @@ async function main() {
   );
   await enter(); // Customize
   const k2 = await D();
+  // The form's title names the form; it is not a section of the page, so not a heading.
+  await b.send('DOM.enable', {}, sid);
+  await b.send('Accessibility.enable', {}, sid);
+  const { root: doc } = await b.send('DOM.getDocument', { depth: -1 }, sid);
+  const { nodeId: formNode } = await b.send(
+    'DOM.querySelector',
+    { nodeId: doc.nodeId, selector: '#demo-form' },
+    sid,
+  );
+  const ax = await b.send(
+    'Accessibility.getPartialAXTree',
+    { nodeId: formNode, fetchRelatives: false },
+    sid,
+  );
+  const order = JSON.parse(
+    await evaluate(
+      `JSON.stringify({ inDemo: document.querySelectorAll('#demo :is(h1,h2,h3,h4,h5,h6)').length, levels: [...document.querySelectorAll('h1,h2,h3,h4,h5,h6')].map((h) => +h.tagName[1]) })`,
+    ),
+  );
+  const skips = order.levels.filter((l, i) => i > 0 && l > order.levels[i - 1] + 1);
+  check(
+    'with the form open: no heading inside the demo, no skipped heading level, the form is named by its title',
+    order.inDemo === 0 &&
+      order.levels[0] === 1 &&
+      skips.length === 0 &&
+      ax.nodes[0]?.name?.value === 'Polite email reply' &&
+      ax.nodes[0]?.role?.value === 'form',
+    `in demo ${order.inDemo}, levels ${order.levels.join('')}, form ${ax.nodes[0]?.role?.value} "${ax.nodes[0]?.name?.value}"`,
+  );
   await enter(); // Insert prompt with an empty Name: inline error, focus stays on Name
   const k3 = JSON.parse(
     await evaluate(
       `JSON.stringify({ focus: document.activeElement.name, invalid: document.activeElement.getAttribute('aria-invalid'), err: document.getElementById(document.activeElement.getAttribute('aria-describedby') || 'x')?.textContent, preview: document.querySelector('.preview-text').textContent })`,
+    ),
+  );
+  await b.typeText(sid, '   '); // whitespace only is still no name
+  await enter();
+  const k3b = JSON.parse(
+    await evaluate(
+      `JSON.stringify({ focus: document.activeElement.name, invalid: document.activeElement.getAttribute('aria-invalid'), form: !document.getElementById('demo-form').hidden, v: document.getElementById('demo-input').value })`,
     ),
   );
   await press('Escape', 'Escape', 27); // back to the results, query kept
@@ -600,6 +796,23 @@ async function main() {
     k6.v === want && k6.caret === want.length - ' bye'.length && k6.note && !k6.picker,
     `"${k6.v}", caret ${k6.caret}`,
   );
+  check(
+    'whitespace-only Name: still an error, focus on Name, nothing inserted',
+    k3b.focus === 'name' && k3b.invalid === 'true' && k3b.form && k3b.v === 'Hi //rep bye',
+    JSON.stringify(k3b),
+  );
+  const words = JSON.parse(
+    await evaluate(
+      `JSON.stringify({ note: document.getElementById('demo-inserted').textContent.replace(/\\s+/g, ' ').trim(), said: document.getElementById('demo-status').textContent, all: document.getElementById('demo').textContent })`,
+    ),
+  );
+  check(
+    'the result says "Prompt inserted", never that a message was sent or an answer generated',
+    /^Prompt inserted\b/.test(words.note) &&
+      /Prompt inserted/.test(words.said) &&
+      !/ready to send|message sent|sending|generat/i.test(words.note + words.said + words.all),
+    `note "${words.note}", status "${words.said}"`,
+  );
 
   // No results: a message, and Enter inserts nothing.
   await b.key(sid, 'End', 'End', 35, 2); // Ctrl+End: the end of the text, not of the line
@@ -617,6 +830,69 @@ async function main() {
   check(
     'after the visitor took over, no playback step ever changes the box',
     (await D()).v === n2.v,
+  );
+
+  // Replay with nothing typed asks nothing; Cancel keeps the query; fast repeats insert once.
+  await freshTab();
+  await navigate(HTTP, 600);
+  await evaluate(`document.querySelector('[data-try-demo]').click(), true`);
+  await sleep(600);
+  await evaluate(playBtn);
+  await sleep(100);
+  const r1 = await D();
+  check(
+    'Replay with an empty box plays at once, with no question',
+    !r1.confirm && r1.state === 'Playing demo',
+    JSON.stringify(r1),
+  );
+  await evaluate(`document.querySelector('[data-try-demo]').click(), true`);
+  await sleep(600);
+  await b.typeText(sid, '//rep');
+  await enter(); // Customize
+  await b.typeText(sid, 'Ana');
+  await clickAt('#demo-form button:not([type=submit])'); // Cancel
+  const r2 = await D();
+  await enter(); // Customize again
+  await b.typeText(sid, 'Ana');
+  const insertAt = JSON.parse(
+    await evaluate(
+      `JSON.stringify(document.querySelector('#demo-form button[type=submit]').getBoundingClientRect())`,
+    ),
+  );
+  const at = {
+    x: insertAt.x + insertAt.width / 2,
+    y: insertAt.y + insertAt.height / 2,
+    button: 'left',
+    clickCount: 1,
+  };
+  for (let i = 0; i < 2; i++) {
+    await b.send('Input.dispatchMouseEvent', { type: 'mousePressed', ...at }, sid);
+    await b.send('Input.dispatchMouseEvent', { type: 'mouseReleased', ...at }, sid);
+  }
+  await sleep(300);
+  await b.key(sid, 'End', 'End', 35, 2);
+  await b.typeText(sid, ' //rep');
+  await enter(); // Customize
+  await b.typeText(sid, 'Bo');
+  for (let i = 0; i < 2; i++)
+    await b.send(
+      'Input.dispatchKeyEvent',
+      { type: 'keyDown', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, text: '\r' },
+      sid,
+    );
+  await b.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Enter', code: 'Enter' }, sid);
+  await sleep(300);
+  const r3 = await D();
+  const count = (s) => r3.v.split(s).length - 1;
+  check(
+    'Cancel goes back to the results with the query kept',
+    r2.picker && !r2.form && r2.v === '//rep' && r2.focus === 'demo-input',
+    JSON.stringify(r2),
+  );
+  check(
+    'a double click on Insert prompt, or a double Enter, inserts the prompt once',
+    count('reply to Ana.') === 1 && count('reply to Bo.') === 1 && !r3.v.includes('//rep'),
+    JSON.stringify(r3.v),
   );
 
   // Reduced motion: Play shows whole states, never a half-typed one.
