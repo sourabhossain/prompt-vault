@@ -485,7 +485,7 @@ h1 i {
 .demo-steps {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.4rem 1.1rem;
+  gap: 0.4rem 0.6rem;
   margin: 0 0 0.9rem;
   padding: 0;
   list-style: none;
@@ -518,6 +518,21 @@ h1 i {
     color var(--fast) var(--ease);
 }
 
+/* A short rule after each step, mint once that step is done: the row reads as one sequence. */
+.demo-steps li:not(:last-child)::after {
+  content: '';
+  width: 1.1rem;
+  height: 2px;
+  margin-left: 0.15rem;
+  border-radius: 1px;
+  background: rgba(195, 222, 211, 0.28);
+  transition: background-color 240ms var(--ease);
+}
+
+.demo-steps li.is-done:not(:last-child)::after {
+  background: var(--mint);
+}
+
 .demo-steps li[aria-current='step'] {
   color: var(--white);
   font-weight: 650;
@@ -533,33 +548,54 @@ h1 i {
 .composer {
   background: var(--white);
   color: var(--ink);
-  border-radius: var(--r-card);
-  box-shadow: var(--shadow-float);
+  border-radius: 20px;
+  box-shadow:
+    0 0 0 1px rgba(5, 30, 22, 0.35),
+    0 2px 6px rgba(5, 30, 22, 0.2),
+    0 32px 64px -28px rgba(3, 20, 15, 0.8);
 }
 
 .composer-head {
   padding: 0.9rem 1.25rem;
   border-bottom: 1px solid var(--line);
+  border-radius: 20px 20px 0 0;
+  background: #f6faf7;
   font-weight: 650;
   font-size: 1rem;
 }
 
 .composer-body {
   position: relative;
-  min-height: 20rem;
+  min-height: 19.25rem; /* room for the open list or form, which float over the box */
   padding: 0.5rem;
 }
 
-.composer textarea {
+.field {
+  position: relative;
+}
+
+/* The text box and the mirror behind it share every metric that affects wrapping. */
+.composer textarea,
+.mirror {
   display: block;
   width: 100%;
-  min-height: 5.25rem;
+  height: 8.5rem;
+  margin: 0;
   padding: 0.75rem;
   border: 0;
-  resize: none;
   font: inherit;
   font-size: 1.0625rem;
   line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  scrollbar-gutter: stable;
+}
+
+.composer textarea {
+  position: relative;
+  z-index: 1;
+  overflow-y: auto;
+  resize: none;
   color: var(--ink);
   background: transparent;
   border-radius: var(--r-control);
@@ -570,10 +606,103 @@ h1 i {
   outline-offset: -2px;
 }
 
-.inserted-note {
+.mirror {
   position: absolute;
-  left: 1.25rem;
-  bottom: 1rem;
+  inset: 0;
+  overflow: hidden;
+  color: transparent;
+  pointer-events: none;
+  user-select: none;
+}
+
+/* The typed //query the list is answering. */
+.mirror .trig {
+  border-radius: 4px;
+  background: var(--mint-surface);
+  box-shadow: 0 0 0 3px var(--mint-surface);
+}
+
+/* The inserted prompt: a mint marker sweeps across it once, then fades, leaving the values that
+   were filled in underlined. */
+@property --pv-marker {
+  syntax: '<color>';
+  inherits: false;
+  initial-value: rgba(152, 222, 196, 0);
+}
+
+.mirror .ins {
+  color: transparent;
+  background: linear-gradient(var(--pv-marker), var(--pv-marker)) no-repeat 0 0 / 100% 100%;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+  animation: pv-arrive 1800ms var(--ease) both;
+}
+
+@keyframes pv-arrive {
+  0% {
+    background-size: 0% 100%;
+    --pv-marker: rgba(152, 222, 196, 0.7);
+  }
+  35% {
+    background-size: 100% 100%;
+    --pv-marker: rgba(152, 222, 196, 0.7);
+  }
+  100% {
+    background-size: 100% 100%;
+    --pv-marker: rgba(152, 222, 196, 0);
+  }
+}
+
+.mirror .val {
+  border-radius: 3px;
+  background: rgba(152, 222, 196, 0.32);
+  box-shadow: 0 0 0 2px rgba(152, 222, 196, 0.32);
+  text-decoration: underline 2px var(--emerald);
+  text-underline-offset: 0.3em;
+  text-decoration-skip-ink: none;
+}
+
+/* Playback types into the box without focusing it, so it draws its own caret. Zero advance. */
+.mirror .caret {
+  display: inline-block;
+  width: 0;
+  height: 1.15em;
+  margin-right: -2px;
+  border-left: 2px solid var(--emerald);
+  vertical-align: -0.2em;
+  animation: pv-blink 1s steps(1) infinite;
+}
+
+@keyframes pv-blink {
+  50% {
+    border-color: transparent;
+  }
+}
+
+.composer-foot {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 3.5rem;
+  padding: 0.55rem 0.7rem 0.55rem 1.25rem;
+  border-top: 1px solid var(--line);
+}
+
+.composer-hint {
+  font-size: 0.9375rem;
+  color: var(--muted);
+}
+
+.composer-hint kbd {
+  margin-inline: 0.1rem;
+  font-size: 0.8125rem;
+}
+
+.inserted-note:not([hidden]) + .composer-hint {
+  display: none;
+}
+
+.inserted-note {
   display: inline-flex;
   align-items: center;
   gap: 0.4rem;
@@ -589,6 +718,7 @@ h1 i {
 
 .inserted-note::before {
   content: '';
+  flex: none;
   width: 0.5rem;
   height: 0.5rem;
   border-radius: 50%;
@@ -597,6 +727,35 @@ h1 i {
 
 .inserted-note[hidden] {
   display: none;
+}
+
+/* A send mark, not a button: it only lights up once the message is ready. */
+.send-mark {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  margin-left: auto;
+  border-radius: 50%;
+  background: var(--panel);
+  color: #7f948b;
+  transition:
+    background-color 240ms var(--ease),
+    color 240ms var(--ease);
+}
+
+.send-mark path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.composer:has(.inserted-note:not([hidden])) .send-mark {
+  background: var(--emerald);
+  color: var(--white);
 }
 
 .picker,
@@ -1594,6 +1753,10 @@ html:not(.js) .seg {
   .btn:hover {
     transform: none;
   }
+
+  .mirror .caret {
+    animation: none;
+  }
 }
 
 @media (forced-colors: active) {
@@ -1712,7 +1875,7 @@ html:not(.js) .seg {
   }
 
   .composer-body {
-    min-height: 22.5rem;
+    min-height: 19rem;
   }
 
   .picker,
@@ -1725,6 +1888,10 @@ html:not(.js) .seg {
     display: grid;
     grid-template-columns: repeat(2, max-content);
     gap: 0.4rem 1.25rem;
+  }
+
+  .demo-steps li::after {
+    display: none;
   }
 }
 

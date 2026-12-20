@@ -165,11 +165,13 @@
                 <label class="sr-only" for="demo-input"
                   >Demo message box. Type two slashes to see prompts.</label
                 >
-                <textarea id="demo-input" rows="3" spellcheck="false" autocomplete="off">
+                <div class="field">
+                  <!-- Drawn behind the text box (js/demo.js): marks the inserted prompt, the
+                       values filled into it and the typed trigger. Text in it is transparent. -->
+                  <div class="mirror" id="demo-mirror" aria-hidden="true"></div>
+                  <textarea id="demo-input" rows="3" spellcheck="false" autocomplete="off">
 //</textarea>
-                <p class="inserted-note" id="demo-inserted" hidden>
-                  Saved prompt inserted, ready to send.
-                </p>
+                </div>
                 <!-- First render shows the picker open, so the product state reads without JS. -->
                 <div class="picker is-static" id="demo-picker">
                   <ul class="picker-list" id="demo-list" role="listbox" aria-label="Prompts">
@@ -200,6 +202,14 @@
                   </p>
                 </div>
                 <form class="fill" id="demo-form" hidden></form>
+              </div>
+              <div class="composer-foot">
+                <p class="inserted-note" id="demo-inserted" hidden>Saved prompt inserted</p>
+                <p class="composer-hint">Type <kbd>//</kbd> for your prompts</p>
+                <span class="send-mark" aria-hidden="true"
+                  ><svg viewBox="0 0 20 20" width="16" height="16" focusable="false">
+                    <path d="M10 15.5v-11M5.5 9 10 4.5 14.5 9" /></svg
+                ></span>
               </div>
             </div>
             <div class="demo-bar">

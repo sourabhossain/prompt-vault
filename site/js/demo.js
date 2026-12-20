@@ -33,6 +33,7 @@
   const note = $('demo-inserted');
   const status = $('demo-status');
   const playBtn = $('demo-play');
+  const mirror = $('demo-mirror'); // optional: the marks drawn behind the text box
   if (!root || !input || !picker || !list || !form || !note || !status || !playBtn) return;
 
   const STEPS = ['type', 'find', 'fill', 'insert'];
@@ -43,6 +44,62 @@
   let matches = PROMPTS.slice();
   let active = 0;
   let range = { start: 0, end: 2 }; // the typed //query that an insert replaces
+  let lastInsert = null; // { start, end, text, fills: [[start, end]], at }: cleared by any edit
+  let playing = false;
+
+  // ---- Marks behind the text box -----------------------------------------------------------
+  // The mirror repeats the box's text in the same font and wrapping, with transparent glyphs, so
+  // its backgrounds and underlines land under the real text: the typed trigger while the list
+  // is open, and the inserted prompt with the values that were filled into it.
+
+  function span(cls, text = '') {
+    const s = document.createElement('span');
+    s.className = cls;
+    s.textContent = text;
+    return s;
+  }
+
+  function render() {
+    if (!mirror) return;
+    const v = input.value;
+    const parts = [];
+    let at = 0;
+    const plain = (end) => {
+      if (end > at) parts.push(v.slice(at, end));
+      at = Math.max(at, end);
+    };
+    const ins = lastInsert && v.slice(lastInsert.start, lastInsert.end) === lastInsert.text;
+    if (ins) {
+      const { start, end, fills } = lastInsert;
+      plain(start);
+      const mark = document.createElement('mark');
+      mark.className = 'ins';
+      // Re-renders continue the arrival sweep where it is instead of starting it again.
+      mark.style.animationDelay = `${-Math.round(performance.now() - lastInsert.at)}ms`;
+      for (const [s, e] of fills) {
+        if (s > at) mark.append(v.slice(at, s));
+        mark.append(span('val', v.slice(s, e)));
+        at = e;
+      }
+      if (end > at) mark.append(v.slice(at, end));
+      at = end;
+      parts.push(mark);
+    } else if (!picker.hidden && v.startsWith('//', range.start)) {
+      plain(range.start);
+      parts.push(span('trig', v.slice(range.start, range.end)));
+      at = range.end;
+    }
+    // During playback the box is not focused, so it has no caret of its own: draw one.
+    const caret = playing && form.hidden && !ins ? input.selectionEnd : -1;
+    if (caret >= at) {
+      plain(caret);
+      parts.push(span('caret'));
+    }
+    plain(v.length);
+    parts.push('​'); // keeps the line box of a trailing line break
+    mirror.replaceChildren(...parts);
+    mirror.scrollTop = input.scrollTop;
+  }
 
   // ---- Small helpers -----------------------------------------------------------------------
 
@@ -59,6 +116,7 @@
       if (i === at) li.setAttribute('aria-current', 'step');
       else li.removeAttribute('aria-current');
     }
+    render();
   }
 
   const snippetOf = (body) =>
@@ -132,6 +190,7 @@
     picker.hidden = true;
     picker.classList.remove('is-static');
     input.removeAttribute('aria-activedescendant');
+    render();
   }
 
   /** Re-read the text before the caret: open, filter or close the picker. */
@@ -204,9 +263,20 @@
     form.onsubmit = (e) => {
       e.preventDefault();
       const values = Object.fromEntries(new FormData(form));
-      const text = prompt.body.replace(FIELD, (_m, name) => values[name.trim()] ?? '');
+      // Fill the fields in, noting where each value lands so the mirror can underline it.
+      let text = '';
+      let last = 0;
+      const fills = [];
+      for (const m of prompt.body.matchAll(FIELD)) {
+        text += prompt.body.slice(last, m.index);
+        const value = String(values[m[1].trim()] ?? '');
+        if (value) fills.push([text.length, text.length + value.length]);
+        text += value;
+        last = m.index + m[0].length;
+      }
+      text += prompt.body.slice(last);
       form.hidden = true;
-      insert(text, prompt.title, { focus: e.isTrusted !== false && !playing });
+      insert(text, prompt.title, { focus: e.isTrusted !== false && !playing, fills });
     };
     form.hidden = false;
     setStep('fill');
@@ -224,7 +294,7 @@
 
   // ---- Insert ------------------------------------------------------------------------------
 
-  function insert(text, title, { focus }) {
+  function insert(text, title, { focus, fills = [] }) {
     const { start, end } = range;
     if (focus) {
       input.focus();
@@ -237,6 +307,13 @@
     }
     const caret = start + text.length;
     input.setSelectionRange(caret, caret);
+    lastInsert = {
+      start,
+      end: caret,
+      text,
+      fills: fills.map(([s, e]) => [start + s, start + e]),
+      at: performance.now(),
+    };
     note.hidden = false;
     setStep('insert', true);
     announce(`Inserted the saved prompt "${title}".`);
@@ -247,6 +324,7 @@
   function reset() {
     form.hidden = true;
     note.hidden = true;
+    lastInsert = null;
     input.value = '//';
     range = { start: 0, end: 2 };
     openPicker('');
@@ -254,7 +332,6 @@
 
   // ---- Guided playback: once, when first seen. Any interaction stops it. ------------------
 
-  let playing = false;
   let token = 0;
   let userTookOver = false;
 
@@ -321,6 +398,7 @@
     for (const el of form.querySelectorAll('.is-typing, .is-pressed'))
       el.classList.remove('is-typing', 'is-pressed');
     setPlayLabel('Replay');
+    render(); // drops the drawn caret
   }
 
   playBtn.addEventListener('click', () => {
@@ -342,6 +420,8 @@
 
   input.addEventListener('input', (e) => {
     note.hidden = true;
+    lastInsert = null; // an edit ends the marks; offsets would no longer match
+    // (an insert sets them again right after its own input event)
     // "//shortcut" followed by a space inserts at once, like the extension.
     if (e.data === ' ') {
       const caret = input.selectionStart;
@@ -357,6 +437,9 @@
   });
 
   input.addEventListener('click', sync);
+  input.addEventListener('scroll', () => {
+    if (mirror) mirror.scrollTop = input.scrollTop;
+  });
   input.addEventListener('focus', () => {
     if (!picker.hidden) input.setAttribute('aria-activedescendant', `demo-opt-${active}`);
   });
