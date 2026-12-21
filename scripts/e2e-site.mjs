@@ -1,5 +1,5 @@
 // Real-browser regression checks for the landing page (site/): reload stability, font and layout
-// stability, intentional navigation, keyboard use and the demo's playback.
+// stability, intentional navigation, keyboard use, the demo's playback and the colour theme.
 // Usage: node scripts/e2e-site.mjs [siteDir]
 //
 // Every no-scroll check watches scrollY on every animation frame, from the first frame of the load
@@ -399,6 +399,8 @@ async function main() {
   const navState = `JSON.stringify({ btn: getComputedStyle(document.querySelector('.menu-btn')).display,
     links: getComputedStyle(document.getElementById('nav-links')).display,
     seg: getComputedStyle(document.getElementById('preview-lang')).display,
+    theme: getComputedStyle(document.querySelector('.theme-item')).display,
+    pick: getComputedStyle(document.getElementById('theme-pick')).display,
     navH: Math.round(document.getElementById('nav').getBoundingClientRect().height) })`;
   await freshTab({ width: 390, height: 844 });
   await navigate(HTTP, 1500);
@@ -516,7 +518,11 @@ async function main() {
   await b.send('Emulation.setScriptExecutionDisabled', { value: false }, sid);
   check(
     'without JS the nav links are visible and the JS-only controls are hidden',
-    noJs.btn === 'none' && noJs.links !== 'none' && noJs.seg === 'none',
+    noJs.btn === 'none' &&
+      noJs.links !== 'none' &&
+      noJs.seg === 'none' &&
+      noJs.theme === 'none' &&
+      noJs.pick === 'none',
     JSON.stringify(noJs),
   );
 
@@ -525,7 +531,11 @@ async function main() {
   const wide = JSON.parse(await evaluate(navState));
   check(
     'desktop shows the nav links and no menu button',
-    wide.btn === 'none' && wide.links !== 'none' && wide.seg !== 'none',
+    wide.btn === 'none' &&
+      wide.links !== 'none' &&
+      wide.seg !== 'none' &&
+      wide.theme !== 'none' &&
+      wide.pick !== 'none',
     JSON.stringify(wide),
   );
 
@@ -970,6 +980,188 @@ async function main() {
     partial.length === 0 && shown.includes(FINAL),
     JSON.stringify(shown),
   );
+
+  // --- 10. Colour theme: Auto by the hour, the visitor's choice kept --------------------------
+  // The page's clock is set per tab (a running clock from the given time), so these checks do
+  // not depend on when the suite runs. Tabs share this browser's storage, so it is cleared first
+  // and last.
+  const atClock = (h, m = 30, s = 0) =>
+    `(() => { const R = Date; const off = new R(2026, 5, 1, ${h}, ${m}, ${s}).getTime() - R.now();
+      class D extends R { constructor(...a) { if (a.length) super(...a); else super(R.now() + off); } static now() { return R.now() + off; } }
+      window.Date = D;
+      new MutationObserver((_, o) => { if (document.body) { window.__themeAtBody = document.documentElement.dataset.theme || 'none'; o.disconnect(); } }).observe(document, { childList: true, subtree: true });
+    })();`;
+  const themeTab = async (clock, { width = 1366, height = 768 } = {}) => {
+    await freshTab({ width, height });
+    await b.send('Page.addScriptToEvaluateOnNewDocument', { source: clock }, sid);
+    await navigate(HTTP, 1200);
+  };
+  const theme = async () =>
+    JSON.parse(
+      await evaluate(`JSON.stringify({
+        theme: document.documentElement.dataset.theme,
+        pref: document.documentElement.dataset.themePref,
+        atBody: window.__themeAtBody,
+        stored: localStorage.getItem('pv-theme'),
+        page: getComputedStyle(document.body).backgroundColor,
+        hero: getComputedStyle(document.querySelector('.hero')).backgroundColor,
+        scheme: getComputedStyle(document.documentElement).colorScheme,
+        btn: document.querySelector('#theme-toggle .theme-label').textContent.trim(),
+        pick: [...document.querySelectorAll('#theme-pick [aria-pressed=true]')].map((e) => e.dataset.themePref).join(),
+      })`),
+    );
+  const FOREST = 'rgb(18, 61, 49)';
+
+  await themeTab(atClock(10));
+  await evaluate(`localStorage.removeItem('pv-theme'), true`);
+  await navigate(HTTP, 1200);
+  const day = await theme();
+  check(
+    'theme: Auto at 10:30 is light from the first paint, nothing stored',
+    day.theme === 'light' &&
+      day.atBody === 'light' &&
+      day.pref === 'auto' &&
+      day.stored === null &&
+      day.page === 'rgb(247, 249, 246)' &&
+      day.scheme === 'light' &&
+      day.btn === 'Switch to dark theme' &&
+      day.pick === 'auto',
+    JSON.stringify(day),
+  );
+
+  await themeTab(atClock(22));
+  const night = await theme();
+  check(
+    'theme: Auto at 22:30 is dark from the first paint; the forest hero stays',
+    night.theme === 'dark' &&
+      night.atBody === 'dark' &&
+      night.pref === 'auto' &&
+      night.page === 'rgb(11, 24, 20)' &&
+      night.hero === FOREST &&
+      night.scheme === 'dark' &&
+      night.btn === 'Switch to light theme' &&
+      night.pick === 'auto',
+    JSON.stringify(night),
+  );
+
+  await clickAt('#theme-toggle');
+  await sleep(500);
+  const flipped = await theme();
+  await navigate(HTTP, 1200);
+  const kept = await theme();
+  check(
+    'theme: the header button switches to light at night, and the choice survives a reload',
+    flipped.theme === 'light' &&
+      flipped.stored === 'light' &&
+      flipped.btn === 'Switch to dark theme' &&
+      flipped.pick === 'light' &&
+      kept.theme === 'light' &&
+      kept.atBody === 'light' &&
+      kept.pref === 'light',
+    JSON.stringify({ flipped, kept }),
+  );
+
+  await evaluate(`document.getElementById('theme-toggle').focus(), true`);
+  await b.send(
+    'Input.dispatchKeyEvent',
+    { type: 'keyDown', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, text: '\r' },
+    sid,
+  );
+  await b.send(
+    'Input.dispatchKeyEvent',
+    { type: 'keyUp', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 },
+    sid,
+  );
+  await sleep(500);
+  const byKey = await theme();
+  check(
+    'theme: the header button works from the keyboard; its label names the theme it switches to',
+    byKey.theme === 'dark' &&
+      byKey.stored === 'dark' &&
+      byKey.btn === 'Switch to light theme' &&
+      (await evaluate(`document.getElementById('theme-toggle').title`)) === byKey.btn,
+    JSON.stringify(byKey),
+  );
+
+  await clickAt('#theme-pick [data-theme-pref=light]', { scroll: true });
+  await sleep(500);
+  const pickedLight = await theme();
+  await clickAt('#theme-pick [data-theme-pref=auto]');
+  await sleep(500);
+  const backToAuto = await theme();
+  check(
+    'theme: the footer picker sets Light, and Auto clears the choice and follows the hour again',
+    pickedLight.theme === 'light' &&
+      pickedLight.stored === 'light' &&
+      pickedLight.pick === 'light' &&
+      backToAuto.theme === 'dark' &&
+      backToAuto.stored === null &&
+      backToAuto.pick === 'auto' &&
+      backToAuto.btn === 'Switch to light theme',
+    JSON.stringify({ pickedLight, backToAuto }),
+  );
+
+  await themeTab(atClock(17, 59, 57));
+  const before6pm = await theme();
+  await sleep(4000);
+  await evaluate(`document.dispatchEvent(new Event('visibilitychange')), true`);
+  await sleep(300);
+  const after6pm = await theme();
+  check(
+    'theme: Auto turns dark at 18:00 while the page is open (on return to the tab)',
+    before6pm.theme === 'light' && after6pm.theme === 'dark' && after6pm.stored === null,
+    `${before6pm.theme} -> ${after6pm.theme}`,
+  );
+
+  // Wide screens: a square icon in the header row. Small screens: a labelled row in the menu.
+  const themePlace = `JSON.stringify((() => {
+    const mid = (s) => { const q = document.querySelector(s).getBoundingClientRect(); return Math.round(q.top + q.height / 2); };
+    const r = document.getElementById('theme-toggle').getBoundingClientRect();
+    return { mids: [mid('.brand'), mid('.nav-cta'), mid('#theme-toggle')], size: [Math.round(r.width), Math.round(r.height)],
+      label: getComputedStyle(document.querySelector('#theme-toggle .theme-label')).clipPath,
+      over: document.documentElement.scrollWidth - innerWidth };
+  })())`;
+  await themeTab(atClock(10));
+  const wideTheme = JSON.parse(await evaluate(themePlace));
+  check(
+    'theme: on desktop the theme button is a 44px icon in the header row',
+    Math.max(...wideTheme.mids) - Math.min(...wideTheme.mids) <= 4 &&
+      wideTheme.size.join() === '44,44' &&
+      wideTheme.label !== 'none' &&
+      wideTheme.over <= 0,
+    JSON.stringify(wideTheme),
+  );
+  for (const width of [320, 390]) {
+    await themeTab(atClock(22), { width, height: 740 });
+    const header = JSON.parse(
+      await evaluate(`JSON.stringify((() => {
+        const mids = ['.brand', '.nav-cta', '.menu-btn'].map((s) => { const q = document.querySelector(s).getBoundingClientRect(); return Math.round(q.top + q.height / 2); });
+        return { mids, hidden: document.getElementById('theme-toggle').getClientRects().length === 0 };
+      })())`),
+    );
+    await clickAt('.menu-btn');
+    const inMenu = JSON.parse(await evaluate(themePlace));
+    await clickAt('#theme-toggle');
+    await sleep(500);
+    const after = await theme();
+    const open = await evaluate(
+      `document.getElementById('nav-links').classList.contains('is-open')`,
+    );
+    check(
+      `theme: at ${width}px the header keeps one row and the menu has a labelled theme row that works`,
+      Math.max(...header.mids) - Math.min(...header.mids) <= 4 &&
+        header.hidden &&
+        inMenu.size[1] >= 44 &&
+        inMenu.label === 'none' &&
+        inMenu.over <= 0 &&
+        after.theme === 'light' &&
+        after.btn === 'Switch to dark theme' &&
+        open === true,
+      JSON.stringify({ header, inMenu, theme: after.theme, open }),
+    );
+    await evaluate(`localStorage.removeItem('pv-theme'), true`); // the next width starts in Auto
+  }
+  await evaluate(`localStorage.removeItem('pv-theme'), true`);
 }
 
 try {
