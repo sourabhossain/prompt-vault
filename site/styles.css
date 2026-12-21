@@ -1357,12 +1357,12 @@ h1 i {
 }
 
 /* The main panel spans the row: text on the left, the library preview on the right. Same card
-   as the two below; its heading starts at the top like theirs. */
+   as the two below; the text sits level with the middle of the preview. */
 .panel-lg {
   grid-column: 1 / -1;
   display: grid;
   grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
-  align-items: start;
+  align-items: center;
   gap: 2rem 3rem;
 }
 
