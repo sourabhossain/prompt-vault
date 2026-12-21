@@ -1,5 +1,5 @@
-// Page behaviour: sticky nav state, smooth in-page links, the small-screen menu, and the
-// Bangla preview's language switch. The page is fully readable without this script.
+// Page behaviour: sticky nav state, smooth in-page links, the small-screen menu, the Bangla
+// preview's language switch, and the colour theme controls. The page is fully readable without it.
 (() => {
   'use strict';
 
@@ -134,4 +134,76 @@
       if (b && b.getAttribute('aria-pressed') !== 'true') setLang(b.dataset.lang);
     });
   }
+
+  // ---- Colour theme: Auto by the hour, or the visitor's own choice ---------------------------
+  // js/boot.js already set the theme before the first paint; this runs the controls. A choice of
+  // Light or Dark is kept in localStorage on this site only. Auto keeps nothing.
+  const THEME_KEY = 'pv-theme';
+  const themeBtn = document.getElementById('theme-toggle');
+  const themePick = document.getElementById('theme-pick');
+  const byHour = () => {
+    const h = new Date().getHours();
+    return h >= 6 && h < 18 ? 'light' : 'dark';
+  };
+  const showTheme = () => {
+    if (themeBtn) {
+      const label = `Switch to ${html.dataset.theme === 'dark' ? 'light' : 'dark'} theme`;
+      themeBtn.title = label;
+      themeBtn.querySelector('.theme-label').textContent = label;
+    }
+    if (themePick)
+      for (const b of themePick.querySelectorAll('button[data-theme-pref]'))
+        b.setAttribute('aria-pressed', String(b.dataset.themePref === html.dataset.themePref));
+  };
+  const setTheme = (pref, { animate = false } = {}) => {
+    const theme = pref === 'auto' ? byHour() : pref;
+    const change = () => {
+      html.dataset.themePref = pref;
+      html.dataset.theme = theme;
+      showTheme();
+    };
+    // A short cross-fade when the visitor changes it, so the switch reads as one change.
+    const fade =
+      animate &&
+      theme !== html.dataset.theme &&
+      typeof document.startViewTransition === 'function' &&
+      !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (fade) document.startViewTransition(change);
+    else change();
+  };
+  const keepTheme = (pref) => {
+    try {
+      if (pref === 'auto') window.localStorage.removeItem(THEME_KEY);
+      else window.localStorage.setItem(THEME_KEY, pref);
+    } catch {
+      // Storage blocked: the choice holds for this visit only.
+    }
+  };
+  const choose = (pref) => {
+    keepTheme(pref);
+    setTheme(pref, { animate: true });
+  };
+  showTheme();
+  if (themeBtn)
+    themeBtn.addEventListener('click', () =>
+      choose(html.dataset.theme === 'dark' ? 'light' : 'dark'),
+    );
+  if (themePick)
+    themePick.addEventListener('click', (e) => {
+      const b = e.target instanceof Element ? e.target.closest('button[data-theme-pref]') : null;
+      if (b) choose(b.dataset.themePref);
+    });
+  // Auto follows the clock while the page stays open, and on return to the tab.
+  const followClock = () => {
+    if (html.dataset.themePref === 'auto' && html.dataset.theme !== byHour()) setTheme('auto');
+  };
+  window.setInterval(followClock, 60000);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') followClock();
+  });
+  // A choice made in another tab of this site applies here too.
+  window.addEventListener('storage', (e) => {
+    if (e.key !== THEME_KEY && e.key !== null) return;
+    setTheme(e.newValue === 'light' || e.newValue === 'dark' ? e.newValue : 'auto');
+  });
 })();

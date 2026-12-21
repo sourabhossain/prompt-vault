@@ -90,22 +90,50 @@
 /* ---- Base ---------------------------------------------------------------------------------- */
 
 :root {
+  /* Brand colours: the same in both themes (nav, hero, closing band, footer, filled buttons). */
   --forest: #123d31;
   --forest-2: #16473a; /* raised forest: sticky nav after scroll */
   --forest-deep: #0e3328;
-  --emerald: #2b6a53;
+  --emerald: #2b6a53; /* filled buttons, with white text (6.4:1) */
   --emerald-hover: #225843;
+  --emerald-active: #1b4636;
   --mint: #98dec4;
   --mint-hover: #b0e7d3;
-  --mint-surface: #e6f4ee;
-  --paper: #f7f9f6;
-  --panel: #eef3ef;
-  --white: #ffffff;
+  --white: #ffffff; /* text on forest and on filled buttons */
+  --on-forest: #d3e8df; /* secondary text on forest, 8.2:1 or better */
+
+  /* Theme colours: light here, dark in the block below. Contrast notes are for this theme. */
+  color-scheme: light;
+  --paper: #f7f9f6; /* page */
+  --surface: #ffffff; /* cards, fields, the demo workspace */
+  --surface-head: #f6faf7; /* the workspace's title bar */
+  --panel: #eef3ef; /* hover on a row or a quiet button */
   --ink: #142a23;
   --muted: #3f574e; /* 6.9:1 or better on every light surface here */
-  --on-forest: #d3e8df; /* secondary text on forest, 8.2:1 or better */
+  --placeholder: #6b7f77; /* 4.6:1 on surface */
   --line: #dde6e1;
   --line-strong: #c3cfc8;
+  --control-border: #7a8a83; /* 3.6:1 on surface: visible field edges */
+  --accent: #2b6a53; /* links, focus rings, icons and edges */
+  --accent-strong: #225843; /* accent text on a tint, and link hover */
+  --tint: #e6f4ee; /* code, chips, selected rows, the Bangla band */
+  --tint-strong: #d5ebe1;
+  --pressed: var(--forest); /* the chosen option in a segmented control */
+  --danger: #b42318; /* 6.5:1 on surface */
+  --danger-ring: rgba(180, 35, 24, 0.18);
+  --focus-ring: rgba(43, 106, 83, 0.22);
+  --selected-ring: rgba(43, 106, 83, 0.25);
+  --highlight: rgba(152, 222, 196, 0.6); /* search matches */
+  --flash: rgba(152, 222, 196, 0.45); /* text the demo just inserted */
+  --flash-soft: rgba(152, 222, 196, 0.4);
+  --flash-none: rgba(152, 222, 196, 0);
+  --workspace-edge:
+    0 0 0 1px rgba(5, 30, 22, 0.3), 0 1px 3px rgba(5, 30, 22, 0.2),
+    0 24px 48px -24px rgba(3, 20, 15, 0.6);
+  /* One shadow family in three depths: resting, raised panel, floating preview. */
+  --shadow-soft: 0 1px 2px rgba(18, 61, 49, 0.05), 0 8px 24px -12px rgba(18, 61, 49, 0.18);
+  --shadow-panel: 0 1px 2px rgba(18, 61, 49, 0.06), 0 12px 28px -16px rgba(18, 61, 49, 0.3);
+  --shadow-float: 0 1px 3px rgba(18, 61, 49, 0.07), 0 20px 44px -24px rgba(18, 61, 49, 0.34);
 
   --font-system:
     system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans Bengali', 'Nirmala UI', sans-serif;
@@ -118,14 +146,45 @@
   --r-control: 10px;
   --r-panel: 12px;
   --r-card: 16px;
-  /* One shadow family in three depths: resting, raised panel, floating preview. */
-  --shadow-soft: 0 1px 2px rgba(18, 61, 49, 0.05), 0 8px 24px -12px rgba(18, 61, 49, 0.18);
-  --shadow-panel: 0 1px 2px rgba(18, 61, 49, 0.06), 0 12px 28px -16px rgba(18, 61, 49, 0.3);
-  --shadow-float: 0 1px 3px rgba(18, 61, 49, 0.07), 0 20px 44px -24px rgba(18, 61, 49, 0.34);
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
   --fast: 170ms;
 
   interpolate-size: allow-keywords; /* lets FAQ answers animate to height: auto */
+}
+
+/* Dark theme: js/boot.js sets data-theme on <html> before the first paint (by the visitor's
+   choice, or by the hour in Auto). Only the theme colours change; the forest bands stay. */
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --paper: #0b1814;
+  --surface: #12221d;
+  --surface-head: #172a24;
+  --panel: #1a2f28;
+  --ink: #e3eee9;
+  --muted: #a9bdb4;
+  --placeholder: #8ea49b;
+  --line: #243a33;
+  --line-strong: #34514a;
+  --control-border: #6f8a80;
+  --accent: #7fd3b1;
+  --accent-strong: #a8e4cc;
+  --tint: #163329;
+  --tint-strong: #1d4436;
+  --pressed: var(--emerald);
+  --danger: #ff9b8f;
+  --danger-ring: rgba(255, 155, 143, 0.22);
+  --focus-ring: rgba(127, 211, 177, 0.25);
+  --selected-ring: rgba(127, 211, 177, 0.3);
+  --highlight: rgba(127, 211, 177, 0.3);
+  --flash: rgba(127, 211, 177, 0.28);
+  --flash-soft: rgba(127, 211, 177, 0.22);
+  --flash-none: rgba(127, 211, 177, 0);
+  --workspace-edge:
+    0 0 0 1px rgba(152, 222, 196, 0.16), 0 1px 3px rgba(0, 0, 0, 0.4),
+    0 24px 48px -24px rgba(0, 0, 0, 0.7);
+  --shadow-soft: 0 1px 2px rgba(0, 0, 0, 0.3), 0 8px 24px -12px rgba(0, 0, 0, 0.5);
+  --shadow-panel: 0 1px 2px rgba(0, 0, 0, 0.35), 0 12px 28px -16px rgba(0, 0, 0, 0.6);
+  --shadow-float: 0 1px 3px rgba(0, 0, 0, 0.35), 0 20px 44px -24px rgba(0, 0, 0, 0.7);
 }
 
 *,
@@ -155,17 +214,17 @@ svg {
 }
 
 a {
-  color: var(--emerald);
+  color: var(--accent);
   text-underline-offset: 0.2em;
   text-decoration-thickness: 1px;
 }
 
 a:hover {
-  color: var(--emerald-hover);
+  color: var(--accent-strong);
 }
 
 :focus-visible {
-  outline: 2px solid var(--emerald);
+  outline: 2px solid var(--accent);
   outline-offset: 3px;
   border-radius: 6px;
 }
@@ -210,8 +269,8 @@ code {
   font-size: 0.9em;
   padding: 0.1em 0.4em;
   border-radius: var(--r-chip);
-  background: var(--mint-surface);
-  color: var(--emerald-hover);
+  background: var(--tint);
+  color: var(--accent-strong);
 }
 
 kbd {
@@ -224,7 +283,7 @@ kbd {
   line-height: 1.5;
   text-align: center;
   color: var(--ink);
-  background: var(--white);
+  background: var(--surface);
   border: 1px solid var(--line-strong);
   border-bottom-width: 2px;
   border-radius: var(--r-chip);
@@ -254,7 +313,7 @@ kbd {
   top: -4rem;
   z-index: 50;
   padding: 0.7rem 1rem;
-  background: var(--white);
+  background: var(--surface);
   color: var(--ink);
   border-radius: var(--r-control);
 }
@@ -433,6 +492,67 @@ kbd {
   stroke-linecap: round;
 }
 
+/* Theme button: on wide screens a square icon with the menu button's edge, at the end of the
+   links; its label is for screen readers and the tooltip. It shows the theme a tap switches to
+   (a moon in light, a sun in dark). Needs js/page.js, so it is hidden without it. */
+.theme-item {
+  display: none;
+}
+
+.js .theme-item {
+  display: block;
+  margin-left: 0.25rem;
+}
+
+.theme-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
+  border: 1px solid rgba(195, 222, 211, 0.35);
+  border-radius: var(--r-control);
+  background: transparent;
+  color: var(--white);
+  font: inherit;
+  cursor: pointer;
+  transition:
+    background-color var(--fast) var(--ease),
+    border-color var(--fast) var(--ease);
+}
+
+.theme-btn:hover {
+  border-color: var(--on-forest);
+  background: rgba(195, 222, 211, 0.08);
+}
+
+.theme-icon {
+  grid-area: 1 / 1;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.icon-sun,
+:root[data-theme='dark'] .icon-moon {
+  display: none;
+}
+
+:root[data-theme='dark'] .icon-sun {
+  display: block;
+}
+
+.theme-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 /* ---- Hero ---------------------------------------------------------------------------------- */
 
 .hero {
@@ -489,8 +609,6 @@ h1 i {
 
 .demo {
   --r-workspace: var(--r-card);
-  --danger: #b42318; /* 6.5:1 on white */
-  --control-border: #7a8a83; /* 3.6:1 on white: visible field edges */
   scroll-margin-top: 6rem;
 }
 
@@ -580,13 +698,10 @@ h1 i {
 /* ---- Workspace ---- */
 
 .composer {
-  background: var(--white);
+  background: var(--surface);
   color: var(--ink);
   border-radius: var(--r-workspace);
-  box-shadow:
-    0 0 0 1px rgba(5, 30, 22, 0.3),
-    0 1px 3px rgba(5, 30, 22, 0.2),
-    0 24px 48px -24px rgba(3, 20, 15, 0.6);
+  box-shadow: var(--workspace-edge);
 }
 
 .composer-head {
@@ -598,7 +713,7 @@ h1 i {
   padding: 0.5rem 1rem;
   border-bottom: 1px solid var(--line);
   border-radius: var(--r-workspace) var(--r-workspace) 0 0;
-  background: #f6faf7;
+  background: var(--surface-head);
 }
 
 .composer-title {
@@ -625,7 +740,7 @@ h1 i {
 }
 
 .demo.is-playing .demo-state {
-  color: var(--emerald-hover);
+  color: var(--accent-strong);
 }
 
 .demo.is-playing .demo-state::before {
@@ -679,7 +794,7 @@ h1 i {
 }
 
 .composer textarea:focus-visible {
-  outline: 2px solid var(--emerald);
+  outline: 2px solid var(--accent);
   outline-offset: -2px;
 }
 
@@ -695,8 +810,8 @@ h1 i {
 /* The typed //query the panel is answering. */
 .mirror .trig {
   border-radius: 4px;
-  background: var(--mint-surface);
-  box-shadow: 0 0 0 2px var(--mint-surface);
+  background: var(--tint);
+  box-shadow: 0 0 0 2px var(--tint);
 }
 
 /* After an insert the whole prompt is tinted briefly; the filled-in values stay marked a little
@@ -712,17 +827,17 @@ h1 i {
 @keyframes pv-arrive {
   0%,
   30% {
-    background-color: rgba(152, 222, 196, 0.45);
+    background-color: var(--flash);
   }
   100% {
-    background-color: rgba(152, 222, 196, 0);
+    background-color: var(--flash-none);
   }
 }
 
 .mirror .val {
   border-radius: 3px;
   text-decoration: underline dotted 2px;
-  text-decoration-color: var(--emerald);
+  text-decoration-color: var(--accent);
   text-underline-offset: 0.28em;
   text-decoration-skip-ink: none;
   animation: pv-value 4200ms var(--ease) both;
@@ -732,10 +847,10 @@ h1 i {
 @keyframes pv-value {
   0%,
   70% {
-    background-color: rgba(152, 222, 196, 0.4);
+    background-color: var(--flash-soft);
   }
   100% {
-    background-color: rgba(152, 222, 196, 0);
+    background-color: var(--flash-none);
   }
 }
 
@@ -745,7 +860,7 @@ h1 i {
   width: 0;
   height: 1.15em;
   margin-right: -2px;
-  border-left: 2px solid var(--emerald);
+  border-left: 2px solid var(--accent);
   vertical-align: -0.2em;
   animation: pv-blink 1s steps(1) infinite;
 }
@@ -769,7 +884,7 @@ h1 i {
   justify-self: start;
   width: min(30rem, 100% - 1rem);
   margin: var(--panel-top, 2.75rem) 0 0 0.5rem;
-  background: var(--white);
+  background: var(--surface);
   border: 1px solid var(--line);
   border-radius: var(--r-panel);
   box-shadow: var(--shadow-panel);
@@ -813,15 +928,15 @@ h1 i {
 
 /* Selected: a light mint tint, a thin outline and a left bar. */
 .picker-list li[aria-selected='true'] {
-  background: var(--mint-surface);
+  background: var(--tint);
   box-shadow:
-    inset 3px 0 0 var(--emerald),
-    inset 0 0 0 1px rgba(43, 106, 83, 0.25);
+    inset 3px 0 0 var(--accent),
+    inset 0 0 0 1px var(--selected-ring);
 }
 
 .picker-list li:active,
 .picker-list li.is-pressed {
-  background: #d5ebe1;
+  background: var(--tint-strong);
 }
 
 .opt-title {
@@ -945,7 +1060,7 @@ h1 i {
   font: inherit;
   font-size: 1rem;
   color: var(--ink);
-  background: var(--white);
+  background: var(--surface);
   border: 1px solid var(--control-border);
   border-radius: var(--r-field);
   transition:
@@ -954,7 +1069,7 @@ h1 i {
 }
 
 .fill input::placeholder {
-  color: #6b7f77; /* 4.6:1 on white */
+  color: var(--placeholder);
 }
 
 .fill input:hover,
@@ -966,8 +1081,8 @@ h1 i {
 .fill select:focus-visible,
 .fill .is-typing {
   outline: none;
-  border-color: var(--emerald);
-  box-shadow: 0 0 0 3px rgba(43, 106, 83, 0.22);
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--focus-ring);
 }
 
 .fill [aria-invalid='true'] {
@@ -975,7 +1090,7 @@ h1 i {
 }
 
 .fill [aria-invalid='true']:focus-visible {
-  box-shadow: 0 0 0 3px rgba(180, 35, 24, 0.18);
+  box-shadow: 0 0 0 3px var(--danger-ring);
 }
 
 .field-error {
@@ -1013,7 +1128,7 @@ h1 i {
 /* Filled values: slightly heavier with a dotted line, so the sentence still reads as one. */
 .pv-var {
   font-weight: 650;
-  color: var(--emerald-hover);
+  color: var(--accent-strong);
   text-decoration: underline dotted 1px;
   text-underline-offset: 0.2em;
 }
@@ -1049,7 +1164,7 @@ h1 i {
 }
 
 .fill .fill-cancel {
-  background: var(--white);
+  background: var(--surface);
   color: var(--ink);
   border: 1px solid var(--line-strong);
 }
@@ -1075,8 +1190,8 @@ h1 i {
 
 .fill .fill-insert:active,
 .fill .fill-insert.is-pressed {
-  background: #1b4636;
-  border-color: #1b4636;
+  background: var(--emerald-active);
+  border-color: var(--emerald-active);
 }
 
 /* ---- Workspace footer: a hint, then the result ---- */
@@ -1135,8 +1250,8 @@ h1 i {
   gap: 0.375rem;
   padding: 0.25rem 0.75rem 0.25rem 0.5rem;
   border-radius: 999px;
-  background: var(--mint-surface);
-  color: var(--emerald-hover);
+  background: var(--tint);
+  color: var(--accent-strong);
   font-size: 0.875rem;
   font-weight: 650;
 }
@@ -1279,7 +1394,7 @@ h1 i {
   align-items: center;
   gap: 0.75rem;
   padding: 0.6rem 0.85rem;
-  background: var(--white);
+  background: var(--surface);
   border: 1px solid var(--line);
   border-radius: var(--r-control);
   box-shadow: var(--shadow-soft);
@@ -1291,7 +1406,7 @@ h1 i {
 }
 
 .frag kbd {
-  color: var(--emerald-hover);
+  color: var(--accent-strong);
   font-size: 0.8125rem;
 }
 
@@ -1313,7 +1428,7 @@ h1 i {
 
 .frag-arrow path {
   fill: none;
-  stroke: var(--emerald);
+  stroke: var(--accent);
   stroke-width: 1.8;
   stroke-linecap: round;
   stroke-linejoin: round;
@@ -1321,9 +1436,9 @@ h1 i {
 
 .frag-value {
   padding: 0.35rem 0.7rem;
-  border: 1px solid var(--emerald);
+  border: 1px solid var(--accent);
   border-radius: var(--r-chip);
-  background: var(--white);
+  background: var(--surface);
   font-weight: 600;
   font-size: 0.9375rem;
 }
@@ -1351,18 +1466,18 @@ h1 i {
   flex-direction: column;
   gap: 1.25rem;
   padding: 1.75rem;
-  background: var(--white);
+  background: var(--surface);
   border: 1px solid var(--line);
   border-radius: var(--r-card);
 }
 
 /* The main panel spans the row: text on the left, the library preview on the right. Same card
-   as the two below; its heading starts at the top like theirs. */
+   as the two below; the text sits level with the middle of the preview. */
 .panel-lg {
   grid-column: 1 / -1;
   display: grid;
   grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
-  align-items: start;
+  align-items: center;
   gap: 2rem 3rem;
 }
 
@@ -1386,7 +1501,7 @@ h1 i {
 
 .mock-library {
   padding: 1rem 1.25rem 0.5rem;
-  background: var(--white);
+  background: var(--surface);
   border: 1px solid var(--line);
   border-radius: var(--r-panel);
   box-shadow: var(--shadow-soft);
@@ -1398,7 +1513,7 @@ h1 i {
   gap: 0.6rem;
   min-height: 2.75rem;
   padding: 0 0.85rem;
-  border: 1.5px solid var(--emerald);
+  border: 1.5px solid var(--accent);
   border-radius: var(--r-control);
   font-size: 1rem;
 }
@@ -1453,8 +1568,8 @@ h1 i {
 .pin {
   padding: 0.05rem 0.5rem;
   border-radius: 999px;
-  background: var(--mint-surface);
-  color: var(--emerald-hover);
+  background: var(--tint);
+  color: var(--accent-strong);
   font-size: 0.8125rem;
   font-weight: 600;
 }
@@ -1474,8 +1589,8 @@ h1 i {
 mark {
   background: linear-gradient(
     transparent 24%,
-    rgba(152, 222, 196, 0.6) 24%,
-    rgba(152, 222, 196, 0.6) 78%,
+    var(--highlight) 24%,
+    var(--highlight) 78%,
     transparent 78%
   );
   color: var(--ink);
@@ -1499,7 +1614,7 @@ mark {
   align-items: center;
   min-height: 2.75rem;
   padding: 0 0.85rem;
-  border: 1px solid #7a8a83;
+  border: 1px solid var(--control-border);
   border-radius: var(--r-control);
   font-size: 1rem;
 }
@@ -1555,7 +1670,7 @@ mark {
 /* ---- BanglaPreview ------------------------------------------------------------------------- */
 
 .bangla {
-  background: var(--mint-surface);
+  background: var(--tint);
 }
 
 .bangla-grid {
@@ -1582,7 +1697,7 @@ mark {
   gap: 0.25rem;
   margin-top: 1.75rem;
   padding: 0.25rem;
-  background: var(--white);
+  background: var(--surface);
   border: 1px solid var(--line);
   border-radius: var(--r-panel);
 }
@@ -1613,7 +1728,7 @@ html:not(.js) .seg {
 }
 
 .seg button[aria-pressed='true'] {
-  background: var(--forest);
+  background: var(--pressed);
   color: var(--white);
 }
 
@@ -1670,9 +1785,9 @@ html:not(.js) .seg {
 .pm-search {
   margin-top: 1rem;
   padding: 0.65rem 0.9rem;
-  border: 1px solid #7a8a83;
+  border: 1px solid var(--control-border);
   border-radius: var(--r-control);
-  background: var(--white);
+  background: var(--surface);
   color: var(--muted);
   font-size: 1rem;
 }
@@ -1688,7 +1803,7 @@ html:not(.js) .seg {
   padding: 0.5rem 0.8rem;
   border: 1px solid var(--line);
   border-radius: var(--r-control);
-  background: var(--white);
+  background: var(--surface);
   font-size: 0.9375rem;
   color: var(--ink);
 }
@@ -1718,7 +1833,7 @@ html:not(.js) .seg {
 
 .pm-title kbd {
   font-size: 0.8125rem;
-  color: var(--emerald-hover);
+  color: var(--accent-strong);
 }
 
 .pm-snippet {
@@ -1770,7 +1885,7 @@ html:not(.js) .seg {
 .trust-list svg path,
 .trust-list svg circle {
   fill: none;
-  stroke: var(--emerald);
+  stroke: var(--accent);
   stroke-width: 1.8;
   stroke-linecap: round;
   stroke-linejoin: round;
@@ -1848,7 +1963,7 @@ html:not(.js) .seg {
 }
 
 .faq summary:hover {
-  color: var(--emerald-hover);
+  color: var(--accent-strong);
 }
 
 .faq summary:focus-visible {
@@ -1865,8 +1980,8 @@ html:not(.js) .seg {
   width: 0.6rem;
   height: 0.6rem;
   margin-right: 0.35rem;
-  border-right: 2px solid var(--emerald);
-  border-bottom: 2px solid var(--emerald);
+  border-right: 2px solid var(--accent);
+  border-bottom: 2px solid var(--accent);
   transform: rotate(45deg) translateY(-3px);
   transition: transform 200ms var(--ease);
 }
@@ -1994,6 +2109,47 @@ html:not(.js) .seg {
   color: var(--white);
 }
 
+/* Theme picker: Auto, Light or Dark. The chosen one has an edge and a fill, not colour alone. */
+.theme-pick {
+  display: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.js .theme-pick {
+  display: flex;
+}
+
+.theme-pick > span:first-child {
+  margin-right: 0.5rem;
+}
+
+.theme-pick button {
+  min-height: 2.75rem;
+  padding: 0 0.75rem;
+  border: 1px solid transparent;
+  border-radius: var(--r-field);
+  background: transparent;
+  color: var(--on-forest);
+  font: inherit;
+  cursor: pointer;
+  transition:
+    color var(--fast) var(--ease),
+    background-color var(--fast) var(--ease);
+}
+
+.theme-pick button:hover {
+  color: var(--white);
+  background: rgba(195, 222, 211, 0.08);
+}
+
+.theme-pick button[aria-pressed='true'] {
+  border-color: rgba(195, 222, 211, 0.45);
+  background: rgba(195, 222, 211, 0.16);
+  color: var(--white);
+}
+
 /* ---- Motion -------------------------------------------------------------------------------- */
 /* Content is visible from the first paint: nothing animates in on load. Smooth scrolling applies
    only while an in-page link the user chose is being followed (js/page.js), never to the
@@ -2028,13 +2184,14 @@ html:not(.js) .seg {
 
   .mirror .val {
     animation: none;
-    background-color: rgba(152, 222, 196, 0.4);
+    background-color: var(--flash-soft);
   }
 }
 
 @media (forced-colors: active) {
   .picker-list li[aria-selected='true'],
-  .seg button[aria-pressed='true'] {
+  .seg button[aria-pressed='true'],
+  .theme-pick button[aria-pressed='true'] {
     outline: 2px solid Highlight;
     outline-offset: -2px;
   }
@@ -2092,6 +2249,35 @@ html:not(.js) .seg {
 
   .js .nav-links ul {
     flex-direction: column;
+  }
+
+  /* In the menu the theme button is a row like the links, with its label shown. */
+  .js .theme-item {
+    margin-left: 0;
+  }
+
+  .theme-btn {
+    display: inline-flex;
+    gap: 0.6rem;
+    width: auto;
+    padding: 0 0.75rem;
+    border-color: transparent;
+    border-radius: var(--r-field);
+    color: var(--on-forest);
+    font-size: 1.0625rem;
+  }
+
+  .theme-btn:hover {
+    border-color: transparent;
+    color: var(--white);
+  }
+
+  .theme-label {
+    position: static;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip-path: none;
   }
 
   .flow,
