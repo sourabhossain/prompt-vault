@@ -3,7 +3,13 @@ import { plural, t } from '../shared/i18n';
 import { resolveBody } from '../shared/resolve';
 import { isActive } from '../shared/storage';
 import type { Workflow, WorkflowRun, WorkflowStep } from '../shared/types';
-import { fillVariables, parseVariables, previewFieldValue } from '../shared/variables';
+import {
+  fillVariables,
+  isFieldActive,
+  missingRequired,
+  parseVariables,
+  type VariableField,
+} from '../shared/variables';
 import { advance, back, isFinished, readRuns, saveRun, startRun } from '../shared/workflowRuns';
 import { actionButton } from '../shared/ui/actions';
 import { confirmDialog } from '../shared/ui/dialog';
@@ -11,6 +17,7 @@ import { button, field, h, section, selectEl, toggle } from '../shared/ui/dom';
 import { chevronDownIcon, chevronUpIcon } from '../shared/ui/icons';
 import { renderEmpty } from '../shared/ui/promptRow';
 import { toast } from '../shared/ui/toast';
+import { fieldControl, type FieldControl } from '../shared/ui/variableFields';
 import type { OptionsContext } from './context';
 import { offerUndo } from './undo';
 
@@ -23,6 +30,18 @@ let draft: Workflow | null = null;
 let running: string | null = null;
 let runs: Record<string, WorkflowRun> = {};
 let runsLoaded = false;
+// Values typed into a step's fill-in fields. Memory only (never chrome.storage), shared by every
+// step of the open run so a later step with the same field starts with the same value, and
+// forgotten on Close, Reset and Restart.
+let fieldValues: Record<string, string> = Object.create(null) as Record<string, string>;
+// A step's text after the user changed it by hand; the fields stop rewriting it until the user
+// asks to rebuild it from them, or moves to another step.
+let editedText: { workflowId: string; stepId: string; text: string } | null = null;
+
+function forgetFill(): void {
+  fieldValues = Object.create(null) as Record<string, string>;
+  editedText = null;
+}
 
 function stepText(ctx: OptionsContext, step: WorkflowStep): string {
   const prompt = step.promptId
@@ -240,11 +259,18 @@ function runner(ctx: OptionsContext, w: Workflow): HTMLElement {
       h(
         'div',
         { class: 'row gap' },
-        actionButton(t('workflowRestart'), { class: 'btn', run: () => persist(startRun(w)) }),
+        actionButton(t('workflowRestart'), {
+          class: 'btn',
+          run: () => {
+            forgetFill();
+            return persist(startRun(w));
+          },
+        }),
         button(t('workflowClose'), {
           class: 'btn',
           onClick: () => {
             running = null;
+            forgetFill();
             ctx.render();
           },
         }),
@@ -252,16 +278,79 @@ function runner(ctx: OptionsContext, w: Workflow): HTMLElement {
     );
   }
   const step = w.steps[run.step]!;
-  // The step's text with blocks and global variables expanded; fill-in fields get their
-  // defaults and stay visible as [name] so the user sees what still needs a value.
+  // The step's text with blocks and global variables expanded. Its fill-in fields are asked for
+  // above the text, which shows exactly what Copy copies.
   const composed = resolveBody(stepText(ctx, step), env).text;
-  const values: Record<string, string> = {};
-  for (const f of parseVariables(composed).fields) values[f.name] = previewFieldValue(f);
+  const fields = parseVariables(composed).fields;
+  const current = (): Record<string, string> => {
+    const values = Object.create(null) as Record<string, string>;
+    for (const f of fields)
+      values[f.name] = Object.hasOwn(fieldValues, f.name) ? fieldValues[f.name]! : f.default;
+    return values;
+  };
+  const filled = (): string =>
+    fillVariables(composed, { values: current(), context: { locale: navigator.language } }).text;
+  const edited =
+    editedText?.workflowId === w.id && editedText.stepId === step.id ? editedText : null;
+  if (!edited) editedText = null;
   const out = h('textarea', {
     class: 'input',
     attrs: { rows: '8', 'aria-label': t('workflowStepText') },
   });
-  out.value = fillVariables(composed, { values, context: { locale: navigator.language } }).text;
+  out.value = edited ? edited.text : filled();
+
+  const controls = new Map<string, { field: VariableField; control: FieldControl }>();
+  const rebuildRow = h(
+    'div',
+    { class: `row gap wrap wf-rebuild-row${edited ? '' : ' hidden'}` },
+    h('p', { class: 'subtle', text: t('workflowEditedNote') }),
+    button(t('workflowRebuild'), {
+      class: 'btn tiny wf-rebuild',
+      onClick: () => {
+        editedText = null;
+        out.value = filled();
+        rebuildRow.classList.add('hidden');
+        out.focus();
+      },
+    }),
+  );
+  if (fields.length > 0)
+    out.addEventListener('input', () => {
+      editedText = { workflowId: w.id, stepId: step.id, text: out.value };
+      rebuildRow.classList.remove('hidden');
+    });
+  for (const f of fields) {
+    const value = Object.hasOwn(fieldValues, f.name) ? fieldValues[f.name]! : f.default;
+    const control = fieldControl(f, value, (next) => {
+      fieldValues[f.name] = next;
+      if (next.trim() !== '') control.setError(null);
+      if (!editedText) out.value = filled();
+    });
+    controls.set(f.name, { field: f, control });
+  }
+  const fieldsBox =
+    fields.length > 0
+      ? h(
+          'fieldset',
+          { class: 'wf-fields stack' },
+          h('legend', { class: 'field-label', text: t('workflowFields') }),
+          ...[...controls.values()].map((c) => c.control.element),
+        )
+      : null;
+
+  /** Required fields that matter and are still empty get a reason; the first takes focus. */
+  const readyToCopy = (): boolean => {
+    const values = current();
+    const missing = new Set(missingRequired(composed, values));
+    let first: HTMLElement | null = null;
+    for (const { field, control } of controls.values()) {
+      const blocked = missing.has(field.name) && isFieldActive(field, values);
+      control.setError(blocked ? t('formRequiredCopy') : null);
+      if (blocked) first ??= control.input;
+    }
+    first?.focus();
+    return first === null;
+  };
   return h(
     'div',
     { class: 'wf-runner stack' },
@@ -286,18 +375,22 @@ function runner(ctx: OptionsContext, w: Workflow): HTMLElement {
     ),
     h('h3', { text: step.title }),
     step.notes ? h('p', { class: 'subtle', text: step.notes }) : null,
+    fieldsBox,
     out,
+    fields.length > 0 ? rebuildRow : null,
     h('p', { class: 'subtle', text: t('workflowNoAutoSend') }),
     h(
       'div',
       { class: 'row gap wrap' },
       button(t('actionCopy'), {
         class: 'btn primary',
-        onClick: () =>
+        onClick: () => {
+          if (!readyToCopy()) return;
           void navigator.clipboard.writeText(out.value).then(
             () => toast(t('toastCopied'), { tone: 'ok' }),
             () => toast(t('toastCopyFailed'), { tone: 'error' }),
-          ),
+          );
+        },
       }),
       actionButton(t('workflowMarkDone'), {
         class: 'btn',
@@ -314,11 +407,18 @@ function runner(ctx: OptionsContext, w: Workflow): HTMLElement {
         disabled: run.step === 0,
         run: () => persist(back(run)),
       }),
-      actionButton(t('workflowReset'), { class: 'btn tiny', run: () => persist(null) }),
+      actionButton(t('workflowReset'), {
+        class: 'btn tiny',
+        run: () => {
+          forgetFill();
+          return persist(null);
+        },
+      }),
       button(t('workflowClose'), {
         class: 'btn tiny',
         onClick: () => {
           running = null;
+          forgetFill();
           ctx.render();
         },
       }),
@@ -367,6 +467,7 @@ export function buildWorkflows(ctx: OptionsContext): HTMLElement {
           class: 'btn tiny primary',
           disabled: w.steps.length === 0,
           onClick: () => {
+            if (running !== w.id) forgetFill();
             running = w.id;
             ctx.render();
           },

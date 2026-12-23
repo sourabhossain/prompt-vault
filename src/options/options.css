@@ -981,6 +981,17 @@ a.link {
   align-items: stretch;
 }
 
+.wf-fields {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.wf-fields > legend {
+  padding: 0;
+}
+
 .wf-progress {
   display: flex;
   flex-wrap: wrap;
@@ -1106,17 +1117,6 @@ a.link {
   max-height: 60vh;
   overflow: auto;
   white-space: pre-wrap;
-}
-
-.toggle-inline {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--pv-space-2);
-  cursor: pointer;
-}
-
-.toggle-inline input {
-  accent-color: var(--pv-accent);
 }
 
 /* Insights. */

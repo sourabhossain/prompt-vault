@@ -194,6 +194,15 @@
   "actionCancel": {
     "message": "বাতিল"
   },
+  "actionFillCopy": {
+    "message": "পূরণ করে কপি"
+  },
+  "actionCopyTemplate": {
+    "message": "টেমপ্লেট কপি"
+  },
+  "fillCopyHelp": {
+    "message": "ঘরগুলো পূরণ করে ব্যবহারের জন্য তৈরি প্রম্পট কপি করুন, অথবা {{placeholder}}-সহ টেমপ্লেটটি কপি করুন।"
+  },
   "actionSave": {
     "message": "সংরক্ষণ"
   },
@@ -613,6 +622,9 @@
   },
   "secretPassword": {
     "message": "একটি পাসওয়ার্ড"
+  },
+  "secretAuthHeader": {
+    "message": "টোকেন বা পাসওয়ার্ডসহ একটি Authorization হেডার"
   },
   "secretWarnSync": {
     "message": "এতে {0} আছে বলে মনে হচ্ছে। প্রম্পট আপনার Google অ্যাকাউন্টের মাধ্যমে সিঙ্ক হয়, তাই এটি সরিয়ে ফেলুন, অথবা “শুধু এই ডিভাইসে রাখুন” চালু করুন।"
@@ -1232,6 +1244,9 @@
   },
   "formRequiredMissing": {
     "message": "বসাতে হলে এটি পূরণ করুন।"
+  },
+  "formRequiredCopy": {
+    "message": "কপি করতে হলে এটি পূরণ করুন।"
   },
   "secRole": {
     "message": "ভূমিকা"
@@ -2366,6 +2381,15 @@
   },
   "workflowStepText": {
     "message": "এই ধাপের লেখা"
+  },
+  "workflowFields": {
+    "message": "এই ধাপের ঘরগুলো পূরণ করুন"
+  },
+  "workflowEditedNote": {
+    "message": "আপনি লেখাটি হাতে বদলেছেন, তাই ঘর বদলালে লেখা আর নিজে থেকে বদলাবে না।"
+  },
+  "workflowRebuild": {
+    "message": "ঘর থেকে আবার তৈরি করুন"
   },
   "workspaceActive": {
     "message": "সক্রিয় ওয়ার্কস্পেস"

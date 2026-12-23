@@ -980,20 +980,44 @@ async function main() {
   await b.waitEval(op, `document.body.innerText.includes('Article')`, 8000);
   await waitClick(op, L('workflowStart'));
   await b.waitEval(op, `!!document.querySelector('.wf-runner')`);
-  const step1 = await b.evaluate(op, `document.querySelector('.wf-runner textarea')?.value`);
+  const stepOut = `document.querySelector('.wf-runner textarea[aria-label=${JSON.stringify(L('workflowStepText'))}]')`;
+  const topicField = `document.querySelector('.wf-fields input.input')`;
+  const step1 = await b.evaluate(op, `${stepOut}?.value`);
+  const topicLabel = await b.evaluate(
+    op,
+    `document.querySelector('.wf-fields label[for="' + ${topicField}?.id + '"]')?.textContent`,
+  );
   check(
-    'workflow: the first step shows its prompt text',
-    step1 === 'Outline the topic {{topic!}}' || /Outline the topic/.test(step1 ?? ''),
-    JSON.stringify(step1),
+    'workflow: the first step shows its prompt text with a field for {{topic!}}',
+    step1 === 'Outline the topic ' && topicLabel === `topic (${L('formRequired')})`,
+    JSON.stringify([step1, topicLabel]),
   );
   await b.send('Emulation.setFocusEmulationEnabled', { enabled: true }, op);
+  await b.evaluate(op, `navigator.clipboard.writeText('pv-clip-before').then(() => true)`);
+  await click(op, L('actionCopy'));
+  await sleep(400);
+  const blocked = await b.evaluate(
+    op,
+    `(() => { const i = ${topicField}; const why = document.getElementById(i?.getAttribute('aria-describedby') ?? ''); return { focused: document.activeElement === i, invalid: i?.getAttribute('aria-invalid'), why: why?.textContent }; })()`,
+  );
+  const clipBlocked = await b.evaluate(op, `navigator.clipboard.readText().catch(e => 'ERR ' + e)`);
+  check(
+    'workflow: Copy is refused while the required field is empty, with the reason and focus there',
+    clipBlocked === 'pv-clip-before' &&
+      blocked?.focused === true &&
+      blocked?.invalid === 'true' &&
+      blocked?.why === L('formRequiredCopy'),
+    JSON.stringify({ clipBlocked, blocked }),
+  );
+  await setInput(op, topicField, 'Solar power');
+  const step1Filled = await b.evaluate(op, `${stepOut}?.value`);
   await click(op, L('actionCopy'));
   await sleep(400);
   const clip = await b.evaluate(op, `navigator.clipboard.readText().catch(e => 'ERR ' + e)`);
   check(
-    'workflow: Copy puts the step text on the clipboard (nothing is sent anywhere)',
-    /Outline the topic/.test(clip),
-    String(clip).slice(0, 60),
+    'workflow: a filled field updates the text and Copy puts it on the clipboard (nothing is sent)',
+    step1Filled === 'Outline the topic Solar power' && clip === 'Outline the topic Solar power',
+    JSON.stringify([step1Filled, String(clip).slice(0, 60)]),
   );
   await click(op, L('workflowMarkDone'));
   await sleep(500);

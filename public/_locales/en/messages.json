@@ -194,6 +194,15 @@
   "actionCancel": {
     "message": "Cancel"
   },
+  "actionFillCopy": {
+    "message": "Fill in and copy"
+  },
+  "actionCopyTemplate": {
+    "message": "Copy template"
+  },
+  "fillCopyHelp": {
+    "message": "Fill in the fields to copy a ready prompt, or copy the template with its {{placeholders}}."
+  },
   "actionSave": {
     "message": "Save"
   },
@@ -613,6 +622,9 @@
   },
   "secretPassword": {
     "message": "a password"
+  },
+  "secretAuthHeader": {
+    "message": "an Authorization header with a token or password"
   },
   "secretWarnSync": {
     "message": "This looks like it contains {0}. Prompts sync through your Google account, so remove it or turn on “Keep on this device only”."
@@ -1232,6 +1244,9 @@
   },
   "formRequiredMissing": {
     "message": "Fill this in to insert."
+  },
+  "formRequiredCopy": {
+    "message": "Fill this in to copy."
   },
   "secRole": {
     "message": "Role"
@@ -2366,6 +2381,15 @@
   },
   "workflowStepText": {
     "message": "Text for this step"
+  },
+  "workflowFields": {
+    "message": "Fill in this step"
+  },
+  "workflowEditedNote": {
+    "message": "You changed the text by hand, so the fields no longer update it."
+  },
+  "workflowRebuild": {
+    "message": "Rebuild from the fields"
   },
   "workspaceActive": {
     "message": "Active workspace"

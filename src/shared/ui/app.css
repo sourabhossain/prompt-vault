@@ -405,6 +405,18 @@ textarea.input {
   display: none;
 }
 
+/* A yes/no fill-in field (Playground, workflow runner, Fill in and copy). */
+.toggle-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--pv-space-2);
+  cursor: pointer;
+}
+
+.toggle-inline input {
+  accent-color: var(--pv-accent);
+}
+
 .inline-warn {
   font-size: var(--pv-fs-secondary);
   padding: var(--pv-space-2) var(--pv-space-3);

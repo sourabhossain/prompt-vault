@@ -10,6 +10,7 @@ import {
 } from '../shared/variables';
 import { button, field, h, section, selectEl } from '../shared/ui/dom';
 import { healthText } from '../shared/ui/editor';
+import { fieldControl } from '../shared/ui/variableFields';
 import { toast } from '../shared/ui/toast';
 import type { OptionsContext } from './context';
 
@@ -23,42 +24,10 @@ const context = { selection: '', url: 'https://example.com/page', title: '', cli
 
 function control(f: VariableField, onInput: () => void): HTMLElement {
   const current = Object.hasOwn(testValues, f.name) ? testValues[f.name]! : f.default;
-  let el: HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement;
-  if (f.kind === 'choice') {
-    el = selectEl(
-      f.options.map((o) => ({ value: o, label: o })),
-      current,
-      undefined,
-      'input',
-    );
-  } else if (f.kind === 'long') {
-    el = h('textarea', { class: 'input', attrs: { rows: '3' } });
-    el.value = current;
-  } else if (f.kind === 'bool') {
-    const box = h('input', { attrs: { type: 'checkbox' } });
-    box.checked = current !== '' && !/^(no|false|0|off)$/i.test(current);
-    box.addEventListener('change', () => {
-      testValues[f.name] = box.checked ? 'yes' : '';
-      onInput();
-    });
-    return h('label', { class: 'toggle-inline' }, box, h('span', { text: f.name }));
-  } else {
-    el = h('input', {
-      class: 'input',
-      attrs: { type: f.kind === 'number' ? 'number' : f.kind === 'date' ? 'date' : 'text' },
-    });
-    el.value = current;
-  }
-  const target = el;
-  target.addEventListener('input', () => {
-    testValues[f.name] = target.value;
+  return fieldControl(f, current, (value) => {
+    testValues[f.name] = value;
     onInput();
-  });
-  target.addEventListener('change', () => {
-    testValues[f.name] = target.value;
-    onInput();
-  });
-  return field(f.required ? `${f.name} (${t('formRequired')})` : f.name, target);
+  }).element;
 }
 
 export function buildPlayground(ctx: OptionsContext): HTMLElement {

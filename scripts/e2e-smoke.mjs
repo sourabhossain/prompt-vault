@@ -931,6 +931,61 @@ try {
     ),
   );
 
+  // Copy on a prompt with a fill-in opens the "Fill in and copy" form (a real modal <dialog>):
+  // Escape closes it with focus back on Copy, and the filled text reaches the clipboard.
+  await send('Browser.grantPermissions', {
+    origin: `chrome-extension://${extId}`,
+    permissions: ['clipboardReadWrite', 'clipboardSanitizedWrite'],
+  });
+  await send('Page.bringToFront', {}, sp);
+  await send('Emulation.setFocusEmulationEnabled', { enabled: true }, sp);
+  await clickButton(sp, 'New prompt');
+  await waitEval(sp, `!!document.querySelector('.editor-view')`);
+  await evaluate(
+    sp,
+    `(() => {
+      const set = (el, v) => { el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); };
+      set(document.querySelector('.editor-view input.input'), 'Fill copy check');
+      set(document.querySelector('.editor-view textarea.body-input'), 'Dear {{name}}, thanks!');
+      [...document.querySelectorAll('button')].find(b => b.textContent.trim() === 'Create prompt').click();
+      return true;
+    })()`,
+  );
+  const mailCopy = `[...document.querySelectorAll('.card')].find(c => c.querySelector('.card-title')?.textContent === 'Fill copy check')?.querySelector('button[aria-label="Copy text"]')`;
+  await waitEval(sp, `!!${mailCopy}`);
+  await evaluate(sp, `navigator.clipboard.writeText('pv-before').then(() => true)`);
+  await evaluate(sp, `${mailCopy}.click(), true`);
+  const formOpen = await waitEval(
+    sp,
+    `(() => { const d = document.querySelector('dialog.fill-dialog'); return !!d && d.open && d.matches(':modal') && d.contains(document.activeElement) && document.activeElement.matches('input'); })()`,
+  );
+  check('side panel: Copy on a prompt with {{name}} opens the fill-in form', formOpen === true);
+  await key(sp, 'Escape', 'Escape', 27);
+  const escaped = await waitEval(
+    sp,
+    `!document.querySelector('dialog.fill-dialog') && document.activeElement === ${mailCopy}`,
+  );
+  const clipAfterEsc = await evaluate(sp, `navigator.clipboard.readText()`);
+  check(
+    'side panel: Escape closes the form, focus returns to Copy, nothing is copied',
+    escaped === true && clipAfterEsc === 'pv-before',
+    JSON.stringify([escaped, clipAfterEsc]),
+  );
+  await evaluate(sp, `${mailCopy}.click(), true`);
+  await waitEval(sp, `!!document.querySelector('dialog.fill-dialog input')`);
+  await typeText(sp, 'Rahim');
+  await evaluate(
+    sp,
+    `[...document.querySelectorAll('dialog.fill-dialog button')].find(b => b.textContent.trim() === 'Fill in and copy').click(), true`,
+  );
+  await waitEval(sp, `!document.querySelector('dialog.fill-dialog')`);
+  const filledClip = await evaluate(sp, `navigator.clipboard.readText()`);
+  check(
+    'side panel: "Fill in and copy" puts the filled text on the clipboard',
+    filledClip === 'Dear Rahim, thanks!',
+    JSON.stringify(filledClip),
+  );
+
   // Options page renders every view without errors.
   const { targetId: opTarget } = await send('Target.createTarget', {
     url: `chrome-extension://${extId}/src/options/index.html`,

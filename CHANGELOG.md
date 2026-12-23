@@ -2,6 +2,44 @@
 
 All notable changes to Prompt Vault. Versions follow [Semantic Versioning](https://semver.org).
 
+## Unreleased
+
+### Added
+
+- Workflow steps with fill-in fields (`{{topic}}`, `{{notes:long}}`, choices, yes/no, numbers,
+  dates) now show those fields above the step text, with defaults and the required mark, and
+  the text updates as you type. A required field that is still empty stops Copy, says why next
+  to the field and moves focus there; a required field inside a switched-off `{{#if}}` section
+  does not. A later step with a field of the same name starts with the value you typed.
+- If you change the step text by hand, the fields no longer rewrite it; "Rebuild from the
+  fields" brings the generated text back.
+- The values stay in memory only. They are never saved, and Close, Reset and Restart forget
+  them. Steps without fields work as before.
+- Copy in the toolbar popup and the side panel: a prompt with fill-ins (`{{name}}`,
+  `{{clipboard}}`, `{{@date}}` and so on) now opens a small form with "Fill in and copy" and
+  "Copy template". "Copy template" copies the prompt with its `{{placeholders}}`, as Copy did
+  before. A prompt with nothing to fill in still copies in one click.
+- In that form, blocks and global variables are filled in as they are on insert, required
+  fields follow the same rules as everywhere else, and `{{cursor}}` is dropped.
+  `{{clipboard}}` and `{{@selection}}` get a box to type in; Prompt Vault does not read the
+  clipboard or the page for them. When the administrator has turned `{{clipboard}}` off, the
+  form says so and leaves it empty. `{{@title}}` and `{{@url}}` come from the active tab
+  (`{{@url}}` without anything after `?` or `#`, and only for web pages). Escape closes the
+  form and returns to Copy. The values are not saved, and copying does not count as a use.
+  Copy in the options library and the clipboard fallback of Insert are unchanged.
+
+### Security
+
+- The warning about secrets in a prompt now also catches passwords written as JSON or Python
+  (`"password": "…"`), keys with a prefix (`DB_PASSWORD=…`, `store_passwd=…`,
+  `client_secret=…`, `clientSecret: …`), `Authorization: Bearer …` and `Authorization: Basic …`
+  headers, and database URLs with a password in them (`mysql://`, `postgres://`, `mongodb://`,
+  `redis://` and similar). The warning names the key but shows none of the value.
+- References that name a secret instead of holding one, such as `{{password}}`,
+  `${DB_PASSWORD}`, `process.env.DB_PASSWORD`, `<YOUR_PASSWORD>` and `********`, are not
+  flagged. The same check keeps these values out of "Remember values" and warns when one is
+  saved in a variable profile that syncs.
+
 ## 1.2.1 (2026-12-17)
 
 A security and reliability update. No new permissions, no new features, and still no network

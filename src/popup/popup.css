@@ -318,3 +318,25 @@ body[data-surface='sidepanel'] .brand {
   gap: 2px;
   flex: none;
 }
+
+/* "Fill in and copy": the fields scroll inside the dialog while the buttons stay in view at
+   the bottom: the main action across the full width, Cancel and Copy template below it. The
+   scroll padding keeps a field that takes focus (a required one left empty) clear of the row. */
+.fill-dialog {
+  scroll-padding-bottom: 8rem;
+}
+
+.fill-dialog .fill-actions {
+  position: sticky;
+  bottom: calc(-1 * var(--pv-space-6));
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  margin: var(--pv-space-2) 0 calc(-1 * var(--pv-space-6));
+  padding: var(--pv-space-3) 0 var(--pv-space-6);
+  background: var(--pv-elevated);
+  border-top: 1px solid var(--pv-divider);
+}
+
+.fill-dialog .fill-actions > .primary {
+  grid-column: 1 / -1;
+}

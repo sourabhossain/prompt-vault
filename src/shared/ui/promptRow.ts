@@ -10,7 +10,7 @@ import {
 } from './icons';
 import { categoryDotColor } from './categoryColor';
 import { formatRelativeTime } from '../relativeTime';
-import { copyPromptBody } from '../clipboard';
+import { copyPromptBody, type CopyResult } from '../clipboard';
 import { plural, t } from '../i18n';
 import { announce } from './live';
 import { toast } from './toast';
@@ -57,6 +57,12 @@ export interface RowOptions {
   trigger?: string;
   /** Expand reusable blocks and profile variables before copying (what an insert would use). */
   resolve?: (p: Prompt) => Prompt;
+  /**
+   * Popup and side panel: for a prompt with fill-ins, open the "Fill in and copy" form instead
+   * of copying the template at once. Returns null when there is nothing to fill in (Copy stays
+   * one click), else resolves with the copy result, or null when the form closed without one.
+   */
+  fillCopy?: (p: Prompt) => Promise<CopyResult | null> | null;
 }
 
 function firstLine(body: string): string {
@@ -91,7 +97,11 @@ function iconButton(
  * Copy button with inline feedback: the icon swaps to a check for 1200ms (announced politely),
  * or flashes danger on failure. Copying is not "usage" (usage means insertion).
  */
-function copyButton(p: Prompt, resolve?: (p: Prompt) => Prompt): HTMLButtonElement {
+function copyButton(
+  p: Prompt,
+  resolve?: (p: Prompt) => Prompt,
+  fillCopy?: RowOptions['fillCopy'],
+): HTMLButtonElement {
   const label = t('actionCopy');
   const btn = h(
     'button',
@@ -108,7 +118,11 @@ function copyButton(p: Prompt, resolve?: (p: Prompt) => Prompt): HTMLButtonEleme
   btn.addEventListener('click', (e) => {
     e.stopPropagation();
     void (async () => {
-      const { ok } = await copyPromptBody(resolve ? resolve(p) : p);
+      const form = fillCopy?.(p) ?? null;
+      const result = form ? await form : await copyPromptBody(resolve ? resolve(p) : p);
+      if (form) btn.focus(); // the form closed: back to where the user started
+      if (!result) return;
+      const { ok } = result;
       clearTimeout(timer);
       const text = ok ? t('toastCopied') : t('toastCopyFailed');
       btn.classList.toggle('copied', ok);
@@ -211,7 +225,7 @@ export function renderPromptRow(p: Prompt, hnd: RowHandlers, opts: RowOptions): 
   const actions = h(
     'div',
     { class: 'row-actions' },
-    copyButton(p, opts.resolve),
+    copyButton(p, opts.resolve, opts.fillCopy),
     iconButton(
       pinIcon(document, p.pinned),
       p.pinned ? t('actionUnpin') : t('actionPin'),

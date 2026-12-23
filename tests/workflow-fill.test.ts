@@ -1,0 +1,311 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { emptyExtras } from '../src/shared/extras';
+import { DEFAULT_SETTINGS } from '../src/shared/constants';
+import type { Prompt, Workflow } from '../src/shared/types';
+import { parseVariables } from '../src/shared/variables';
+import type { OptionsContext } from '../src/options/context';
+import { installFakeChrome, tick, type FakeChrome } from './helpers/fakeChrome';
+
+// Fill-in fields in the workflow runner and the shared field controls that the Playground also
+// uses. Every value here is made up; nothing is a real credential.
+
+const en = (key: string): string =>
+  (globalThis as unknown as { chrome: { i18n: { getMessage(k: string): string } } }).chrome.i18n
+    .getMessage(key)
+    .replace(/\{0\}/g, '');
+
+function prompt(id: string, body: string): Prompt {
+  return {
+    id,
+    title: id,
+    body,
+    category: 'general',
+    tags: [],
+    pinned: false,
+    createdAt: 1,
+    updatedAt: 1,
+    lastUsedAt: 1,
+    usageCount: 0,
+  };
+}
+
+describe('shared field controls', () => {
+  it('builds one control per field kind with defaults and the required mark', async () => {
+    const { fieldControl } = await import('../src/shared/ui/variableFields');
+    const body =
+      '{{topic!}} {{notes:long=Some notes}} {{tone:formal|casual}} {{extra:bool}} ' +
+      '{{count:number=3}} {{due:date}}';
+    const fields = parseVariables(body).fields;
+    const seen: Array<[string, string]> = [];
+    const controls = fields.map((f) => fieldControl(f, f.default, (v) => seen.push([f.name, v])));
+    const box = document.createElement('div');
+    box.append(...controls.map((c) => c.element));
+    document.body.append(box);
+    const [topic, notes, tone, extra, count, due] = controls.map((c) => c!.input);
+    expect(topic).toBeInstanceOf(HTMLInputElement);
+    expect((topic as HTMLInputElement).type).toBe('text');
+    expect(controls[0]!.element.textContent).toContain(`topic (${en('formRequired')})`);
+    expect(notes).toBeInstanceOf(HTMLTextAreaElement);
+    expect(notes!.value).toBe('Some notes');
+    expect(tone).toBeInstanceOf(HTMLSelectElement);
+    expect(tone!.value).toBe('formal');
+    expect((extra as HTMLInputElement).type).toBe('checkbox');
+    expect((count as HTMLInputElement).type).toBe('number');
+    expect(count!.value).toBe('3');
+    expect((due as HTMLInputElement).type).toBe('date');
+
+    (extra as HTMLInputElement).click();
+    topic!.value = 'Solar';
+    topic!.dispatchEvent(new Event('input'));
+    expect(seen).toEqual([
+      ['extra', 'yes'],
+      ['topic', 'Solar'],
+    ]);
+    box.remove();
+  });
+
+  it('shows a reason next to the field and ties it to the control', async () => {
+    const { fieldControl } = await import('../src/shared/ui/variableFields');
+    const [f] = parseVariables('{{topic!}}').fields;
+    const c = fieldControl(f!, '', () => {});
+    document.body.append(c.element);
+    c.setError('Fill this in.');
+    expect(c.input.getAttribute('aria-invalid')).toBe('true');
+    const err = document.getElementById(c.input.getAttribute('aria-describedby')!);
+    expect(err?.textContent).toBe('Fill this in.');
+    expect(c.element.contains(err)).toBe(true);
+    c.setError(null);
+    expect(c.input.hasAttribute('aria-invalid')).toBe(false);
+    expect(c.input.hasAttribute('aria-describedby')).toBe(false);
+    c.element.remove();
+  });
+});
+
+describe('workflow runner fill-in fields', () => {
+  let fake: FakeChrome;
+  let writeText: ReturnType<typeof vi.fn>;
+  let host: HTMLElement;
+  let ctx: OptionsContext;
+  let build: (ctx: OptionsContext) => HTMLElement;
+
+  const workflow: Workflow = {
+    id: 'wf-1',
+    name: 'Article',
+    steps: [
+      { id: 's1', title: 'Outline', promptId: 'p-outline' },
+      { id: 's2', title: 'Draft', text: 'Draft about {{topic}} for {{audience}}.' },
+      { id: 's3', title: 'Plain', text: 'Check every number.' },
+    ],
+    createdAt: 1,
+    updatedAt: 1,
+  };
+
+  const q = <T extends Element>(sel: string): T | null => host.querySelector<T>(sel);
+  const out = (): HTMLTextAreaElement =>
+    q<HTMLTextAreaElement>(`.wf-runner textarea[aria-label="${en('workflowStepText')}"]`)!;
+  const control = (name: string): HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement => {
+    const label = [...host.querySelectorAll('.wf-fields label')].find(
+      (l) => l.textContent === name || l.textContent?.startsWith(`${name} (`),
+    );
+    if (!label) throw new Error(`no field ${name}`);
+    const forId = label.getAttribute('for');
+    return (forId ? document.getElementById(forId) : label.querySelector('input')) as never;
+  };
+  const type = (el: HTMLInputElement | HTMLTextAreaElement, value: string): void => {
+    el.value = value;
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+  };
+  const btn = (label: string): HTMLButtonElement => {
+    const b = [...host.querySelectorAll('button')].find((x) => x.textContent?.trim() === label);
+    if (!b) throw new Error(`no button ${label}`);
+    return b;
+  };
+  const settle = async (): Promise<void> => {
+    for (let i = 0; i < 5; i++) await tick();
+  };
+
+  beforeEach(async () => {
+    vi.resetModules();
+    fake = installFakeChrome();
+    writeText = vi.fn(async () => {});
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText },
+      configurable: true,
+    });
+    host = document.createElement('div');
+    document.body.append(host);
+    ({ buildWorkflows: build } = await import('../src/options/workflows'));
+    const extras = emptyExtras();
+    extras.workflows = [workflow];
+    ctx = {
+      state: {
+        all: [
+          prompt(
+            'p-outline',
+            'Outline {{topic!}} in a {{tone:formal|casual}} tone.' +
+              '{{#if sources}} Cite {{source!}}.{{/if}}',
+          ),
+        ],
+        categories: [],
+        settings: { ...DEFAULT_SETTINGS },
+        extras,
+        active: { workspaceId: null, profileId: null },
+      } as unknown as OptionsContext['state'],
+      reload: async () => {},
+      render: () => host.replaceChildren(build(ctx)),
+      note: () => {},
+      navigate: () => {},
+    };
+    ctx.render();
+    await settle();
+    btn(en('workflowStart')).click();
+    await settle();
+  });
+
+  afterEach(() => {
+    host.remove();
+  });
+
+  it('shows the step fields above the text with defaults and the required mark', () => {
+    const fields = q('.wf-fields')!;
+    expect(fields.compareDocumentPosition(out()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(control('topic').value).toBe('');
+    expect(fields.textContent).toContain(`topic (${en('formRequired')})`);
+    expect((control('tone') as HTMLSelectElement).value).toBe('formal');
+    expect(out().value).toBe('Outline  in a formal tone.');
+    expect(out().value).not.toContain('[topic]');
+  });
+
+  it('updates the text as the fields change', () => {
+    type(control('topic') as HTMLInputElement, 'Solar power');
+    expect(out().value).toBe('Outline Solar power in a formal tone.');
+    const tone = control('tone') as HTMLSelectElement;
+    tone.value = 'casual';
+    tone.dispatchEvent(new Event('change'));
+    expect(out().value).toBe('Outline Solar power in a casual tone.');
+  });
+
+  it('blocks Copy while a required field is empty, says why and focuses the field', async () => {
+    btn(en('actionCopy')).click();
+    await settle();
+    expect(writeText).not.toHaveBeenCalled();
+    const topic = control('topic');
+    expect(document.activeElement).toBe(topic);
+    expect(topic.getAttribute('aria-invalid')).toBe('true');
+    const reason = document.getElementById(topic.getAttribute('aria-describedby')!);
+    expect(reason?.textContent).toBe(en('formRequiredCopy'));
+
+    type(topic as HTMLInputElement, 'Solar power');
+    btn(en('actionCopy')).click();
+    await settle();
+    expect(writeText).toHaveBeenCalledWith('Outline Solar power in a formal tone.');
+  });
+
+  it('does not block Copy for a required field inside a switched-off {{#if}} section', async () => {
+    type(control('topic') as HTMLInputElement, 'Solar');
+    btn(en('actionCopy')).click();
+    await settle();
+    expect(writeText).toHaveBeenCalledTimes(1);
+
+    (control('sources') as HTMLInputElement).click();
+    expect(out().value).toBe('Outline Solar in a formal tone. Cite .');
+    btn(en('actionCopy')).click();
+    await settle();
+    expect(writeText).toHaveBeenCalledTimes(1);
+    expect(document.activeElement).toBe(control('source'));
+  });
+
+  it('keeps a hand edit and offers to rebuild the text from the fields', () => {
+    expect(q('.wf-rebuild')?.closest('.hidden')).not.toBeNull();
+    type(out(), 'My own wording');
+    type(control('topic') as HTMLInputElement, 'Solar');
+    expect(out().value).toBe('My own wording');
+    const rebuild = btn(en('workflowRebuild'));
+    expect(rebuild.closest('.hidden')).toBeNull();
+    rebuild.click();
+    expect(out().value).toBe('Outline Solar in a formal tone.');
+    expect(q('.wf-rebuild')?.closest('.hidden')).not.toBeNull();
+  });
+
+  it('carries a value to a later step with the same field and never stores it', async () => {
+    const typed = `Topic-${Math.random().toString(36).slice(2, 10)}`;
+    type(control('topic') as HTMLInputElement, typed);
+    btn(en('workflowMarkDone')).click();
+    await settle();
+    expect(control('topic').value).toBe(typed);
+    expect(out().value).toBe(`Draft about ${typed} for .`);
+    const stored = JSON.stringify([...fake.local.__store, ...fake.sync.__store]);
+    expect(stored).toContain('wf-1'); // progress is stored...
+    expect(stored).not.toContain(typed); // ...the typed value is not
+  });
+
+  it('forgets the values on Close and on Reset', async () => {
+    type(control('topic') as HTMLInputElement, 'Solar');
+    btn(en('workflowClose')).click();
+    await settle();
+    btn(en('workflowStart')).click();
+    await settle();
+    expect(control('topic').value).toBe('');
+
+    type(control('topic') as HTMLInputElement, 'Solar');
+    btn(en('workflowReset')).click(); // Reset keeps the runner open at the first step
+    await settle();
+    expect(control('topic').value).toBe('');
+  });
+
+  it('leaves a step without variables as it was', async () => {
+    btn(en('workflowMarkDone')).click(); // Mark done never waits for the fields
+    await settle();
+    type(control('topic') as HTMLInputElement, 'x');
+    type(control('audience') as HTMLInputElement, 'y');
+    btn(en('workflowMarkDone')).click();
+    await settle();
+    expect(q('.wf-fields')).toBeNull();
+    expect(q('.wf-rebuild')).toBeNull();
+    expect(out().value).toBe('Check every number.');
+    btn(en('actionCopy')).click();
+    await settle();
+    expect(writeText).toHaveBeenCalledWith('Check every number.');
+  });
+});
+
+describe('playground keeps its behavior with the shared controls', () => {
+  it('fills the result from the test values', async () => {
+    vi.resetModules();
+    installFakeChrome();
+    vi.useFakeTimers();
+    try {
+      const { buildPlayground } = await import('../src/options/playground');
+      const host = document.createElement('div');
+      document.body.append(host);
+      const ctx = {
+        state: {
+          all: [],
+          extras: emptyExtras(),
+          active: { workspaceId: null, profileId: null },
+        },
+        render: () => host.replaceChildren(buildPlayground(ctx as never)),
+      };
+      ctx.render();
+      const editor = host.querySelector<HTMLTextAreaElement>('textarea')!;
+      editor.value = 'Hi {{name!}}{{#if extra}} and more{{/if}}';
+      editor.dispatchEvent(new Event('input'));
+      vi.advanceTimersByTime(250);
+      const name = [...host.querySelectorAll<HTMLInputElement>('input.input')].find(
+        (i) => host.querySelector(`label[for="${i.id}"]`)?.textContent === `name (Required)`,
+      )!;
+      const output = (): string => host.querySelector('.play-output')!.textContent ?? '';
+      expect(output()).toBe('Hi ');
+      name.value = 'Rahim';
+      name.dispatchEvent(new Event('input'));
+      expect(output()).toBe('Hi Rahim');
+      const box = host.querySelector<HTMLInputElement>('.toggle-inline input')!;
+      expect(box.closest('label')?.textContent).toBe('extra');
+      box.click();
+      expect(output()).toBe('Hi Rahim and more');
+      host.remove();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});

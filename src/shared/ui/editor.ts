@@ -157,6 +157,8 @@ function secretLabel(kind: SecretKind): string {
       return t('secretApiToken');
     case 'password':
       return t('secretPassword');
+    case 'auth-header':
+      return t('secretAuthHeader');
   }
 }
 

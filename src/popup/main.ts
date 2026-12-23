@@ -29,6 +29,7 @@ import {
   duplicatePrompt,
   getSyncStatus,
   isActive,
+  readManagedPolicy,
   readVault,
   restorePrompt,
   setPinned,
@@ -37,7 +38,7 @@ import {
   type StorageWarning,
 } from '../shared/storage';
 import type { Category, Prompt, Settings, SyncStatus, WorkflowRun } from '../shared/types';
-import { copyPromptBody } from '../shared/clipboard';
+import { copyPromptBody, hasFillIns, type CopyResult } from '../shared/clipboard';
 import { button, clear, h, kbd, selectEl, slot, withSlots } from '../shared/ui/dom';
 import { renderEditor, type EditorHandle, type EditorSaveData } from '../shared/ui/editor';
 import {
@@ -61,6 +62,7 @@ import { toast } from '../shared/ui/toast';
 import { guarded } from '../shared/ui/actions';
 import { applyAppearance, injectTokens } from '../shared/ui/tokens';
 import { shortcutKey } from '../shared/shortcut';
+import { fillCopyDialog } from './fillCopy';
 
 // The toolbar popup AND the side panel (same app; the side panel sets data-surface on <body>).
 // One read of the vault per render cycle; every write goes through the shared storage layer.
@@ -191,6 +193,21 @@ async function insertIntoPage(p: Prompt): Promise<void> {
 /** The prompt as an insert would use it: reusable blocks and profile variables expanded. */
 function resolved(p: Prompt): Prompt {
   return state.env ? resolvePrompt(p, state.env) : p;
+}
+
+/** A row's Copy: a prompt with fill-ins opens the "Fill in and copy" form (null: copy at once). */
+function fillCopy(p: Prompt): Promise<CopyResult | null> | null {
+  const prompt = resolved(p);
+  if (!hasFillIns(prompt.body)) return null;
+  return (async () => {
+    // readManagedPolicy never throws: a failed read keeps the last policy it read.
+    const [tab, policy] = await Promise.all([activeTab(), readManagedPolicy()]);
+    return fillCopyDialog(prompt, {
+      url: tab?.url ?? '',
+      title: tab?.title ?? '',
+      clipboardDisabled: policy.disableClipboardVariable === true,
+    });
+  })();
 }
 
 async function activeTab(): Promise<chrome.tabs.Tab | undefined> {
@@ -347,6 +364,7 @@ function updateResults(): void {
       openLabel: t('rowOpenInsert'),
       trigger: state.settings.triggerSequence,
       resolve: resolved,
+      fillCopy,
     });
     if (i === 0) row.tabIndex = 0;
     return row;
@@ -910,6 +928,7 @@ chrome.storage.onChanged.addListener((changes) => {
 document.addEventListener('keydown', (e) => {
   if (state.view.mode !== 'list') return;
   const target = e.target as HTMLElement;
+  if (target.closest?.('dialog')) return; // keys typed in a dialog belong to it
   // An open customizable select sends its keys (type-to-select letters too) from the <option>
   // under the keyboard, so anything inside a <select> counts as typing.
   const typing =

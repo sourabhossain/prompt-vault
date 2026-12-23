@@ -8,7 +8,9 @@ import {
   mergeImport,
   mergeVaultPrompts,
 } from '../src/shared/importExport';
-import { detectSecrets, looksSensitive, luhnValid } from '../src/shared/secrets';
+import { detectSecrets, isSecretValue, looksSensitive, luhnValid } from '../src/shared/secrets';
+import { STARTER_PACKS } from '../src/shared/starterPacks';
+import { TEMPLATES } from '../src/shared/templates';
 import { DEFAULT_SETTINGS } from '../src/shared/constants';
 import type { Category, Prompt } from '../src/shared/types';
 
@@ -74,6 +76,123 @@ describe('secret scanner', () => {
   it('does not flag template placeholders such as password={{password}}', () => {
     expect(detectSecrets('password={{password}}')).toEqual([]);
     expect(looksSensitive('Write a polite reply to {{name}}')).toBe(false);
+  });
+});
+
+describe('secret scanner: quoted keys, prefixed keys, auth headers and connection URLs', () => {
+  // Synthesized at runtime; none of these is a real credential.
+  const fakeValue = `Fk${'q7Z'.repeat(4)}w`;
+  const fakeBearer = `${'T0kx'.repeat(6)}9`;
+  const fakeBasic = btoa(`[FAKE_USER]:${fakeValue}`);
+
+  const flagged: Array<[string, string, string]> = [
+    [`"password": "${fakeValue}"`, 'password', 'password=••••'],
+    [`'password': '${fakeValue}'`, 'password', 'password=••••'],
+    [`"store_passwd": "${fakeValue}"`, 'password', 'store_passwd=••••'],
+    [`store_passwd=${fakeValue}`, 'password', 'store_passwd=••••'],
+    [`DB_PASSWORD=${fakeValue}`, 'password', 'DB_PASSWORD=••••'],
+    [`client_secret=${fakeValue}`, 'password', 'client_secret=••••'],
+    [`clientSecret: ${fakeValue}`, 'password', 'clientSecret=••••'],
+    [`{"clientSecret":"${fakeValue}"}`, 'password', 'clientSecret=••••'],
+    [`Authorization: Bearer ${fakeBearer}`, 'auth-header', 'Authorization: Bearer ••••'],
+    [`-H "Authorization: Basic ${fakeBasic}"`, 'auth-header', 'Authorization: Basic ••••'],
+    [`mysql://app:${fakeValue}@db.example.test/shop`, 'password', 'mysql://…:••••@…'],
+    [`postgres://app:${fakeValue}@db.example.test:5432/shop`, 'password', 'postgres://…:••••@…'],
+    [`postgresql://app:${fakeValue}@db.example.test/shop`, 'password', 'postgresql://…:••••@…'],
+    [`mongodb+srv://app:${fakeValue}@cluster.example.test/x`, 'password', 'mongodb+srv://…:••••@…'],
+    [`redis://:${fakeValue}@cache.example.test:6379/0`, 'password', 'redis://…:••••@…'],
+  ];
+
+  it.each(flagged)('flags %s', (text, kind, masked) => {
+    expect(detectSecrets(`Config: ${text} end`)).toContainEqual({ kind, masked });
+  });
+
+  it('never shows any part of the secret value in the masked text', () => {
+    for (const [text] of flagged) {
+      const shown = detectSecrets(text)
+        .map((f) => f.masked)
+        .join('\n');
+      for (const secret of [fakeValue, fakeBearer, fakeBasic]) {
+        if (!text.includes(secret)) continue;
+        for (let i = 0; i + 4 <= secret.length; i++)
+          expect(shown, text).not.toContain(secret.slice(i, i + 4));
+      }
+    }
+  });
+
+  it.each([
+    'password={{password}}',
+    '"password": "{{password}}"',
+    'Bearer {{token}}',
+    'Authorization: Bearer {{token}}',
+    'password=${DB_PASSWORD}',
+    'DB_PASSWORD=${DB_PASSWORD}',
+    'Read ${DB_PASSWORD} from the environment',
+    'password: process.env.DB_PASSWORD',
+    'const db = process.env.DB_PASSWORD;',
+    'password=<YOUR_PASSWORD>',
+    '"password": "<YOUR_PASSWORD>"',
+    'password: ********',
+    '"password": "********"',
+    'Authorization: Bearer $API_TOKEN',
+    'mysql://app@db.example.test/shop',
+    'postgres://db.example.test:5432/shop',
+    'mongodb://cluster.example.test:27017/app',
+    'redis://cache.example.test:6379/0',
+    'mysql://app:{{password}}@db.example.test/shop',
+    'postgres://app:${PGPASSWORD}@db.example.test/shop',
+    'He did not want to be the bearer of bad news.',
+    'Bearer tokens usually expire after an hour.',
+    'Call +880 1712-345678',
+    'Set max_tokens: 100000 and keep the secretary informed.',
+  ])('does not flag %s', (text) => {
+    expect(detectSecrets(text)).toEqual([]);
+  });
+
+  it('does not flag any built-in template or starter pack', () => {
+    for (const tpl of TEMPLATES) expect(detectSecrets(tpl.body), tpl.id).toEqual([]);
+    for (const pack of STARTER_PACKS)
+      for (const p of pack.prompts) expect(detectSecrets(p.body), p.id).toEqual([]);
+  });
+
+  it('keeps remembered values free of connection URLs and auth headers', () => {
+    expect(isSecretValue('dbUrl', `postgres://app:${fakeValue}@db.example.test/shop`)).toBe(true);
+    expect(isSecretValue('header', `Authorization: Bearer ${fakeBearer}`)).toBe(true);
+    expect(isSecretValue('topic', 'the bearer of bad news')).toBe(false);
+    expect(isSecretValue('dbUrl', 'postgres://db.example.test:5432/shop')).toBe(false);
+  });
+
+  it('stays fast on 100,000 characters of hostile input', () => {
+    const N = 100_000;
+    const fill = (unit: string, head = '', tail = ''): string =>
+      head + unit.repeat(Math.ceil(N / unit.length)).slice(0, N - head.length - tail.length) + tail;
+    const inputs = [
+      fill('a'),
+      fill('password'),
+      fill(' ', 'password'),
+      fill(' ', '"password"'),
+      fill(' ', 'password:'),
+      fill('DB_'),
+      fill('a_'),
+      fill('a.'),
+      fill('clientSecret'),
+      fill('Bearer ', 'Authorization: '),
+      fill(' ', 'Authorization: Bearer'),
+      fill('a', 'mysql://'),
+      fill('b', 'mysql://a:'),
+      fill(':', 'redis://'),
+      fill('mysql://'),
+      fill('redis://:'),
+      fill('1 '),
+      fill('a', 'eyJ'),
+      fill('x', 'xoxb-'),
+    ];
+    for (const input of inputs) {
+      expect(input.length).toBe(N);
+      const started = performance.now();
+      detectSecrets(input);
+      expect(performance.now() - started, input.slice(0, 24)).toBeLessThan(1000);
+    }
   });
 });
 
