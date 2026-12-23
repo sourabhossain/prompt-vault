@@ -604,13 +604,16 @@ function bulkBar(ctx: OptionsContext, refill: () => void): HTMLElement | null {
       'aria-label': t('bulkTagPlaceholder'),
     },
   });
+  // Tags are shown as "#tag", so people type the "#" too: Add and Remove read the box the same
+  // way, without it.
+  const typedTag = (): string => tagInput.value.trim().replace(/^#+/, '').trim();
   parts.push(
     tagInput,
     button(t('bulkAddTag'), {
       class: 'btn tiny',
       disabled: n === 0,
       onClick: guarded(async () => {
-        const tag = tagInput.value.trim();
+        const tag = typedTag();
         if (tag) await run({ kind: 'add-tag', tag }, t('bulkAddTag'));
       }),
     }),
@@ -618,7 +621,7 @@ function bulkBar(ctx: OptionsContext, refill: () => void): HTMLElement | null {
       class: 'btn tiny',
       disabled: n === 0,
       onClick: guarded(async () => {
-        const tag = tagInput.value.trim().replace(/^#/, '');
+        const tag = typedTag();
         if (tag) await run({ kind: 'remove-tag', tag }, t('bulkRemoveTag'));
       }),
     }),

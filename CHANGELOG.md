@@ -28,6 +28,25 @@ All notable changes to Prompt Vault. Versions follow [Semantic Versioning](https
   form and returns to Copy. The values are not saved, and copying does not count as a use.
   Copy in the options library and the clipboard fallback of Insert are unchanged.
 
+### Changed
+
+- CSV export: the header row now has readable column titles in the interface language
+  (Title, Prompt, Category, Tags, Shortcut, Pinned, Workspace, Device only, or the same in
+  Bangla), and the Pinned and Device only columns say Yes or No instead of `yes` or an empty
+  cell. CSV import reads these titles in either language, and files exported by earlier
+  versions import as before.
+- Markdown export starts with a title and a line with the number of prompts and the date, and
+  lists each prompt's category, tags, shortcut, workspace and pinned or device-only state as
+  labelled lines above its text. Plain-text export leaves a blank line under each title and
+  sizes the underline to the title, Bangla included. A prompt with no title is shown as
+  "(untitled)" in both.
+- The Library button that starts bulk selection is now called "Select prompts".
+
+### Fixed
+
+- Bulk "Add tag" kept a typed `#`: a tag entered as `#urgent` was saved as `#urgent`, shown as
+  `##urgent`, and "Remove tag" could not remove it. Both buttons now ignore leading `#` signs.
+
 ### Security
 
 - The warning about secrets in a prompt now also catches passwords written as JSON or Python

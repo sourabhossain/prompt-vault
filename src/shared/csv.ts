@@ -31,14 +31,50 @@ export const CSV_COLUMNS = [
 ] as const;
 export type CsvColumn = (typeof CSV_COLUMNS)[number];
 
+/** The language exported files are written in: the UI language. */
+export type ExportLanguage = 'en' | 'bn';
+
+/**
+ * Column titles for the header row, and the labels in a Markdown export. Both languages live
+ * here, not in the message files, because import must recognize a file written in either one
+ * whatever language the importing browser uses.
+ */
+export const CSV_HEADERS: Record<ExportLanguage, Record<CsvColumn, string>> = {
+  en: {
+    title: 'Title',
+    body: 'Prompt',
+    category: 'Category',
+    tags: 'Tags',
+    shortcut: 'Shortcut',
+    pinned: 'Pinned',
+    workspace: 'Workspace',
+    'device only': 'Device only',
+  },
+  bn: {
+    title: 'শিরোনাম',
+    body: 'প্রম্পট',
+    category: 'ক্যাটাগরি',
+    tags: 'ট্যাগ',
+    shortcut: 'শর্টকাট',
+    pinned: 'পিন করা',
+    workspace: 'ওয়ার্কস্পেস',
+    'device only': 'শুধু এই ডিভাইসে',
+  },
+};
+
+const YES: Record<ExportLanguage, string> = { en: 'Yes', bn: 'হ্যাঁ' };
+const NO: Record<ExportLanguage, string> = { en: 'No', bn: 'না' };
+
 export function promptsToCsv(
   prompts: readonly Prompt[],
   categories: readonly Category[],
   workspaces: readonly Workspace[] = [],
+  lang: ExportLanguage = 'en',
 ): string {
   const cat = new Map(categories.map((c) => [c.id, c.name]));
   const ws = new Map(workspaces.map((w) => [w.id, w.name]));
-  const rows = [CSV_COLUMNS.map((c) => csvCell(c)).join(',')];
+  const yesNo = (on: boolean | undefined): string => (on ? YES[lang] : NO[lang]);
+  const rows = [CSV_COLUMNS.map((c) => csvCell(CSV_HEADERS[lang][c])).join(',')];
   for (const p of prompts) {
     rows.push(
       [
@@ -47,10 +83,10 @@ export function promptsToCsv(
         cat.get(p.category) ?? '',
         p.tags.join(', '),
         p.shortcut ?? '',
-        p.pinned ? 'yes' : '',
+        yesNo(p.pinned),
         p.workspace ? (ws.get(p.workspace) ?? '') : '',
         // Kept, so importing the file again does not start syncing a device-only prompt.
-        p.localOnly ? 'yes' : '',
+        yesNo(p.localOnly),
       ]
         .map(csvCell)
         .join(','),
@@ -103,23 +139,31 @@ export function uncsvCell(value: string): string {
   return value.startsWith("'") && formulaLike(value.slice(1)) ? value.slice(1) : value;
 }
 
+/** Header names compare without case, outer spaces or Unicode form differences. */
+function headerKey(name: string): string {
+  return name.trim().normalize('NFC').toLowerCase();
+}
+
 /** Guess which column holds which field from the header row. */
 export function guessMapping(header: readonly string[]): Partial<Record<CsvColumn, number>> {
-  const aliases: Record<CsvColumn, string[]> = {
-    title: ['title', 'name', 'prompt name', 'act', 'শিরোনাম'],
-    body: ['body', 'prompt', 'text', 'content', 'template', 'প্রম্পট'],
-    category: ['category', 'folder', 'group', 'বিভাগ'],
-    tags: ['tags', 'tag', 'labels', 'ট্যাগ'],
-    shortcut: ['shortcut', 'keyword', 'abbreviation'],
-    pinned: ['pinned', 'favorite', 'favourite', 'star'],
-    workspace: ['workspace', 'project'],
-    'device only': ['device only', 'device-only', 'local only', 'this device'],
+  const others: Record<CsvColumn, string[]> = {
+    title: ['name', 'prompt name', 'act'],
+    body: ['body', 'text', 'content', 'template', 'prompt text', 'প্রম্পটের লেখা'],
+    category: ['folder', 'group', 'বিভাগ'],
+    tags: ['tag', 'labels'],
+    shortcut: ['keyword', 'abbreviation'],
+    pinned: ['favorite', 'favourite', 'star'],
+    workspace: ['project'],
+    'device only': ['device-only', 'local only', 'this device'],
   };
+  // Lower-case column ids are what earlier versions wrote; the titles are what this one writes.
+  const aliases = (col: CsvColumn): string[] =>
+    [col, CSV_HEADERS.en[col], CSV_HEADERS.bn[col], ...others[col]].map(headerKey);
   const out: Partial<Record<CsvColumn, number>> = {};
   header.forEach((h, idx) => {
-    const k = h.trim().toLowerCase();
+    const k = headerKey(h);
     for (const col of CSV_COLUMNS)
-      if (out[col] === undefined && aliases[col].includes(k)) out[col] = idx;
+      if (out[col] === undefined && aliases(col).includes(k)) out[col] = idx;
   });
   return out;
 }
@@ -164,22 +208,69 @@ function fenceFor(body: string): string {
   return '`'.repeat(longest + 1);
 }
 
+export interface DocumentExportOptions {
+  /** Names for workspace ids. */
+  workspaces?: readonly Workspace[];
+  /** Language of the labels in the file. */
+  lang?: ExportLanguage;
+  /** A title and a one-line summary at the top of the file. */
+  heading?: { title: string; summary: string };
+  /** Shown for a prompt with no title. */
+  untitled?: string;
+}
+
+function titleOf(p: Prompt, untitled: string | undefined): string {
+  const title = p.title.replace(/\s+/g, ' ').trim();
+  return title || untitled || p.title;
+}
+
 export function promptsToMarkdown(
   prompts: readonly Prompt[],
   categories: readonly Category[],
+  options: DocumentExportOptions = {},
 ): string {
+  const lang = options.lang ?? 'en';
+  const label = CSV_HEADERS[lang];
   const cat = new Map(categories.map((c) => [c.id, c.name]));
-  return prompts
-    .map((p) => {
-      const meta = [cat.get(p.category), ...p.tags.map((t) => `#${t}`)].filter(Boolean).join(', ');
-      const fence = fenceFor(p.body);
-      return `## ${p.title.replace(/\n/g, ' ')}\n\n${meta ? `${meta}\n\n` : ''}${fence}\n${p.body}\n${fence}\n`;
-    })
-    .join('\n');
+  const ws = new Map((options.workspaces ?? []).map((w) => [w.id, w.name]));
+  const sections = prompts.map((p) => {
+    const details: Array<[CsvColumn, string | undefined]> = [
+      ['category', cat.get(p.category)],
+      ['tags', p.tags.map((t) => `#${t}`).join(', ')],
+      ['shortcut', p.shortcut && (p.shortcut.includes('`') ? p.shortcut : `\`${p.shortcut}\``)],
+      ['workspace', p.workspace ? ws.get(p.workspace) : undefined],
+      ['pinned', p.pinned ? YES[lang] : undefined],
+      ['device only', p.localOnly ? YES[lang] : undefined],
+    ];
+    const list = details
+      .filter(([, value]) => value)
+      .map(([col, value]) => `- **${label[col]}:** ${value}`)
+      .join('\n');
+    const fence = fenceFor(p.body);
+    return `## ${titleOf(p, options.untitled)}\n\n${list ? `${list}\n\n` : ''}${fence}\n${p.body}\n${fence}\n`;
+  });
+  const top = options.heading ? [`# ${options.heading.title}\n\n${options.heading.summary}\n`] : [];
+  return [...top, ...sections].join('\n');
 }
 
-export function promptsToText(prompts: readonly Prompt[]): string {
+/** Visible characters, so a Bangla title gets an underline of about its own width. */
+function visibleLength(text: string): number {
+  try {
+    return [...new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(text)].length;
+  } catch {
+    return [...text].length;
+  }
+}
+
+export function promptsToText(
+  prompts: readonly Prompt[],
+  options: Pick<DocumentExportOptions, 'untitled'> = {},
+): string {
   return prompts
-    .map((p) => `${p.title}\n${'='.repeat(Math.min(60, Math.max(3, p.title.length)))}\n${p.body}\n`)
-    .join('\n');
+    .map((p) => {
+      const title = titleOf(p, options.untitled);
+      const rule = '='.repeat(Math.min(60, Math.max(3, visibleLength(title))));
+      return `${title}\n${rule}\n\n${p.body}\n`;
+    })
+    .join('\n\n');
 }

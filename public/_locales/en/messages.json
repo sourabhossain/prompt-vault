@@ -1704,6 +1704,9 @@
   "exportTitle": {
     "message": "Export prompts"
   },
+  "exportFileSummary": {
+    "message": "{0}, exported on {1}"
+  },
   "exportCount_one": {
     "message": "{0} prompt"
   },

@@ -1,6 +1,6 @@
 import { promptsToCsv, promptsToMarkdown, promptsToText } from '../shared/csv';
 import { downloadExport, downloadText, fileStamp } from '../shared/dataTransfer';
-import { plural, t } from '../shared/i18n';
+import { isBangla, plural, t, uiLocale } from '../shared/i18n';
 import { buildPack } from '../shared/packs';
 import type { Prompt } from '../shared/types';
 import { h } from '../shared/ui/dom';
@@ -12,29 +12,51 @@ import type { OptionsContext } from './context';
 
 export type ExportFormat = 'json' | 'csv' | 'markdown' | 'text' | 'pack';
 
+/** Today's date as people write it in the UI language, e.g. "23 December 2026". */
+function exportDate(): string {
+  try {
+    return new Intl.DateTimeFormat(uiLocale(), { dateStyle: 'long' }).format(new Date());
+  } catch {
+    return fileStamp();
+  }
+}
+
 export function exportPrompts(ctx: OptionsContext, prompts: Prompt[], format: ExportFormat): void {
   const { state } = ctx;
   const stamp = fileStamp();
+  // Files people read are written in the UI language; import reads either language back.
+  const lang = isBangla() ? 'bn' : 'en';
   switch (format) {
     case 'json':
       downloadExport({ prompts, categories: state.categories, settings: state.settings });
       break;
     case 'csv':
       downloadText(
-        promptsToCsv(prompts, state.categories, state.extras.workspaces),
+        promptsToCsv(prompts, state.categories, state.extras.workspaces, lang),
         `prompt-vault-${stamp}.csv`,
         'text/csv;charset=utf-8',
       );
       break;
     case 'markdown':
       downloadText(
-        promptsToMarkdown(prompts, state.categories),
+        promptsToMarkdown(prompts, state.categories, {
+          workspaces: state.extras.workspaces,
+          lang,
+          heading: {
+            title: 'Prompt Vault',
+            summary: t('exportFileSummary', plural('exportCount', prompts.length), exportDate()),
+          },
+          untitled: t('untitled'),
+        }),
         `prompt-vault-${stamp}.md`,
         'text/markdown;charset=utf-8',
       );
       break;
     case 'text':
-      downloadText(promptsToText(prompts), `prompt-vault-${stamp}.txt`);
+      downloadText(
+        promptsToText(prompts, { untitled: t('untitled') }),
+        `prompt-vault-${stamp}.txt`,
+      );
       break;
     case 'pack': {
       const res = buildPack(t('packDefaultName'), prompts, state.categories, state.extras.blocks);

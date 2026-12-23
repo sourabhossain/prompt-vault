@@ -1704,6 +1704,9 @@
   "exportTitle": {
     "message": "প্রম্পট এক্সপোর্ট করুন"
   },
+  "exportFileSummary": {
+    "message": "{0}, {1} তারিখে এক্সপোর্ট করা"
+  },
   "exportCount_one": {
     "message": "{0}টি প্রম্পট"
   },
