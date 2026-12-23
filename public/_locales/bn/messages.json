@@ -1624,7 +1624,7 @@
     "message": "{0}টি নির্বাচিত"
   },
   "bulkSelect": {
-    "message": "নির্বাচন করুন"
+    "message": "প্রম্পট নির্বাচন করুন"
   },
   "bulkSelectAll": {
     "message": "সব {0}টি নির্বাচন করুন"

@@ -1624,7 +1624,7 @@
     "message": "{0} selected"
   },
   "bulkSelect": {
-    "message": "Select"
+    "message": "Select prompts"
   },
   "bulkSelectAll": {
     "message": "Select all {0}"
