@@ -4,7 +4,7 @@ import '../shared/ui/rows.css';
 import './options.css';
 import { DEFAULT_SETTINGS, STORAGE_KEYS } from '../shared/constants';
 import { emptyExtras, readActiveContext, readExtras, setActiveContext } from '../shared/extras';
-import { applyDocumentLocale, t } from '../shared/i18n';
+import { applyDocumentLocale, formatNumber, t } from '../shared/i18n';
 import { clearSyncNotice, readSyncRecovery } from '../shared/localData';
 import { toast } from '../shared/ui/toast';
 import {
@@ -21,7 +21,6 @@ import { button, clear, h, selectEl } from '../shared/ui/dom';
 import {
   blockIcon,
   bracesIcon,
-  chartIcon,
   dashedCircleIcon,
   globeIcon,
   healthIcon,
@@ -51,7 +50,7 @@ import { buildWorkflows } from './workflows';
 import { buildTemplates } from './templates';
 import { buildPlayground } from './playground';
 import { buildHealth } from './healthView';
-import { buildInsights } from './insights';
+import { buildInsights, INSIGHTS_PART_ID } from './insights';
 import { buildSites } from './sites';
 import { buildPrivacy } from './privacy';
 import { setUndoHooks, undoLast } from './undo';
@@ -182,18 +181,26 @@ const ctx: OptionsContext = {
   },
 };
 
-function navItem(view: View, icon: SVGSVGElement, label: string, count?: number): HTMLElement {
+/** A sidebar link. `alsoFor` lists other views that show the same page (#insights). */
+function navItem(
+  view: View,
+  icon: SVGSVGElement,
+  label: string,
+  count?: number,
+  alsoFor: View[] = [],
+): HTMLElement {
+  const current = state.view === view || alsoFor.includes(state.view);
   const a = h(
     'a',
     {
-      class: state.view === view ? 'nav-item active' : 'nav-item',
+      class: current ? 'nav-item active' : 'nav-item',
       attrs: { href: `#${view}` },
     },
     h('span', { class: 'nav-icon', attrs: { 'aria-hidden': 'true' } }, icon),
     h('span', { class: 'nav-label', text: label }),
-    count !== undefined ? h('span', { class: 'nav-count num', text: String(count) }) : null,
+    count !== undefined ? h('span', { class: 'nav-count num', text: formatNumber(count) }) : null,
   );
-  if (state.view === view) a.setAttribute('aria-current', 'page');
+  if (current) a.setAttribute('aria-current', 'page');
   return a;
 }
 
@@ -269,8 +276,7 @@ function sidebar(): HTMLElement {
     ),
     navGroup(
       t('navGroupReview'),
-      navItem('health', healthIcon(document), t('navHealth')),
-      navItem('insights', chartIcon(document), t('navInsights')),
+      navItem('health', healthIcon(document), t('navHealthInsights'), undefined, ['insights']),
     ),
     navGroup(
       t('navGroupSetup'),
@@ -324,9 +330,8 @@ function content(): HTMLElement {
     case 'playground':
       return buildPlayground(ctx);
     case 'health':
-      return buildHealth(ctx);
     case 'insights':
-      return buildInsights(ctx);
+      return buildReview();
     case 'sites':
       return buildSites(ctx);
     case 'privacy':
@@ -340,6 +345,70 @@ function content(): HTMLElement {
     case 'about':
       return buildAbout(ctx);
   }
+}
+
+/** One page for the Health check (top) and Insights (below); #health and #insights open it. */
+function buildReview(): HTMLElement {
+  const page = h(
+    'div',
+    { class: 'review' },
+    h('header', { class: 'page-head' }, h('h1', { text: t('navHealthInsights') })),
+    buildHealth(ctx),
+    buildInsights(ctx),
+  );
+  // Each part is titled with an h2 under the page's h1, so its sections are one level lower.
+  for (const title of page.querySelectorAll('.panel-head > h2'))
+    title.replaceWith(h('h3', { text: title.textContent ?? '' }));
+  return page;
+}
+
+/**
+ * #insights opens the shared page at its Insights part, scrolled to the top. The scroll is
+ * repeated after each render until its numbers have loaded, so the part stays in place while
+ * the page grows under it.
+ */
+let pendingPart: string | null = null;
+
+function revealPart(): void {
+  if (!pendingPart) return;
+  const part = document.getElementById(pendingPart);
+  if (!part) {
+    pendingPart = null;
+    return;
+  }
+  part.scrollIntoView({ block: 'start' });
+  if (part.getAttribute('aria-busy') !== 'true') pendingPart = null;
+}
+
+/**
+ * After a view change: #insights scrolls to its part and focuses it (as other views focus
+ * #main); #health starts at the top. On page load nothing is focused, as before.
+ */
+function enterView(focus = true): void {
+  if (state.view === 'insights') {
+    pendingPart = INSIGHTS_PART_ID;
+    if (focus) document.getElementById(INSIGHTS_PART_ID)?.focus({ preventScroll: true });
+    revealPart();
+    return;
+  }
+  pendingPart = null;
+  if (state.view === 'health') window.scrollTo({ top: 0 });
+  document.getElementById('main')?.focus({ preventScroll: true });
+}
+
+/**
+ * The sidebar scrolls on short windows: bring the current page's link into view, without
+ * moving the page itself (scrollIntoView would scroll the window too).
+ */
+function revealActiveNav(): void {
+  const nav = document.querySelector<HTMLElement>('.sidebar');
+  const item = nav?.querySelector<HTMLElement>('.nav-item.active');
+  if (!nav || !item || nav.scrollHeight <= nav.clientHeight) return;
+  const top = item.getBoundingClientRect().top - nav.getBoundingClientRect().top;
+  const margin = 24;
+  if (top < margin) nav.scrollTop += top - margin;
+  else if (top + item.offsetHeight > nav.clientHeight - margin)
+    nav.scrollTop += top + item.offsetHeight - nav.clientHeight + margin;
 }
 
 // Every change re-renders the page. Two things must survive that: keyboard focus (a toggle,
@@ -366,6 +435,20 @@ function focusKey(): FocusKey | null {
 function controlLabel(el: HTMLElement): string {
   // `id` is "" (not null) when absent, so `||` rather than `??`.
   return el.getAttribute('aria-label') || el.id || (el.textContent ?? '').trim().slice(0, 60);
+}
+
+/**
+ * A focused landing spot that is not in the Tab order (#main, the Insights part): found again
+ * by id, since focusKey only tracks controls.
+ */
+function focusedLanding(): string | null {
+  const active = document.activeElement;
+  return active instanceof HTMLElement &&
+    active.id &&
+    active.getAttribute('tabindex') === '-1' &&
+    root?.contains(active)
+    ? active.id
+    : null;
 }
 
 function restoreFocus(key: FocusKey | null): void {
@@ -410,7 +493,10 @@ document.addEventListener('focusout', () => {
 function render(): void {
   renderDeferred = false;
   const focus = focusKey();
+  const landing = focusedLanding();
   const scroll = document.querySelector('.content')?.scrollTop ?? 0;
+  const navScroll = document.querySelector('.sidebar')?.scrollTop ?? 0;
+  const pageScroll = window.scrollY;
   clear(root!);
   const main = h('main', { class: 'content', attrs: { id: 'main', tabindex: '-1' } });
   if (state.warning) main.append(renderBanner(state.warning));
@@ -422,9 +508,17 @@ function render(): void {
     e.preventDefault();
     main.focus();
   });
-  root!.append(skip, sidebar(), main);
+  const nav = sidebar();
+  root!.append(skip, nav, main);
   main.scrollTop = scroll;
+  // The sidebar is rebuilt as well; it keeps its scroll position. So does the window: swapping
+  // the whole page could otherwise move it (seen on "Health and insights" when Insights
+  // refreshed and the page jumped to its end).
+  nav.scrollTop = navScroll;
+  if (window.scrollY !== pageScroll) window.scrollTo({ top: pageScroll });
   restoreFocus(focus);
+  if (landing) document.getElementById(landing)?.focus({ preventScroll: true });
+  revealPart();
 }
 
 let askingToLeave = false;
@@ -480,7 +574,8 @@ function showView(next: View): void {
   state.creating = carry;
   state.editorDirty = () => false;
   render();
-  document.getElementById('main')?.focus({ preventScroll: true });
+  enterView();
+  revealActiveNav();
 }
 
 window.addEventListener('beforeunload', (e) => {
@@ -526,7 +621,7 @@ async function showSyncNotice(): Promise<void> {
   const { notice } = await readSyncRecovery();
   if (notice.edits === 0 && notice.kept === 0) return;
   await clearSyncNotice();
-  toast(t('syncClashNotice', String(notice.edits), String(notice.kept)), {
+  toast(t('syncClashNotice', notice.edits, notice.kept), {
     tone: 'info',
     duration: 15000,
   });
@@ -548,7 +643,11 @@ async function init(): Promise<void> {
   await consumePendingDraft(ctx);
   const id = idFromHash();
   if (id) openById(id);
-  else render();
+  else {
+    render();
+    if (state.view === 'insights') enterView(false);
+  }
+  revealActiveNav();
   void showSyncNotice();
 }
 

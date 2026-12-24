@@ -350,6 +350,9 @@
   "emptyLibraryAction": {
     "message": "Create your first prompt"
   },
+  "emptyLibraryAddStarter": {
+    "message": "Add ready-made prompts"
+  },
   "emptyLibraryHint": {
     "message": "Save text you write often, then type {0} in a text box to insert it."
   },
@@ -731,6 +734,30 @@
   "tagsFilterLabel": {
     "message": "Filter by tag"
   },
+  "filterButton": {
+    "message": "Filter"
+  },
+  "filterButtonOn_one": {
+    "message": "Filter, {0} on"
+  },
+  "filterButtonOn_other": {
+    "message": "Filter, {0} on"
+  },
+  "filterPanelLabel": {
+    "message": "Filters"
+  },
+  "filterChipText": {
+    "message": "{0}: {1}"
+  },
+  "filterRemove": {
+    "message": "Remove filter {0}"
+  },
+  "filterClearAll": {
+    "message": "Clear all"
+  },
+  "filterActiveLabel": {
+    "message": "Filters on"
+  },
   "trashEmpty": {
     "message": "The trash is empty"
   },
@@ -1067,6 +1094,12 @@
   "packAdded_other": {
     "message": "{0} prompts added"
   },
+  "packNothingNew": {
+    "message": "These ready-made prompts are already in your library or its Trash."
+  },
+  "packAddFailed": {
+    "message": "Couldn't add the ready-made prompts. Try again in a moment."
+  },
   "passphraseLabel": {
     "message": "Passphrase"
   },
@@ -1210,6 +1243,9 @@
   },
   "onbStepShortcutBody": {
     "message": "Open your prompts on a web page with"
+  },
+  "onbStepShortcutUnset": {
+    "message": "Set a keyboard shortcut to open your prompts on any web page."
   },
   "onbTemplatesTitle": {
     "message": "Templates that fill themselves in"
@@ -1863,6 +1899,9 @@
   "navInsights": {
     "message": "Insights"
   },
+  "navHealthInsights": {
+    "message": "Health and insights"
+  },
   "navOrganize": {
     "message": "Categories and workspaces"
   },
@@ -2360,6 +2399,9 @@
   },
   "workflowSaved": {
     "message": "Workflow \"{0}\" saved"
+  },
+  "workflowsYours": {
+    "message": "Your workflows"
   },
   "workflowsEmpty": {
     "message": "No workflows yet"

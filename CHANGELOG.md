@@ -41,11 +41,63 @@ All notable changes to Prompt Vault. Versions follow [Semantic Versioning](https
   sizes the underline to the title, Bangla included. A prompt with no title is shown as
   "(untitled)" in both.
 - The Library button that starts bulk selection is now called "Select prompts".
+- Prompt lists (toolbar popup, side panel, options library and the in-page list) show the line
+  that tells a prompt apart. A short opening line such as "Hi {{name}}," or "প্রিয় {{নাম}},"
+  is skipped for the next one; when every line is short, the first is shown. Fill-ins read by
+  their name on a light tint (`{{length:short|long}}` reads "length"), and `{{cursor}}` and
+  the `{{#if}}` marks are left out. All lists use the same rule.
+- In those rows the category now sits on the title line, on the right. On hover or keyboard
+  focus the row buttons take its place, so they no longer cover the title. Usage and the last
+  used time get their own line only once a prompt has been used, so at Chrome's default font
+  size the 580 px popup shows at least five unused prompts with the backup reminder open.
+- The first-run checklist follows the order things happen: add prompts, insert one, pin the
+  extension, learn the shortcut. While the library is empty, "Try it right here" offers the
+  ready-made prompts too; once they are added, that button goes and focus moves to the
+  practice box. Without a keyboard shortcut, the last step asks you to set one instead of
+  reading "with not set".
+- An empty toolbar popup leads with "Add ready-made prompts", with "Create your first prompt"
+  beside it. Adding runs once however often the button is clicked, says so if it fails, and
+  says so when the prompts are already in the library or its Trash.
+- Template cards have two buttons on one line, "Add to library" and "Preview", in Bangla too.
+  "Customize first" now appears under the template text once Preview is open.
+- The Library shows the search box, the sort menu, "Filter" and "Select prompts" at the top.
+  Category, collection, workspace (when you have workspaces) and tag filters, and Save search
+  or Delete saved search, are in the Filter panel. The Filter button shows how many filters
+  are on, and each one shows as a chip above the list that one click removes, with "Clear
+  all" beside them. Escape closes the panel and returns focus to Filter. With the panel open
+  on a short window or at a large font, the top of the list scrolls on its own so the list
+  stays in view.
+- Health check and Insights are one page, "Health and insights", with the Health check first
+  and Insights below it, and one link in the sidebar. Links to `#health` and `#insights` still
+  work; `#insights` opens the page at Insights. Insights keeps its numbers on screen while
+  they refresh, so changing the Health check filter does not make the page jump.
+- The sidebar keeps its scroll position when the page updates, keeps the current page's link
+  in view, and on a short window shows a soft band at the edge where more links are out of
+  sight.
 
 ### Fixed
 
 - Bulk "Add tag" kept a typed `#`: a tag entered as `#urgent` was saved as `#urgent`, shown as
   `##urgent`, and "Remove tag" could not remove it. Both buttons now ignore leading `#` signs.
+- The editor's highlights drifted a little further from the text on every line (about 25 px by
+  line 40), because the text box used a line height of 1.55 and the highlight layer 1.6. Both
+  now use the same line height; other text boxes are unchanged.
+- In Bangla, the sidebar counts, workflow step numbers, the result count in the in-page list,
+  the on-device model download percentage and the sync notice now use Bangla digits. Exported
+  files and stored data keep their numbers as they were.
+- In Bangla, the built-in category shows as "সাধারণ" instead of "General" in the editor, the
+  library, the popup, Insights, Sites and Organize. Only the shown name changes: the stored
+  name stays, and a name you gave it yourself is shown as you wrote it.
+- Options pages have the same space under every page title. Insights has room between its
+  tiles and the divider below them. The Templates search and cards line up with the title.
+  The dividers on Sites and shortcuts are all full width, and the site box is wide enough for
+  its placeholder. The Library's "Select prompts" button is as tall as the menus beside it, at
+  any density and font size.
+- A tag filter left on in the Library also narrowed the Trash, with nothing there to show it
+  or turn it off. It now shows in the Trash as a chip that removes it.
+- An empty Workflows page now offers "New workflow" in the empty state and no longer shows
+  "Workflows" twice; with workflows, the list is titled "Your workflows". After "New
+  workflow", focus moves to the new workflow's name.
 
 ### Security
 

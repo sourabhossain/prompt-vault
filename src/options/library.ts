@@ -1,5 +1,6 @@
+import { categoryDisplayName } from '../shared/categoryName';
 import { TRASH_RETENTION_DAYS } from '../shared/constants';
-import { isBangla, plural, t } from '../shared/i18n';
+import { formatNumber, isBangla, plural, t } from '../shared/i18n';
 import { encodeShareCode } from '../shared/importExport';
 import { pushRecentSearch, readHistory, readRecentSearches } from '../shared/localData';
 import {
@@ -39,7 +40,7 @@ import { confirmDialog } from '../shared/ui/dialog';
 import { button, h, selectEl } from '../shared/ui/dom';
 import { actionButton, guarded } from '../shared/ui/actions';
 import { renderEditor, type EditorSaveData } from '../shared/ui/editor';
-import { plusIcon, searchIcon } from '../shared/ui/icons';
+import { closeIcon, plusIcon, searchIcon } from '../shared/ui/icons';
 import {
   appendRows,
   enableRovingFocus,
@@ -79,7 +80,8 @@ function history_replace(hash: string): void {
 }
 
 function categoryName(ctx: OptionsContext, id: string): string {
-  return ctx.state.categories.find((c) => c.id === id)?.name ?? t('categoryGeneral');
+  const category = ctx.state.categories.find((c) => c.id === id);
+  return category ? categoryDisplayName(category) : t('categoryGeneral');
 }
 
 function brokenIds(ctx: OptionsContext): Set<string> {
@@ -227,7 +229,7 @@ function tagChips(ctx: OptionsContext): HTMLElement | null {
   if (active && counts.has(active) && !top.some(([tag]) => tag === active))
     top.push([active, counts.get(active) ?? 0]);
   const wrap = h('div', {
-    class: 'chips',
+    class: 'chips tag-filter',
     attrs: { role: 'group', 'aria-label': t('tagsFilterLabel') },
   });
   for (const [tag] of top) {
@@ -299,6 +301,8 @@ function listPane(ctx: OptionsContext): HTMLElement {
     }
   });
 
+  // Top row: sort, Filter and Select. Category, collection, workspace and tag live in the
+  // Filter panel; each filter that is on shows as a chip above the list, one click to remove.
   const controls = h('div', { class: 'controls' });
   if (state.view !== 'trash') {
     const sort = selectEl(
@@ -317,36 +321,165 @@ function listPane(ctx: OptionsContext): HTMLElement {
     sort.setAttribute('aria-label', t('sortLabel'));
     controls.append(sort);
   }
+
+  const on = activeFilters(ctx);
+  const panel = filterPanel(ctx);
+  const toggle = button(t('filterButton'), {
+    class: 'btn tiny filter-toggle',
+    onClick: () => setOpen(!filterOpen),
+  });
+  toggle.id = FILTER_TOGGLE_ID;
+  toggle.setAttribute('aria-controls', panel.id);
+  if (on.length > 0) {
+    toggle.append(
+      h('span', {
+        class: 'filter-count',
+        text: formatNumber(on.length),
+        attrs: { 'aria-hidden': 'true' },
+      }),
+    );
+    toggle.setAttribute('aria-label', plural('filterButtonOn', on.length));
+  }
+  const setOpen = (open: boolean): void => {
+    filterOpen = open;
+    panel.hidden = !open;
+    toggle.setAttribute('aria-expanded', String(open));
+  };
+  setOpen(filterOpen);
+  // Escape closes the panel and hands focus back to the button, unless it only closes an open
+  // menu inside the panel.
+  const closeOnEscape = (e: KeyboardEvent): void => {
+    if (e.key !== 'Escape' || !filterOpen || e.isComposing || fromOpenMenu(e.target)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    setOpen(false);
+    toggle.focus();
+  };
+  panel.addEventListener('keydown', closeOnEscape);
+  toggle.addEventListener('keydown', closeOnEscape);
+
+  const selectToggle = button(state.selecting ? t('bulkDone') : t('bulkSelect'), {
+    class: 'btn tiny',
+    onClick: () => {
+      state.selecting = !state.selecting;
+      state.selection.clear();
+      ctx.render();
+    },
+  });
+  selectToggle.setAttribute('aria-pressed', String(state.selecting));
+  controls.append(toggle, selectToggle);
+
+  fill();
+  return h(
+    'section',
+    { class: 'list-pane', attrs: { 'aria-label': t('listAriaLabel') } },
+    h(
+      'div',
+      { class: 'list-head' },
+      h(
+        'div',
+        { class: 'search-wrap' },
+        h('span', { class: 'search-icon', attrs: { 'aria-hidden': 'true' } }, searchIcon(document)),
+        search,
+        recentList,
+      ),
+      controls,
+      panel,
+      filterChips(ctx, on),
+      bulkHost,
+    ),
+    results,
+  );
+}
+
+const FILTER_TOGGLE_ID = 'pv-filter-toggle';
+/** The Filter panel stays open across re-renders until the user closes it. */
+let filterOpen = false;
+
+/** The key came from inside an open dropdown list (customizable select). */
+function fromOpenMenu(target: EventTarget | null): boolean {
+  if (!(target instanceof Element)) return false;
+  // Options only take focus while the list is open.
+  if (target.closest('option')) return true;
+  const select = target.closest('select');
+  if (!select) return false;
+  try {
+    return select.matches(':open');
+  } catch {
+    return false; // Chrome without :open: the native list never sends keys to the page
+  }
+}
+
+interface ActiveFilter {
+  text: string;
+  clear: () => void;
+}
+
+/** The filters that narrow the list in this view, as chips label them. */
+function activeFilters(ctx: OptionsContext): ActiveFilter[] {
+  const { state } = ctx;
+  const out: ActiveFilter[] = [];
+  const chip = (label: string, value: string, clear: () => void): void => {
+    out.push({ text: t('filterChipText', label, value), clear });
+  };
+  if (state.categoryFilter !== 'all')
+    chip(t('categoryLabel'), categoryName(ctx, state.categoryFilter), () => {
+      state.categoryFilter = 'all';
+    });
+  if (state.view !== 'trash' && state.collection !== 'all') {
+    const saved = state.collection.startsWith('saved:')
+      ? state.extras.savedSearches.find((x) => `saved:${x.id}` === state.collection)
+      : undefined;
+    const value = saved
+      ? t('collectionSaved', saved.name)
+      : collectionLabel(state.collection as SmartCollection);
+    chip(t('collectionLabel'), value, () => {
+      state.collection = 'all';
+    });
+  }
+  if (state.workspaceFilter !== 'all') {
+    const ws = state.workspaceFilter;
+    const value =
+      ws === 'none'
+        ? t('workspaceNone')
+        : (state.extras.workspaces.find((w) => w.id === ws)?.name ?? ws);
+    chip(t('workspaceFilterLabel'), value, () => {
+      state.workspaceFilter = 'all';
+    });
+  }
+  if (state.tagFilter)
+    chip(t('editorTags'), `#${state.tagFilter}`, () => {
+      state.tagFilter = null;
+    });
+  return out;
+}
+
+/** One labelled menu in the Filter panel. */
+function filterField(label: string, id: string, control: HTMLElement): HTMLElement {
+  control.id = id;
+  return h(
+    'div',
+    { class: 'filter-field' },
+    h('label', { class: 'filter-label', text: label, attrs: { for: id } }),
+    control,
+  );
+}
+
+function filterPanel(ctx: OptionsContext): HTMLElement {
+  const { state } = ctx;
+  const fields = h('div', { class: 'filter-fields' });
   const category = selectEl(
     [
       { value: 'all', label: t('categoryAll') },
-      ...state.categories.map((c) => ({ value: c.id, label: c.name })),
+      ...state.categories.map((c) => ({ value: c.id, label: categoryDisplayName(c) })),
     ],
     state.categoryFilter,
     (v) => {
       state.categoryFilter = v;
-      fill();
+      ctx.render();
     },
   );
-  category.setAttribute('aria-label', t('categoryLabel'));
-  controls.append(category);
-
-  if (state.extras.workspaces.length > 0) {
-    const ws = selectEl(
-      [
-        { value: 'all', label: t('workspaceAll') },
-        { value: 'none', label: t('workspaceNone') },
-        ...state.extras.workspaces.map((w) => ({ value: w.id, label: w.name })),
-      ],
-      state.workspaceFilter,
-      (v) => {
-        state.workspaceFilter = v;
-        fill();
-      },
-    );
-    ws.setAttribute('aria-label', t('workspaceFilterLabel'));
-    controls.append(ws);
-  }
+  fields.append(filterField(t('categoryLabel'), 'pv-filter-category', category));
 
   if (state.view !== 'trash') {
     const col = selectEl(
@@ -364,106 +497,165 @@ function listPane(ctx: OptionsContext): HTMLElement {
         ctx.render();
       },
     );
-    col.setAttribute('aria-label', t('collectionLabel'));
-    controls.append(col);
-    if (state.collection.startsWith('saved:')) {
-      controls.append(
-        actionButton(t('savedSearchDelete'), {
-          class: 'btn tiny',
-          run: async () => {
-            const id = state.collection.slice(6);
-            let removed: (typeof state.extras.savedSearches)[number] | undefined;
-            await mutateExtras((x) => {
-              removed = x.savedSearches.find((s) => s.id === id);
-              x.savedSearches = x.savedSearches.filter((s) => s.id !== id);
-              return { value: null };
-            });
-            state.collection = 'all';
-            await ctx.reload();
-            ctx.render();
-            if (removed) {
-              const back = removed;
-              void offerUndo(t('savedSearchDeleted', back.name), {
-                kind: 'saved-search',
-                search: back,
-              });
-            }
-          },
-        }),
-      );
-    } else if (
-      state.query.trim() !== '' ||
-      state.categoryFilter !== 'all' ||
-      state.tagFilter ||
-      state.workspaceFilter !== 'all'
-    ) {
-      controls.append(
-        actionButton(t('savedSearchSave'), {
-          class: 'btn tiny',
-          run: async () => {
-            const name = (state.query.trim() || state.tagFilter || t('savedSearchDefault')).slice(
-              0,
-              60,
-            );
-            const id = newId();
-            await mutateExtras((x) => {
-              x.savedSearches.push({
-                id,
-                name,
-                query: state.query.trim(),
-                ...(state.categoryFilter !== 'all' ? { category: state.categoryFilter } : {}),
-                ...(state.tagFilter ? { tag: state.tagFilter } : {}),
-                ...(state.workspaceFilter !== 'all' && state.workspaceFilter !== 'none'
-                  ? { workspace: state.workspaceFilter }
-                  : {}),
-                createdAt: Date.now(),
-              });
-              return { value: null };
-            });
-            state.collection = `saved:${id}`;
-            state.query = '';
-            state.categoryFilter = 'all';
-            state.tagFilter = null;
-            state.workspaceFilter = 'all';
-            await ctx.reload();
-            ctx.render();
-            toast(t('savedSearchSaved', name), { tone: 'ok' });
-          },
-        }),
-      );
-    }
+    fields.append(filterField(t('collectionLabel'), 'pv-filter-collection', col));
   }
 
-  const selectToggle = button(state.selecting ? t('bulkDone') : t('bulkSelect'), {
-    class: 'btn tiny',
-    onClick: () => {
-      state.selecting = !state.selecting;
-      state.selection.clear();
-      ctx.render();
-    },
-  });
-  selectToggle.setAttribute('aria-pressed', String(state.selecting));
-  controls.append(selectToggle);
+  if (state.extras.workspaces.length > 0) {
+    const ws = selectEl(
+      [
+        { value: 'all', label: t('workspaceAll') },
+        { value: 'none', label: t('workspaceNone') },
+        ...state.extras.workspaces.map((w) => ({ value: w.id, label: w.name })),
+      ],
+      state.workspaceFilter,
+      (v) => {
+        state.workspaceFilter = v;
+        ctx.render();
+      },
+    );
+    fields.append(filterField(t('workspaceFilterLabel'), 'pv-filter-workspace', ws));
+  }
 
-  fill();
-  return h(
-    'section',
-    { class: 'list-pane', attrs: { 'aria-label': t('listAriaLabel') } },
-    h(
-      'div',
-      { class: 'list-head' },
+  const tags = state.view === 'trash' ? null : tagChips(ctx);
+  if (tags) {
+    fields.append(
       h(
         'div',
-        { class: 'search-wrap' },
-        h('span', { class: 'search-icon', attrs: { 'aria-hidden': 'true' } }, searchIcon(document)),
-        search,
-        recentList,
+        { class: 'filter-field wide' },
+        h('span', {
+          class: 'filter-label',
+          text: t('editorTags'),
+          attrs: { 'aria-hidden': 'true' },
+        }),
+        tags,
       ),
-      controls,
-      state.view === 'trash' ? null : tagChips(ctx),
-      bulkHost,
-    ),
-    results,
+    );
+  }
+
+  return h(
+    'div',
+    {
+      class: 'filter-panel',
+      attrs: { id: 'pv-filter-panel', role: 'group', 'aria-label': t('filterPanelLabel') },
+    },
+    fields,
+    savedSearchAction(ctx),
+  );
+}
+
+/** Save the current filters as a search, or delete the saved search being shown. */
+function savedSearchAction(ctx: OptionsContext): HTMLElement | null {
+  const { state } = ctx;
+  if (state.view === 'trash') return null;
+  if (state.collection.startsWith('saved:')) {
+    return h(
+      'div',
+      { class: 'filter-actions' },
+      actionButton(t('savedSearchDelete'), {
+        class: 'btn tiny',
+        run: async () => {
+          const id = state.collection.slice(6);
+          let removed: (typeof state.extras.savedSearches)[number] | undefined;
+          await mutateExtras((x) => {
+            removed = x.savedSearches.find((s) => s.id === id);
+            x.savedSearches = x.savedSearches.filter((s) => s.id !== id);
+            return { value: null };
+          });
+          state.collection = 'all';
+          await ctx.reload();
+          ctx.render();
+          if (removed) {
+            const back = removed;
+            void offerUndo(t('savedSearchDeleted', back.name), {
+              kind: 'saved-search',
+              search: back,
+            });
+          }
+        },
+      }),
+    );
+  }
+  if (
+    state.query.trim() === '' &&
+    state.categoryFilter === 'all' &&
+    !state.tagFilter &&
+    state.workspaceFilter === 'all'
+  )
+    return null;
+  return h(
+    'div',
+    { class: 'filter-actions' },
+    actionButton(t('savedSearchSave'), {
+      class: 'btn tiny',
+      run: async () => {
+        const name = (state.query.trim() || state.tagFilter || t('savedSearchDefault')).slice(
+          0,
+          60,
+        );
+        const id = newId();
+        await mutateExtras((x) => {
+          x.savedSearches.push({
+            id,
+            name,
+            query: state.query.trim(),
+            ...(state.categoryFilter !== 'all' ? { category: state.categoryFilter } : {}),
+            ...(state.tagFilter ? { tag: state.tagFilter } : {}),
+            ...(state.workspaceFilter !== 'all' && state.workspaceFilter !== 'none'
+              ? { workspace: state.workspaceFilter }
+              : {}),
+            createdAt: Date.now(),
+          });
+          return { value: null };
+        });
+        state.collection = `saved:${id}`;
+        state.query = '';
+        state.categoryFilter = 'all';
+        state.tagFilter = null;
+        state.workspaceFilter = 'all';
+        await ctx.reload();
+        ctx.render();
+        toast(t('savedSearchSaved', name), { tone: 'ok' });
+      },
+    }),
+  );
+}
+
+/** A chip per filter that is on, each removable in one click, then "Clear all". */
+function filterChips(ctx: OptionsContext, on: ActiveFilter[]): HTMLElement | null {
+  if (on.length === 0) return null;
+  const toggle = (): HTMLElement | null => document.getElementById(FILTER_TOGGLE_ID);
+  const chips = on.map((f, i) => {
+    const chip = h(
+      'button',
+      {
+        class: 'chip filter-chip',
+        attrs: { type: 'button', 'aria-label': t('filterRemove', f.text) },
+      },
+      h('span', { text: f.text }),
+      closeIcon(document),
+    );
+    chip.addEventListener('click', () => {
+      f.clear();
+      ctx.render();
+      // The chip is gone: focus the one that took its place, or the Filter button.
+      const left = [...document.querySelectorAll<HTMLElement>('.filter-chip')];
+      (left[Math.min(i, left.length - 1)] ?? toggle())?.focus();
+    });
+    return chip;
+  });
+  const clearAll = button(t('filterClearAll'), {
+    class: 'btn tiny ghost',
+    onClick: () => {
+      for (const f of on) f.clear();
+      ctx.render();
+      toggle()?.focus();
+    },
+  });
+  return h(
+    'div',
+    { class: 'filter-chips', attrs: { role: 'group', 'aria-label': t('filterActiveLabel') } },
+    ...chips,
+    clearAll,
   );
 }
 
@@ -551,7 +743,7 @@ function bulkBar(ctx: OptionsContext, refill: () => void): HTMLElement | null {
   const moveCat = selectEl(
     [
       { value: '', label: t('bulkMoveCategory') },
-      ...state.categories.map((c) => ({ value: c.id, label: c.name })),
+      ...state.categories.map((c) => ({ value: c.id, label: categoryDisplayName(c) })),
     ],
     '',
     (v) => {

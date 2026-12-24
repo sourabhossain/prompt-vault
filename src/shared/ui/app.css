@@ -690,8 +690,17 @@ button.chip[aria-pressed='true'] {
   max-width: 300px;
 }
 
-.empty .btn {
+/* One call to action, or a row of them (primary first) that wraps on a narrow surface. */
+.empty > .btn,
+.empty-actions {
   margin-top: var(--pv-space-2);
+}
+
+.empty-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--pv-space-2);
 }
 
 /* --- Dialog -------------------------------------------------------------------------------- */
@@ -780,12 +789,15 @@ button.chip[aria-pressed='true'] {
 }
 
 /* Template-aware body: the backdrop renders highlight marks BEHIND a textarea whose
-   background is transparent; both share identical metrics so marks line up with text. */
+   background is transparent; both share identical metrics so marks line up with text.
+   Both rules name textarea.body-input: that matches textarea.input's weight (and comes
+   later), so the shared line height wins over the 1.55 every other text box uses, and the
+   text box's own border color still wins over the shared transparent border. */
 .body-wrap {
   position: relative;
 }
 
-.body-input,
+textarea.body-input,
 .body-backdrop {
   font-family: var(--pv-font);
   font-size: var(--pv-fs-body);
@@ -800,7 +812,7 @@ button.chip[aria-pressed='true'] {
   font-variant-ligatures: none;
 }
 
-.body-input {
+textarea.body-input {
   position: relative;
   z-index: 1;
   display: block;

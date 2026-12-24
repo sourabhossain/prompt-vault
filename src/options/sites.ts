@@ -1,3 +1,4 @@
+import { categoryDisplayName } from '../shared/categoryName';
 import { cleanSiteRule, EXTRAS_LIMITS, mutateExtras } from '../shared/extras';
 import { plural, t } from '../shared/i18n';
 import { shortcutKey } from '../shared/shortcut';
@@ -83,7 +84,7 @@ function ruleRow(ctx: OptionsContext, r: SiteRule): HTMLElement {
   const cat = selectEl(
     [
       { value: '', label: t('siteNoCategory') },
-      ...state.categories.map((c) => ({ value: c.id, label: c.name })),
+      ...state.categories.map((c) => ({ value: c.id, label: categoryDisplayName(c) })),
     ],
     r.categories?.[0] ?? '',
     (v) => update({ categories: v ? [v] : undefined }),
@@ -156,7 +157,7 @@ function shortcutsReference(ctx: OptionsContext): HTMLElement {
     );
   return h(
     'div',
-    { class: 'stack' },
+    {},
     section(
       t('shortcutsCommands'),
       t('shortcutsCommandsHelp'),
@@ -241,7 +242,11 @@ export function buildSites(ctx: OptionsContext): HTMLElement {
     section(
       t('sitesTitle'),
       t('sitesHelp'),
-      h('div', { class: 'row gap' }, host, button(t('siteAdd'), { class: 'btn', onClick: add })),
+      h(
+        'div',
+        { class: 'host-list' },
+        h('div', { class: 'row gap' }, host, button(t('siteAdd'), { class: 'btn', onClick: add })),
+      ),
       rules.length > 0
         ? h(
             'div',

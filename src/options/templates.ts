@@ -36,19 +36,43 @@ function categoryFor(ctx: OptionsContext, tpl: PromptTemplate): string {
 
 function card(ctx: OptionsContext, tpl: PromptTemplate, have: Set<string>): HTMLElement {
   const added = have.has(normalizeForCompare(tpl.body));
-  const body = h('pre', { class: 'tpl-body', text: tpl.body });
-  body.hidden = !open.has(tpl.id);
+  // The card carries two actions, "Add to library" and "Preview". "Customize first" sits in the
+  // preview, under the text, for when the user wants to change it before saving.
+  const customize = button(t('tplCustomize'), {
+    class: 'btn tiny',
+    onClick: () => {
+      const s = ctx.state;
+      s.selectedId = null;
+      s.creating = true;
+      s.initial = {
+        title: tpl.title,
+        body: tpl.body,
+        tags: tpl.tags,
+        category: categoryFor(ctx, tpl),
+      };
+      s.editorDirty = () => false;
+      ctx.navigate('library');
+    },
+  });
+  const preview = h(
+    'div',
+    { class: 'tpl-preview', attrs: { id: `tpl-preview-${tpl.id}` } },
+    h('pre', { class: 'tpl-body', text: tpl.body }),
+    h('div', { class: 'tpl-customize' }, customize),
+  );
+  preview.hidden = !open.has(tpl.id);
   const toggleBtn = button(open.has(tpl.id) ? t('tplHide') : t('tplPreview'), {
     class: 'btn tiny',
     onClick: () => {
       if (open.has(tpl.id)) open.delete(tpl.id);
       else open.add(tpl.id);
-      body.hidden = !open.has(tpl.id);
+      preview.hidden = !open.has(tpl.id);
       toggleBtn.textContent = open.has(tpl.id) ? t('tplHide') : t('tplPreview');
       toggleBtn.setAttribute('aria-expanded', String(open.has(tpl.id)));
     },
   });
   toggleBtn.setAttribute('aria-expanded', String(open.has(tpl.id)));
+  toggleBtn.setAttribute('aria-controls', preview.id);
   return h(
     'li',
     { class: 'tpl-card', attrs: { lang: tpl.lang } },
@@ -68,11 +92,10 @@ function card(ctx: OptionsContext, tpl: PromptTemplate, have: Set<string>): HTML
       { class: 'chips' },
       ...tpl.tags.map((tg) => h('span', { class: 'chip', text: `#${tg}` })),
     ),
-    body,
+    preview,
     h(
       'div',
-      { class: 'row gap' },
-      toggleBtn,
+      { class: 'tpl-actions' },
       added
         ? h('span', { class: 'badge ok', text: t('tplAdded') })
         : actionButton(t('tplAdd'), {
@@ -95,22 +118,7 @@ function card(ctx: OptionsContext, tpl: PromptTemplate, have: Set<string>): HTML
               });
             },
           }),
-      button(t('tplCustomize'), {
-        class: 'btn tiny',
-        onClick: () => {
-          const s = ctx.state;
-          s.selectedId = null;
-          s.creating = true;
-          s.initial = {
-            title: tpl.title,
-            body: tpl.body,
-            tags: tpl.tags,
-            category: categoryFor(ctx, tpl),
-          };
-          s.editorDirty = () => false;
-          ctx.navigate('library');
-        },
-      }),
+      toggleBtn,
     ),
   );
 }
@@ -118,7 +126,7 @@ function card(ctx: OptionsContext, tpl: PromptTemplate, have: Set<string>): HTML
 export function buildTemplates(ctx: OptionsContext): HTMLElement {
   lang ??= isBangla() ? 'bn' : 'en';
   const have = new Set(ctx.state.all.filter(isActive).map((p) => normalizeForCompare(p.body)));
-  const results = h('div', { class: 'results-host' });
+  const results = h('div', { class: 'tpl-results' });
   const count = h('p', { class: 'subtle', attrs: { role: 'status' } });
   const fill = (): void => {
     const list = templatesFor(lang!, category, query);
@@ -179,7 +187,7 @@ export function buildTemplates(ctx: OptionsContext): HTMLElement {
     h('p', { class: 'subtle', text: t('tplIntro') }),
     h(
       'div',
-      { class: 'list-head' },
+      { class: 'tpl-tools' },
       h(
         'div',
         { class: 'search-wrap' },

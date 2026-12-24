@@ -206,8 +206,10 @@ export interface PromptVersion {
 export interface PromptSummary {
   id: string;
   title: string;
-  /** First non-empty line of the body, trimmed and truncated. */
+  /** One line of the body that describes the prompt, with fill-ins by name (see preview.ts). */
   preview: string;
+  /** Where each fill-in name sits in `preview`: [start, end) indexes, for a lighter style. */
+  previewVars?: Array<[number, number]>;
   pinned: boolean;
   category: string;
   shortcut?: string;

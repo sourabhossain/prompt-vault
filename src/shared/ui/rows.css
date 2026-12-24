@@ -1,7 +1,7 @@
 /* Shared prompt-list row anatomy for the toolbar popup AND the options page. Uses the design
    tokens directly (--pv-*) so it is self-contained regardless of each page's local aliases.
    Rows are borderless and inset; structure comes from type weight and spacing, not lines.
-   Actions are hidden at rest and revealed on hover OR keyboard focus-within. */
+   Actions are hidden at rest and take the category's place on hover OR keyboard focus-within. */
 
 .results {
   display: flex;
@@ -31,10 +31,8 @@
   contain-intrinsic-size: auto 76px;
 }
 
-/* Line 1: title (+ pinned, shortcut, device-only). The action cluster overlays the right on
-   hover/focus, so it is the positioning context and the title keeps the full row width. */
+/* Line 1: title (+ pinned, shortcut, device-only) on the left, the category on the right. */
 .row-head {
-  position: relative;
   display: flex;
   align-items: center;
   gap: var(--pv-space-2);
@@ -70,8 +68,8 @@
   height: 13px;
 }
 
-/* A fixed right gap only. It must NOT grow (a flexible spacer would split the row with the
-   title and truncate it early); the title's flex:1 fills the rest. */
+/* Trash rows: a fixed gap before their buttons. It must NOT grow (a flexible spacer would split
+   the row with the title and truncate it early); the title's flex:1 fills the rest. */
 .row-spacer {
   flex: 0 0 var(--pv-space-2);
 }
@@ -87,7 +85,35 @@
   text-overflow: ellipsis;
 }
 
-/* Line 3: quiet meta. Category on the left, recency on the right; no separators needed. */
+/* Fill-ins in the preview read by name, on a light tint, like the editor's highlight. A selected
+   row can itself be tinted, so there the name keeps a thin outline. Inline-block: where the line
+   is cut, the ellipsis hides a name whole instead of leaving a sliver of its tint. */
+.preview-var {
+  display: inline-block;
+  padding: 0 3px;
+  border-radius: 4px;
+  background: var(--pv-accent-tint);
+}
+
+.card.selected .preview-var {
+  box-shadow: inset 0 0 0 1px var(--pv-accent-line);
+}
+
+/* Right end of line 1: the category at rest. The action cluster sits here too: out of the flow
+   and invisible at rest (still in the Tab order), then in the flow in the category's place on
+   hover or keyboard focus, so the title gives up exactly the room the buttons need and is never
+   covered. A long category name is cut with an ellipsis before it can crowd out the title. */
+.row-end {
+  position: relative;
+  flex: 0 1 auto;
+  max-width: 35%;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+/* Line 3 (used prompts only): usage on the left, recency on the right; no separators needed. */
 .row-meta {
   display: flex;
   align-items: center;
@@ -104,9 +130,15 @@
   align-items: center;
   gap: 6px;
   min-width: 0;
+  font-size: var(--pv-fs-meta);
+  color: var(--pv-fg-muted);
+  white-space: nowrap;
+}
+
+.meta-cat-name {
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
-  color: var(--pv-fg-muted);
 }
 
 .cat-dot {
@@ -125,43 +157,52 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Action cluster: absolutely overlaid on the row's right so it reserves NO layout at rest
-   (the title gets the full width). Hidden until the row is hovered or keyboard-focused, then
-   it fades in over the right side. A short gradient masks any truncated title beneath it. */
+/* Action cluster (see .row-end). The negative block margin keeps line 1 at its resting height
+   when the 28px buttons come in, so the list never jumps; the right margin lines the icons up
+   optically with the row's edge. */
 .row-actions {
   position: absolute;
-  top: -2px;
-  right: -4px;
-  bottom: -2px;
+  right: 0;
   display: flex;
   align-items: center;
   gap: 1px;
-  padding-left: var(--pv-space-5);
-  background: linear-gradient(
-    to right,
-    transparent,
-    var(--pv-row-bg, var(--pv-bg)) var(--pv-space-4)
-  );
+  margin-block: -3px;
+  margin-right: -4px;
   opacity: 0;
-  transform: translateX(4px);
   pointer-events: none;
-  transition:
-    opacity var(--pv-dur-fast) var(--pv-ease),
-    transform var(--pv-dur) var(--pv-ease);
+  transition: opacity var(--pv-dur-fast) var(--pv-ease);
+}
+
+.card:hover .row-end,
+.card:focus-within .row-end {
+  flex: none;
+  max-width: none;
+}
+
+.card:hover .meta-cat,
+.card:focus-within .meta-cat {
+  display: none;
 }
 
 .card:hover .row-actions,
 .card:focus-within .row-actions {
+  position: static;
   opacity: 1;
-  transform: none;
   pointer-events: auto;
 }
 
 /* Touch screens have no hover: keep the actions on the selected row reachable. */
 @media (hover: none) {
+  .card.selected .row-end {
+    flex: none;
+    max-width: none;
+  }
+  .card.selected .meta-cat {
+    display: none;
+  }
   .card.selected .row-actions {
+    position: static;
     opacity: 1;
-    transform: none;
     pointer-events: auto;
   }
 }

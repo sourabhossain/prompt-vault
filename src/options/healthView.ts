@@ -13,6 +13,8 @@ import type { OptionsContext } from './context';
 
 let show: 'all' | 'error' = 'all';
 
+export const HEALTH_PART_ID = 'pv-health';
+
 function issueList(issues: HealthIssue[]): HTMLElement {
   return h(
     'ul',
@@ -32,6 +34,7 @@ function issueList(issues: HealthIssue[]): HTMLElement {
   );
 }
 
+/** The Health part of the "Health and insights" page (main.ts adds the page title above it). */
 export function buildHealth(ctx: OptionsContext): HTMLElement {
   const { state } = ctx;
   const variables = profileValues({ extras: state.extras, active: state.active });
@@ -79,12 +82,12 @@ export function buildHealth(ctx: OptionsContext): HTMLElement {
   filter.setAttribute('aria-label', t('healthShow'));
   const clean = promptRows.length === 0 && blockRows.length === 0 && workflowRows.length === 0;
   return h(
-    'div',
-    { class: 'health' },
+    'section',
+    { class: 'health review-part', attrs: { id: HEALTH_PART_ID } },
     h(
       'header',
-      { class: 'page-head' },
-      h('h1', { text: t('navHealth') }),
+      { class: 'part-head' },
+      h('h2', { text: t('navHealth') }),
       h('span', { class: 'grow' }),
       filter,
     ),

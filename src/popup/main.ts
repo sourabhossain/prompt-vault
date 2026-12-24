@@ -3,6 +3,7 @@ import '../shared/ui/controls.css';
 import '../shared/ui/rows.css';
 import './popup.css';
 import { openCaptureWindow } from '../background/captureWindow';
+import { categoryDisplayName } from '../shared/categoryName';
 import { DEFAULT_SETTINGS, RATE_PROMPT_AFTER_INSERTS, STORAGE_KEYS } from '../shared/constants';
 import { cleanSiteRule, mutateExtras } from '../shared/extras';
 import { loadResolveEnv, resolvePrompt, siteRuleFor, type ResolveEnv } from '../shared/resolve';
@@ -60,6 +61,7 @@ import {
 import { syncPill, warningText, warningTone } from '../shared/ui/status';
 import { toast } from '../shared/ui/toast';
 import { guarded } from '../shared/ui/actions';
+import { starterPackButton } from '../shared/ui/starterPack';
 import { applyAppearance, injectTokens } from '../shared/ui/tokens';
 import { shortcutKey } from '../shared/shortcut';
 import { fillCopyDialog } from './fillCopy';
@@ -140,7 +142,8 @@ function noteWarning(warning?: StorageWarning): void {
 }
 
 function categoryName(id: string): string {
-  return state.categories.find((c) => c.id === id)?.name ?? t('categoryGeneral');
+  const category = state.categories.find((c) => c.id === id);
+  return category ? categoryDisplayName(category) : t('categoryGeneral');
 }
 
 function visible(): Array<{ prompt: Prompt; titleMatches?: number[] }> {
@@ -336,13 +339,26 @@ function updateResults(): void {
   const rows = visible();
   if (rows.length === 0) {
     if (state.prompts.length === 0) {
+      // A new library starts fastest from the ready-made prompts; writing one's own comes second.
+      const addPack = starterPackButton(
+        t('emptyLibraryAddStarter'),
+        'btn primary',
+        (res) =>
+          void (async () => {
+            noteWarning(res.warning);
+            await reload();
+            renderIfListing();
+          })(),
+      );
       resultsHost.append(
         renderEmpty(
           t('emptyLibraryTitle'),
-          button(t('emptyLibraryAction'), {
-            class: 'btn primary',
-            onClick: () => openEditor(null),
-          }),
+          h(
+            'div',
+            { class: 'empty-actions' },
+            addPack,
+            button(t('emptyLibraryAction'), { class: 'btn', onClick: () => openEditor(null) }),
+          ),
           t('emptyLibraryHint', state.settings.triggerSequence),
         ),
       );
@@ -790,7 +806,7 @@ function buildListView(): HTMLElement {
   const categorySelect = selectEl(
     [
       { value: 'all', label: t('categoryAll') },
-      ...state.categories.map((c) => ({ value: c.id, label: c.name })),
+      ...state.categories.map((c) => ({ value: c.id, label: categoryDisplayName(c) })),
     ],
     state.categoryFilter,
     (v) => {

@@ -1,3 +1,4 @@
+import { categoryDisplayName } from '../shared/categoryName';
 import { DEFAULT_FOCUS_ICON_ALLOWLIST, DEFAULT_CATEGORY } from '../shared/constants';
 import { plural, t } from '../shared/i18n';
 import { clearLastValues } from '../shared/localData';
@@ -421,22 +422,24 @@ export function buildCategories(ctx: OptionsContext): HTMLElement {
   });
 
   const rows = state.categories.map((c) => {
+    // The field starts from the name people see; leaving it unchanged renames nothing.
+    const shown = categoryDisplayName(c);
     const name = h('input', {
       class: 'input',
       // Each field names its own category, so a screen reader can tell the rows apart.
-      attrs: { type: 'text', maxlength: '60', 'aria-label': t('categoryRenameNamed', c.name) },
+      attrs: { type: 'text', maxlength: '60', 'aria-label': t('categoryRenameNamed', shown) },
     });
-    name.value = c.name;
+    name.value = shown;
     const commit = (): void => {
       const next = name.value.trim();
-      if (!next || next === c.name) {
-        name.value = c.name;
+      if (!next || next === shown) {
+        name.value = shown;
         return;
       }
       guarded(async () => {
         const res = await renameCategory(c.id, next);
         if (res.duplicate) {
-          name.value = c.name;
+          name.value = shown;
           toast(t('categoryNameTaken', next), { tone: 'error' });
           return;
         }
@@ -449,7 +452,7 @@ export function buildCategories(ctx: OptionsContext): HTMLElement {
     name.addEventListener('keydown', (e) => {
       if (e.key === 'Enter') name.blur();
       if (e.key === 'Escape') {
-        name.value = c.name;
+        name.value = shown;
         name.blur();
       }
     });
@@ -466,7 +469,7 @@ export function buildCategories(ctx: OptionsContext): HTMLElement {
             run: async () => {
               const ok = await confirmDialog({
                 title: t('categoryDeleteTitle'),
-                message: t('categoryDeleteMessage', c.name),
+                message: t('categoryDeleteMessage', shown),
                 confirmLabel: t('actionDelete'),
                 danger: true,
               });

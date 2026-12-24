@@ -1,5 +1,5 @@
 import { EXTRAS_LIMITS, mutateExtras, newId } from '../shared/extras';
-import { plural, t } from '../shared/i18n';
+import { formatNumber, plural, t } from '../shared/i18n';
 import { resolveBody } from '../shared/resolve';
 import { isActive } from '../shared/storage';
 import type { Workflow, WorkflowRun, WorkflowStep } from '../shared/types';
@@ -152,7 +152,7 @@ function editorFor(ctx: OptionsContext): HTMLElement {
       h(
         'div',
         { class: 'row gap' },
-        h('span', { class: 'wf-num', text: String(i + 1) }),
+        h('span', { class: 'wf-num', text: formatNumber(i + 1) }),
         title,
         up,
         down,
@@ -504,6 +504,28 @@ export function buildWorkflows(ctx: OptionsContext): HTMLElement {
       ),
     );
   });
+  const newButton = (primary: boolean): HTMLButtonElement =>
+    button(t('workflowNew'), {
+      class: primary ? 'btn primary' : 'btn',
+      disabled: editing === 'new' || list.length >= EXTRAS_LIMITS.WORKFLOWS,
+      onClick: () => {
+        const now = Date.now();
+        editing = 'new';
+        draft = {
+          id: newId(),
+          name: '',
+          steps: [{ id: newId(), title: '' }],
+          createdAt: now,
+          updatedAt: now,
+        };
+        if (state.active.workspaceId) draft.workspace = state.active.workspaceId;
+        ctx.render();
+        // The button is gone or disabled now: continue in the new workflow's name field.
+        document.querySelector<HTMLInputElement>('.wf-editor input')?.focus();
+      },
+    });
+  // With no workflows, the empty state itself offers "New workflow", under the one title.
+  const empty = rows.length === 0 && editing !== 'new';
   return h(
     'div',
     { class: 'workflows' },
@@ -511,34 +533,16 @@ export function buildWorkflows(ctx: OptionsContext): HTMLElement {
       'header',
       { class: 'page-head' },
       h('h1', { text: t('navWorkflows') }),
-      h('span', { class: 'grow' }),
-      button(t('workflowNew'), {
-        class: 'btn',
-        disabled: editing === 'new' || list.length >= EXTRAS_LIMITS.WORKFLOWS,
-        onClick: () => {
-          const now = Date.now();
-          editing = 'new';
-          draft = {
-            id: newId(),
-            name: '',
-            steps: [{ id: newId(), title: '' }],
-            createdAt: now,
-            updatedAt: now,
-          };
-          if (state.active.workspaceId) draft.workspace = state.active.workspaceId;
-          ctx.render();
-        },
-      }),
+      empty ? null : h('span', { class: 'grow' }),
+      empty ? null : newButton(false),
     ),
-    section(
-      t('navWorkflows'),
-      t('workflowsHelp'),
-      editing === 'new' && draft ? editorFor(ctx) : null,
-      rows.length > 0
-        ? h('ul', { class: 'block-list' }, ...rows)
-        : editing === 'new'
-          ? null
-          : renderEmpty(t('workflowsEmpty'), null, t('workflowsEmptyHint')),
-    ),
+    empty
+      ? renderEmpty(t('workflowsEmpty'), newButton(true), t('workflowsEmptyHint'))
+      : section(
+          t('workflowsYours'),
+          t('workflowsHelp'),
+          editing === 'new' && draft ? editorFor(ctx) : null,
+          rows.length > 0 ? h('ul', { class: 'block-list' }, ...rows) : null,
+        ),
   );
 }

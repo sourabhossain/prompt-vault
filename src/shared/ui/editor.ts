@@ -1,4 +1,5 @@
 import { aiStatus, aiUnsupportedText, parseTags, runAi, type AiTask } from '../ai';
+import { categoryDisplayName } from '../categoryName';
 import { IMPORT_LIMITS } from '../importExport';
 import { formatRelativeTime } from '../relativeTime';
 import { formatNumber, t, type MessageKey } from '../i18n';
@@ -260,7 +261,7 @@ export function renderEditor(props: EditorProps): EditorHandle {
 
   const categorySelect = selectEl(
     [
-      ...props.categories.map((c) => ({ value: c.id, label: c.name })),
+      ...props.categories.map((c) => ({ value: c.id, label: categoryDisplayName(c) })),
       { value: NEW_CATEGORY, label: t('editorNewCategory') },
     ],
     props.categories.some((c) => c.id === init.category) ? init.category : 'general',
@@ -447,7 +448,7 @@ export function renderEditor(props: EditorProps): EditorHandle {
     aiResult.replaceChildren(h('div', { class: 'row gap ai-working' }, status, cancel));
     const onDownload = (loaded: number): void => {
       status.textContent =
-        loaded >= 1 ? t('aiPreparing') : t('aiDownloading', String(Math.floor(loaded * 100)));
+        loaded >= 1 ? t('aiPreparing') : t('aiDownloading', Math.floor(loaded * 100));
     };
     try {
       const out = await runAi(task, { title: titleInput.value, body }, ctrl.signal, onDownload);

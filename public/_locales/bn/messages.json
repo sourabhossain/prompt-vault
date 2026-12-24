@@ -350,6 +350,9 @@
   "emptyLibraryAction": {
     "message": "প্রথম প্রম্পট তৈরি করুন"
   },
+  "emptyLibraryAddStarter": {
+    "message": "তৈরি প্রম্পট যোগ করুন"
+  },
   "emptyLibraryHint": {
     "message": "বারবার লেখা টেক্সট সংরক্ষণ করে রাখুন, তারপর টেক্সট বক্সে {0} টাইপ করে বসিয়ে দিন।"
   },
@@ -731,6 +734,30 @@
   "tagsFilterLabel": {
     "message": "ট্যাগ দিয়ে ছাঁকুন"
   },
+  "filterButton": {
+    "message": "ফিল্টার"
+  },
+  "filterButtonOn_one": {
+    "message": "ফিল্টার, {0}টি চালু"
+  },
+  "filterButtonOn_other": {
+    "message": "ফিল্টার, {0}টি চালু"
+  },
+  "filterPanelLabel": {
+    "message": "ফিল্টার"
+  },
+  "filterChipText": {
+    "message": "{0}: {1}"
+  },
+  "filterRemove": {
+    "message": "ফিল্টার সরান: {0}"
+  },
+  "filterClearAll": {
+    "message": "সব মুছুন"
+  },
+  "filterActiveLabel": {
+    "message": "চালু ফিল্টার"
+  },
   "trashEmpty": {
     "message": "ট্র্যাশ খালি"
   },
@@ -1067,6 +1094,12 @@
   "packAdded_other": {
     "message": "{0}টি প্রম্পট যোগ হয়েছে"
   },
+  "packNothingNew": {
+    "message": "এই তৈরি প্রম্পটগুলো আগে থেকেই আপনার লাইব্রেরিতে বা ট্র্যাশে আছে।"
+  },
+  "packAddFailed": {
+    "message": "তৈরি প্রম্পটগুলো যোগ করা যায়নি। একটু পরে আবার চেষ্টা করুন।"
+  },
   "passphraseLabel": {
     "message": "পাসফ্রেজ"
   },
@@ -1210,6 +1243,9 @@
   },
   "onbStepShortcutBody": {
     "message": "ওয়েব পেজে আপনার প্রম্পট খুলুন এটি দিয়ে:"
+  },
+  "onbStepShortcutUnset": {
+    "message": "যেকোনো ওয়েব পেজে প্রম্পট খুলতে একটি কিবোর্ড শর্টকাট সেট করুন।"
   },
   "onbTemplatesTitle": {
     "message": "যে টেমপ্লেট নিজেই পূরণ হয়"
@@ -1863,6 +1899,9 @@
   "navInsights": {
     "message": "ইনসাইটস"
   },
+  "navHealthInsights": {
+    "message": "স্বাস্থ্য ও ইনসাইটস"
+  },
   "navOrganize": {
     "message": "ক্যাটাগরি ও ওয়ার্কস্পেস"
   },
@@ -2360,6 +2399,9 @@
   },
   "workflowSaved": {
     "message": "\"{0}\" ওয়ার্কফ্লো সংরক্ষিত হয়েছে"
+  },
+  "workflowsYours": {
+    "message": "আপনার ওয়ার্কফ্লো"
   },
   "workflowsEmpty": {
     "message": "এখনো কোনো ওয়ার্কফ্লো নেই"

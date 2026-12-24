@@ -18,7 +18,15 @@
   gap: var(--pv-space-5);
   padding: var(--pv-space-5) var(--pv-space-3);
   border-right: 1px solid var(--pv-divider);
-  background: var(--pv-surface);
+  /* On a short window the sidebar scrolls; a soft band at the top or bottom edge says more
+     links are out of view there. The two covers move with the links (local) and hide each
+     band (scroll) once that end is reached, so a sidebar that fits shows none. */
+  background:
+    linear-gradient(var(--pv-surface) 30%, transparent) top / 100% 40px no-repeat local,
+    linear-gradient(transparent, var(--pv-surface) 70%) bottom / 100% 40px no-repeat local,
+    linear-gradient(var(--pv-border-strong), transparent) top / 100% 12px no-repeat scroll,
+    linear-gradient(transparent, var(--pv-border-strong)) bottom / 100% 12px no-repeat scroll,
+    var(--pv-surface);
 }
 
 .brand {
@@ -130,12 +138,19 @@
   outline: none;
 }
 
+/* Every view leaves the same space under its title. */
 .page-head {
   display: flex;
   align-items: center;
   gap: var(--pv-space-3);
   flex-wrap: wrap;
   min-height: 40px;
+  margin-bottom: var(--pv-space-4);
+}
+
+/* An intro line right under the title starts at that space, not a paragraph margin lower. */
+.page-head + p {
+  margin-top: 0;
 }
 
 .page-head h1 {
@@ -148,6 +163,37 @@
 
 .page-head .btn.primary {
   margin-left: auto;
+}
+
+/* Health and insights share a page: one title, then each part under its own heading. */
+.part-head {
+  display: flex;
+  align-items: center;
+  gap: var(--pv-space-3);
+  flex-wrap: wrap;
+  min-height: 32px;
+  margin-bottom: var(--pv-space-3);
+}
+
+.part-head + p {
+  margin-top: 0;
+}
+
+.part-head h2 {
+  margin: 0;
+  font-size: var(--pv-fs-title);
+  font-weight: 680;
+}
+
+/* #insights scrolls its part to the top with a little room above. */
+.review-part {
+  scroll-margin-top: var(--pv-space-5);
+}
+
+.review-part + .review-part {
+  margin-top: var(--pv-space-7);
+  padding-top: var(--pv-space-6);
+  border-top: 1px solid var(--pv-border);
 }
 
 /* --- Library two-pane workspace --------------------------------------------------------- */
@@ -168,6 +214,11 @@
   gap: var(--pv-space-4);
   flex: 1;
   min-height: 0;
+}
+
+/* The library spaces its parts with the gap above, the title included. */
+.library > .page-head {
+  margin-bottom: 0;
 }
 
 .panes {
@@ -204,23 +255,115 @@
   gap: var(--pv-space-2);
   padding: var(--pv-space-3);
   border-bottom: 1px solid var(--pv-divider);
+  /* With the Filter panel open on a short window or at a large font, the head scrolls on its
+     own rather than squeezing the list out of sight. */
+  max-height: 60%;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--pv-scrollbar-thumb) transparent;
 }
 
-/* Tag filters stay on one line and scroll sideways, instead of pushing the list down. */
-.list-head .chips {
-  flex-wrap: nowrap;
-  overflow-x: auto;
-  scrollbar-width: none;
-  mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent);
-  padding-right: 24px;
+/* The Filter button shows how many filters are on in a small pill after its label. */
+.filter-count {
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  font-size: var(--pv-fs-meta);
+  font-weight: 600;
+  line-height: 18px;
+  text-align: center;
+  color: var(--pv-accent-fg);
+  background: var(--pv-accent);
+  border-radius: 999px;
 }
 
-.list-head .chips::-webkit-scrollbar {
-  display: none;
+.filter-toggle[aria-expanded='true'] {
+  border-color: var(--pv-accent-line);
+  background: var(--pv-accent-tint);
 }
 
-.list-head .chip {
+/* The Filter panel opens under the top row. It is shown and hidden with the hidden attribute,
+   so it sets no display of its own. */
+.filter-panel {
+  padding: var(--pv-space-3);
+  background: var(--pv-surface);
+  border: 1px solid var(--pv-divider);
+  border-radius: var(--pv-radius-control);
+}
+
+.filter-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr));
+  gap: var(--pv-space-3);
+}
+
+.filter-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.filter-field.wide {
+  grid-column: 1 / -1;
+}
+
+.filter-label {
+  font-size: var(--pv-fs-meta);
+  font-weight: 600;
+  color: var(--pv-fg-muted);
+}
+
+.filter-field .control {
+  width: 100%;
+  min-width: 0;
+}
+
+.filter-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: var(--pv-space-3);
+}
+
+/* Each filter that is on, as a chip above the list: one click removes it. */
+.filter-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.filter-chips button.chip {
+  gap: 4px;
+  max-width: 100%;
+  padding-right: 6px;
+  color: var(--pv-accent);
+  background: var(--pv-accent-tint);
+  border-color: var(--pv-accent-line);
+}
+
+.filter-chips button.chip:hover {
+  border-color: var(--pv-accent);
+}
+
+.filter-chips button.chip span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.filter-chips button.chip svg {
   flex: none;
+  width: 12px;
+  height: 12px;
+  stroke-width: 2;
+}
+
+.filter-chips .btn {
+  height: 24px;
+  padding: 0 8px;
 }
 
 .search-wrap {
@@ -281,6 +424,15 @@
   font-size: var(--pv-fs-meta);
   color: var(--pv-fg-muted);
   box-shadow: none;
+}
+
+/* A button in the same row ("Select prompts") is sized like the menus: the same padding and
+   line height, so it matches them on a shared line and when it wraps to a line of its own. */
+.controls > .btn {
+  height: auto;
+  min-height: 30px;
+  padding-block: 6px;
+  line-height: var(--pv-lh);
 }
 
 .results-host {
@@ -368,13 +520,6 @@
   max-width: 1040px;
 }
 
-.settings > .page-head,
-.data > .page-head,
-.about > .page-head,
-.categories > .page-head {
-  margin-bottom: var(--pv-space-4);
-}
-
 .panel {
   display: grid;
   grid-template-columns: minmax(200px, 280px) minmax(0, 1fr);
@@ -389,7 +534,8 @@
   gap: 6px;
 }
 
-.panel h2 {
+.panel h2,
+.panel h3 {
   margin: 0;
   font-size: var(--pv-fs-emphasis);
   font-weight: 650;
@@ -1034,7 +1180,16 @@ a.link {
   text-decoration: line-through;
 }
 
-/* Template gallery. */
+/* Template gallery. The search and menus sit on the page, so they line up with the title
+   (the library's .list-head pads itself for the inside of its pane). */
+.tpl-tools {
+  display: flex;
+  flex-direction: column;
+  gap: var(--pv-space-2);
+  padding-bottom: var(--pv-space-3);
+  border-bottom: 1px solid var(--pv-divider);
+}
+
 .tpl-grid {
   list-style: none;
   margin: 0;
@@ -1054,11 +1209,18 @@ a.link {
   border-radius: var(--pv-radius-card);
 }
 
-.tpl-card > .row:last-child {
+/* Two actions, "Add to library" and "Preview", on one line at the foot of the card. */
+.tpl-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--pv-space-2);
   margin-top: auto;
   padding-top: var(--pv-space-1);
-  /* Longer labels (Bangla) wrap to a second line instead of running into the next card. */
-  flex-wrap: wrap;
+}
+
+/* "Customize first" sits under the previewed text. */
+.tpl-customize {
+  margin-top: var(--pv-space-2);
 }
 
 .tpl-desc {
@@ -1119,11 +1281,12 @@ a.link {
   white-space: pre-wrap;
 }
 
-/* Insights. */
+/* Insights. The tiles keep the same space above the first divider as a panel has below it. */
 .stat-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
   gap: var(--pv-space-3);
+  margin-bottom: var(--pv-space-6);
 }
 
 .stat {

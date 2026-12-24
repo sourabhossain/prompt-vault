@@ -2,17 +2,18 @@ import '../shared/ui/app.css';
 import '../shared/ui/controls.css';
 import './onboarding.css';
 import { startContentScript } from '../content/controller';
-import { applyDocumentLocale, plural, t, uiLocale } from '../shared/i18n';
-import { defaultPackFor, packToImport } from '../shared/starterPacks';
-import { importData, isActive, readVault } from '../shared/storage';
+import { applyDocumentLocale, t, uiLocale } from '../shared/i18n';
+import { defaultPackFor } from '../shared/starterPacks';
+import { isActive, readVault } from '../shared/storage';
 import { button, h } from '../shared/ui/dom';
 import { checkIcon, slashMark } from '../shared/ui/icons';
-import { toast } from '../shared/ui/toast';
+import { starterPackButton } from '../shared/ui/starterPack';
 import { applyAppearance, injectTokens } from '../shared/ui/tokens';
 
 // First-run tour with a live playground: the real content-script controller runs on this page,
 // so the user tries the actual trigger, popup and fill-in form before visiting any site. A short
-// checklist tracks the steps that make the extension stick (try it, pin it, add prompts).
+// checklist tracks the steps that make the extension stick, in the order they happen: add
+// prompts, insert one, pin the extension, learn the keyboard shortcut.
 
 const root = document.getElementById('app')!;
 
@@ -48,7 +49,8 @@ function step(id: StepId, title: string, body: Array<HTMLElement | string>): HTM
   return el;
 }
 
-function playground(trigger: string): HTMLElement {
+/** `addPrompts`: shown in the box while the library is empty, so the first try has prompts. */
+function playground(trigger: string, addPrompts: HTMLElement | null): HTMLElement {
   const area = h('textarea', {
     class: 'input playground',
     attrs: {
@@ -68,6 +70,7 @@ function playground(trigger: string): HTMLElement {
     { class: 'playground-panel', attrs: { 'aria-labelledby': 'pv-play' } },
     h('h2', { text: t('onbPlaygroundTitle'), attrs: { id: 'pv-play' } }),
     h('p', { class: 'panel-desc', text: t('onbPlaygroundHelp', trigger) }),
+    addPrompts ? h('div', { class: 'playground-add' }, addPrompts) : null,
     h(
       'div',
       { class: 'composer' },
@@ -91,21 +94,28 @@ async function render(): Promise<void> {
   const activeCount = read.data.prompts.filter(isActive).length;
   const pack = defaultPackFor(uiLocale());
 
-  const addPrompts = button(t('onbAddStarter', t(pack.nameKey)), {
-    class: 'btn primary',
-    onClick: () =>
-      void (async () => {
-        const res = await importData(packToImport(pack), 'merge');
-        markDone('prompts');
-        toast(plural('packAdded', res.imported), { tone: 'ok' });
-        addPrompts.disabled = true;
-      })(),
-  });
+  // The pack can be added from the checklist or from the practice box (while the library is
+  // empty). Either way both buttons are done with, and focus moves to the practice box: the next
+  // step is inserting one of the new prompts there.
+  const addLabel = t('onbAddStarter', t(pack.nameKey));
+  let addInBox: HTMLButtonElement | null = null;
+  const onAdded = (): void => {
+    markDone('prompts');
+    addPrompts.disabled = true;
+    addInBox?.closest('.playground-add')?.remove();
+    addInBox = null;
+    root.querySelector<HTMLTextAreaElement>('.playground')?.focus();
+  };
+  const addPrompts = starterPackButton(addLabel, 'btn primary', onAdded);
+  if (activeCount === 0) addInBox = starterPackButton(addLabel, 'btn primary', onAdded);
 
+  // Without a shortcut there is nothing to learn yet: ask for one instead of "with not set".
   const shortcutText = h('kbd', { text: '…' });
+  const shortcutLine = h('p', {}, t('onbStepShortcutBody'), ' ', shortcutText);
   void chrome.commands?.getAll?.().then((cmds) => {
     const key = cmds.find((c) => c.name === 'open-browse')?.shortcut;
-    shortcutText.textContent = key || t('shortcutUnset');
+    if (key) shortcutText.textContent = key;
+    else shortcutLine.replaceChildren(t('onbStepShortcutUnset'));
   });
 
   const logo = h(
@@ -128,7 +138,7 @@ async function render(): Promise<void> {
         h('h1', { text: t('onbTitle') }),
         h('p', { class: 'lead', text: t('onbLead') }),
       ),
-      playground(trigger),
+      playground(trigger, addInBox),
     ),
     h(
       'section',
@@ -137,11 +147,11 @@ async function render(): Promise<void> {
       h(
         'ol',
         { class: 'steps' },
+        step('prompts', t('onbStepPrompts'), [t('onbStepPromptsBody'), h('div', {}, addPrompts)]),
         step('try', t('onbStepTry'), [t('onbStepTryBody', trigger)]),
         step('pin', t('onbStepPin'), [t('onbStepPinBody')]),
-        step('prompts', t('onbStepPrompts'), [t('onbStepPromptsBody'), h('div', {}, addPrompts)]),
         step('shortcut', t('onbStepShortcut'), [
-          h('p', {}, t('onbStepShortcutBody'), ' ', shortcutText),
+          shortcutLine,
           h(
             'div',
             {},
