@@ -1,4 +1,35 @@
-# Release Readiness: Prompt Vault 1.2.1 (with the 1.2.0 and 1.1.0 assessments)
+# Release Readiness: Prompt Vault 1.3.0 (with the 1.2.1, 1.2.0 and 1.1.0 assessments)
+
+## 1.3.0 release candidate (2026-12-24)
+
+**Verdict: CODE READY; FINAL PACKAGE AND HUMAN CHECKS PENDING. Not approved for upload.**
+1.3.0 follows 1.2.1 with the changes listed under 1.3.0 in `CHANGELOG.md`: fill-in fields for
+workflow steps and for Copy in the popup and side panel, a wider secret warning, the Library
+filter panel, one Health and insights page, readable exports, Bangla digits, and the updated
+"On AI chat sites" list with a one-time upgrade of stored lists. The manifest is unchanged since
+1.2.1: no permission, CSP or network change.
+
+Checks on the working tree at version 1.3.0, before the owner's commit (`dist/` build; no
+package in `release/` yet):
+
+| Gate                                     | Status                                                                                                                                                                                                                                                                                                                                                                 |
+| ---------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Zero known release-blocking defects      | Met. SEC-02 and SEC-03 (Low) still open, not blocking                                                                                                                                                                                                                                                                                                                  |
+| Unit tests                               | Met: 759/759                                                                                                                                                                                                                                                                                                                                                           |
+| Lint, format, typecheck, build verifiers | Met                                                                                                                                                                                                                                                                                                                                                                    |
+| E2E on `dist/`                           | Met: smoke 48/48, features 68/68, a11y 36/36 (automated axe only, light and dark), audit 30/30                                                                                                                                                                                                                                                                         |
+| Update from 1.2.1 (headless Chrome)      | Met: 14/14. The released 1.2.1 zip, changed through its own Settings page, then installed over with the 1.3.0 build: Chrome treats it as an update (NEW badge, no onboarding tab); an untouched list becomes the 23-host default; an edited list keeps its changes and only gains the three Copilot addresses. Throwaway local profiles; the script is not in the repo |
+| Landing site                             | `npm run test:site` 62/62 locally. Goes live only when the branch is merged into `main`                                                                                                                                                                                                                                                                                |
+| Network probe (NetLog)                   | Not run for 1.3.0. No code change adds a request                                                                                                                                                                                                                                                                                                                       |
+| Package check, strict `verify:package`   | **Pending**: needs the owner's commit, then the final package                                                                                                                                                                                                                                                                                                          |
+| Human checks (HV-01 to HV-13)            | **Not verified**. HV-13 now includes the update from 1.2.1 (steps 6 and 7)                                                                                                                                                                                                                                                                                             |
+| Bangla                                   | **No native review**. The new text is AI-written; `docs/l10n/BANGLA_REVIEW.md` regenerated (887 strings)                                                                                                                                                                                                                                                               |
+
+Owner steps, in order: commit; ask for the final package (`npm run package`, then
+`npm run verify:package -- --release`); record its SHA-256 here; run HV-13 on that zip; upload
+that exact file; merge into `main` so the site and the privacy policy URL show 1.3.0.
+
+---
 
 ## 1.2.1 release candidate (2026-12-17)
 

@@ -1,4 +1,17 @@
-# Issue Tracker: Prompt Vault 1.2.1 (with the 1.2.0 and 1.1.0 audits)
+# Issue Tracker: Prompt Vault 1.3.0 (with the 1.2.1, 1.2.0 and 1.1.0 audits)
+
+## 1.3.0 (2026-12-24)
+
+No separate security audit was run for 1.3.0, and no new security issue is known. SEC-02 and
+SEC-03 (Low, below) are still open and not release blockers. The 1.3.0 fixes are listed under
+Fixed and Security in `CHANGELOG.md`. Open limitations for 1.3.0:
+
+- The new Bangla text is AI-written and has no native review yet.
+- The one-time "On AI chat sites" upgrade runs only on the update event. If the vault is being
+  served from the local backup copy at that moment (a torn or cleared sync record), it skips,
+  and that user keeps the 1.2.1 list.
+- A device that updates later can add `arena.ai` back if, between the two updates, the user
+  removed `arena.ai` on another device but kept `lmarena.ai` (no stored marker, by design).
 
 ## Security audit (2026-12-17)
 

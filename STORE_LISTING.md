@@ -1,24 +1,24 @@
-# Chrome Web Store Submission Sheet: Prompt Vault 1.2.1
+# Chrome Web Store Submission Sheet: Prompt Vault 1.3.0
 
 Everything the developer dashboard asks for. Every block marked `text` is plain text: copy it
 and paste it as is (the store does not render Markdown). Capture assets from the real packaged
-build (`prompt-vault-1.2.1.zip`). The listing is provided in **English** and **Bangla
+build (`prompt-vault-1.3.0.zip`). The listing is provided in **English** and **Bangla
 (বাংলা)**. The extension itself is localized in both languages (`default_locale: en`).
 
 ---
 
-## 1.2.1 submission, tab by tab
+## 1.3.0 submission, tab by tab
 
 Do not submit until HV-13 in `docs/HUMAN_VERIFICATION_CHECKLIST.md` passes on the exact zip
 below.
 
-| Dashboard tab     | What to do                                                                                                                                                                                                                                                                  |
-| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Package           | Upload `release/prompt-vault-1.2.1.zip` (SHA-256 `a1a82c7cf5e75445bd0c94442b6ab6cd64ac813ee129cac3c3ecdeb7ec974574`). Do not rebuild it first.                                                                                                                              |
-| Store listing     | Title and summary come from the package; nothing to type. Paste the English description, then switch the language to Bangla and paste the Bangla description. Under Additional fields, add the homepage and support URLs. Category, screenshots and icons stay as they are. |
-| Privacy           | Paste the single purpose and each permission justification from this sheet, check the data usage answers and the privacy policy URL, and certify the three checkboxes.                                                                                                      |
-| Test instructions | Optional. Paste the test instructions block.                                                                                                                                                                                                                                |
-| Distribution      | No change.                                                                                                                                                                                                                                                                  |
+| Dashboard tab     | What to do                                                                                                                                                                                                                                                                 |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Package           | Upload `release/prompt-vault-1.3.0.zip`, with the SHA-256 recorded in `release/SHA256SUMS` and `docs/audit/RELEASE_READINESS.md` when the final package is built. Do not rebuild it first.                                                                                 |
+| Store listing     | Title and summary come from the package; nothing to type. If the English and Bangla descriptions below are already live, leave them; otherwise paste them. Under Additional fields, check the homepage and support URLs. Category, screenshots and icons stay as they are. |
+| Privacy           | Paste the single purpose and each permission justification from this sheet, check the data usage answers and the privacy policy URL, and certify the three checkboxes.                                                                                                     |
+| Test instructions | Optional. Paste the test instructions block.                                                                                                                                                                                                                               |
+| Distribution      | No change.                                                                                                                                                                                                                                                                 |
 
 ---
 
@@ -228,7 +228,7 @@ form-action 'none'; img-src 'self' data:; font-src 'self' data:; media-src 'none
 https://github.com/sourabhossain/prompt-vault/blob/main/PRIVACY.md
 ```
 
-Open it in a browser before saving: it must show the 1.2.1 policy dated 2026-12-17.
+Open it in a browser before saving: it must show the 1.3.0 policy dated 2026-12-24.
 
 ---
 

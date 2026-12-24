@@ -426,7 +426,7 @@
     "message": "Unsaved prompt: “{0}”"
   },
   "whatsNewCard": {
-    "message": "Prompt Vault {0} is here: faster, safer and in Bangla."
+    "message": "Prompt Vault {0} is here: fill in before you copy, and a tidier Library."
   },
   "rateCard": {
     "message": "Enjoying Prompt Vault? A quick rating helps others find it."
@@ -1119,28 +1119,28 @@
     "message": "What's new"
   },
   "whatsNew1": {
-    "message": "Bangla and emoji now insert perfectly, with no more deleted characters."
+    "message": "Workflow steps show their fill-in fields, and the step text updates as you type."
   },
   "whatsNew2": {
-    "message": "Enter belongs to your chat box again: it only inserts after you choose a prompt."
+    "message": "Copy in the popup and side panel opens a short form for prompts with fill-ins, or copies the template as it is."
   },
   "whatsNew3": {
-    "message": "Instant shortcuts: type //shortcut and a space to insert."
+    "message": "The secret warning now also catches passwords in JSON and code, Bearer tokens and database addresses, without showing the value."
   },
   "whatsNew4": {
-    "message": "Smarter fill-ins: defaults, choices, long text, dates and remembered values."
+    "message": "A tidier Library: one Filter panel, and every filter that is on shows as a chip you can remove."
   },
   "whatsNew5": {
-    "message": "Keyboard shortcut and side panel, plus insert straight from the popup."
+    "message": "Prompt lists show the line that tells each prompt apart, with fill-ins shown by name."
   },
   "whatsNew6": {
-    "message": "Trash with undo, version history, encrypted backups and share codes."
+    "message": "Health check and Insights share one page, and CSV, Markdown and text exports are easier to read."
   },
   "whatsNew7": {
-    "message": "Safer by design: payment and password fields are ignored, and secrets are flagged before you save."
+    "message": "In Bangla, counts use Bangla digits and the built-in category shows as “সাধারণ”."
   },
   "whatsNew8": {
-    "message": "A fully redesigned, accessible interface, now in English and বাংলা."
+    "message": "The floating icon shows on more AI chat sites, including copilot.com and arena.ai."
   },
   "aboutKeyboard": {
     "message": "Keyboard"

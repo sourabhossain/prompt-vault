@@ -2,7 +2,12 @@
 
 All notable changes to Prompt Vault. Versions follow [Semantic Versioning](https://semver.org).
 
-## Unreleased
+## 1.3.0 (2026-12-24)
+
+A feature update: fill-in fields for workflow steps and for Copy in the toolbar popup and side
+panel, a wider secret warning, a tidier Library and options pages, and more AI chat sites for
+the floating icon. No new permissions, no change to the security policy, and still no network
+requests.
 
 ### Added
 
@@ -118,6 +123,12 @@ All notable changes to Prompt Vault. Versions follow [Semantic Versioning](https
   `${DB_PASSWORD}`, `process.env.DB_PASSWORD`, `<YOUR_PASSWORD>` and `********`, are not
   flagged. The same check keeps these values out of "Remember values" and warns when one is
   saved in a variable profile that syncs.
+
+### Known limitations
+
+- The new Bangla text was written with AI help and has not had a native speaker's review yet.
+- Real-site editors, two-device Chrome Sync and the update from 1.2.1 on a real Chrome install
+  still need manual verification (`docs/HUMAN_VERIFICATION_CHECKLIST.md`, HV-13).
 
 ## 1.2.1 (2026-12-17)
 
