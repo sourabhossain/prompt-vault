@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createPrompt } from '../src/shared/storage';
 import { installFakeChrome, waitFor, type FakeChrome } from './helpers/fakeChrome';
 
@@ -68,6 +68,12 @@ beforeEach(() => {
 afterEach(() => {
   vi.restoreAllMocks();
 });
+
+// The popup reloads 150 ms after a storage change (src/popup/main.ts), and that read can wait up
+// to 2 x 200 ms for a torn sync record plus 150 ms for the extras. Let a reload the last tests
+// started finish while jsdom is still up: under load it could otherwise resume after teardown
+// and fail the run with "document is not defined", although every test passed.
+afterAll(() => new Promise<void>((resolve) => setTimeout(resolve, 800)));
 
 async function loadPopup(): Promise<void> {
   await import('../src/popup/main');

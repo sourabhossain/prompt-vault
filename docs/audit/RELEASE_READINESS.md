@@ -2,15 +2,32 @@
 
 ## 1.3.0 release candidate (2026-12-24)
 
-**Verdict: CODE READY; FINAL PACKAGE AND HUMAN CHECKS PENDING. Not approved for upload.**
+**Verdict: FINAL PACKAGE BUILT AND VERIFIED; HUMAN CHECKS PENDING. Not approved for upload.**
 1.3.0 follows 1.2.1 with the changes listed under 1.3.0 in `CHANGELOG.md`: fill-in fields for
 workflow steps and for Copy in the popup and side panel, a wider secret warning, the Library
 filter panel, one Health and insights page, readable exports, Bangla digits, and the updated
 "On AI chat sites" list with a one-time upgrade of stored lists. The manifest is unchanged since
 1.2.1: no permission, CSP or network change.
 
-Checks on the working tree at version 1.3.0, before the owner's commit (`dist/` build; no
-package in `release/` yet):
+Final package: `release/prompt-vault-1.3.0.zip`, commit `c27133b` (clean tree), 39 files,
+495,251 bytes, SHA-256 `990f026d31fb536c43add74d6a22057433970ec6cd2eea4be7d471a21b69c423`,
+content hash `fa68dd2f3f120786dc53cb9368671792c602adee6271945ef2216ca7e770eb88`. Evidence:
+`release/RELEASE_EVIDENCE-1.3.0.md`.
+
+Checks on the final package (unzipped, headless Chrome 159, throwaway profiles, local fixture
+pages only) and on the committed source:
+
+| Gate                                  | Status                                                                                                                                                                                                                                                                                                                                                 |
+| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Strict `verify:package -- --release`  | Met: 18/18 at commit `c27133b`                                                                                                                                                                                                                                                                                                                         |
+| E2E on the unzipped package           | Met: smoke 48/48, features 68/68, a11y 36/36 (automated axe only, light and dark), audit 30/30                                                                                                                                                                                                                                                         |
+| Update from 1.2.1 on the package      | Met: 14/14, same checks as below, each case starting from a fresh unzip of the 1.2.1 zip                                                                                                                                                                                                                                                               |
+| Network probe on the package (NetLog) | Met: the same 16 hosts as a run without any extension (Chrome's own services) and nothing else; every outbound event carrying a synthetic canary went to the local fixture page, as in the baseline. Covers the trigger, popup and options pages, not every feature                                                                                    |
+| Unit tests at `c27133b`               | 759/759 passed in 4 runs; 1 run exited 1 with 2 unhandled "document is not defined" errors from a popup refresh finishing after jsdom teardown. Test harness only; addressed in `tests/popup.test.ts` after the build, then 8/8 clean full runs (the error was intermittent, so this supports the fix without proving it). The package does not change |
+| Human checks (HV-01 to HV-13)         | **Not verified**. HV-13 now includes the update from 1.2.1 (steps 6 and 7)                                                                                                                                                                                                                                                                             |
+| Bangla                                | **No native review**. The new text is AI-written; `docs/l10n/BANGLA_REVIEW.md` regenerated (887 strings)                                                                                                                                                                                                                                               |
+
+Earlier checks on the working tree at version 1.3.0, before the owner's commit (`dist/` build):
 
 | Gate                                     | Status                                                                                                                                                                                                                                                                                                                                                                 |
 | ---------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -20,14 +37,13 @@ package in `release/` yet):
 | E2E on `dist/`                           | Met: smoke 48/48, features 68/68, a11y 36/36 (automated axe only, light and dark), audit 30/30                                                                                                                                                                                                                                                                         |
 | Update from 1.2.1 (headless Chrome)      | Met: 14/14. The released 1.2.1 zip, changed through its own Settings page, then installed over with the 1.3.0 build: Chrome treats it as an update (NEW badge, no onboarding tab); an untouched list becomes the 23-host default; an edited list keeps its changes and only gains the three Copilot addresses. Throwaway local profiles; the script is not in the repo |
 | Landing site                             | `npm run test:site` 62/62 locally. Goes live only when the branch is merged into `main`                                                                                                                                                                                                                                                                                |
-| Network probe (NetLog)                   | Not run for 1.3.0. No code change adds a request                                                                                                                                                                                                                                                                                                                       |
-| Package check, strict `verify:package`   | **Pending**: needs the owner's commit, then the final package                                                                                                                                                                                                                                                                                                          |
-| Human checks (HV-01 to HV-13)            | **Not verified**. HV-13 now includes the update from 1.2.1 (steps 6 and 7)                                                                                                                                                                                                                                                                                             |
-| Bangla                                   | **No native review**. The new text is AI-written; `docs/l10n/BANGLA_REVIEW.md` regenerated (887 strings)                                                                                                                                                                                                                                                               |
+| Network probe (NetLog)                   | Not run on `dist/`; run on the final package (above)                                                                                                                                                                                                                                                                                                                   |
 
-Owner steps, in order: commit; ask for the final package (`npm run package`, then
-`npm run verify:package -- --release`); record its SHA-256 here; run HV-13 on that zip; upload
-that exact file; merge into `main` so the site and the privacy policy URL show 1.3.0.
+Owner steps, in order: run HV-13 on `release/prompt-vault-1.3.0.zip` (check its SHA-256 first);
+upload that exact file; merge into `main` so the site and the privacy policy URL show 1.3.0.
+This file and the test fix were changed after the build, so a later strict check names a newer
+HEAD: running `npm run package` again from the new commit gives the same zip and SHA-256 (the
+content is unchanged) and records that commit.
 
 ---
 
