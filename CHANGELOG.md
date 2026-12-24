@@ -74,6 +74,14 @@ All notable changes to Prompt Vault. Versions follow [Semantic Versioning](https
 - The sidebar keeps its scroll position when the page updates, keeps the current page's link
   in view, and on a short window shows a soft band at the edge where more links are out of
   sight.
+- The floating icon's default "On AI chat sites" list follows chats that moved: `arena.ai`
+  (formerly `lmarena.ai`), and `copilot.com`, `copilot.cloud.microsoft` and
+  `m365.cloud.microsoft` (formerly `copilot.microsoft.com`). It also adds `duck.ai`,
+  `character.ai`, `aistudio.google.com` and `notebooklm.google.com`.
+- When you update from 1.2.1 or earlier, an "On AI chat sites" list you never changed becomes
+  the new list. A list you changed keeps your sites; where it still has `lmarena.ai` or
+  `copilot.microsoft.com`, the new address is added next to it. Sites you removed stay
+  removed, and the four new sites are not added to a list you changed.
 
 ### Fixed
 

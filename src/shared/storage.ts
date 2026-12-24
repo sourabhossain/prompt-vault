@@ -884,17 +884,19 @@ export async function writeVault(data: VaultData): Promise<WriteResult> {
  * The single mutation path: read → apply → write under the vault lock, with optimistic
  * concurrency. If another device's write lands between our read and write, the mutation is
  * re-applied to the fresh data (up to conflictRetries), then forced to heal a torn record.
- * `apply` returns `{ value, write: false }` to skip the write (e.g. "not found").
+ * `apply` returns `{ value, write: false }` to skip the write (e.g. "not found"). It also gets
+ * the whole read, for a change that must know where the data came from.
  */
 async function mutate<T>(
   apply: (
     data: VaultData,
+    read: ReadResult,
   ) => { value: T; write?: boolean } | Promise<{ value: T; write?: boolean }>,
 ): Promise<{ value: T; warning?: StorageWarning }> {
   return withVaultLock(async () => {
     for (let attempt = 0; ; attempt++) {
       const read = await readVault();
-      const outcome = await apply(read.data);
+      const outcome = await apply(read.data, read);
       if (outcome.write === false) return { value: outcome.value };
       const force = attempt >= tunables.conflictRetries;
       try {
@@ -1336,6 +1338,28 @@ export async function updateSettings(
     return { value: data.settings };
   });
   return warning ? { settings: value, warning } : { settings: value };
+}
+
+/**
+ * An automatic settings change (no user action behind it): `change` sees the settings as they
+ * are under the vault lock and returns a patch, or null to write nothing, so a vault that needs
+ * no change is not rewritten and re-synced. Nothing is written either when there is no stored
+ * record yet or the data came from the local backup copy (a torn or cleared sync record, often
+ * another device's write still arriving): a background write must neither create the record
+ * nor overwrite that write. `change` may run more than once (a write conflict re-reads), so
+ * keep it pure. Resolves true when a patch was written.
+ */
+export async function reviseSettings(
+  change: (settings: Settings) => Partial<Settings> | null,
+): Promise<boolean> {
+  const { value } = await mutate((data, read) => {
+    if (read.writeId === null || read.recovered === true) return { value: false, write: false };
+    const patch = change(data.settings);
+    if (!patch) return { value: false, write: false };
+    data.settings = { ...data.settings, ...patch };
+    return { value: true };
+  });
+  return value;
 }
 
 /**

@@ -133,8 +133,10 @@ export const DEFAULT_CATEGORY = { id: 'general', name: 'General' } as const;
 
 /**
  * Hostnames that get the floating focus icon by default on a fresh install (the
- * "allowlist" mode). Ordered by usage. Edit this single list to change the defaults;
- * matching is host-or-subdomain (see settingsRules.hostnameMatchesEntry).
+ * "allowlist" mode). Roughly ordered by popularity, with one product's hosts kept together;
+ * the order has no effect on matching, which is host-or-subdomain (see
+ * settingsRules.hostnameMatchesEntry). Edit this single list to change the defaults, and when
+ * a release changes it, extend background/allowlistUpgrade.ts so existing users follow.
  */
 export const DEFAULT_FOCUS_ICON_ALLOWLIST = [
   'chatgpt.com',
@@ -143,16 +145,22 @@ export const DEFAULT_FOCUS_ICON_ALLOWLIST = [
   'claude.ai',
   'grok.com',
   'perplexity.ai',
-  'copilot.microsoft.com',
+  'copilot.com',
+  'copilot.cloud.microsoft',
+  'm365.cloud.microsoft',
   'chat.deepseek.com',
+  'character.ai',
+  'aistudio.google.com',
+  'notebooklm.google.com',
   'poe.com',
   'meta.ai',
   'chat.mistral.ai',
   'chat.qwen.ai',
   'kimi.com',
   'chat.z.ai',
+  'duck.ai',
   'huggingface.co',
-  'lmarena.ai',
+  'arena.ai',
   't3.chat',
 ] as const;
 
