@@ -1,43 +1,50 @@
 # Release Readiness: Prompt Vault 1.3.0 (with the 1.2.1, 1.2.0 and 1.1.0 assessments)
 
-## 1.3.0 release candidate (2026-12-24)
+## 1.3.0 release candidate (2026-12-24; final package 2026-12-27)
 
-**Verdict: CODE READY AFTER THE FULL REVIEW; FINAL PACKAGE NOT YET BUILT; HUMAN CHECKS
-PENDING. Not approved for upload.** 1.3.0 follows 1.2.1 with the changes listed under 1.3.0 in
+**Verdict: FINAL PACKAGE BUILT AND VERIFIED; HUMAN CHECKS PENDING. Not approved for upload.**
+1.3.0 follows 1.2.1 with the changes listed under 1.3.0 in
 `CHANGELOG.md`: fill-in fields for workflow steps and for Copy in the popup and side panel, a
 wider secret warning, the Library filter panel, one Health and insights page, readable exports,
 Bangla digits, and the updated "On AI chat sites" list with a one-time upgrade of stored lists.
 The manifest is unchanged since 1.2.1: no permission, CSP or network change.
 
+**Final package:** `release/prompt-vault-1.3.0.zip`, 39 files, 496,102 bytes, SHA-256
+`30a5289eb8f650767f54065e58dc51397ff67a58a255a0cff1e41401c3ad8427`, built on 2026-12-27 from
+commit `c90b84f` (clean tree). Evidence: `release/RELEASE_EVIDENCE-1.3.0.md`.
+
 A full review of the changes since 1.2.1 (2026-12-24, AI-assisted code review with probes, not
 an external audit) found no Critical or High issue and nine smaller ones, PV-134 to PV-142 in
-`docs/audit/ISSUE_TRACKER.md`. All are fixed in the working tree after commit `942b00a`, each
-with a unit test that fails on the old code.
+`docs/audit/ISSUE_TRACKER.md`. All are fixed in commit `c90b84f`, each with a unit test that
+fails on the old code.
 
 The package built earlier from `c27133b` (SHA-256 `990f026d...`) does not have these fixes. It
 was moved to `release/superseded/1.3.0-c27133b-before-review-fixes/` with a note; do not upload
-it. The final package is built from the commit that has the fixes.
+it.
 
-Checks on the working tree with the review fixes (`dist/` build, headless Chrome 159,
-throwaway profiles, local fixture pages only; none is a real-site test):
+Checks on the final package (unzipped, headless Chrome 159, throwaway profiles, local fixture
+pages only; none is a real-site test) and on the source at `c90b84f`:
 
-| Gate                                     | Status                                                                                                                                      |
-| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| Known release-blocking defects           | None. SEC-02 and SEC-03 (Low) still open, not blocking                                                                                      |
-| Format, lint, typecheck, build verifiers | Met                                                                                                                                         |
-| Unit tests                               | Met: 788/788 (51 files), exit 0                                                                                                             |
-| E2E on `dist/`                           | Met: smoke 48/48, features 68/68, a11y 36/36 (automated axe only, light and dark; not a full WCAG audit), audit 30/30                       |
-| Update from 1.2.1                        | Met: 14/14, each case from a fresh unzip of the released 1.2.1 zip                                                                          |
-| Network probe (NetLog, synthetic canary) | Met: the same 16 hosts as a run without any extension (Chrome's own services), nothing else; the canary went only to the local fixture page |
-| Landing site                             | `npm run test:site` 62/62 locally. Goes live only when the branch is merged into `main`                                                     |
-| Dependencies                             | Runtime: 0 advisories. Build and test tools: 3 high, 3 moderate, none in the package (see ISSUE_TRACKER)                                    |
-| Strict `verify:package -- --release`     | **Pending**: needs the owner's commit of these fixes, then `npm run package`                                                                |
-| Human checks (HV-01 to HV-13)            | **Not verified**. HV-13 includes the update from 1.2.1 (steps 6 and 7)                                                                      |
-| Bangla                                   | **No native review**. The new text is AI-written; `docs/l10n/BANGLA_REVIEW.md` is current (887 strings; the review fixes changed no text)   |
+| Gate                                     | Status                                                                                                                                                                                                                                               |
+| ---------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Known release-blocking defects           | None. SEC-02 and SEC-03 (Low) still open, not blocking                                                                                                                                                                                               |
+| Strict `verify:package -- --release`     | Met: 18/18 at commit `c90b84f`                                                                                                                                                                                                                       |
+| Format, lint, typecheck, build verifiers | Met at `c90b84f`                                                                                                                                                                                                                                     |
+| Unit tests                               | Met: 788/788 (51 files), exit 0, at `c90b84f`                                                                                                                                                                                                        |
+| E2E on the unzipped package              | Met: smoke 48/48, features 68/68, a11y 36/36 (automated axe only, light and dark; not a full WCAG audit), audit 30/30                                                                                                                                |
+| Update from 1.2.1 on the package         | Met: 14/14, each case from a fresh unzip of the released 1.2.1 zip                                                                                                                                                                                   |
+| Network probe on the package (NetLog)    | Met: 15 hosts, all also reached by a run without any extension (16 hosts, Chrome's own services), and nothing else; every outbound event carrying a synthetic canary went to the local fixture page, as in the baseline. Not every feature is driven |
+| Landing site                             | `npm run test:site` 62/62 locally. Goes live only when the branch is merged into `main`                                                                                                                                                              |
+| Dependencies                             | Runtime: 0 advisories. Build and test tools: 3 high, 3 moderate, none in the package (see ISSUE_TRACKER)                                                                                                                                             |
+| Human checks (HV-01 to HV-13)            | **Not verified**. HV-13 includes the update from 1.2.1 (steps 6 and 7)                                                                                                                                                                               |
+| Bangla                                   | **No native review**. The new text is AI-written; `docs/l10n/BANGLA_REVIEW.md` is current (887 strings; the review fixes changed no text)                                                                                                            |
 
-Owner steps, in order: commit; ask for the final package (`npm run package`, then
-`npm run verify:package -- --release`); record its SHA-256 here; run HV-13 on that zip; upload
-that exact file; merge into `main` so the site and the privacy policy URL show 1.3.0.
+Owner steps, in order: run HV-13 on this zip, checking its SHA-256 first; upload that exact file
+without rebuilding it; merge into `main` so the site and the privacy policy URL show 1.3.0.
+
+The build metadata records commit `c90b84f`. After a later commit that changes only docs,
+`verify:package -- --release` reports a commit mismatch for this zip, although the zip is
+unchanged; `npm run package` at the new commit gives the same SHA-256 and updated metadata.
 
 Superseded: checks on the package built from `c27133b`, before the review fixes (unzipped,
 headless Chrome 159, throwaway profiles, local fixture pages only). Evidence:
