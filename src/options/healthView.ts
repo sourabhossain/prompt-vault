@@ -4,7 +4,6 @@ import { profileValues } from '../shared/resolve';
 import { isActive } from '../shared/storage';
 import { h, section, selectEl } from '../shared/ui/dom';
 import { healthText } from '../shared/ui/editor';
-import { renderEmpty } from '../shared/ui/promptRow';
 import type { OptionsContext } from './context';
 
 // Library health check: deterministic local rules (no AI). Errors are things that will insert
@@ -97,7 +96,8 @@ export function buildHealth(ctx: OptionsContext): HTMLElement {
       text: t('healthSummary', errors, warnings, state.all.filter(isActive).length),
     }),
     h('p', { class: 'subtle', text: t('healthMethod') }),
-    clean ? renderEmpty(t('healthClean')) : null,
+    // A one-line all-clear: the part's heading and summary already say what was checked.
+    clean ? h('div', { class: 'banner ok health-clean', text: t('healthClean') }) : null,
     promptRows.length > 0
       ? section(
           t('navLibrary'),

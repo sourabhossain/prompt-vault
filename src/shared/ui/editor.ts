@@ -163,6 +163,9 @@ function secretLabel(kind: SecretKind): string {
   }
 }
 
+/** Whether the on-device AI disclosure was left open; null until the user opens or closes it. */
+let aiOpen: boolean | null = null;
+
 export function renderEditor(props: EditorProps): EditorHandle {
   const p = props.prompt;
   const init: Required<Omit<EditorInitial, 'shortcut'>> & { shortcut: string } = {
@@ -351,8 +354,12 @@ export function renderEditor(props: EditorProps): EditorHandle {
 
   const error = h('div', { class: 'inline-error hidden', attrs: { role: 'alert' } });
 
-  // AI assist (feature-detected)
-  const aiRow = h('div', { class: 'ai-row hidden' });
+  // AI assist (feature-detected). A disclosure, so four buttons and a note do not push the
+  // category and shortcut fields below the fold: closed at first in the popup and Quick Capture,
+  // open in the library; it stays as the user left it for the rest of the visit.
+  const aiRow = h('details', { class: 'ai-row hidden' });
+  aiRow.open = aiOpen ?? !props.compact;
+  aiRow.addEventListener('toggle', () => (aiOpen = aiRow.open));
   const aiResult = h('div', { class: 'ai-result hidden', attrs: { 'aria-live': 'polite' } });
   let aiAbort: AbortController | null = null;
   const aiButton = (task: AiTask, label: string): HTMLButtonElement =>
@@ -366,8 +373,8 @@ export function renderEditor(props: EditorProps): EditorHandle {
   const aiLangNote = h('span', { class: 'subtle hidden', text: t('aiNoBangla') });
   const aiDownloadNote = h('span', { class: 'subtle hidden', text: t('aiDownloadNote') });
   aiRow.append(
-    h('span', { class: 'ai-label', text: t('aiLabel') }),
-    ...aiButtons,
+    h('summary', { class: 'ai-label', text: t('aiLabel') }),
+    h('div', { class: 'ai-actions' }, ...aiButtons),
     aiLangNote,
     aiDownloadNote,
   );

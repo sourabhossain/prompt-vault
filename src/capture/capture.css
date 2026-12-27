@@ -24,14 +24,14 @@ body {
 .capture-head h1 {
   margin: 0;
   font-size: var(--pv-fs-title);
-  font-weight: 650;
+  font-weight: var(--pv-fw-bold);
 }
 
+/* The mark keeps the shared tile colors (light glyph on the accent): an accent glyph here
+   was drawn on the accent tile and could not be seen. */
 .capture-head .brand-mark {
-  display: inline-flex;
   width: 22px;
   height: 22px;
-  color: var(--pv-accent);
 }
 
 .capture .editor-heading {
@@ -54,5 +54,5 @@ body {
 .capture-done-text {
   margin: 0;
   font-size: var(--pv-fs-title);
-  font-weight: 600;
+  font-weight: var(--pv-fw-semibold);
 }

@@ -127,7 +127,12 @@ function profileBar(ctx: OptionsContext, current: VariableProfile | null): HTMLE
             : null,
         )
       : null,
-    h('div', { class: 'row gap' }, name, button(t('profileAdd'), { class: 'btn', onClick: add })),
+    h(
+      'div',
+      { class: 'row gap add-row' },
+      name,
+      button(t('profileAdd'), { class: 'btn', onClick: add }),
+    ),
   );
 }
 

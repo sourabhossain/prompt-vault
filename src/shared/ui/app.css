@@ -32,7 +32,7 @@ body {
 h1,
 h2,
 h3 {
-  font-weight: 640;
+  font-weight: var(--pv-fw-semibold);
   letter-spacing: -0.012em;
   text-wrap: balance;
 }
@@ -56,7 +56,7 @@ summary:focus-visible,
 [tabindex]:focus-visible {
   outline: 2px solid var(--pv-focus-ring);
   outline-offset: 2px;
-  border-radius: 4px;
+  border-radius: var(--pv-radius-inline);
 }
 
 /* Numbers line up in columns without switching to a monospace face. */
@@ -77,6 +77,14 @@ summary:focus-visible,
 .subtle {
   color: var(--pv-fg-subtle);
   font-size: var(--pv-fs-secondary);
+}
+
+/* Help and description paragraphs stay readable on a wide window: about 75 characters a line
+   at most (they ran past 140 on Health and insights and Templates). */
+p.subtle,
+.field-help,
+.toggle-help {
+  max-width: 75ch;
 }
 
 .hidden {
@@ -157,13 +165,13 @@ kbd,
   padding: 0 0.45em;
   font: inherit;
   font-size: 0.86em;
-  font-weight: 560;
+  font-weight: var(--pv-fw-medium);
   line-height: 1;
   color: var(--pv-fg);
   background: var(--pv-key-bg);
   border: 1px solid var(--pv-key-edge);
   border-bottom-width: 2px;
-  border-radius: 5px;
+  border-radius: var(--pv-radius-chip);
   white-space: nowrap;
   vertical-align: 0.05em;
 }
@@ -181,7 +189,7 @@ kbd,
 
 .shortcut-key .trig {
   color: var(--pv-accent);
-  font-weight: 700;
+  font-weight: var(--pv-fw-bold);
   margin-right: 1px;
 }
 
@@ -234,7 +242,7 @@ textarea.input {
   outline: none;
   /* The accent border is the indicator (6:1 on the field); the halo only softens it. */
   border-color: var(--pv-accent);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--pv-accent) 15%, transparent);
+  box-shadow: 0 0 0 3px var(--pv-focus-halo);
 }
 
 .input[aria-invalid='true'] {
@@ -259,7 +267,7 @@ textarea.input {
 
 .field-label {
   font-size: var(--pv-fs-secondary);
-  font-weight: 600;
+  font-weight: var(--pv-fw-semibold);
   color: var(--pv-fg);
 }
 
@@ -308,7 +316,7 @@ textarea.input {
   width: 36px;
   height: 22px;
   margin-top: 1px;
-  border-radius: 11px;
+  border-radius: 999px;
   background: var(--pv-border-strong);
   transition: background-color var(--pv-dur) var(--pv-ease);
 }
@@ -354,7 +362,7 @@ textarea.input {
 }
 
 .toggle-label {
-  font-weight: 560;
+  font-weight: var(--pv-fw-medium);
 }
 
 .toggle-help {
@@ -463,11 +471,11 @@ textarea.input {
 .toast-action,
 .toast-close {
   font: inherit;
-  font-weight: 620;
+  font-weight: var(--pv-fw-semibold);
   color: inherit;
   background: transparent;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--pv-radius-chip);
   padding: 5px 10px;
   cursor: pointer;
 }
@@ -511,7 +519,7 @@ textarea.input {
   padding: 0 9px;
   font: inherit;
   font-size: var(--pv-fs-meta);
-  font-weight: 540;
+  font-weight: var(--pv-fw-medium);
   color: var(--pv-fg-muted);
   background: transparent;
   border: 1px solid var(--pv-border);
@@ -555,12 +563,12 @@ button.pill:focus-visible {
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: var(--pv-fs-meta);
-  font-weight: 540;
+  font-weight: var(--pv-fw-medium);
   line-height: 18px;
   padding: 0 6px;
   color: var(--pv-fg-muted);
   background: var(--pv-surface);
-  border-radius: 5px;
+  border-radius: var(--pv-radius-chip);
 }
 
 /* Tags. Neutral at rest; the green appears only when a tag is an active filter. */
@@ -583,7 +591,7 @@ button.pill:focus-visible {
   align-items: center;
   height: 24px;
   font-size: var(--pv-fs-meta);
-  font-weight: 520;
+  font-weight: var(--pv-fw-medium);
   padding: 0 9px;
   color: var(--pv-fg-muted);
   background: var(--pv-elevated);
@@ -595,7 +603,7 @@ button.chip {
   cursor: pointer;
   font: inherit;
   font-size: var(--pv-fs-meta);
-  font-weight: 520;
+  font-weight: var(--pv-fw-medium);
   transition:
     background-color var(--pv-dur-fast) var(--pv-ease),
     color var(--pv-dur-fast) var(--pv-ease),
@@ -628,7 +636,7 @@ button.chip[aria-pressed='true'] {
 
 .meter {
   height: 6px;
-  border-radius: 3px;
+  border-radius: 999px;
   background: var(--pv-surface-hover);
   overflow: hidden;
 }
@@ -637,7 +645,7 @@ button.chip[aria-pressed='true'] {
   display: block;
   height: 100%;
   background: var(--pv-accent);
-  border-radius: 3px;
+  border-radius: 999px;
   transition: width 400ms var(--pv-ease);
 }
 
@@ -670,7 +678,7 @@ button.chip[aria-pressed='true'] {
   margin-bottom: var(--pv-space-1);
   color: var(--pv-accent);
   background: var(--pv-accent-tint);
-  border-radius: 14px;
+  border-radius: var(--pv-radius-card);
 }
 
 .empty-mark svg {
@@ -681,7 +689,7 @@ button.chip[aria-pressed='true'] {
 
 .empty-text {
   font-size: var(--pv-fs-emphasis);
-  font-weight: 600;
+  font-weight: var(--pv-fw-semibold);
   color: var(--pv-fg);
 }
 
@@ -734,7 +742,9 @@ button.chip[aria-pressed='true'] {
   background: var(--pv-backdrop);
 }
 
-.dialog form {
+/* A dialog's content: a form (confirm, prompt) or, with no fields, a .dialog-stack. */
+.dialog form,
+.dialog-stack {
   display: flex;
   flex-direction: column;
   gap: var(--pv-space-3);
@@ -788,6 +798,19 @@ button.chip[aria-pressed='true'] {
   border-top: 1px solid var(--pv-divider);
 }
 
+/* A short fade above the pinned buttons, so a field scrolling under them reads as "more
+   below" rather than a label cut in half. */
+.editor-actions::before {
+  content: '';
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 1px);
+  left: 0;
+  height: var(--pv-space-3);
+  background: linear-gradient(to bottom, transparent, var(--pv-bg));
+  pointer-events: none;
+}
+
 /* Template-aware body: the backdrop renders highlight marks BEHIND a textarea whose
    background is transparent; both share identical metrics so marks line up with text.
    Both rules name textarea.body-input: that matches textarea.input's weight (and comes
@@ -831,17 +854,18 @@ textarea.body-input {
   pointer-events: none;
 }
 
+/* A token is marked by a tint band across the middle of its line. A filled box with a ring
+   followed the font's whole glyph box, which is taller than the line (Bangla most of all), so
+   tokens on lines next to each other touched and overlapped. The band leaves a gap. */
 .body-backdrop .tok {
+  --pv-tok-tint: var(--pv-accent-tint);
   color: transparent;
-  border-radius: 4px;
-  background: var(--pv-accent-tint);
-  box-shadow: 0 0 0 1px var(--pv-accent-line);
+  background: linear-gradient(var(--pv-tok-tint), var(--pv-tok-tint)) center / 100% 1.3em no-repeat;
 }
 
 .body-backdrop .tok-builtin,
 .body-backdrop .tok-special {
-  background: var(--pv-builtin-bg);
-  box-shadow: 0 0 0 1px var(--pv-builtin-line);
+  --pv-tok-tint: var(--pv-builtin-bg);
 }
 
 .body-stats {
@@ -853,7 +877,7 @@ textarea.body-input {
 
 .body-stats.warn-text {
   color: var(--pv-warn-fg);
-  font-weight: 600;
+  font-weight: var(--pv-fw-semibold);
 }
 
 .insert-var {
@@ -886,17 +910,30 @@ textarea.body-input {
   line-height: 1.6;
 }
 
-.ai-row {
+/* On-device AI: a disclosure (summary "On-device AI"), its buttons on one wrapping row and
+   any note below them. */
+.ai-row[open] {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
+  flex-direction: column;
   gap: 6px;
 }
 
 .ai-label {
-  font-size: var(--pv-fs-meta);
-  color: var(--pv-fg-subtle);
-  margin-right: 2px;
+  width: fit-content;
+  cursor: pointer;
+  font-size: var(--pv-fs-secondary);
+  font-weight: var(--pv-fw-semibold);
+  color: var(--pv-fg-muted);
+}
+
+.ai-label:hover {
+  color: var(--pv-fg);
+}
+
+.ai-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
 }
 
 .ai-result {
@@ -916,7 +953,7 @@ textarea.body-input {
 
 .history summary {
   cursor: pointer;
-  font-weight: 600;
+  font-weight: var(--pv-fw-semibold);
   font-size: var(--pv-fs-secondary);
   color: var(--pv-fg-muted);
 }
@@ -941,7 +978,7 @@ textarea.body-input {
 }
 
 .history-title {
-  font-weight: 560;
+  font-weight: var(--pv-fw-medium);
 }
 
 .history-body {
@@ -959,9 +996,9 @@ textarea.body-input {
 /* Search highlight in list rows: a soft green wash under the matched letters. */
 .card-title mark {
   color: inherit;
-  font-weight: 680;
+  font-weight: var(--pv-fw-bold);
   background: var(--pv-accent-tint);
-  border-radius: 3px;
+  border-radius: var(--pv-radius-inline);
   box-shadow: 0 0 0 1px var(--pv-accent-tint);
 }
 
@@ -1013,7 +1050,7 @@ textarea.body-input {
 .prefixed .prefix {
   position: absolute;
   left: 11px;
-  font-weight: 700;
+  font-weight: var(--pv-fw-bold);
   color: var(--pv-accent);
   pointer-events: none;
 }
@@ -1032,15 +1069,19 @@ textarea.body-input {
   border-radius: var(--pv-radius-chip);
 }
 
+/* No key assigned: plain quiet words where the keycap would be, so it does not look like an
+   empty field to type into. */
 .key.key-unset {
+  justify-content: flex-start;
+  padding: 0;
   color: var(--pv-fg-subtle);
-  border-style: dashed;
-  border-bottom-width: 1px;
-  font-weight: 450;
+  background: none;
+  border: 0;
+  font-weight: 400;
 }
 
 .host-name {
-  font-weight: 540;
+  font-weight: var(--pv-fw-medium);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1091,7 +1132,7 @@ textarea.body-input {
 }
 
 .dup-head {
-  font-weight: 600;
+  font-weight: var(--pv-fw-semibold);
 }
 
 .dup-list {
@@ -1111,7 +1152,7 @@ textarea.body-input {
 }
 
 .dup-title {
-  font-weight: 560;
+  font-weight: var(--pv-fw-medium);
   color: var(--pv-fg);
   overflow-wrap: anywhere;
 }
@@ -1166,7 +1207,7 @@ textarea.body-input {
 .builder-heading {
   flex: 1;
   min-width: 0;
-  font-weight: 600;
+  font-weight: var(--pv-fw-semibold);
 }
 
 .builder-body {
@@ -1193,13 +1234,13 @@ textarea.body-input {
   text-decoration: none;
   background: var(--pv-ok-bg);
   color: var(--pv-ok-fg);
-  border-radius: 3px;
+  border-radius: var(--pv-radius-inline);
 }
 
 .diff-body del {
   background: var(--pv-warn-bg);
   color: var(--pv-warn-fg);
-  border-radius: 3px;
+  border-radius: var(--pv-radius-inline);
 }
 
 /* --- Dropdown menus (customizable select, Chrome 135+) ------------------------------------
@@ -1307,7 +1348,7 @@ textarea.body-input {
 
   select.input option:checked,
   select.control option:checked {
-    font-weight: 600;
+    font-weight: var(--pv-fw-semibold);
   }
 
   select.input option::checkmark,
@@ -1315,7 +1356,7 @@ textarea.body-input {
     order: 1;
     margin-inline-start: auto;
     color: var(--pv-accent);
-    font-weight: 700;
+    font-weight: var(--pv-fw-bold);
   }
 
   select.input option:disabled,
@@ -1330,7 +1371,7 @@ textarea.body-input {
     padding-top: 5px;
     border-top: 1px solid var(--pv-divider);
     font-size: var(--pv-fs-meta);
-    font-weight: 600;
+    font-weight: var(--pv-fw-semibold);
     color: var(--pv-fg-subtle);
   }
 
@@ -1351,7 +1392,7 @@ textarea.body-input {
     padding: 1px 6px;
     font-family: ui-monospace, SFMono-Regular, Menlo, 'Cascadia Code', monospace;
     font-size: var(--pv-fs-meta);
-    font-weight: 500;
+    font-weight: var(--pv-fw-medium);
     color: var(--pv-fg-muted);
     background: var(--pv-surface);
     border: 1px solid var(--pv-border);

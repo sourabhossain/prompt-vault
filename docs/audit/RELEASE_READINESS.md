@@ -1,17 +1,46 @@
 # Release Readiness: Prompt Vault 1.3.0 (with the 1.2.1, 1.2.0 and 1.1.0 assessments)
 
-## 1.3.0 release candidate (2026-12-24; final package 2026-12-27)
+## 1.3.0 release candidate (2026-12-24; UI polish 2026-12-27)
 
-**Verdict: FINAL PACKAGE BUILT AND VERIFIED; HUMAN CHECKS PENDING. Not approved for upload.**
+**Verdict: CODE READY WITH THE UI POLISH; FINAL PACKAGE TO BE REBUILT AFTER THE OWNER'S COMMIT;
+HUMAN CHECKS PENDING. Not approved for upload.**
 1.3.0 follows 1.2.1 with the changes listed under 1.3.0 in
 `CHANGELOG.md`: fill-in fields for workflow steps and for Copy in the popup and side panel, a
 wider secret warning, the Library filter panel, one Health and insights page, readable exports,
 Bangla digits, and the updated "On AI chat sites" list with a one-time upgrade of stored lists.
 The manifest is unchanged since 1.2.1: no permission, CSP or network change.
 
-**Final package:** `release/prompt-vault-1.3.0.zip`, 39 files, 496,102 bytes, SHA-256
-`30a5289eb8f650767f54065e58dc51397ff67a58a255a0cff1e41401c3ad8427`, built on 2026-12-27 from
-commit `c90b84f` (clean tree). Evidence: `release/RELEASE_EVIDENCE-1.3.0.md`.
+**UI polish (2026-12-27).** A UI audit of every page (headless screenshots in English and
+Bangla, light and dark, popup and side panel; an AI review, not a usability study or a native
+Bangla review) found two bugs, PV-143 (Insights bars drawn 0 px wide) and PV-144 (Quick Capture
+logo invisible), and 23 polish items. All are fixed in the working tree after commit `4a99606`
+and listed under 1.3.0 in `CHANGELOG.md`; not committed yet. The manifest is still unchanged:
+no permission, CSP or network change.
+
+Checks on the working tree (`dist/` build, headless Chrome, throwaway profiles, local fixture
+pages only; none is a real-site test):
+
+| Gate                                     | Status                                                                                                                  |
+| ---------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| Known release-blocking defects           | None. SEC-02 and SEC-03 (Low) still open, not blocking                                                                  |
+| Format, lint, typecheck, build verifiers | Met                                                                                                                     |
+| Unit tests                               | Met: 799/799 (52 files), exit 0                                                                                         |
+| E2E on `dist/`                           | Met: smoke 48/48, features 68/68, a11y 36/36 (automated axe only, light and dark; not a full WCAG audit), audit 30/30   |
+| PV-143 and PV-144, measured              | Insights bar tracks 316 px with fills of 316, 212 and 106 px (was 0); Quick Capture mark white on its green tile        |
+| Landing site                             | `npm run test:site` 62/62 locally (the demo's Bangla category now reads "AI সহকারী"). Live only after merge into `main` |
+| Update from 1.2.1, NetLog probe          | Not re-run for the polish (no change to storage, migration, manifest or network code); run on the final package         |
+| Strict `verify:package -- --release`     | **Pending**: needs the owner's commit, then the final package                                                           |
+| Human checks (HV-01 to HV-13)            | **Not verified**                                                                                                        |
+| Bangla                                   | **No native review**. `docs/l10n/BANGLA_REVIEW.md` regenerated (888 strings)                                            |
+
+Owner steps, in order: commit; ask for the final package (`npm run package`, then
+`npm run verify:package -- --release`); run HV-13 on that zip, checking its SHA-256 first;
+upload that exact file; merge into `main` so the site and the privacy policy URL show 1.3.0.
+
+**Superseded package (built before the UI polish):** `prompt-vault-1.3.0.zip`, 39 files, 496,102
+bytes, SHA-256 `30a5289eb8f650767f54065e58dc51397ff67a58a255a0cff1e41401c3ad8427`, built on
+2026-12-27 from commit `c90b84f`. It does not have the polish fixes. It was moved, with its
+evidence, to `release/superseded/1.3.0-c90b84f-before-ui-polish/`; do not upload it.
 
 A full review of the changes since 1.2.1 (2026-12-24, AI-assisted code review with probes, not
 an external audit) found no Critical or High issue and nine smaller ones, PV-134 to PV-142 in
@@ -22,8 +51,8 @@ The package built earlier from `c27133b` (SHA-256 `990f026d...`) does not have t
 was moved to `release/superseded/1.3.0-c27133b-before-review-fixes/` with a note; do not upload
 it.
 
-Checks on the final package (unzipped, headless Chrome 159, throwaway profiles, local fixture
-pages only; none is a real-site test) and on the source at `c90b84f`:
+Checks on that superseded package (unzipped, headless Chrome 159, throwaway profiles, local
+fixture pages only; none is a real-site test) and on the source at `c90b84f`:
 
 | Gate                                     | Status                                                                                                                                                                                                                                               |
 | ---------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -38,13 +67,6 @@ pages only; none is a real-site test) and on the source at `c90b84f`:
 | Dependencies                             | Runtime: 0 advisories. Build and test tools: 3 high, 3 moderate, none in the package (see ISSUE_TRACKER)                                                                                                                                             |
 | Human checks (HV-01 to HV-13)            | **Not verified**. HV-13 includes the update from 1.2.1 (steps 6 and 7)                                                                                                                                                                               |
 | Bangla                                   | **No native review**. The new text is AI-written; `docs/l10n/BANGLA_REVIEW.md` is current (887 strings; the review fixes changed no text)                                                                                                            |
-
-Owner steps, in order: run HV-13 on this zip, checking its SHA-256 first; upload that exact file
-without rebuilding it; merge into `main` so the site and the privacy policy URL show 1.3.0.
-
-The build metadata records commit `c90b84f`. After a later commit that changes only docs,
-`verify:package -- --release` reports a commit mismatch for this zip, although the zip is
-unchanged; `npm run package` at the new commit gives the same SHA-256 and updated metadata.
 
 Superseded: checks on the package built from `c27133b`, before the review fixes (unzipped,
 headless Chrome 159, throwaway profiles, local fixture pages only). Evidence:

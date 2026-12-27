@@ -87,8 +87,64 @@ requests.
   the new list. A list you changed keeps your sites; where it still has `lmarena.ai` or
   `copilot.microsoft.com`, the new address is added next to it. Sites you removed stay
   removed, and the four new sites are not added to a list you changed.
+- The Library's bulk bar is two rows: the count, "Select all" and Delete (set apart at the
+  end), then Pin, Move to category, Export and "More actions". Add or remove a tag, Unpin,
+  Move to workspace, Keep on this device and Sync again are behind "More actions", which stays
+  open while you work through a selection.
+- The Filter button's count is a small badge on its corner, so turning a filter on no longer
+  moves the buttons beside it, and the Filter panel's menus share its width in columns.
+- Fill-in fields in workflow steps, the popup's "Fill in and copy" form and Quick Capture are
+  labelled with the name in words (`{{customer_name}}` reads "Customer Name"). The Playground,
+  where you test the template itself, still shows the names as typed.
+- A workflow step names the fields that are still empty under the form ("Not filled in yet:
+  Topic"). Reset and Close sit apart at the end of the step's buttons, the same size as them.
+- A workflow card has two buttons, Start and Edit. Delete moved into the workflow's editor,
+  after Cancel and Save, still with a confirm and Undo.
+- Template cards: "Add to library" is a normal button, so the green on that page marks what
+  you have selected rather than every card.
+- In the editor, fill-ins are marked with a light band behind the text instead of a boxed
+  outline, so neighbouring fill-ins no longer run into each other.
+- Help text and notes on options pages stop at about 75 characters a line.
+- First run: the in-box "Add ready-made prompts" is the one green button; the checklist's copy
+  is a normal button, and once the prompts are added it is replaced by "Added" instead of a
+  faded button. In Bangla the checklist is numbered in Bangla digits.
+- "Keyboard shortcuts" is one section, under the same name, in Settings and in Sites and
+  shortcuts. A command without a key reads "Not set" in plain text rather than in a box that
+  looked like a field. On Sites and shortcuts the prompt shortcut table shows its Status
+  column only when two prompts share a shortcut.
+- The popup and side panel show the sync status in their header only when there is something
+  to know (waiting to sync, this device only, managed); while everything is synced nothing is
+  shown there. Settings and the Library's sidebar still say "Synced".
+- On-device AI in the editor is a section you open ("On-device AI"): closed at first in the
+  popup and Quick Capture, open in the Library, and it stays as you left it during a visit. A
+  soft fade above the pinned Save and Cancel buttons shows there is more of the form below.
+- Health check: when nothing needs attention it says so in one green line instead of a large
+  empty state. Insights: before anything has been inserted on this device it explains how the
+  numbers start instead of showing four zeros.
+- The "new name" fields above the category, workspace, profile and site lists are as wide as
+  the names below them, so their placeholders are not cut, and they shrink in a narrow window.
+- In a narrow side panel, a notice's buttons move under its text instead of squeezing it, the
+  footer hint can take two lines instead of ending in "...", and "Library & settings" shows as
+  its icon (its name stays for screen readers).
+- The sidebar's sync status stays at the bottom of the sidebar when the links scroll.
+- Dark mode: the Delete confirm button is a dark red wash with red text instead of a bright
+  solid fill; the halo around a focused field is clearer; the in-page list and dialogs have a
+  slightly stronger edge. A primary button that cannot be used yet is grey rather than faded
+  green, in both themes.
+- Corner radii and font weights come from a small set of design tokens, so similar things
+  look the same across pages.
+- Bangla: "AI" is written the same way everywhere (the ready-made category is "AI সহকারী"),
+  the on-device AI label reads "অন-ডিভাইস AI", and "Prompt Vault" no longer breaks across two
+  lines inside a sentence.
 
 ### Fixed
+
+- Insights' bars were drawn 0 px wide, so Most used prompts, Sites and Categories showed
+  labels and numbers with no bars. They now fill the column.
+- Quick Capture's logo was drawn in the same green as its tile, so it showed as an empty
+  square. The mark is visible again.
+- The export dialog's "1 prompt" line touched the first format; it now has the same spacing as
+  other dialogs.
 
 - Bulk "Add tag" kept a typed `#`: a tag entered as `#urgent` was saved as `#urgent`, shown as
   `##urgent`, and "Remove tag" could not remove it. Both buttons now ignore leading `#` signs.

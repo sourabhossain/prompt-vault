@@ -198,6 +198,41 @@ describe('library: search, sort, Filter and Select on top; the rest in the Filte
     }
   });
 
+  it('the bulk bar shows the common actions and keeps the rest behind "More actions"', async () => {
+    const button = (label: string): HTMLButtonElement =>
+      $$<HTMLButtonElement>('button').find((b) => b.textContent === label)!;
+    const shown = (): string[] =>
+      $$<HTMLButtonElement>('.bulk-bar button')
+        .filter((b) => !b.closest('[hidden]'))
+        .map((b) => b.textContent ?? '');
+    button(en('bulkSelect')).click();
+    try {
+      const more = $<HTMLButtonElement>('.bulk-more-toggle')!;
+      const extra = $<HTMLElement>('#pv-bulk-more')!;
+      expect(more.textContent).toBe(en('bulkMore'));
+      expect(more.getAttribute('aria-controls')).toBe('pv-bulk-more');
+      expect(more.getAttribute('aria-expanded')).toBe('false');
+      expect(extra.hidden).toBe(true);
+      expect(shown()).toEqual(
+        expect.arrayContaining([en('actionPin'), en('bulkExport'), en('actionDelete')]),
+      );
+      expect(shown()).not.toContain(en('bulkAddTag'));
+      expect(shown()).not.toContain(en('bulkSyncAgain'));
+      more.click();
+      expect(more.getAttribute('aria-expanded')).toBe('true');
+      expect(extra.hidden).toBe(false);
+      expect(shown()).toEqual(
+        expect.arrayContaining([en('bulkAddTag'), en('bulkRemoveTag'), en('bulkSyncAgain')]),
+      );
+      more.click();
+      expect(more.getAttribute('aria-expanded')).toBe('false');
+      expect(extra.hidden).toBe(true);
+    } finally {
+      button(en('bulkDone')).click();
+      await waitFor(() => !$('.bulk-bar'));
+    }
+  });
+
   it('"Save search" stays reachable, inside the panel, once a filter is on', () => {
     expect([...panel().querySelectorAll('button')].map((b) => b.textContent)).not.toContain(
       en('savedSearchSave'),
@@ -251,7 +286,9 @@ describe('templates: two actions per card', () => {
     const actions = card.querySelector('.tpl-actions')!;
     const buttons = [...actions.querySelectorAll('button')];
     expect(buttons.map((b) => b.textContent)).toEqual([en('tplAdd'), en('tplPreview')]);
-    expect(buttons[0]!.classList.contains('primary')).toBe(true);
+    // Repeated on every card, so not a primary (accent) button: the accent marks one main
+    // action per view.
+    expect(buttons[0]!.classList.contains('primary')).toBe(false);
     const preview = card.querySelector<HTMLElement>('.tpl-preview')!;
     expect(preview.hidden).toBe(true);
     const customize = [...card.querySelectorAll('button')].find(
@@ -273,7 +310,7 @@ describe('templates: two actions per card', () => {
 
   it('a template already in the library shows "Added" and Preview', async () => {
     const card = $('.tpl-card')!;
-    card.querySelector<HTMLButtonElement>('.tpl-actions .primary')!.click();
+    card.querySelector<HTMLButtonElement>('.tpl-actions button')!.click();
     await waitFor(() => !!$('.tpl-card .tpl-actions .badge'));
     const actions = $('.tpl-card .tpl-actions')!;
     expect(actions.querySelector('.badge')?.textContent).toBe(en('tplAdded'));
@@ -324,6 +361,16 @@ describe('Health check and Insights: one page, one sidebar link', () => {
     await go('#health');
     expect(scrolledTo).toEqual([{ top: 0 }]);
     expect(document.activeElement?.id).toBe('main');
+  });
+
+  it('a clean library gets a one-line all-clear; nothing inserted yet gets one line, not zeros', async () => {
+    await go('#health');
+    await waitFor(() => !$('#pv-insights[aria-busy="true"]'));
+    const clean = $('#pv-health .health-clean');
+    expect(clean?.textContent).toBe(en('healthClean'));
+    expect($('#pv-health .empty')).toBeNull();
+    expect($('#pv-insights .stat-grid')).toBeNull();
+    expect($('#pv-insights')!.textContent).toContain(en('insightNoneYet'));
   });
 
   it('changing the Health filter keeps the Insights numbers on screen (no "Loading" flash)', async () => {

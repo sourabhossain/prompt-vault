@@ -93,6 +93,16 @@ describe('form field outlines', () => {
     });
   }
 
+  for (const theme of ['light', 'dark'] as const) {
+    it(`gives the Delete confirm button readable text (${theme})`, () => {
+      const p = palette(theme);
+      const [fg, bg] = [p['--pv-danger-btn-fg'], p['--pv-danger-btn-bg']];
+      expect(fg, '--pv-danger-btn-fg must be a hex colour').toMatch(/^#[0-9a-f]{6}$/i);
+      expect(bg, '--pv-danger-btn-bg must be a hex colour').toMatch(/^#[0-9a-f]{6}$/i);
+      expect(ratio(fg!, bg!)).toBeGreaterThanOrEqual(4.5);
+    });
+  }
+
   it('is the outline of page fields, in-page fields and the library search', () => {
     const rule = (css: string, selector: string): string => {
       const at = css.indexOf(selector);

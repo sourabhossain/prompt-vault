@@ -22,10 +22,12 @@ component hard-codes a color, size or duration.
 | Type (pages)   | `--pv-fs-meta` 12, `secondary` 13, `body` 14, `emphasis` 15, `title` 17, `page` 26 px; comfortable density adds 1 px                                                                            |
 | Type (in page) | 11, 12, 13, 14, 16, 22 px                                                                                                                                                                       |
 | Spacing        | `--pv-space-1` to `--pv-space-8` on a 4 px scale                                                                                                                                                |
-| Radius         | `chip` 6, `control` 8, `card` 12, `popup` 14 px                                                                                                                                                 |
+| Radius         | `inline` 4 (marks in a line of text, focus outlines), `chip` 6, `control` 8, `card` 12, `popup` 14 px; bars, meters and switches are fully round (999px)                                        |
+| Weight         | `--pv-fw-medium` 540 (controls, chips), `semibold` 600 (labels, section titles), `bold` 680 (page titles, brand); body text 400                                                                 |
 | Elevation      | `--pv-shadow-resting`, `raised`, `floating`                                                                                                                                                     |
 | Motion         | `--pv-dur-fast`, `--pv-dur`, `--pv-ease`, `--pv-ease-spring`; `prefers-reduced-motion` turns transitions off                                                                                    |
 | Color          | `bg`, `surface`, `elevated`, `row-bg`, `fg`, `fg-muted`, `fg-subtle`, `border`, `divider`, `accent` (+ `hover`, `tint`, `line`, `fg`), `ok`, `warn`, `info`, `danger` (bg and fg), `focus-ring` |
+| Focus, danger  | `--pv-focus-halo` (the soft ring round a focused field; stronger in dark); `--pv-danger-btn-bg`, `-hover`, `-fg`, `-line` (the Delete confirm: solid in light, a red wash in dark)              |
 
 Light, dark and system themes; compact and comfortable density; Bangla raises line height.
 
@@ -39,18 +41,18 @@ rows with roving focus, the editor.
 
 ## Patterns added in 1.2
 
-| Pattern                                  | Class                                            | Used by                                                     |
-| ---------------------------------------- | ------------------------------------------------ | ----------------------------------------------------------- |
-| Sidebar groups with headings             | `.nav-group`, `.nav-heading`                     | Options navigation (Prompts, Build, Review, Setup)          |
-| Workspace switcher                       | `.workspace-switch`                              | Sidebar                                                     |
-| Sticky bulk toolbar                      | `.bulk-bar`, `.bulk-check`, `.selectable`        | Library selection mode                                      |
-| Choice list (big buttons with help text) | `.choices`, `.choice`                            | Export format dialog                                        |
-| Item list rows                           | `.block-list`, `.block-row`, `.block-head`       | Blocks, health, workflows                                   |
-| Data table                               | `.var-table`, `.table-wrap`                      | Variables, sites, shortcuts, privacy inventory, CSV mapping |
-| Card grid                                | `.tpl-grid`, `.tpl-card`                         | Template gallery                                            |
-| Step pills                               | `.wf-progress li` (`current`, `done`, `skipped`) | Workflow runner                                             |
-| Stat tiles and bars                      | `.stat-grid`, `.stat`, `.bars`, `.bar-row`       | Insights                                                    |
-| Site line                                | `.site-strip` (`paused`)                         | Popup and side panel                                        |
+| Pattern                                  | Class                                                                | Used by                                                     |
+| ---------------------------------------- | -------------------------------------------------------------------- | ----------------------------------------------------------- |
+| Sidebar groups with headings             | `.nav-group`, `.nav-heading`                                         | Options navigation (Prompts, Build, Review, Setup)          |
+| Workspace switcher                       | `.workspace-switch`                                                  | Sidebar                                                     |
+| Sticky bulk toolbar                      | `.bulk-bar`, `.bulk-row`, `.bulk-more`, `.bulk-check`, `.selectable` | Library selection mode                                      |
+| Choice list (big buttons with help text) | `.choices`, `.choice`                                                | Export format dialog                                        |
+| Item list rows                           | `.block-list`, `.block-row`, `.block-head`                           | Blocks, health, workflows                                   |
+| Data table                               | `.var-table`, `.table-wrap`                                          | Variables, sites, shortcuts, privacy inventory, CSV mapping |
+| Card grid                                | `.tpl-grid`, `.tpl-card`                                             | Template gallery                                            |
+| Step pills                               | `.wf-progress li` (`current`, `done`, `skipped`)                     | Workflow runner                                             |
+| Stat tiles and bars                      | `.stat-grid`, `.stat`, `.bars`, `.bar-row`                           | Insights                                                    |
+| Site line                                | `.site-strip` (`paused`)                                             | Popup and side panel                                        |
 
 ## Rules
 
@@ -73,7 +75,23 @@ rows with roving focus, the editor.
 - **Empty states** take one call to action, or an `.empty-actions` row with the primary first.
 - **Card actions.** A card shows at most two buttons, on one line, the primary first. Anything
   more goes inside what the second button opens (a template's "Customize first" is in its
-  preview, `.tpl-actions` and `.tpl-preview`).
+  preview, `.tpl-actions` and `.tpl-preview`; a workflow's Delete is in its editor, after
+  Cancel and Save, set apart with `.wf-aside`). A gallery of many cards keeps them secondary
+  (`.btn`), so green marks what is selected, not every card.
+- **Bulk bar.** Two rows: the count, "Select all" and Delete (set apart at the end,
+  `.bulk-delete`), then the everyday actions and "More actions" (`.bulk-more-toggle`,
+  `aria-expanded`, `aria-controls`), which shows the rest in `.bulk-more`.
+- **Fill-in labels.** Fields for a prompt's fill-ins are labelled with `humanizeLabel()`
+  ("Customer Name"); the Playground, where the template is being tested, shows raw names.
+- **Fill-in marks in the editor** are a light band behind the text (`--pv-tok-tint`), never a
+  box or outline, so neighbouring marks do not touch.
+- **Line length.** Help text and notes (`p.subtle`, `.field-help`, `.toggle-help`) stop at
+  75ch.
+- **Disclosures** (`details`/`summary`) hold optional tools that would push the form down,
+  such as On-device AI in the editor: closed in the popup and Quick Capture, open in the
+  Library.
+- **Status in compact headers** shows only when there is something to act on (the popup's sync
+  status appears for "this device only" or "waiting", not for "Synced").
 - **Filters.** Next to search and sort, a list's other filters live in a Filter panel
   (`.filter-toggle`, `.filter-panel`, `.filter-field`). The button counts the filters that are
   on (`.filter-count`, and an `aria-label` that says it); each shows above the list as a chip

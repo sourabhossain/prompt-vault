@@ -10,7 +10,7 @@ import { confirmDialog } from '../shared/ui/dialog';
 import { button, h, kbd, section, selectEl } from '../shared/ui/dom';
 import { toast } from '../shared/ui/toast';
 import type { OptionsContext } from './context';
-import { commandLabel, triggerErrorText } from './settings';
+import { shortcutsSection, triggerErrorText } from './settings';
 import { offerUndo } from './undo';
 
 // Per-site controls and the shortcut reference. A site rule stores only a hostname and the
@@ -114,28 +114,15 @@ function ruleRow(ctx: OptionsContext, r: SiteRule): HTMLElement {
 
 function shortcutsReference(ctx: OptionsContext): HTMLElement {
   const { state } = ctx;
-  const commands = h('div', { class: 'kbd-list' });
-  void chrome.commands?.getAll?.().then((cmds) => {
-    commands.replaceChildren(
-      ...cmds
-        .filter((c) => c.name && c.name !== '_execute_action')
-        .map((c) =>
-          h(
-            'div',
-            { class: 'kbd-row' },
-            c.shortcut
-              ? kbd(c.shortcut)
-              : h('span', { class: 'key key-unset', text: t('shortcutUnset') }),
-            h('span', { text: commandLabel(c.name ?? '') }),
-          ),
-        ),
-    );
-  });
   // Text-expander keywords, with clashes flagged.
   const active = state.all.filter((p) => isActive(p) && p.shortcut);
   const byKey = new Map<string, number>();
   for (const p of active)
     byKey.set(shortcutKey(p.shortcut!), (byKey.get(shortcutKey(p.shortcut!)) ?? 0) + 1);
+  const clashes = (p: (typeof active)[number]): boolean =>
+    (byKey.get(shortcutKey(p.shortcut!)) ?? 0) > 1;
+  // The Status column is only there when it has something to say.
+  const anyClash = active.some(clashes);
   const rows = active
     .sort((a, b) => a.shortcut!.localeCompare(b.shortcut!))
     .map((p) =>
@@ -152,21 +139,13 @@ function shortcutsReference(ctx: OptionsContext): HTMLElement {
             attrs: { href: `#library?id=${encodeURIComponent(p.id)}` },
           }),
         ),
-        h('td', { text: (byKey.get(shortcutKey(p.shortcut!)) ?? 0) > 1 ? t('shortcutClash') : '' }),
+        anyClash ? h('td', { text: clashes(p) ? t('shortcutClash') : '' }) : null,
       ),
     );
   return h(
     'div',
     {},
-    section(
-      t('shortcutsCommands'),
-      t('shortcutsCommandsHelp'),
-      commands,
-      button(t('actionCustomizeShortcuts'), {
-        class: 'btn',
-        onClick: () => void chrome.tabs.create({ url: 'chrome://extensions/shortcuts' }),
-      }),
-    ),
+    shortcutsSection(),
     section(
       t('shortcutsExpander'),
       t('shortcutsExpanderHelp', state.settings.triggerSequence),
@@ -182,7 +161,7 @@ function shortcutsReference(ctx: OptionsContext): HTMLElement {
                 {},
                 h('th', { text: t('shortcutsTyped'), attrs: { scope: 'col' } }),
                 h('th', { text: t('editorTitle'), attrs: { scope: 'col' } }),
-                h('th', { text: t('shortcutsStatus'), attrs: { scope: 'col' } }),
+                anyClash ? h('th', { text: t('shortcutsStatus'), attrs: { scope: 'col' } }) : null,
               ),
             ),
             h('tbody', {}, ...rows),

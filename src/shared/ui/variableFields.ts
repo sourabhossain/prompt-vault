@@ -1,3 +1,4 @@
+import { humanizeLabel } from '../humanize';
 import { t } from '../i18n';
 import type { VariableField } from '../variables';
 import { field, h, selectEl } from './dom';
@@ -21,21 +22,25 @@ let errorSeq = 0;
 
 /**
  * A control for `f` starting at `current`. `onChange` gets the new value on every edit; a yes/no
- * field reports "yes" or an empty string.
+ * field reports "yes" or an empty string. The label reads like the in-page form ("include_fixes"
+ * shows as "Include Fixes"); the Playground passes `rawName` because people test the template
+ * itself there and look for the name they typed.
  */
 export function fieldControl(
   f: VariableField,
   current: string,
   onChange: (value: string) => void,
+  options: { rawName?: boolean } = {},
 ): FieldControl {
   let input: FieldInput;
   let element: HTMLElement;
+  const name = options.rawName ? f.name : humanizeLabel(f.name);
   if (f.kind === 'bool') {
     const box = h('input', { attrs: { type: 'checkbox' } });
     box.checked = current !== '' && !/^(no|false|0|off)$/i.test(current);
     box.addEventListener('change', () => onChange(box.checked ? 'yes' : ''));
     input = box;
-    element = h('label', { class: 'toggle-inline' }, box, h('span', { text: f.name }));
+    element = h('label', { class: 'toggle-inline' }, box, h('span', { text: name }));
   } else {
     if (f.kind === 'choice') {
       input = selectEl(
@@ -57,7 +62,7 @@ export function fieldControl(
     const target = input;
     target.addEventListener('input', () => onChange(target.value));
     target.addEventListener('change', () => onChange(target.value));
-    element = field(f.required ? `${f.name} (${t('formRequired')})` : f.name, target);
+    element = field(f.required ? `${name} (${t('formRequired')})` : name, target);
   }
 
   let error: HTMLElement | null = null;

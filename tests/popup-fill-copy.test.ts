@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mutateExtras, setActiveContext } from '../src/shared/extras';
+import { humanizeLabel } from '../src/shared/humanize';
 import { createPrompt, listPrompts } from '../src/shared/storage';
 import { renderPromptRow } from '../src/shared/ui/promptRow';
 import { installFakeChrome, waitFor, type FakeChrome } from './helpers/fakeChrome';
@@ -31,14 +32,18 @@ const inDialog = (label: string): HTMLButtonElement => {
   if (!b) throw new Error(`no button ${label}`);
   return b;
 };
-const field = (name: string): HTMLInputElement | HTMLTextAreaElement => {
+/** The control whose label reads `shown` (with or without the required mark). */
+const labelled = (shown: string): HTMLInputElement | HTMLTextAreaElement => {
   const label = [...dialog()!.querySelectorAll('label')].find(
-    (l) => l.textContent === name || l.textContent?.startsWith(`${name} (`),
+    (l) => l.textContent === shown || l.textContent?.startsWith(`${shown} (`),
   );
-  if (!label) throw new Error(`no field ${name}`);
+  if (!label) throw new Error(`no field ${shown}`);
   const forId = label.getAttribute('for');
   return (forId ? document.getElementById(forId) : label.querySelector('input')) as never;
 };
+/** The control for fill-in `name`: its label is the name in words ("Topic"). */
+const field = (name: string): HTMLInputElement | HTMLTextAreaElement =>
+  labelled(humanizeLabel(name));
 const type = (el: HTMLInputElement | HTMLTextAreaElement, value: string): void => {
   el.value = value;
   el.dispatchEvent(new Event('input', { bubbles: true }));
@@ -208,8 +213,9 @@ describe('popup Copy with fill-ins', () => {
     await loadPopup('Ctx');
     copyBtn('Ctx').click();
     await waitFor(() => !!dialog());
-    type(field(en('varClipboard')), 'pasted text');
-    type(field(en('varSelection')), 'chosen words');
+    // These boxes are labelled with a sentence in the interface language, shown as it is.
+    type(labelled(en('varClipboard')), 'pasted text');
+    type(labelled(en('varSelection')), 'chosen words');
     inDialog(en('actionFillCopy')).click();
     await waitFor(() => clipboardWrites.length === 1);
     expect(clipboardWrites[0]).toBe('Fix: pasted text | Sel: chosen words');
@@ -223,7 +229,7 @@ describe('popup Copy with fill-ins', () => {
     copyBtn('Ctx').click();
     await waitFor(() => !!dialog());
     expect(dialog()!.textContent).toContain(en('noteClipboardPolicy'));
-    expect(() => field(en('varClipboard'))).toThrow();
+    expect(() => labelled(en('varClipboard'))).toThrow();
     type(field('name'), 'x');
     inDialog(en('actionFillCopy')).click();
     await waitFor(() => clipboardWrites.length === 1);

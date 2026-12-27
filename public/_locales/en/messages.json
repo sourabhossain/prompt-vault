@@ -450,7 +450,7 @@
     "message": "Type {0} in a text box"
   },
   "shortcutUnset": {
-    "message": "not set"
+    "message": "Not set"
   },
   "syncOn": {
     "message": "Sync on"
@@ -636,7 +636,7 @@
     "message": "This looks like it contains {0}. It stays on this device, but anyone using this browser profile can see it."
   },
   "aiLabel": {
-    "message": "On-device AI:"
+    "message": "On-device AI"
   },
   "aiImprove": {
     "message": "Improve"
@@ -1641,6 +1641,9 @@
   "bulkMoveWorkspace": {
     "message": "Move to workspace"
   },
+  "bulkMore": {
+    "message": "More actions"
+  },
   "bulkRemoveTag": {
     "message": "Remove tag"
   },
@@ -1844,6 +1847,9 @@
   },
   "insightNoUse": {
     "message": "No inserts recorded yet."
+  },
+  "insightNoneYet": {
+    "message": "No inserts counted on this device yet. Insert a prompt on a web page, with // or the search, and the numbers start here."
   },
   "insightSaved": {
     "message": "Typing time saved (estimate)"
@@ -2117,12 +2123,6 @@
   },
   "shortcutClash": {
     "message": "Used by more than one prompt"
-  },
-  "shortcutsCommands": {
-    "message": "Keyboard commands"
-  },
-  "shortcutsCommandsHelp": {
-    "message": "The browser manages these keys. Change them on the browser's extension shortcuts page."
   },
   "shortcutsExpander": {
     "message": "Prompt shortcuts"
@@ -2429,6 +2429,9 @@
   },
   "workflowFields": {
     "message": "Fill in this step"
+  },
+  "workflowStillEmpty": {
+    "message": "Not filled in yet: {0}"
   },
   "workflowEditedNote": {
     "message": "You changed the text by hand, so the fields no longer update it."

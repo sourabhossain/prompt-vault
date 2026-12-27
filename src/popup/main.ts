@@ -531,7 +531,10 @@ function buildEditorView(
 
 function header(): HTMLElement {
   const actions = h('div', { class: 'header-actions' });
-  if (state.sync) {
+  // Only a sync problem (waiting to sync, this device only, managed) earns a place in the
+  // compact header; when everything is synced there is nothing to act on, so nothing is shown.
+  // Settings and the library's sidebar still say "Synced".
+  if (state.sync && (state.sync.mode !== 'sync' || state.sync.pending)) {
     actions.append(
       syncPill(state.sync, () => {
         void chrome.runtime.openOptionsPage();
@@ -839,7 +842,7 @@ function buildListView(): HTMLElement {
       if (surface === 'popup') window.close();
     },
   });
-  optionsBtn.append(h('span', { text: t('actionOptions') }));
+  optionsBtn.append(h('span', { class: 'footer-label', text: t('actionOptions') }));
   const captureBtn = button(captureIcon(document), {
     class: 'btn ghost tiny icon',
     title: t('actionCaptureSelection'),

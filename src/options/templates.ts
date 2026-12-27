@@ -98,8 +98,10 @@ function card(ctx: OptionsContext, tpl: PromptTemplate, have: Set<string>): HTML
       { class: 'tpl-actions' },
       added
         ? h('span', { class: 'badge ok', text: t('tplAdded') })
-        : actionButton(t('tplAdd'), {
-            class: 'btn tiny primary',
+        : // A secondary button: the grid repeats it on every card, and the accent is kept for
+          // one main action per view.
+          actionButton(t('tplAdd'), {
+            class: 'btn tiny',
             run: async () => {
               const { prompt, fingerprint, warning } = await createPrompt({
                 title: tpl.title,

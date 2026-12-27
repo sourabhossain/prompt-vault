@@ -393,6 +393,9 @@ function listPane(ctx: OptionsContext): HTMLElement {
 }
 
 const FILTER_TOGGLE_ID = 'pv-filter-toggle';
+const BULK_MORE_ID = 'pv-bulk-more';
+/** Whether the bulk bar shows its less common actions; kept while the bar is rebuilt. */
+let bulkMoreOpen = false;
 /** The Filter panel stays open across re-renders until the user closes it. */
 let filterOpen = false;
 
@@ -736,13 +739,17 @@ function bulkBar(ctx: OptionsContext, refill: () => void): HTMLElement | null {
     return h(
       'div',
       { class: 'bulk-bar', attrs: { role: 'toolbar', 'aria-label': t('bulkToolbar') } },
-      count,
-      toggleAll,
-      button(t('actionRestore'), {
-        class: 'btn tiny',
-        disabled: n === 0,
-        onClick: guarded(() => run({ kind: 'restore' }, t('actionRestore'))),
-      }),
+      h(
+        'div',
+        { class: 'bulk-row' },
+        count,
+        toggleAll,
+        button(t('actionRestore'), {
+          class: 'btn tiny',
+          disabled: n === 0,
+          onClick: guarded(() => run({ kind: 'restore' }, t('actionRestore'))),
+        }),
+      ),
     );
   }
   const moveCat = selectEl(
@@ -757,23 +764,9 @@ function bulkBar(ctx: OptionsContext, refill: () => void): HTMLElement | null {
   );
   moveCat.setAttribute('aria-label', t('bulkMoveCategory'));
   moveCat.disabled = n === 0;
-  const parts: Array<HTMLElement | null> = [
-    count,
-    toggleAll,
-    button(t('actionPin'), {
-      class: 'btn tiny',
-      disabled: n === 0,
-      onClick: guarded(() => run({ kind: 'pin', pinned: true }, t('actionPin'))),
-    }),
-    button(t('actionUnpin'), {
-      class: 'btn tiny',
-      disabled: n === 0,
-      onClick: guarded(() => run({ kind: 'pin', pinned: false }, t('actionUnpin'))),
-    }),
-    moveCat,
-  ];
+  let moveWs: HTMLSelectElement | null = null;
   if (state.extras.workspaces.length > 0) {
-    const moveWs = selectEl(
+    moveWs = selectEl(
       [
         { value: '', label: t('bulkMoveWorkspace') },
         { value: '__none__', label: t('workspaceNone') },
@@ -790,7 +783,6 @@ function bulkBar(ctx: OptionsContext, refill: () => void): HTMLElement | null {
     );
     moveWs.setAttribute('aria-label', t('bulkMoveWorkspace'));
     moveWs.disabled = n === 0;
-    parts.push(moveWs);
   }
   const tagInput = h('input', {
     class: 'input tiny-input',
@@ -804,64 +796,109 @@ function bulkBar(ctx: OptionsContext, refill: () => void): HTMLElement | null {
   // Tags are shown as "#tag", so people type the "#" too: Add and Remove read the box the same
   // way, without it.
   const typedTag = (): string => tagInput.value.trim().replace(/^#+/, '').trim();
-  parts.push(
-    tagInput,
-    button(t('bulkAddTag'), {
-      class: 'btn tiny',
-      disabled: n === 0,
-      onClick: guarded(async () => {
-        const tag = typedTag();
-        if (tag) await run({ kind: 'add-tag', tag }, t('bulkAddTag'));
-      }),
-    }),
-    button(t('bulkRemoveTag'), {
-      class: 'btn tiny',
-      disabled: n === 0,
-      onClick: guarded(async () => {
-        const tag = typedTag();
-        if (tag) await run({ kind: 'remove-tag', tag }, t('bulkRemoveTag'));
-      }),
-    }),
-    button(t('bulkDeviceOnly'), {
-      class: 'btn tiny',
-      disabled: n === 0 || state.policy.disableSync === true,
-      onClick: guarded(() => run({ kind: 'device-only', localOnly: true }, t('bulkDeviceOnly'))),
-    }),
-    button(t('bulkSyncAgain'), {
-      class: 'btn tiny',
-      disabled: n === 0 || state.policy.disableSync === true,
-      onClick: guarded(() =>
-        run({ kind: 'device-only', localOnly: false }, t('bulkSyncAgain'), {
-          title: t('bulkSyncAgainTitle'),
-          message: plural('bulkSyncAgainMessage', n),
+  const tiny = (label: string, onClick: () => void, disabled = n === 0): HTMLButtonElement =>
+    button(label, { class: 'btn tiny', disabled, onClick });
+  const syncOff = n === 0 || state.policy.disableSync === true;
+
+  // The less common actions wait behind "More actions", so the bar stays two rows high and the
+  // list keeps its room. The choice is kept while the bar is rebuilt (each selection change).
+  const more = h(
+    'div',
+    { class: 'bulk-row bulk-more', attrs: { id: BULK_MORE_ID } },
+    h(
+      'div',
+      { class: 'bulk-group' },
+      tagInput,
+      tiny(
+        t('bulkAddTag'),
+        guarded(async () => {
+          const tag = typedTag();
+          if (tag) await run({ kind: 'add-tag', tag }, t('bulkAddTag'));
         }),
       ),
-    }),
-    button(t('bulkExport'), {
-      class: 'btn tiny',
-      disabled: n === 0,
-      onClick: () =>
+      tiny(
+        t('bulkRemoveTag'),
+        guarded(async () => {
+          const tag = typedTag();
+          if (tag) await run({ kind: 'remove-tag', tag }, t('bulkRemoveTag'));
+        }),
+      ),
+    ),
+    h(
+      'div',
+      { class: 'bulk-group' },
+      tiny(
+        t('actionUnpin'),
+        guarded(() => run({ kind: 'pin', pinned: false }, t('actionUnpin'))),
+      ),
+      moveWs,
+      tiny(
+        t('bulkDeviceOnly'),
+        guarded(() => run({ kind: 'device-only', localOnly: true }, t('bulkDeviceOnly'))),
+        syncOff,
+      ),
+      tiny(
+        t('bulkSyncAgain'),
+        guarded(() =>
+          run({ kind: 'device-only', localOnly: false }, t('bulkSyncAgain'), {
+            title: t('bulkSyncAgainTitle'),
+            message: plural('bulkSyncAgainMessage', n),
+          }),
+        ),
+        syncOff,
+      ),
+    ),
+  );
+  more.hidden = !bulkMoreOpen;
+  const moreToggle = button(t('bulkMore'), {
+    class: 'btn tiny ghost bulk-more-toggle',
+    onClick: () => {
+      bulkMoreOpen = !bulkMoreOpen;
+      more.hidden = !bulkMoreOpen;
+      moreToggle.setAttribute('aria-expanded', String(bulkMoreOpen));
+    },
+  });
+  moreToggle.setAttribute('aria-controls', BULK_MORE_ID);
+  moreToggle.setAttribute('aria-expanded', String(bulkMoreOpen));
+
+  return h(
+    'div',
+    { class: 'bulk-bar', attrs: { role: 'toolbar', 'aria-label': t('bulkToolbar') } },
+    h(
+      'div',
+      { class: 'bulk-row' },
+      count,
+      toggleAll,
+      // Delete sits apart, at the end of the first row, away from the everyday actions.
+      button(t('actionDelete'), {
+        class: 'btn tiny danger-outline bulk-delete',
+        disabled: n === 0,
+        onClick: guarded(() =>
+          run({ kind: 'trash' }, t('actionDelete'), {
+            title: t('bulkTrashTitle'),
+            message: plural('bulkTrashMessage', n),
+            danger: true,
+          }),
+        ),
+      }),
+    ),
+    h(
+      'div',
+      { class: 'bulk-row' },
+      tiny(
+        t('actionPin'),
+        guarded(() => run({ kind: 'pin', pinned: true }, t('actionPin'))),
+      ),
+      moveCat,
+      tiny(t('bulkExport'), () =>
         exportSelection(
           ctx,
           state.all.filter((p) => chosen.has(p.id)),
         ),
-    }),
-    button(t('actionDelete'), {
-      class: 'btn tiny danger-outline',
-      disabled: n === 0,
-      onClick: guarded(() =>
-        run({ kind: 'trash' }, t('actionDelete'), {
-          title: t('bulkTrashTitle'),
-          message: plural('bulkTrashMessage', n),
-          danger: true,
-        }),
       ),
-    }),
-  );
-  return h(
-    'div',
-    { class: 'bulk-bar', attrs: { role: 'toolbar', 'aria-label': t('bulkToolbar') } },
-    ...parts,
+      moreToggle,
+    ),
+    more,
   );
 }
 

@@ -106,36 +106,40 @@ export function buildInsights(ctx: OptionsContext): HTMLElement {
     return category ? categoryDisplayName(category) : t('categoryGeneral');
   };
   const unused = active.length - used.length;
+  // Nothing inserted on this device yet: one line on how the numbers start, not four zeros.
+  const counted = insights.total.inserts > 0;
   return part(
     head,
-    h(
-      'div',
-      { class: 'stat-grid' },
-      h(
-        'div',
-        { class: 'stat' },
-        h('span', { class: 'stat-value num', text: formatNumber(insights.thisWeek.inserts) }),
-        h('span', { class: 'stat-label', text: t('insightThisWeek') }),
-      ),
-      h(
-        'div',
-        { class: 'stat' },
-        h('span', { class: 'stat-value num', text: formatNumber(insights.total.inserts) }),
-        h('span', { class: 'stat-label', text: t('insightTotal') }),
-      ),
-      h(
-        'div',
-        { class: 'stat' },
-        h('span', { class: 'stat-value num', text: minutes(insights.total.chars) }),
-        h('span', { class: 'stat-label', text: t('insightSaved') }),
-      ),
-      h(
-        'div',
-        { class: 'stat' },
-        h('span', { class: 'stat-value num', text: formatNumber(unused) }),
-        h('span', { class: 'stat-label', text: t('insightUnused') }),
-      ),
-    ),
+    !counted
+      ? h('p', { class: 'subtle', text: t('insightNoneYet') })
+      : h(
+          'div',
+          { class: 'stat-grid' },
+          h(
+            'div',
+            { class: 'stat' },
+            h('span', { class: 'stat-value num', text: formatNumber(insights.thisWeek.inserts) }),
+            h('span', { class: 'stat-label', text: t('insightThisWeek') }),
+          ),
+          h(
+            'div',
+            { class: 'stat' },
+            h('span', { class: 'stat-value num', text: formatNumber(insights.total.inserts) }),
+            h('span', { class: 'stat-label', text: t('insightTotal') }),
+          ),
+          h(
+            'div',
+            { class: 'stat' },
+            h('span', { class: 'stat-value num', text: minutes(insights.total.chars) }),
+            h('span', { class: 'stat-label', text: t('insightSaved') }),
+          ),
+          h(
+            'div',
+            { class: 'stat' },
+            h('span', { class: 'stat-value num', text: formatNumber(unused) }),
+            h('span', { class: 'stat-label', text: t('insightUnused') }),
+          ),
+        ),
     section(
       t('insightTop'),
       null,

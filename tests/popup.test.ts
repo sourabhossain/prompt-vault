@@ -94,6 +94,21 @@ async function createPromptViaUi(title: string, body = 'Some body'): Promise<voi
 }
 
 describe('popup', () => {
+  it('shows no sync status in the header while everything is synced', async () => {
+    await loadPopup();
+    await waitFor(() => !!document.querySelector('.header-actions'));
+    expect(document.querySelector('.header-actions .pill')).toBeNull();
+  });
+
+  it('shows the sync status in the header when prompts stay on this device', async () => {
+    await fake.managed.set({ disableSync: true });
+    await loadPopup();
+    await waitFor(() => !!document.querySelector('.header-actions .pill'));
+    const pill = document.querySelector<HTMLElement>('.header-actions .pill')!;
+    expect(pill.classList.contains('pill-warn')).toBe(true);
+    expect(pill.textContent).toBe(chrome.i18n.getMessage('syncManaged'));
+  });
+
   it('renders a helpful empty state with a create action on first load', async () => {
     await loadPopup();
     expect(document.querySelector('.empty')).toBeTruthy();

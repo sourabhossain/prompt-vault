@@ -44,6 +44,29 @@ listed under Fixed and Security in `CHANGELOG.md`. Open limitations for 1.3.0:
 - A device that updates later can add `arena.ai` back if, between the two updates, the user
   removed `arena.ai` on another device but kept `lmarena.ai` (no stored marker, by design).
 
+### 1.3.0 UI audit and polish (2026-12-27)
+
+A UI audit of every page on 2026-12-27 (about 300 headless screenshots in English and Bangla,
+light and dark, popup, side panel at 320 and 560 px, plus a computed-style inventory) found two
+bugs and 23 polish items. It was an AI review of screenshots and styles, not a usability study
+or a native Bangla review. All were fixed in the working tree after commit `c90b84f`:
+
+| ID     | Pri | Problem                                                                                      | Status | Evidence                                                     |
+| ------ | --- | -------------------------------------------------------------------------------------------- | ------ | ------------------------------------------------------------ |
+| PV-143 | P2  | Insights bars (Most used, Sites, Categories) were 0 px wide: labels and numbers with no bars | Fixed  | Measured `.bar-track` width in headless Chrome, before/after |
+| PV-144 | P3  | Quick Capture's logo was drawn in its tile's own green, so it showed as an empty square      | Fixed  | Screenshot before/after; `src/capture/capture.css`           |
+
+The polish items (bulk bar, Filter badge, fill-in labels, workflow runner and card, template
+and onboarding buttons, editor fill-in marks, line length, keyboard shortcut section, popup sync
+status, On-device AI section, Health and Insights empty states, export dialog spacing, narrow
+side panel, sidebar, dark mode, radius and weight tokens, Bangla wording) are listed under
+Changed in `CHANGELOG.md` 1.3.0. New unit tests: `tests/workflow-cards.test.ts`, and additions
+to `tests/options-layout.test.ts`, `tests/workflow-fill.test.ts`, `tests/popup.test.ts`,
+`tests/first-run.test.ts` and `tests/tokens.test.ts`.
+
+Found and fixed during the polish: the wider "new name" fields first made Settings scroll
+sideways at 320 px (caught by `scripts/e2e-a11y.mjs`); they now shrink with the window.
+
 ## Security audit (2026-12-17)
 
 Details, evidence and the test matrix: `docs/audit/SECURITY_AUDIT_2026-12-17.md`.

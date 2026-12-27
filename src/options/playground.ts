@@ -24,10 +24,15 @@ const context = { selection: '', url: 'https://example.com/page', title: '', cli
 
 function control(f: VariableField, onInput: () => void): HTMLElement {
   const current = Object.hasOwn(testValues, f.name) ? testValues[f.name]! : f.default;
-  return fieldControl(f, current, (value) => {
-    testValues[f.name] = value;
-    onInput();
-  }).element;
+  return fieldControl(
+    f,
+    current,
+    (value) => {
+      testValues[f.name] = value;
+      onInput();
+    },
+    { rawName: true },
+  ).element;
 }
 
 export function buildPlayground(ctx: OptionsContext): HTMLElement {

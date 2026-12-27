@@ -121,16 +121,24 @@ describe('first-run page', () => {
       '.playground-panel .playground-add button',
     );
     expect(inBox?.textContent).toBe(label);
+    // One primary button for the action on the page: the checklist's copy is secondary.
+    expect(inBox!.classList.contains('primary')).toBe(true);
+    const inList = [...document.querySelectorAll<HTMLButtonElement>('.step button')].find(
+      (b) => b.textContent === label,
+    );
+    expect(inList?.classList.contains('primary')).toBe(false);
     inBox!.focus();
     inBox!.click();
     inBox!.click();
     await waitFor(() => !document.querySelector('.playground-add'));
     expect(importCalls).toBe(1);
     expect(document.activeElement?.classList.contains('playground')).toBe(true);
+    // The checklist's copy of the button is replaced by "Added", not left greyed out.
     const checklist = [...document.querySelectorAll<HTMLButtonElement>('.step button')].find(
       (b) => b.textContent === label,
     );
-    expect(checklist?.disabled).toBe(true);
+    expect(checklist).toBeUndefined();
+    expect(document.querySelector('.step .badge.ok')?.textContent).toBe(t('packInstalled'));
     expect(document.querySelector('.step')?.classList.contains('done')).toBe(true);
     expect(toastText()).toContain(`${pack.prompts.length} prompts added`);
   });

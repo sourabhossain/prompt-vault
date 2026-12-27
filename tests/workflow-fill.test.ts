@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { emptyExtras } from '../src/shared/extras';
 import { DEFAULT_SETTINGS } from '../src/shared/constants';
+import { humanizeLabel } from '../src/shared/humanize';
 import type { Prompt, Workflow } from '../src/shared/types';
 import { parseVariables } from '../src/shared/variables';
 import type { OptionsContext } from '../src/options/context';
@@ -44,7 +45,8 @@ describe('shared field controls', () => {
     const [topic, notes, tone, extra, count, due] = controls.map((c) => c!.input);
     expect(topic).toBeInstanceOf(HTMLInputElement);
     expect((topic as HTMLInputElement).type).toBe('text');
-    expect(controls[0]!.element.textContent).toContain(`topic (${en('formRequired')})`);
+    // The label reads as words, not as the raw name typed between the braces.
+    expect(controls[0]!.element.textContent).toBe(`Topic (${en('formRequired')})`);
     expect(notes).toBeInstanceOf(HTMLTextAreaElement);
     expect(notes!.value).toBe('Some notes');
     expect(tone).toBeInstanceOf(HTMLSelectElement);
@@ -103,9 +105,11 @@ describe('workflow runner fill-in fields', () => {
   const q = <T extends Element>(sel: string): T | null => host.querySelector<T>(sel);
   const out = (): HTMLTextAreaElement =>
     q<HTMLTextAreaElement>(`.wf-runner textarea[aria-label="${en('workflowStepText')}"]`)!;
+  // A runner field's label is its name in words ("Topic"), found the same way.
   const control = (name: string): HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement => {
+    const shown = humanizeLabel(name);
     const label = [...host.querySelectorAll('.wf-fields label')].find(
-      (l) => l.textContent === name || l.textContent?.startsWith(`${name} (`),
+      (l) => l.textContent === shown || l.textContent?.startsWith(`${shown} (`),
     );
     if (!label) throw new Error(`no field ${name}`);
     const forId = label.getAttribute('for');
@@ -170,10 +174,21 @@ describe('workflow runner fill-in fields', () => {
     const fields = q('.wf-fields')!;
     expect(fields.compareDocumentPosition(out()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(control('topic').value).toBe('');
-    expect(fields.textContent).toContain(`topic (${en('formRequired')})`);
+    expect(fields.textContent).toContain(`Topic (${en('formRequired')})`);
     expect((control('tone') as HTMLSelectElement).value).toBe('formal');
     expect(out().value).toBe('Outline  in a formal tone.');
     expect(out().value).not.toContain('[topic]');
+  });
+
+  it('names the fields still empty under the form, and drops each one once it is filled', () => {
+    const note = q<HTMLElement>('.wf-pending')!;
+    // The choice has a default and the field inside the switched-off {{#if}} does not count.
+    expect(note.hidden).toBe(false);
+    expect(note.textContent).toBe(`${en('workflowStillEmpty')}Topic`); // en() drops the {0}
+    expect(note.getAttribute('aria-live')).toBe('polite');
+    type(control('topic') as HTMLInputElement, 'Solar');
+    expect(note.hidden).toBe(true);
+    expect(note.textContent).toBe('');
   });
 
   it('updates the text as the fields change', () => {

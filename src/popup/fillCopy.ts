@@ -37,7 +37,10 @@ function webAddress(url: string): string {
 
 /** A plain multi-line box for a value the form asks for instead of reading it. */
 function contextField(label: string, onChange: (value: string) => void): FieldControl {
-  return fieldControl({ name: label, kind: 'long', default: '', options: [] }, '', onChange);
+  // The label is already a sentence in the interface language: shown as it is.
+  return fieldControl({ name: label, kind: 'long', default: '', options: [] }, '', onChange, {
+    rawName: true,
+  });
 }
 
 /**

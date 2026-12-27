@@ -1126,7 +1126,7 @@ async function main() {
   );
   check(
     'workflow: the first step shows its prompt text with a field for {{topic!}}',
-    step1 === 'Outline the topic ' && topicLabel === `topic (${L('formRequired')})`,
+    step1 === 'Outline the topic ' && topicLabel === `Topic (${L('formRequired')})`,
     JSON.stringify([step1, topicLabel]),
   );
   await b.send('Emulation.setFocusEmulationEnabled', { enabled: true }, op);

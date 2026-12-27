@@ -2,8 +2,9 @@
 
 #app {
   display: grid;
-  /* rem, so the sidebar grows with Chrome's font size instead of cutting labels (236px at 16px). */
-  grid-template-columns: 14.75rem minmax(0, 1fr);
+  /* rem, so the sidebar grows with Chrome's font size instead of cutting labels (248px at 16px:
+     room for "Categories and workspaces" on one line beside a scrollbar). */
+  grid-template-columns: 15.5rem minmax(0, 1fr);
   min-height: 100vh;
 }
 
@@ -16,8 +17,11 @@
   display: flex;
   flex-direction: column;
   gap: var(--pv-space-5);
-  padding: var(--pv-space-5) var(--pv-space-3);
+  /* No bottom padding: the sync status at the foot reaches the bottom edge (see .sidebar-foot). */
+  padding: var(--pv-space-5) var(--pv-space-3) 0;
   border-right: 1px solid var(--pv-divider);
+  overflow-y: auto;
+  scrollbar-width: thin;
   /* On a short window the sidebar scrolls; a soft band at the top or bottom edge says more
      links are out of view there. The two covers move with the links (local) and hide each
      band (scroll) once that end is reached, so a sidebar that fits shows none. */
@@ -39,7 +43,7 @@
 
 .brand-name {
   font-size: var(--pv-fs-title);
-  font-weight: 680;
+  font-weight: var(--pv-fw-bold);
   letter-spacing: -0.015em;
 }
 
@@ -63,7 +67,7 @@
   border-radius: var(--pv-radius-control);
   color: var(--pv-fg-muted);
   text-decoration: none;
-  font-weight: 540;
+  font-weight: var(--pv-fw-medium);
   transition:
     background-color var(--pv-dur-fast) var(--pv-ease),
     color var(--pv-dur-fast) var(--pv-ease);
@@ -122,9 +126,15 @@
   color: var(--pv-fg-muted);
 }
 
+/* The sync status stays in view at the bottom of a sidebar that scrolls: the links pass under
+   it, below a hairline, and it covers the sidebar's bottom edge band. */
 .sidebar-foot {
+  position: sticky;
+  bottom: 0;
   margin-top: auto;
-  padding: 0 var(--pv-space-2);
+  padding: var(--pv-space-3) var(--pv-space-2) var(--pv-space-5);
+  border-top: 1px solid var(--pv-divider);
+  background: var(--pv-surface);
 }
 
 /* --- Content ---------------------------------------------------------------------------- */
@@ -156,7 +166,7 @@
 .page-head h1 {
   margin: 0;
   font-size: var(--pv-fs-page);
-  font-weight: 700;
+  font-weight: var(--pv-fw-bold);
   letter-spacing: -0.022em;
   line-height: 1.15;
 }
@@ -182,7 +192,7 @@
 .part-head h2 {
   margin: 0;
   font-size: var(--pv-fs-title);
-  font-weight: 680;
+  font-weight: var(--pv-fw-bold);
 }
 
 /* #insights scrolls its part to the top with a little room above. */
@@ -263,13 +273,22 @@
   scrollbar-color: var(--pv-scrollbar-thumb) transparent;
 }
 
-/* The Filter button shows how many filters are on in a small pill after its label. */
+/* The Filter button shows how many filters are on in a small pill on its corner. The pill
+   takes no room in the row, so turning a filter on does not push "Select prompts" onto a line
+   of its own. */
+.filter-toggle {
+  position: relative;
+}
+
 .filter-count {
+  position: absolute;
+  top: -7px;
+  right: -7px;
   min-width: 18px;
   height: 18px;
   padding: 0 5px;
   font-size: var(--pv-fs-meta);
-  font-weight: 600;
+  font-weight: var(--pv-fw-semibold);
   line-height: 18px;
   text-align: center;
   color: var(--pv-accent-fg);
@@ -293,7 +312,8 @@
 
 .filter-fields {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr));
+  /* Two menus a row in the usual list width, so the open panel rarely needs its own scroll. */
+  grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr));
   gap: var(--pv-space-3);
 }
 
@@ -310,7 +330,7 @@
 
 .filter-label {
   font-size: var(--pv-fs-meta);
-  font-weight: 600;
+  font-weight: var(--pv-fw-semibold);
   color: var(--pv-fg-muted);
 }
 
@@ -405,7 +425,7 @@
   background: var(--pv-elevated);
   border-color: var(--pv-accent);
   /* The same halo as every other field (the resting rules above remove the shadow). */
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--pv-accent) 15%, transparent);
+  box-shadow: 0 0 0 3px var(--pv-focus-halo);
 }
 
 .controls {
@@ -421,8 +441,8 @@
   flex: 1 1 9.5rem;
   min-width: 0;
   min-height: 30px;
-  font-size: var(--pv-fs-meta);
-  color: var(--pv-fg-muted);
+  font-size: var(--pv-fs-secondary);
+  color: var(--pv-fg);
   box-shadow: none;
 }
 
@@ -538,7 +558,7 @@
 .panel h3 {
   margin: 0;
   font-size: var(--pv-fs-emphasis);
-  font-weight: 650;
+  font-weight: var(--pv-fw-semibold);
 }
 
 .panel-desc {
@@ -584,7 +604,7 @@
 
 .trigger-input {
   width: 96px;
-  font-weight: 700;
+  font-weight: var(--pv-fw-bold);
   color: var(--pv-accent);
   letter-spacing: 0.04em;
 }
@@ -663,6 +683,18 @@
   max-width: 320px;
 }
 
+/* The "new name" field above a list is as wide as the names in it, so a long placeholder
+   ("New workspace, for example...") is not cut. The row takes the column's width, so in a
+   narrow pane the field shrinks instead of pushing the page sideways. */
+.add-row {
+  align-self: stretch;
+}
+
+.add-row > .input {
+  flex: 0 1 320px;
+  min-width: 0;
+}
+
 .nowrap {
   white-space: nowrap;
 }
@@ -703,7 +735,7 @@
 }
 
 .pack-name {
-  font-weight: 600;
+  font-weight: var(--pv-fw-semibold);
 }
 
 .bullets {
@@ -726,7 +758,8 @@
 
 .kbd-row {
   display: flex;
-  align-items: center;
+  /* A label that wraps to two lines keeps its first line beside the key. */
+  align-items: baseline;
   gap: var(--pv-space-3);
   color: var(--pv-fg-muted);
 }
@@ -780,6 +813,7 @@
     flex-wrap: wrap;
     align-items: center;
     gap: var(--pv-space-3);
+    padding-bottom: var(--pv-space-5);
     border-right: 0;
     border-bottom: 1px solid var(--pv-divider);
   }
@@ -792,7 +826,10 @@
     border-top: 0;
   }
   .sidebar-foot {
+    position: static;
     margin-top: 0;
+    padding: 0 var(--pv-space-2);
+    border-top: 0;
   }
   .content {
     padding: var(--pv-space-5) var(--pv-space-4);
@@ -824,17 +861,11 @@
 
 /* --- v1.2 views ---------------------------------------------------------------------------- */
 
-/* The sidebar holds four groups now; it scrolls on short windows instead of clipping. */
-.sidebar {
-  overflow-y: auto;
-  scrollbar-width: thin;
-}
-
 .nav-heading {
   display: block;
   padding: 0 10px var(--pv-space-1);
   font-size: var(--pv-fs-meta);
-  font-weight: 600;
+  font-weight: var(--pv-fw-semibold);
   color: var(--pv-fg-subtle);
 }
 
@@ -883,26 +914,49 @@ a.link {
   background: var(--pv-warn-bg);
 }
 
-/* Bulk selection in the library. */
+/* Bulk selection in the library: the count and Delete, the everyday actions, then the less
+   common ones behind "More actions". A neutral edge: the bar is a mode, not a selection. */
 .bulk-bar {
   position: sticky;
   top: 0;
   z-index: 2;
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
+  flex-direction: column;
   gap: var(--pv-space-2);
   padding: var(--pv-space-2) var(--pv-space-3);
-  border: 1px solid var(--pv-accent-line);
+  border: 1px solid var(--pv-border);
   border-radius: var(--pv-radius-control);
   background: var(--pv-elevated);
   box-shadow: var(--pv-shadow-raised);
 }
 
+.bulk-row,
+.bulk-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--pv-space-2);
+}
+
+.bulk-more[hidden] {
+  display: none;
+}
+
+.bulk-more {
+  flex-direction: column;
+  align-items: stretch;
+  padding-top: var(--pv-space-2);
+  border-top: 1px solid var(--pv-divider);
+}
+
+.bulk-delete {
+  margin-left: auto;
+}
+
 .bulk-count {
-  font-weight: 600;
+  font-weight: var(--pv-fw-semibold);
   font-variant-numeric: tabular-nums;
-  margin-right: var(--pv-space-2);
+  margin-right: var(--pv-space-1);
 }
 
 .bulk-bar select,
@@ -964,7 +1018,7 @@ a.link {
 }
 
 .choice-label {
-  font-weight: 600;
+  font-weight: var(--pv-fw-semibold);
 }
 
 .choice-help {
@@ -1014,7 +1068,7 @@ a.link {
 
 .token-code {
   padding: 1px 6px;
-  border-radius: 5px;
+  border-radius: var(--pv-radius-chip);
   font-family: ui-monospace, SFMono-Regular, Menlo, 'Cascadia Code', monospace;
   font-size: 0.88em;
   color: var(--pv-fg);
@@ -1052,12 +1106,12 @@ a.link {
 
 .var-table thead th {
   font-size: var(--pv-fs-meta);
-  font-weight: 600;
+  font-weight: var(--pv-fw-semibold);
   color: var(--pv-fg-subtle);
 }
 
 .var-table tbody th {
-  font-weight: 540;
+  font-weight: var(--pv-fw-medium);
 }
 
 .var-table td.num {
@@ -1116,7 +1170,7 @@ a.link {
   height: 24px;
   border-radius: 50%;
   font-size: var(--pv-fs-meta);
-  font-weight: 640;
+  font-weight: var(--pv-fw-semibold);
   font-variant-numeric: tabular-nums;
   color: var(--pv-accent-fg);
   background: var(--pv-accent);
@@ -1127,7 +1181,13 @@ a.link {
   align-items: stretch;
 }
 
+/* The step's fill-in fields share the runner's width in columns; a long answer, a yes/no row
+   and the "still empty" note take a whole row. The legend sits outside the grid, so it carries
+   its own space below. */
 .wf-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+  gap: var(--pv-space-2) var(--pv-space-3);
   min-width: 0;
   margin: 0;
   padding: 0;
@@ -1136,6 +1196,31 @@ a.link {
 
 .wf-fields > legend {
   padding: 0;
+  margin-bottom: var(--pv-space-2);
+}
+
+.wf-fields > .form-row:has(textarea),
+.wf-fields > .toggle-inline,
+.wf-fields > .wf-pending {
+  grid-column: 1 / -1;
+}
+
+.wf-pending {
+  margin: 0;
+}
+
+/* Copy, Mark done, Skip and Back move the run on; Reset and Close end it and sit apart at the
+   end of the row, the same height so the row reads as one line. The editor's Delete sits apart
+   the same way, after Cancel and Save. */
+.wf-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--pv-space-2);
+}
+
+.wf-aside {
+  margin-left: auto;
 }
 
 .wf-progress {
@@ -1167,7 +1252,7 @@ a.link {
   color: var(--pv-fg);
   border-color: var(--pv-accent);
   background: var(--pv-accent-tint);
-  font-weight: 600;
+  font-weight: var(--pv-fw-semibold);
 }
 
 .wf-progress li.done {
@@ -1301,7 +1386,7 @@ a.link {
 
 .stat-value {
   font-size: var(--pv-fs-page);
-  font-weight: 640;
+  font-weight: var(--pv-fw-bold);
   line-height: 1.2;
 }
 
@@ -1314,6 +1399,9 @@ a.link {
   list-style: none;
   margin: 0;
   padding: 0;
+  /* Full width of its column: a list sized to its content leaves the bar track no room (the
+     bars measured 0px wide when the list sat in a section that does not stretch it). */
+  width: 100%;
   display: flex;
   flex-direction: column;
   gap: var(--pv-space-2);
@@ -1335,7 +1423,7 @@ a.link {
 
 .bar-track {
   height: 8px;
-  border-radius: 4px;
+  border-radius: 999px;
   background: var(--pv-surface);
   overflow: hidden;
 }
@@ -1344,7 +1432,7 @@ a.link {
   display: block;
   height: 100%;
   width: var(--pct, 0%);
-  border-radius: 4px;
+  border-radius: 999px;
   background: var(--pv-accent);
 }
 

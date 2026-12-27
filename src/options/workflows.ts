@@ -1,5 +1,6 @@
 import { EXTRAS_LIMITS, mutateExtras, newId } from '../shared/extras';
 import { formatNumber, plural, t } from '../shared/i18n';
+import { humanizeLabel } from '../shared/humanize';
 import { resolveBody } from '../shared/resolve';
 import { isActive } from '../shared/storage';
 import type { Workflow, WorkflowRun, WorkflowStep } from '../shared/types';
@@ -72,6 +73,7 @@ function stepText(ctx: OptionsContext, step: WorkflowStep): string {
 function editorFor(ctx: OptionsContext): HTMLElement {
   const { state } = ctx;
   const w = draft!;
+  const existing = state.extras.workflows.find((x) => x.id === w.id);
   const prompts = state.all.filter(isActive).sort((a, b) => a.title.localeCompare(b.title));
   const name = h('input', {
     class: 'input',
@@ -245,8 +247,38 @@ function editorFor(ctx: OptionsContext): HTMLElement {
           toast(t('workflowSaved', saved.name), { tone: 'ok' });
         },
       }),
+      existing ? deleteButton(ctx, existing) : null,
     ),
   );
+}
+
+/** Delete for a saved workflow, set apart at the end of its editor's buttons. Undo restores it. */
+function deleteButton(ctx: OptionsContext, w: Workflow): HTMLButtonElement {
+  return actionButton(t('actionDelete'), {
+    class: 'btn danger-outline wf-aside',
+    run: async () => {
+      const ok = await confirmDialog({
+        title: t('workflowDeleteTitle'),
+        message: t('workflowDeleteMessage', w.name),
+        confirmLabel: t('actionDelete'),
+        danger: true,
+      });
+      if (!ok) return;
+      const back2 = structuredClone(w);
+      await mutateExtras((x) => {
+        x.workflows = x.workflows.filter((y) => y.id !== w.id);
+        return { value: null };
+      });
+      await saveRun(null, w.id);
+      delete runs[w.id];
+      if (running === w.id) running = null;
+      editing = null;
+      draft = null;
+      await ctx.reload();
+      ctx.render();
+      void offerUndo(t('workflowDeleted', w.name), { kind: 'workflow', workflow: back2 });
+    },
+  });
 }
 
 function runner(ctx: OptionsContext, w: Workflow): HTMLElement {
@@ -342,16 +374,30 @@ function runner(ctx: OptionsContext, w: Workflow): HTMLElement {
       fieldValues[f.name] = next;
       if (next.trim() !== '') control.setError(null);
       if (!editedText) out.value = filled();
+      showPending();
     });
     controls.set(f.name, { field: f, control });
   }
+  // An empty field leaves only a gap in the text below, so the fields still empty are named
+  // under the form. A yes/no field is never "empty": off is an answer.
+  const pending = h('p', { class: 'subtle wf-pending', attrs: { 'aria-live': 'polite' } });
+  const showPending = (): void => {
+    const values = current();
+    const empty = fields
+      .filter((f) => f.kind !== 'bool' && isFieldActive(f, values) && values[f.name] === '')
+      .map((f) => humanizeLabel(f.name));
+    pending.textContent = empty.length > 0 ? t('workflowStillEmpty', empty.join(', ')) : '';
+    pending.hidden = empty.length === 0;
+  };
+  showPending();
   const fieldsBox =
     fields.length > 0
       ? h(
           'fieldset',
-          { class: 'wf-fields stack' },
+          { class: 'wf-fields' },
           h('legend', { class: 'field-label', text: t('workflowFields') }),
           ...[...controls.values()].map((c) => c.control.element),
+          pending,
         )
       : null;
 
@@ -398,7 +444,7 @@ function runner(ctx: OptionsContext, w: Workflow): HTMLElement {
     h('p', { class: 'subtle', text: t('workflowNoAutoSend') }),
     h(
       'div',
-      { class: 'row gap wrap' },
+      { class: 'wf-actions' },
       button(t('actionCopy'), {
         class: 'btn primary',
         onClick: () => {
@@ -424,15 +470,17 @@ function runner(ctx: OptionsContext, w: Workflow): HTMLElement {
         disabled: run.step === 0,
         run: () => persist(back(run)),
       }),
+      // Reset and Close end the run rather than move it on: set apart at the end of the row,
+      // the same height as the step buttons.
       actionButton(t('workflowReset'), {
-        class: 'btn tiny',
+        class: 'btn ghost wf-aside',
         run: () => {
           forgetFill();
           return persist(null);
         },
       }),
       button(t('workflowClose'), {
-        class: 'btn tiny',
+        class: 'btn ghost',
         onClick: () => {
           running = null;
           forgetFill();
@@ -477,6 +525,7 @@ export function buildWorkflows(ctx: OptionsContext): HTMLElement {
           : null,
       ),
       w.description ? h('p', { class: 'subtle', text: w.description }) : null,
+      // A card shows at most two buttons (docs/DESIGN_SYSTEM.md): Delete is in the editor.
       h(
         'div',
         { class: 'row gap' },
@@ -495,27 +544,6 @@ export function buildWorkflows(ctx: OptionsContext): HTMLElement {
             editing = w.id;
             draft = structuredClone(w);
             ctx.render();
-          },
-        }),
-        actionButton(t('actionDelete'), {
-          class: 'btn tiny danger-outline',
-          run: async () => {
-            const ok = await confirmDialog({
-              title: t('workflowDeleteTitle'),
-              message: t('workflowDeleteMessage', w.name),
-              confirmLabel: t('actionDelete'),
-              danger: true,
-            });
-            if (!ok) return;
-            const back2 = structuredClone(w);
-            await mutateExtras((x) => {
-              x.workflows = x.workflows.filter((y) => y.id !== w.id);
-              return { value: null };
-            });
-            await saveRun(null, w.id);
-            await ctx.reload();
-            ctx.render();
-            void offerUndo(t('workflowDeleted', w.name), { kind: 'workflow', workflow: back2 });
           },
         }),
       ),

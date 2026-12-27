@@ -95,18 +95,19 @@ async function render(): Promise<void> {
   const pack = defaultPackFor(uiLocale());
 
   // The pack can be added from the checklist or from the practice box (while the library is
-  // empty). Either way both buttons are done with, and focus moves to the practice box: the next
-  // step is inserting one of the new prompts there.
+  // empty). The practice box has the one primary button; the checklist repeats it as a secondary
+  // one. Either way both are done with: the checklist says "Added" instead of a greyed-out
+  // button, and focus moves to the practice box, where the next step is inserting a prompt.
   const addLabel = t('onbAddStarter', t(pack.nameKey));
   let addInBox: HTMLButtonElement | null = null;
   const onAdded = (): void => {
     markDone('prompts');
-    addPrompts.disabled = true;
+    addPrompts.replaceWith(h('span', { class: 'badge ok', text: t('packInstalled') }));
     addInBox?.closest('.playground-add')?.remove();
     addInBox = null;
     root.querySelector<HTMLTextAreaElement>('.playground')?.focus();
   };
-  const addPrompts = starterPackButton(addLabel, 'btn primary', onAdded);
+  const addPrompts = starterPackButton(addLabel, 'btn', onAdded);
   if (activeCount === 0) addInBox = starterPackButton(addLabel, 'btn primary', onAdded);
 
   // Without a shortcut there is nothing to learn yet: ask for one instead of "with not set".
@@ -225,9 +226,10 @@ async function render(): Promise<void> {
     ),
   );
 
+  // A library that already has prompts needs no pack offer: the step is simply done.
   if (activeCount > 0) {
     markDone('prompts');
-    addPrompts.disabled = true;
+    addPrompts.remove();
   }
   void checkPinned();
 }

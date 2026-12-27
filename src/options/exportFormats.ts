@@ -108,10 +108,14 @@ export function exportSelection(ctx: OptionsContext, prompts: Prompt[]): void {
   const cancel = h('button', { class: 'btn', text: t('actionCancel'), attrs: { type: 'button' } });
   cancel.addEventListener('click', () => dialog.close());
   dialog.append(
-    h('h2', { class: 'dialog-title', text: t('exportTitle'), attrs: { id: titleId } }),
-    h('p', { class: 'dialog-text', text: plural('exportCount', prompts.length) }),
-    h('div', { class: 'choices' }, ...choices),
-    h('div', { class: 'dialog-actions' }, cancel),
+    h(
+      'div',
+      { class: 'dialog-stack' },
+      h('h2', { class: 'dialog-title', text: t('exportTitle'), attrs: { id: titleId } }),
+      h('p', { class: 'dialog-text', text: plural('exportCount', prompts.length) }),
+      h('div', { class: 'choices' }, ...choices),
+      h('div', { class: 'dialog-actions' }, cancel),
+    ),
   );
   document.body.append(dialog);
   dialog.addEventListener('close', () => dialog.remove(), { once: true });
