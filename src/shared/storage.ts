@@ -19,6 +19,7 @@ import {
 } from './chunking';
 import { mergeImport, mergeVaultPrompts, type ImportMode } from './importExport';
 import { sanitizeSourceUrl } from './capture';
+import { categoryDisplayName } from './categoryName';
 import { normalizeSettings } from './settingsRules';
 import { shortcutKey } from './shortcut';
 import {
@@ -1267,13 +1268,30 @@ export async function setPinned(
   return warning ? { prompt: value, warning } : { prompt: value };
 }
 
+/**
+ * Another category already called `name`, as stored or as shown: the built-in "General" is
+ * shown as "সাধারণ" in Bangla, and a second "সাধারণ" would be indistinguishable in every picker.
+ */
+function categoryNamed(
+  categories: readonly Category[],
+  name: string,
+  exceptId?: string,
+): Category | undefined {
+  const key = name.trim().toLowerCase();
+  return categories.find(
+    (c) =>
+      c.id !== exceptId &&
+      (c.name.toLowerCase() === key || categoryDisplayName(c).toLowerCase() === key),
+  );
+}
+
 /** Creates a category, or returns the existing one if the name already exists (case-insensitive). */
 export async function createCategory(
   name: string,
 ): Promise<{ category: Category; warning?: StorageWarning }> {
   const trimmed = name.trim();
   const { value, warning } = await mutate((data) => {
-    const existing = data.categories.find((c) => c.name.toLowerCase() === trimmed.toLowerCase());
+    const existing = categoryNamed(data.categories, trimmed);
     if (existing) return { value: existing, write: false };
     const category: Category = { id: uuid(), name: trimmed, createdAt: Date.now() };
     data.categories.push(category);
@@ -1292,8 +1310,7 @@ export async function renameCategory(
     const category = data.categories.find((c) => c.id === id);
     if (!category || !trimmed) return { value: null, write: false };
     // Two categories with one name would be indistinguishable in every picker.
-    const key = trimmed.toLowerCase();
-    if (data.categories.some((c) => c.id !== id && c.name.toLowerCase() === key)) {
+    if (categoryNamed(data.categories, trimmed, id)) {
       duplicate = true;
       return { value: null, write: false };
     }

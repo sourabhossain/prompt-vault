@@ -2,9 +2,40 @@
 
 ## 1.3.0 (2026-12-24)
 
-No separate security audit was run for 1.3.0, and no new security issue is known. SEC-02 and
-SEC-03 (Low, below) are still open and not release blockers. The 1.3.0 fixes are listed under
-Fixed and Security in `CHANGELOG.md`. Open limitations for 1.3.0:
+A full review of the changes since 1.2.1 ran on 2026-12-24: correctness review of the options
+page, the popup and shared code, a security and privacy review, a text, docs and site review,
+and a second review of the fixes. It was AI-assisted code review with probes, not an external
+audit or pen test. It found no Critical or High issue. What it found, all fixed in the working
+tree after commit `942b00a`, each with a unit test that fails on the old code:
+
+| ID     | Pri | Problem                                                                                                                                                    | Status | Evidence                                          |
+| ------ | --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ | ------------------------------------------------- |
+| PV-134 | P2  | Secret warning skipped real passwords that start with `$`, `%` or `<` (`password=$uper$ecret99`), in key/value pairs, auth headers and database URLs       | Fixed  | `tests/data-security.test.ts`                     |
+| PV-135 | P2  | Library bulk actions (Delete, Move, Add tag, Export...) also changed selected prompts that a filter or search hid                                          | Fixed  | `tests/options-layout.test.ts` (mutation-checked) |
+| PV-136 | P3  | The secret warning's key label could repeat part of a token written straight before the key word (`ghp_…_token=`)                                          | Fixed  | `tests/data-security.test.ts`                     |
+| PV-137 | P3  | Secret warning missed `SECRET_KEY=`, `aws_secret_access_key=` and `Authorization: Token`; `process.env.X\|\|value` and `<Hunter2>` counted as placeholders | Fixed  | `tests/data-security.test.ts`                     |
+| PV-138 | P3  | Workflow: a value carried to a later step's choice or yes/no field of the same name showed one thing in the field and copied another                       | Fixed  | `tests/workflow-fill.test.ts`                     |
+| PV-139 | P3  | In Bangla, a second category could be named "সাধারণ", the name the built-in category shows                                                                 | Fixed  | `tests/ui-polish.test.ts`                         |
+| PV-140 | P3  | Insights stayed on "Loading" for good when the statistics read failed (since 1.2)                                                                          | Fixed  | `tests/insights-load.test.ts`                     |
+| PV-141 | P4  | Markdown export kept line breaks in category, tag and workspace names, so an imported name could start a heading or list item                              | Fixed  | `tests/export-formats.test.ts`                    |
+| PV-142 | P4  | `npm test` exited 1 about 1 run in 4 (popup refresh after jsdom teardown), although every test passed                                                      | Fixed  | Commit `942b00a`; 8 of 8 full runs clean after it |
+
+Reviewed and left as they are, with the reason:
+
+- `{{@title}}` copies the page's own title, which the page controls. Nothing is stored or sent;
+  `{{@url}}` already drops everything after `?` and `#`.
+- Insights reads its numbers again after each render of its page (one extra render, then it
+  settles). By design, so the numbers stay current.
+- `SECRET_KEY_BASE=…` and `secret key: …` (with a space) are still not flagged. Catching them
+  needs a looser key rule that would also flag `token_limit=100000`. Not a regression.
+- `npm audit`: 3 high and 3 moderate advisories, all in build and test tools
+  (`@crxjs/vite-plugin` via `node-html-parser`, and `jsdom` via `parse5`). None of them is in
+  the package; the one runtime dependency (the Bangla font) has none.
+- The landing site keeps a visitor's Light or Dark choice in that site's localStorage (Auto
+  stores nothing). It is not tracking, and the site says nothing to the contrary.
+
+SEC-02 and SEC-03 (Low, below) are still open and not release blockers. The 1.3.0 fixes are
+listed under Fixed and Security in `CHANGELOG.md`. Open limitations for 1.3.0:
 
 - The new Bangla text is AI-written and has no native review yet.
 - The one-time "On AI chat sites" upgrade runs only on the update event. If the vault is being

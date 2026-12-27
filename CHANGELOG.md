@@ -111,6 +111,22 @@ requests.
 - An empty Workflows page now offers "New workflow" in the empty state and no longer shows
   "Workflows" twice; with workflows, the list is titled "Your workflows". After "New
   workflow", focus moves to the new workflow's name.
+- Bulk actions in the Library (Delete, Move, Add tag, Export and the rest) also changed
+  selected prompts that a filter or the search had since hidden. They now apply only to the
+  selected prompts still on screen, and the count says how many that is. Clearing the filter
+  shows the rest still selected.
+- In a workflow, a choice made in one step's menu was carried into a later step's menu of the
+  same name even when that menu did not have the option: the menu showed its first option
+  while the step text used the old one. A carried value is now used only when it fits the
+  field; otherwise the field starts from its own default.
+- In Bangla, a new or renamed category could be called "সাধারণ", the name the built-in category
+  shows, leaving two categories that look the same. That name now means the built-in category,
+  as "General" already did.
+- Insights stayed on "Loading" for good if this device's statistics could not be read. It now
+  says that it did not work, and tries again the next time the page updates.
+- Markdown export kept line breaks in category, tag and workspace names (possible in an
+  imported file), so a name could start a heading or a list item of its own. Each name now
+  stays on its own labelled line.
 
 ### Security
 
@@ -118,11 +134,16 @@ requests.
   (`"password": "…"`), keys with a prefix (`DB_PASSWORD=…`, `store_passwd=…`,
   `client_secret=…`, `clientSecret: …`), `Authorization: Bearer …` and `Authorization: Basic …`
   headers, and database URLs with a password in them (`mysql://`, `postgres://`, `mongodb://`,
-  `redis://` and similar). The warning names the key but shows none of the value.
+  `redis://` and similar), and also `SECRET_KEY=…`, `aws_secret_access_key=…` and
+  `Authorization: Token …`. The warning names the key, with at most a short word-like prefix,
+  and shows none of the value: a token written straight before the key word
+  (`ghp_…_token=…`) is not repeated in it.
 - References that name a secret instead of holding one, such as `{{password}}`,
-  `${DB_PASSWORD}`, `process.env.DB_PASSWORD`, `<YOUR_PASSWORD>` and `********`, are not
-  flagged. The same check keeps these values out of "Remember values" and warns when one is
-  saved in a variable profile that syncs.
+  `${DB_PASSWORD}`, `$DB_PASSWORD`, `%DB_PASSWORD%`, `process.env.DB_PASSWORD`,
+  `<YOUR_PASSWORD>` and `********`, are not flagged. Only the whole value counts: a real
+  password that merely starts with `$`, `%` or `<` (`$uper$ecret99`) is flagged. The same
+  check keeps these values out of "Remember values" and warns when one is saved in a variable
+  profile that syncs.
 
 ### Known limitations
 

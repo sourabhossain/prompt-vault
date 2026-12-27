@@ -19,6 +19,8 @@ let loaded: {
 let loading = false;
 /** The numbers on screen were read for this render. */
 let fresh = false;
+/** The last read failed (nothing to show yet, and no endless "Loading"). */
+let failed = false;
 
 export const INSIGHTS_PART_ID = 'pv-insights';
 
@@ -58,16 +60,29 @@ export function buildInsights(ctx: OptionsContext): HTMLElement {
     return part(head, renderEmpty(t('insightsOff'), null, t('insightsOffHint')));
   if (!fresh && !loading) {
     loading = true;
-    void Promise.all([readInsights(), readUsageStats()]).then(([insights, stats]) => {
-      loaded = { insights, stats };
-      loading = false;
-      fresh = true;
-      ctx.render();
-      // Fresh numbers on the next render. Until they arrive the last ones stay on screen, so a
-      // change in the Health check above does not make this part shrink to "Loading" and back.
-      setTimeout(() => (fresh = false), 0);
-    });
+    void Promise.all([readInsights(), readUsageStats()])
+      .then(
+        ([insights, stats]) => {
+          loaded = { insights, stats };
+          failed = false;
+        },
+        () => {
+          // Keep the last numbers if there are any. The next render of the page tries again;
+          // this one does not, so a read that keeps failing cannot loop.
+          failed = true;
+        },
+      )
+      .then(() => {
+        loading = false;
+        fresh = true;
+        ctx.render();
+        // Fresh numbers on the next render. Until they arrive the last ones stay on screen, so a
+        // change in the Health check above does not make this part shrink to "Loading" and back.
+        setTimeout(() => (fresh = false), 0);
+      });
   }
+  if (!loaded && failed)
+    return part(head, h('p', { class: 'subtle', text: t('toastActionFailed') }));
   if (!loaded) {
     const waiting = part(head, h('p', { class: 'subtle', text: t('loading') }));
     waiting.setAttribute('aria-busy', 'true');

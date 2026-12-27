@@ -6,6 +6,7 @@ import type { Workflow, WorkflowRun, WorkflowStep } from '../shared/types';
 import {
   fillVariables,
   isFieldActive,
+  isTruthy,
   missingRequired,
   parseVariables,
   type VariableField,
@@ -41,6 +42,24 @@ let editedText: { workflowId: string; stepId: string; text: string } | null = nu
 function forgetFill(): void {
   fieldValues = Object.create(null) as Record<string, string>;
   editedText = null;
+}
+
+/**
+ * The run's value for a field, when it fits that field; otherwise the field's own default. Two
+ * steps can use one name in different ways ({{tone:formal|casual}}, then {{tone:short|long}}):
+ * the control must show what Copy copies, and a menu cannot show an option it does not have.
+ */
+function carriedValue(f: VariableField): string {
+  if (!Object.hasOwn(fieldValues, f.name)) return f.default;
+  const value = fieldValues[f.name]!;
+  if (f.kind === 'choice') return f.options.includes(value) ? value : f.default;
+  // A yes/no box can only be ticked or not: copy what the box shows.
+  if (f.kind === 'bool') return isTruthy(value) ? 'yes' : '';
+  if (value === '') return value;
+  // Number() accepts what a number box can hold while it is typed (".5", "1e3").
+  if (f.kind === 'number' && !Number.isFinite(Number(value))) return f.default;
+  if (f.kind === 'date' && !/^\d{4}-\d{2}-\d{2}$/.test(value)) return f.default;
+  return value;
 }
 
 function stepText(ctx: OptionsContext, step: WorkflowStep): string {
@@ -284,8 +303,7 @@ function runner(ctx: OptionsContext, w: Workflow): HTMLElement {
   const fields = parseVariables(composed).fields;
   const current = (): Record<string, string> => {
     const values = Object.create(null) as Record<string, string>;
-    for (const f of fields)
-      values[f.name] = Object.hasOwn(fieldValues, f.name) ? fieldValues[f.name]! : f.default;
+    for (const f of fields) values[f.name] = carriedValue(f);
     return values;
   };
   const filled = (): string =>
@@ -320,8 +338,7 @@ function runner(ctx: OptionsContext, w: Workflow): HTMLElement {
       rebuildRow.classList.remove('hidden');
     });
   for (const f of fields) {
-    const value = Object.hasOwn(fieldValues, f.name) ? fieldValues[f.name]! : f.default;
-    const control = fieldControl(f, value, (next) => {
+    const control = fieldControl(f, carriedValue(f), (next) => {
       fieldValues[f.name] = next;
       if (next.trim() !== '') control.setError(null);
       if (!editedText) out.value = filled();

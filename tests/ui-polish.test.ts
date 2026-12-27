@@ -62,6 +62,25 @@ describe('the built-in category is shown in the interface language', () => {
   });
 });
 
+describe('no other category can look like the built-in one', () => {
+  it('in Bangla, "সাধারণ" names the built-in category for a new name and a rename', async () => {
+    installFakeChrome();
+    const c = globalThis.chrome as unknown as Record<string, unknown>;
+    c.i18n = {
+      getMessage: (key: string): string => bn[key]?.message ?? '',
+      getUILanguage: (): string => 'bn',
+    };
+    const { createCategory, readVault, renameCategory } = await import('../src/shared/storage');
+    expect((await createCategory('সাধারণ')).category.id).toBe('general');
+    const work = (await createCategory('কাজ')).category;
+    const renamed = await renameCategory(work.id, ' সাধারণ ');
+    expect(renamed.duplicate).toBe(true);
+    expect((await readVault()).data.categories.map((x) => x.name)).toEqual(['General', 'কাজ']);
+    // The built-in category itself may still be renamed to its shown name.
+    expect((await renameCategory('general', 'সাধারণ')).category?.name).toBe('সাধারণ');
+  });
+});
+
 describe('numbers follow the interface language', () => {
   it('uses Bangla digits in Bangla and Western digits in English', () => {
     expect(formatNumber(1234)).toBe('1,234');

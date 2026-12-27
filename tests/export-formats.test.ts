@@ -188,6 +188,20 @@ describe('Markdown export reads like a document', () => {
       '## Title a\n\n```\nBody of a\n```\n',
     );
   });
+
+  it('keeps names with line breaks (from an imported file) on their own list line', () => {
+    const out = promptsToMarkdown(
+      [mk('a', { category: 'odd', tags: ['a\n- **x**'], workspace: 'ws-odd' })],
+      [{ id: 'odd', name: 'cat\n## h', createdAt: 0 }],
+      { workspaces: [{ id: 'ws-odd', name: 'Client\r\n# B', createdAt: 0 }] },
+    );
+    expect(out).toContain('- **Category:** cat ## h\n');
+    expect(out).toContain('- **Tags:** #a - **x**\n');
+    expect(out).toContain('- **Workspace:** Client # B\n');
+    // Nothing from a name starts a line of its own: only the title heading does.
+    expect(out.split('\n').filter((l) => l.startsWith('#'))).toEqual(['## Title a']);
+    expect(out.split('\n').filter((l) => l.startsWith('- '))).toHaveLength(3);
+  });
 });
 
 describe('Plain text export is easy to scan', () => {

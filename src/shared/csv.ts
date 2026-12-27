@@ -242,7 +242,10 @@ export function promptsToMarkdown(
       ['pinned', p.pinned ? YES[lang] : undefined],
       ['device only', p.localOnly ? YES[lang] : undefined],
     ];
+    // Names can come from an imported file with line breaks in them: keep each on its own list
+    // line, so a name cannot start a heading or a list item of its own (the title does the same).
     const list = details
+      .map(([col, value]) => [col, value?.replace(/\s+/g, ' ').trim()] as const)
       .filter(([, value]) => value)
       .map(([col, value]) => `- **${label[col]}:** ${value}`)
       .join('\n');

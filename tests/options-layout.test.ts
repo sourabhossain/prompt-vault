@@ -159,6 +159,45 @@ describe('library: search, sort, Filter and Select on top; the rest in the Filte
     expect(cards()).toBe(3);
   });
 
+  it('bulk actions apply only to selected prompts the filters still show', async () => {
+    const { bulkUpdate, readVault } = await import('../src/shared/storage');
+    const button = (label: string): HTMLButtonElement =>
+      $$<HTMLButtonElement>('button').find((b) => b.textContent === label)!;
+    button(en('bulkSelect')).click();
+    try {
+      button(en('bulkSelectAll').replace('{0}', '3')).click();
+      expect($('.bulk-count')?.textContent).toBe('3 selected');
+      // Narrow the list: "Bug report" is still selected but no longer on screen.
+      choose(panel().querySelector<HTMLSelectElement>('#pv-filter-category')!, writingId);
+      expect(cards()).toBe(2);
+      expect($('.bulk-count')?.textContent).toBe('2 selected');
+      $$<HTMLButtonElement>('.bulk-bar button')
+        .find((b) => b.textContent === en('actionPin'))!
+        .click();
+      await waitFor(() => $('.bulk-count')?.textContent === '0 selected');
+      const vault = (await readVault()).data.prompts;
+      expect(vault.filter((p) => p.pinned).map((p) => p.title)).toEqual(
+        expect.arrayContaining(['Email follow-up', 'Email reply']),
+      );
+      expect(vault.find((p) => p.title === 'Bug report')?.pinned).toBe(false);
+      // The hidden prompt is still selected once the filter is cleared.
+      clearAll()!.click();
+      expect(cards()).toBe(3);
+      expect($('.bulk-count')?.textContent).toBe('1 selected');
+      const checked = $$<HTMLInputElement>('.results .card .bulk-check').filter((b) => b.checked);
+      expect(checked.map((b) => b.getAttribute('aria-label'))).toEqual([
+        en('bulkSelectOne').replace('{0}', 'Bug report'),
+      ]);
+    } finally {
+      // Put the page back as the next tests expect it.
+      const all = (await readVault()).data.prompts.map((p) => p.id);
+      await bulkUpdate(all, { kind: 'pin', pinned: false });
+      clearAll()?.click();
+      if ($('.bulk-bar')) button(en('bulkDone')).click();
+      await waitFor(() => !$('.bulk-bar') && cards() === 3);
+    }
+  });
+
   it('"Save search" stays reachable, inside the panel, once a filter is on', () => {
     expect([...panel().querySelectorAll('button')].map((b) => b.textContent)).not.toContain(
       en('savedSearchSave'),

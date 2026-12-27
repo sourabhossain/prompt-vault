@@ -679,7 +679,11 @@ function bulkBar(ctx: OptionsContext, refill: () => void): HTMLElement | null {
   const { state } = ctx;
   if (!state.selecting) return null;
   const visible = filtered(ctx).map((r) => r.prompt.id);
-  const ids = [...state.selection];
+  // Act only on selected prompts the list still shows: once a filter or search hides one,
+  // Delete, Move or Add tag must not change it unseen. The selection itself is kept, so the
+  // prompt is selected again when the filter is cleared.
+  const ids = visible.filter((id) => state.selection.has(id));
+  const chosen = new Set(ids);
   const n = ids.length;
   const all = visible.length > 0 && visible.every((id) => state.selection.has(id));
   const toggleAll = button(all ? t('bulkSelectNone') : t('bulkSelectAll', visible.length), {
@@ -703,7 +707,8 @@ function bulkBar(ctx: OptionsContext, refill: () => void): HTMLElement | null {
     }
     const res = await bulkUpdate(ids, op);
     ctx.note(res.warning);
-    state.selection.clear();
+    // Selected prompts a filter hides were not part of this and stay selected.
+    for (const id of ids) state.selection.delete(id);
     await ctx.reload();
     ctx.render();
     const message =
@@ -838,7 +843,7 @@ function bulkBar(ctx: OptionsContext, refill: () => void): HTMLElement | null {
       onClick: () =>
         exportSelection(
           ctx,
-          state.all.filter((p) => state.selection.has(p.id)),
+          state.all.filter((p) => chosen.has(p.id)),
         ),
     }),
     button(t('actionDelete'), {

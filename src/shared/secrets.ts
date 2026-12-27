@@ -52,22 +52,39 @@ const PATTERNS: Array<{ kind: SecretKind; re: RegExp }> = [
 // before the key, so prefixes such as DB_, store_ and client still match; the key may be quoted
 // (JSON, Python, JavaScript). Group 1 is the key word, group 2 the value.
 const KEY_VALUE =
-  /(password|passwd|pwd|api[_-]?key|secret|token)["']?\s*[:=]\s*["']?([^\s"'{}]{6,})/gi;
+  /(password|passwd|pwd|api[_-]?key|secret[_-]?(?:access[_-]?)?key|secret|token)["']?\s*[:=]\s*["']?([^\s"'{}]{6,})/gi;
 // An HTTP Authorization header that carries credentials.
-const AUTH_HEADER = /\bauthorization["']?\s*[:=]\s*["']?(bearer|basic)\s+([^\s"'{}]{6,})/gi;
+const AUTH_HEADER = /\bauthorization["']?\s*[:=]\s*["']?(bearer|basic|token)\s+([^\s"'{}]{6,})/gi;
 // A database or queue URL with a password in it: mysql://user:password@host/db.
 const CONNECTION_URL =
   /\b(mysql|mariadb|postgres(?:ql)?|mongodb(?:\+srv)?|rediss?|amqps?):\/\/[^\s:/@]*:([^\s/@]+)@/gi;
-// A value that names a secret instead of holding one: ${DB_PASSWORD}, $TOKEN, %PASS%,
-// process.env.DB_PASSWORD, <YOUR_PASSWORD>, {{password}}, ********.
+// A value that names a secret instead of holding one: $DB_PASSWORD, $db_password,
+// $env:DB_PASSWORD, %PASS%, <YOUR_PASSWORD>, process.env.DB_PASSWORD, os.environ[...],
+// ********, and in a connection URL also ${PGPASSWORD} and {{password}} (the other two value
+// patterns stop at braces). The whole value must have that shape: $uper$ecret99, %Abc12345,
+// <Hunter2> or process.env.PW||hunter2 hold a real password. Case-sensitive on purpose: a
+// mixed-case $Tr0ngPass is a password, not a variable name.
 const PLACEHOLDER_VALUE =
-  /^(?:[$%<{]|process\.env\.|import\.meta\.env\.|os\.environ|os\.getenv)|^[*•●x.]+$/i;
+  /^(?:\$(?:[Ee]nv:)?(?:[A-Z_][A-Z0-9_]*|[a-z_][a-z0-9_]*)|\$\{[A-Za-z_]\w*\}|\{\{[^{}]*\}\}|\{[A-Za-z_][\w.]*\}|%[A-Za-z_]\w*%|<[A-Za-z][A-Za-z_ -]*>|(?:process\.env|import\.meta\.env|os\.environ|os\.getenv)\b[\w.[\]()]*|[*•●xX.]+)$/;
+// The Token scheme also reads as prose ("Authorization: token required"): only a value that
+// looks like a credential (letters and digits, 16 characters or more) counts for it.
+const CREDENTIAL_LIKE = /^(?=[^\d]*\d)(?=[^A-Za-z]*[A-Za-z]).{16,}$/;
 
-/** The key as written, with its prefix (DB_PASSWORD, clientSecret), capped at 40 characters. */
+/**
+ * The key as written, with a short prefix such as DB_, store_ or client (DB_PASSWORD,
+ * clientSecret). Only whole word-like segments of up to 10 letters are kept, at most two, so a
+ * token glued to the key word (xx_ghp_…_token=) is never echoed in the warning.
+ */
 function keyName(text: string, start: number, keyword: string): string {
   let from = start;
   while (from > 0 && start - from < 40 && /[\w.-]/.test(text[from - 1]!)) from--;
-  return text.slice(from, start) + keyword;
+  const parts = text.slice(from, start).split(/(?<=[._-])/);
+  let prefix = '';
+  for (let i = parts.length - 1; i >= 0 && i >= parts.length - 2; i--) {
+    if (!/^(?:[a-z]{1,10}|[A-Z]{1,10}|[A-Z][a-z]{1,9})[._-]?$/.test(parts[i]!)) break;
+    prefix = parts[i]! + prefix;
+  }
+  return prefix + keyword;
 }
 
 /** Scan text for likely secrets. Deduplicated by kind + masked excerpt. */
@@ -102,7 +119,9 @@ export function detectSecrets(text: string): SecretFinding[] {
   }
   for (const match of text.matchAll(AUTH_HEADER)) {
     if (PLACEHOLDER_VALUE.test(match[2]!)) continue;
-    const scheme = match[1]!.toLowerCase() === 'basic' ? 'Basic' : 'Bearer';
+    const lower = match[1]!.toLowerCase();
+    if (lower === 'token' && !CREDENTIAL_LIKE.test(match[2]!)) continue;
+    const scheme = lower === 'basic' ? 'Basic' : lower === 'token' ? 'Token' : 'Bearer';
     add('auth-header', `Authorization: ${scheme} ••••`);
   }
   for (const match of text.matchAll(CONNECTION_URL)) {

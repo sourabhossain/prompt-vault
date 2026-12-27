@@ -101,7 +101,31 @@ describe('secret scanner: quoted keys, prefixed keys, auth headers and connectio
     [`postgresql://app:${fakeValue}@db.example.test/shop`, 'password', 'postgresql://…:••••@…'],
     [`mongodb+srv://app:${fakeValue}@cluster.example.test/x`, 'password', 'mongodb+srv://…:••••@…'],
     [`redis://:${fakeValue}@cache.example.test:6379/0`, 'password', 'redis://…:••••@…'],
+    // Real passwords that merely start with $, % or < (not variable references).
+    [`password=$${fakeValue}`, 'password', 'password=••••'],
+    [`password=$uper$ecret99`, 'password', 'password=••••'],
+    [`passwd=%${fakeValue}`, 'password', 'passwd=••••'],
+    [`"password": "<${fakeValue}!>"`, 'password', 'password=••••'],
+    [`password=<${fakeValue}>`, 'password', 'password=••••'],
+    [`password=process.env.PW||${fakeValue}`, 'password', 'password=••••'],
+    [`postgres://app:$${fakeValue}@db.example.test/shop`, 'password', 'postgres://…:••••@…'],
+    // Secret keys that end in "key", and the Token scheme.
+    [`SECRET_KEY=${fakeValue}`, 'password', 'SECRET_KEY=••••'],
+    [`aws_secret_access_key=${fakeValue}`, 'password', 'aws_secret_access_key=••••'],
+    [`Authorization: Token ${fakeBearer}`, 'auth-header', 'Authorization: Token ••••'],
   ];
+
+  it('shows only a short key prefix, never a token glued to the key word', () => {
+    const glued = `ghp_${'a'.repeat(36)}`;
+    const noisy = 'Ab3'.repeat(14);
+    const shown = (s: string): string =>
+      detectSecrets(s)
+        .map((f) => f.masked)
+        .join('\n');
+    expect(shown(`xx_${glued}_token=${fakeValue}`)).toBe('token=••••');
+    expect(shown(`${noisy}_password=${fakeValue}`)).toBe('password=••••');
+    expect(shown(`MY_APP_DB_PASSWORD=${fakeValue}`)).toBe('APP_DB_PASSWORD=••••');
+  });
 
   it.each(flagged)('flags %s', (text, kind, masked) => {
     expect(detectSecrets(`Config: ${text} end`)).toContainEqual({ kind, masked });
@@ -135,6 +159,17 @@ describe('secret scanner: quoted keys, prefixed keys, auth headers and connectio
     'password: ********',
     '"password": "********"',
     'Authorization: Bearer $API_TOKEN',
+    'password=$DB_PASSWORD',
+    'password=$db_password',
+    'password=$env:DB_PASSWORD',
+    'password=%DB_PASSWORD%',
+    'password=<db-password>',
+    "password = os.environ['DB_PASSWORD']",
+    'SECRET_KEY=${SECRET_KEY}',
+    'Authorization: Token {{token}}',
+    'Authorization: token required for this endpoint',
+    'The Authorization: Token scheme is used by Django REST framework.',
+    "password = os.environ.get('DB_PASSWORD')",
     'mysql://app@db.example.test/shop',
     'postgres://db.example.test:5432/shop',
     'mongodb://cluster.example.test:27017/app',

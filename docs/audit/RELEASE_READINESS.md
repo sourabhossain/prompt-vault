@@ -2,20 +2,46 @@
 
 ## 1.3.0 release candidate (2026-12-24)
 
-**Verdict: FINAL PACKAGE BUILT AND VERIFIED; HUMAN CHECKS PENDING. Not approved for upload.**
-1.3.0 follows 1.2.1 with the changes listed under 1.3.0 in `CHANGELOG.md`: fill-in fields for
-workflow steps and for Copy in the popup and side panel, a wider secret warning, the Library
-filter panel, one Health and insights page, readable exports, Bangla digits, and the updated
-"On AI chat sites" list with a one-time upgrade of stored lists. The manifest is unchanged since
-1.2.1: no permission, CSP or network change.
+**Verdict: CODE READY AFTER THE FULL REVIEW; FINAL PACKAGE NOT YET BUILT; HUMAN CHECKS
+PENDING. Not approved for upload.** 1.3.0 follows 1.2.1 with the changes listed under 1.3.0 in
+`CHANGELOG.md`: fill-in fields for workflow steps and for Copy in the popup and side panel, a
+wider secret warning, the Library filter panel, one Health and insights page, readable exports,
+Bangla digits, and the updated "On AI chat sites" list with a one-time upgrade of stored lists.
+The manifest is unchanged since 1.2.1: no permission, CSP or network change.
 
-Final package: `release/prompt-vault-1.3.0.zip`, commit `c27133b` (clean tree), 39 files,
-495,251 bytes, SHA-256 `990f026d31fb536c43add74d6a22057433970ec6cd2eea4be7d471a21b69c423`,
-content hash `fa68dd2f3f120786dc53cb9368671792c602adee6271945ef2216ca7e770eb88`. Evidence:
-`release/RELEASE_EVIDENCE-1.3.0.md`.
+A full review of the changes since 1.2.1 (2026-12-24, AI-assisted code review with probes, not
+an external audit) found no Critical or High issue and nine smaller ones, PV-134 to PV-142 in
+`docs/audit/ISSUE_TRACKER.md`. All are fixed in the working tree after commit `942b00a`, each
+with a unit test that fails on the old code.
 
-Checks on the final package (unzipped, headless Chrome 159, throwaway profiles, local fixture
-pages only) and on the committed source:
+The package built earlier from `c27133b` (SHA-256 `990f026d...`) does not have these fixes. It
+was moved to `release/superseded/1.3.0-c27133b-before-review-fixes/` with a note; do not upload
+it. The final package is built from the commit that has the fixes.
+
+Checks on the working tree with the review fixes (`dist/` build, headless Chrome 159,
+throwaway profiles, local fixture pages only; none is a real-site test):
+
+| Gate                                     | Status                                                                                                                                      |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| Known release-blocking defects           | None. SEC-02 and SEC-03 (Low) still open, not blocking                                                                                      |
+| Format, lint, typecheck, build verifiers | Met                                                                                                                                         |
+| Unit tests                               | Met: 788/788 (51 files), exit 0                                                                                                             |
+| E2E on `dist/`                           | Met: smoke 48/48, features 68/68, a11y 36/36 (automated axe only, light and dark; not a full WCAG audit), audit 30/30                       |
+| Update from 1.2.1                        | Met: 14/14, each case from a fresh unzip of the released 1.2.1 zip                                                                          |
+| Network probe (NetLog, synthetic canary) | Met: the same 16 hosts as a run without any extension (Chrome's own services), nothing else; the canary went only to the local fixture page |
+| Landing site                             | `npm run test:site` 62/62 locally. Goes live only when the branch is merged into `main`                                                     |
+| Dependencies                             | Runtime: 0 advisories. Build and test tools: 3 high, 3 moderate, none in the package (see ISSUE_TRACKER)                                    |
+| Strict `verify:package -- --release`     | **Pending**: needs the owner's commit of these fixes, then `npm run package`                                                                |
+| Human checks (HV-01 to HV-13)            | **Not verified**. HV-13 includes the update from 1.2.1 (steps 6 and 7)                                                                      |
+| Bangla                                   | **No native review**. The new text is AI-written; `docs/l10n/BANGLA_REVIEW.md` is current (887 strings; the review fixes changed no text)   |
+
+Owner steps, in order: commit; ask for the final package (`npm run package`, then
+`npm run verify:package -- --release`); record its SHA-256 here; run HV-13 on that zip; upload
+that exact file; merge into `main` so the site and the privacy policy URL show 1.3.0.
+
+Superseded: checks on the package built from `c27133b`, before the review fixes (unzipped,
+headless Chrome 159, throwaway profiles, local fixture pages only). Evidence:
+`release/superseded/1.3.0-c27133b-before-review-fixes/RELEASE_EVIDENCE-1.3.0.md`.
 
 | Gate                                  | Status                                                                                                                                                                                                                                                                                                                                                 |
 | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -38,12 +64,6 @@ Earlier checks on the working tree at version 1.3.0, before the owner's commit (
 | Update from 1.2.1 (headless Chrome)      | Met: 14/14. The released 1.2.1 zip, changed through its own Settings page, then installed over with the 1.3.0 build: Chrome treats it as an update (NEW badge, no onboarding tab); an untouched list becomes the 23-host default; an edited list keeps its changes and only gains the three Copilot addresses. Throwaway local profiles; the script is not in the repo |
 | Landing site                             | `npm run test:site` 62/62 locally. Goes live only when the branch is merged into `main`                                                                                                                                                                                                                                                                                |
 | Network probe (NetLog)                   | Not run on `dist/`; run on the final package (above)                                                                                                                                                                                                                                                                                                                   |
-
-Owner steps, in order: run HV-13 on `release/prompt-vault-1.3.0.zip` (check its SHA-256 first);
-upload that exact file; merge into `main` so the site and the privacy policy URL show 1.3.0.
-This file and the test fix were changed after the build, so a later strict check names a newer
-HEAD: running `npm run package` again from the new commit gives the same zip and SHA-256 (the
-content is unchanged) and records that commit.
 
 ---
 

@@ -239,6 +239,51 @@ describe('workflow runner fill-in fields', () => {
     expect(stored).not.toContain(typed); // ...the typed value is not
   });
 
+  it('does not carry a choice into a later field of the same name that lacks that option', async () => {
+    const copy = structuredClone(workflow);
+    copy.steps[1]!.text = 'Draft about {{topic}} in a {{tone:short|long}} style.';
+    ctx.state.extras.workflows = [copy];
+    ctx.render();
+    await settle();
+    const tone = control('tone') as HTMLSelectElement;
+    tone.value = 'casual';
+    tone.dispatchEvent(new Event('change', { bubbles: true }));
+    btn(en('workflowMarkDone')).click();
+    await settle();
+    // The menu shows its own first option, and the text copies exactly what the menu shows.
+    expect(control('tone').value).toBe('short');
+    expect(out().value).toBe('Draft about  in a short style.');
+  });
+
+  it('carries text into a later yes/no or number field only as that field can show it', async () => {
+    const copy = structuredClone(workflow);
+    copy.steps[1]!.text = 'Topic {{topic:bool}}{{#if topic}} on{{/if}}, count {{audience:number}}.';
+    ctx.state.extras.workflows = [copy];
+    ctx.render();
+    await settle();
+    type(control('topic') as HTMLInputElement, 'Solar power');
+    btn(en('workflowMarkDone')).click();
+    await settle();
+    // Step 2: "topic" is a yes/no box now, "audience" a number box.
+    expect((control('topic') as HTMLInputElement).checked).toBe(true);
+    expect(out().value).toBe('Topic yes on, count .');
+    type(control('audience') as HTMLInputElement, '12');
+    expect(out().value).toBe('Topic yes on, count 12.');
+  });
+
+  it('starts a later number field from its default when the carried value is not a number', async () => {
+    const copy = structuredClone(workflow);
+    copy.steps[1]!.text = 'Write {{topic:number=3}} items.';
+    ctx.state.extras.workflows = [copy];
+    ctx.render();
+    await settle();
+    type(control('topic') as HTMLInputElement, 'Solar');
+    btn(en('workflowMarkDone')).click();
+    await settle();
+    expect(control('topic').value).toBe('3');
+    expect(out().value).toBe('Write 3 items.');
+  });
+
   it('forgets the values on Close and on Reset', async () => {
     type(control('topic') as HTMLInputElement, 'Solar');
     btn(en('workflowClose')).click();
