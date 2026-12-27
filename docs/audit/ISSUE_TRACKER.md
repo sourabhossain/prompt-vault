@@ -49,7 +49,7 @@ listed under Fixed and Security in `CHANGELOG.md`. Open limitations for 1.3.0:
 A UI audit of every page on 2026-12-27 (about 300 headless screenshots in English and Bangla,
 light and dark, popup, side panel at 320 and 560 px, plus a computed-style inventory) found two
 bugs and 23 polish items. It was an AI review of screenshots and styles, not a usability study
-or a native Bangla review. All were fixed in the working tree after commit `c90b84f`:
+or a native Bangla review. All are fixed in commit `1075d62`:
 
 | ID     | Pri | Problem                                                                                      | Status | Evidence                                                     |
 | ------ | --- | -------------------------------------------------------------------------------------------- | ------ | ------------------------------------------------------------ |
