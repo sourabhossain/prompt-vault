@@ -2,7 +2,11 @@
 
 ## 1.3.0 release candidate (2026-12-24; UI polish and final package 2026-12-27)
 
-**Verdict: FINAL PACKAGE BUILT AND VERIFIED; HUMAN CHECKS PENDING. Not approved for upload.**
+**Verdict: CODE CHANGED AFTER THE FINAL PACKAGE; REPACKAGE AFTER COMMIT; HUMAN CHECKS PENDING.
+Not approved for upload.** The package below (`868540bc...`, from `1075d62`) no longer matches
+the source: a second polish pass changed the options page after it was built (see "Second
+polish pass" below). It needs a new package and strict verification from the commit that
+contains those changes.
 1.3.0 follows 1.2.1 with the changes listed under 1.3.0 in
 `CHANGELOG.md`: fill-in fields for workflow steps and for Copy in the popup and side panel, a
 wider secret warning, the Library filter panel, one Health and insights page, readable exports,
@@ -13,6 +17,20 @@ network change.
 **Final package:** `release/prompt-vault-1.3.0.zip`, 39 files, 499,742 bytes, SHA-256
 `868540bc3721e480249c78b18421d718e6176ce3e2c70f7f07a30dff0453c3eb`, built on 2026-12-27 from
 commit `1075d62` (clean tree). Evidence: `release/RELEASE_EVIDENCE-1.3.0.md`.
+
+**Second polish pass (2026-12-27, uncommitted when written).** The Library reopens the prompt
+last open in it (its id in `chrome.storage.session` only), the settings sidebar is tighter,
+"More actions" has a chevron, and the workflow runner has a stepper, a "[Topic]" mark on a tint
+band for an empty required field (Copy still refuses until it is filled) and a quieter caption.
+Details in `CHANGELOG.md` 1.3.0 and `docs/audit/ISSUE_TRACKER.md`. No manifest, permission,
+CSP, network or message-string change. The Chrome Web Store screenshots, promo tile and marquee
+in `store-assets/` were regenerated from this build (the old ones, from the 1.2 interface, are
+in `release/superseded/store-assets-2026-12-07/`). Checks on the working tree (headless Chrome,
+throwaway profiles, local fixture pages only; none is a real-site test): format, lint,
+typecheck and build exit 0; unit 808/808 (53 files); smoke 48/48, features 68/68, audit 30/30,
+a11y 36/36 (automated axe only, not a full WCAG audit), site 62/62. The package, the update
+test, the NetLog probe and strict release verification were not rerun: they need the new
+commit.
 
 **UI polish (2026-12-27).** A UI audit of every page (headless screenshots in English and
 Bangla, light and dark, popup and side panel; an AI review, not a usability study or a native

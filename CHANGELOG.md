@@ -136,6 +136,18 @@ requests.
 - Bangla: "AI" is written the same way everywhere (the ready-made category is "AI সহকারী"),
   the on-device AI label reads "অন-ডিভাইস AI", and "Prompt Vault" no longer breaks across two
   lines inside a sentence.
+- The Library reopens the prompt you had open when you come back to it from another page of
+  the settings, or reload the page, instead of an empty "Select a prompt" pane. Cancel closes
+  it for good. Only the prompt's id is kept, in memory for this browser session (never synced
+  or written to disk). Pinned, Never used and Trash start empty as before.
+- The settings sidebar is tighter, so all its links fit without scrolling in a window about
+  860 px tall, or about 900 px with the workspace switcher shown.
+- "More actions" in the bulk bar has a chevron that turns when the extra actions are open.
+- Running a workflow: the steps show as a stepper, with a numbered dot per step, a tick once a
+  step is done and a line to the next step. A required field that is still empty shows its
+  name in brackets on a light band in the step's text ("[Topic]"), where the answer will go,
+  instead of leaving a gap; Copy still waits until it is filled, so the bracketed name is
+  never copied. "Fill in this step" is a quieter caption above the field names.
 
 ### Fixed
 

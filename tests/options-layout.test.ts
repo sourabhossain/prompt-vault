@@ -210,6 +210,8 @@ describe('library: search, sort, Filter and Select on top; the rest in the Filte
       const more = $<HTMLButtonElement>('.bulk-more-toggle')!;
       const extra = $<HTMLElement>('#pv-bulk-more')!;
       expect(more.textContent).toBe(en('bulkMore'));
+      // A chevron says it opens; it is decoration, so screen readers skip it.
+      expect(more.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true');
       expect(more.getAttribute('aria-controls')).toBe('pv-bulk-more');
       expect(more.getAttribute('aria-expanded')).toBe('false');
       expect(extra.hidden).toBe(true);

@@ -42,7 +42,7 @@ import { applyAppearance, injectTokens } from '../shared/ui/tokens';
 import { buildAbout } from './about';
 import type { OptionsContext, OptionsState, View } from './context';
 import { buildData } from './data';
-import { buildLibrary, consumePendingDraft } from './library';
+import { buildLibrary, consumePendingDraft, loadLastOpened, reopenLastOpened } from './library';
 import { buildCategories, buildSettings } from './settings';
 import { buildBlocks } from './blocks';
 import { buildVariables } from './variablesView';
@@ -573,6 +573,7 @@ function showView(next: View): void {
   state.selection.clear();
   state.creating = carry;
   state.editorDirty = () => false;
+  reopenLastOpened(ctx);
   render();
   enterView();
   revealActiveNav();
@@ -639,11 +640,12 @@ async function init(): Promise<void> {
     },
     warning: (w) => ctx.note(w),
   });
-  await reload();
+  await Promise.all([reload(), loadLastOpened()]);
   await consumePendingDraft(ctx);
   const id = idFromHash();
   if (id) openById(id);
   else {
+    reopenLastOpened(ctx);
     render();
     if (state.view === 'insights') enterView(false);
   }

@@ -176,8 +176,59 @@ describe('workflow runner fill-in fields', () => {
     expect(control('topic').value).toBe('');
     expect(fields.textContent).toContain(`Topic (${en('formRequired')})`);
     expect((control('tone') as HTMLSelectElement).value).toBe('formal');
-    expect(out().value).toBe('Outline  in a formal tone.');
+    // The empty required field shows its name in brackets where the answer goes, never the raw
+    // field name or an empty gap.
+    expect(out().value).toBe('Outline [Topic] in a formal tone.');
     expect(out().value).not.toContain('[topic]');
+    expect(q('.wf-fields > legend')?.className).toBe('wf-legend');
+    expect(q('.wf-fields > legend')?.textContent).toBe(en('workflowFields'));
+  });
+
+  it('tints each bracketed name behind the text, and drops it once the field is filled', () => {
+    const marks = (): string[] =>
+      [...host.querySelectorAll('.wf-runner .body-backdrop mark.tok')].map((m) => m.textContent!);
+    const backdrop = q<HTMLElement>('.wf-runner .body-backdrop')!;
+    expect(backdrop.getAttribute('aria-hidden')).toBe('true');
+    expect(backdrop.nextElementSibling).toBe(out());
+    expect(marks()).toEqual(['[Topic]']);
+    // The backdrop holds the same text as the box (plus a zero-width end mark), so marks line up.
+    expect(backdrop.textContent).toBe(`${out().value}\u200b`);
+    type(control('topic') as HTMLInputElement, 'Solar');
+    expect(out().value).toBe('Outline Solar in a formal tone.');
+    expect(marks()).toEqual([]);
+    type(control('topic') as HTMLInputElement, '');
+    expect(marks()).toEqual(['[Topic]']);
+  });
+
+  it('never copies a bracketed name: Copy waits for the field', async () => {
+    btn(en('actionCopy')).click();
+    await settle();
+    expect(writeText).not.toHaveBeenCalled();
+    type(control('topic') as HTMLInputElement, 'Solar');
+    btn(en('actionCopy')).click();
+    await settle();
+    expect(writeText).toHaveBeenCalledWith('Outline Solar in a formal tone.');
+  });
+
+  it('shows the steps as a stepper: number dots, a tick once done, the current one marked', async () => {
+    const items = (): HTMLElement[] => [...host.querySelectorAll<HTMLElement>('.wf-progress li')];
+    expect(items().map((li) => li.querySelector('.wf-step-name')?.textContent)).toEqual([
+      'Outline',
+      'Draft',
+      'Plain',
+    ]);
+    expect(items().map((li) => li.querySelector('.wf-dot')?.textContent)).toEqual(['1', '2', '3']);
+    expect(items()[0]!.getAttribute('aria-current')).toBe('step');
+    expect(items()[0]!.querySelector('.wf-dot')!.getAttribute('aria-hidden')).toBe('true');
+    type(control('topic') as HTMLInputElement, 'Solar');
+    btn(en('workflowMarkDone')).click();
+    await settle();
+    const [first, second] = items();
+    expect(first!.className).toBe('done');
+    expect(first!.querySelector('.wf-dot svg')).not.toBeNull();
+    expect(first!.getAttribute('aria-current')).toBeNull();
+    expect(second!.className).toBe('current');
+    expect(second!.getAttribute('aria-current')).toBe('step');
   });
 
   it('names the fields still empty under the form, and drops each one once it is filled', () => {
@@ -223,7 +274,7 @@ describe('workflow runner fill-in fields', () => {
     expect(writeText).toHaveBeenCalledTimes(1);
 
     (control('sources') as HTMLInputElement).click();
-    expect(out().value).toBe('Outline Solar in a formal tone. Cite .');
+    expect(out().value).toBe('Outline Solar in a formal tone. Cite [Source].');
     btn(en('actionCopy')).click();
     await settle();
     expect(writeText).toHaveBeenCalledTimes(1);

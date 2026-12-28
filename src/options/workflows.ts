@@ -16,7 +16,7 @@ import { advance, back, isFinished, readRuns, saveRun, startRun } from '../share
 import { actionButton } from '../shared/ui/actions';
 import { confirmDialog } from '../shared/ui/dialog';
 import { button, field, h, section, selectEl, toggle } from '../shared/ui/dom';
-import { chevronDownIcon, chevronUpIcon } from '../shared/ui/icons';
+import { checkIcon, chevronDownIcon, chevronUpIcon } from '../shared/ui/icons';
 import { renderEmpty } from '../shared/ui/promptRow';
 import { toast } from '../shared/ui/toast';
 import { fieldControl, type FieldControl } from '../shared/ui/variableFields';
@@ -338,16 +338,59 @@ function runner(ctx: OptionsContext, w: Workflow): HTMLElement {
     for (const f of fields) values[f.name] = carriedValue(f);
     return values;
   };
-  const filled = (): string =>
-    fillVariables(composed, { values: current(), context: { locale: navigator.language } }).text;
+  // A required field still empty would leave only a gap, so the text shows its name in brackets
+  // ("[Topic]") where the answer goes. Copy refuses until such a field is filled (readyToCopy),
+  // so a bracketed name is never copied by accident. The backdrop behind the text tints each
+  // bracketed name, the way the editor marks {{fields}}.
+  let markers: string[] = [];
+  const filled = (): string => {
+    const values = current();
+    const shown = Object.assign(Object.create(null) as Record<string, string>, values);
+    markers = [];
+    for (const f of fields) {
+      if (f.required && values[f.name]!.trim() === '' && isFieldActive(f, values)) {
+        const marker = `[${humanizeLabel(f.name)}]`;
+        shown[f.name] = marker;
+        markers.push(marker);
+      }
+    }
+    return fillVariables(composed, { values: shown, context: { locale: navigator.language } }).text;
+  };
   const edited =
     editedText?.workflowId === w.id && editedText.stepId === step.id ? editedText : null;
   if (!edited) editedText = null;
   const out = h('textarea', {
-    class: 'input',
+    class: 'input body-input',
     attrs: { rows: '8', 'aria-label': t('workflowStepText') },
   });
-  out.value = edited ? edited.text : filled();
+  const backdrop = h('div', { class: 'body-backdrop', attrs: { 'aria-hidden': 'true' } });
+  const paint = (): void => {
+    backdrop.textContent = '';
+    const text = out.value;
+    let at = 0;
+    if (markers.length > 0) {
+      const pattern = new RegExp(markers.map(escapeRegExp).join('|'), 'g');
+      for (const m of text.matchAll(pattern)) {
+        backdrop.append(text.slice(at, m.index), h('mark', { class: 'tok', text: m[0] }));
+        at = m.index + m[0].length;
+      }
+    }
+    // A trailing newline needs a character after it to take up a line in the backdrop.
+    backdrop.append(text.slice(at), '\u200b');
+    backdrop.scrollTop = out.scrollTop;
+  };
+  /** Put text in the box (a rebuild from the fields) and repaint the marks behind it. */
+  const show = (text: string): void => {
+    out.value = text;
+    paint();
+  };
+  out.addEventListener('input', paint);
+  out.addEventListener('scroll', () => {
+    backdrop.scrollTop = out.scrollTop;
+  });
+  // filled() also works out which names to mark, so it runs for a hand-edited text too.
+  const rebuilt = filled();
+  show(edited ? edited.text : rebuilt);
 
   const controls = new Map<string, { field: VariableField; control: FieldControl }>();
   const rebuildRow = h(
@@ -358,7 +401,7 @@ function runner(ctx: OptionsContext, w: Workflow): HTMLElement {
       class: 'btn tiny wf-rebuild',
       onClick: () => {
         editedText = null;
-        out.value = filled();
+        show(filled());
         rebuildRow.classList.add('hidden');
         out.focus();
       },
@@ -373,7 +416,10 @@ function runner(ctx: OptionsContext, w: Workflow): HTMLElement {
     const control = fieldControl(f, carriedValue(f), (next) => {
       fieldValues[f.name] = next;
       if (next.trim() !== '') control.setError(null);
-      if (!editedText) out.value = filled();
+      // A hand-edited text stays as typed; the marks still follow which names are missing.
+      const rebuilt = filled();
+      if (editedText) paint();
+      else show(rebuilt);
       showPending();
     });
     controls.set(f.name, { field: f, control });
@@ -395,7 +441,7 @@ function runner(ctx: OptionsContext, w: Workflow): HTMLElement {
       ? h(
           'fieldset',
           { class: 'wf-fields' },
-          h('legend', { class: 'field-label', text: t('workflowFields') }),
+          h('legend', { class: 'wf-legend', text: t('workflowFields') }),
           ...[...controls.values()].map((c) => c.control.element),
           pending,
         )
@@ -421,25 +467,32 @@ function runner(ctx: OptionsContext, w: Workflow): HTMLElement {
     h(
       'ol',
       { class: 'wf-progress' },
-      ...w.steps.map((s, i) =>
-        h('li', {
-          class:
-            i === run.step
-              ? 'current'
-              : run.done.includes(s.id)
-                ? 'done'
-                : run.skipped.includes(s.id)
-                  ? 'skipped'
-                  : '',
-          text: s.title,
-          attrs: i === run.step ? { 'aria-current': 'step' } : {},
-        }),
-      ),
+      // A stepper: a numbered dot per step (a tick once done), joined by a line.
+      ...w.steps.map((s, i) => {
+        const state =
+          i === run.step
+            ? 'current'
+            : run.done.includes(s.id)
+              ? 'done'
+              : run.skipped.includes(s.id)
+                ? 'skipped'
+                : '';
+        return h(
+          'li',
+          { class: state, attrs: i === run.step ? { 'aria-current': 'step' } : {} },
+          h(
+            'span',
+            { class: 'wf-dot', attrs: { 'aria-hidden': 'true' } },
+            state === 'done' ? checkIcon(document) : formatNumber(i + 1),
+          ),
+          h('span', { class: 'wf-step-name', text: s.title }),
+        );
+      }),
     ),
     h('h3', { text: step.title }),
     step.notes ? h('p', { class: 'subtle', text: step.notes }) : null,
     fieldsBox,
-    out,
+    h('div', { class: 'body-wrap' }, backdrop, out),
     fields.length > 0 ? rebuildRow : null,
     h('p', { class: 'subtle', text: t('workflowNoAutoSend') }),
     h(
@@ -489,6 +542,10 @@ function runner(ctx: OptionsContext, w: Workflow): HTMLElement {
       }),
     ),
   );
+}
+
+function escapeRegExp(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
 export function buildWorkflows(ctx: OptionsContext): HTMLElement {

@@ -2,7 +2,13 @@ import { categoryDisplayName } from '../shared/categoryName';
 import { TRASH_RETENTION_DAYS } from '../shared/constants';
 import { formatNumber, isBangla, plural, t } from '../shared/i18n';
 import { encodeShareCode } from '../shared/importExport';
-import { pushRecentSearch, readHistory, readRecentSearches } from '../shared/localData';
+import {
+  pushRecentSearch,
+  readHistory,
+  readLastOpened,
+  readRecentSearches,
+  writeLastOpened,
+} from '../shared/localData';
 import {
   applySavedSearch,
   SMART_COLLECTIONS,
@@ -40,7 +46,7 @@ import { confirmDialog } from '../shared/ui/dialog';
 import { button, h, selectEl } from '../shared/ui/dom';
 import { actionButton, guarded } from '../shared/ui/actions';
 import { renderEditor, type EditorSaveData } from '../shared/ui/editor';
-import { closeIcon, plusIcon, searchIcon } from '../shared/ui/icons';
+import { chevronDownIcon, closeIcon, plusIcon, searchIcon } from '../shared/ui/icons';
 import {
   appendRows,
   enableRovingFocus,
@@ -157,6 +163,37 @@ async function guardDirty(ctx: OptionsContext): Promise<boolean> {
 }
 
 let selectSeq = 0;
+
+// The prompt open in the library editor is remembered for this browser session, so coming back
+// to the library (from another view, or by reopening the page) shows it again instead of an
+// empty pane. Only the Library view reads and writes it; Pinned, Never used and Trash do not.
+let lastOpened: string | null = null;
+
+export async function loadLastOpened(): Promise<void> {
+  lastOpened = await readLastOpened();
+}
+
+function rememberOpen(id: string | null): void {
+  if (id === lastOpened) return;
+  lastOpened = id;
+  void writeLastOpened(id);
+}
+
+/** With nothing open, reopen the remembered prompt if it is still in the library's list. */
+export function reopenLastOpened(ctx: OptionsContext): void {
+  const { state } = ctx;
+  const id = lastOpened;
+  if (state.view !== 'library' || state.selectedId || state.creating || !id) return;
+  if (!filtered(ctx).some((r) => r.prompt.id === id)) return;
+  state.selectedId = id;
+  if (history?.id === id) return;
+  // Its saved versions arrive a moment later; a click elsewhere or typing in the meantime wins.
+  void readHistory(id).then((versions) => {
+    if (state.selectedId !== id || state.editorDirty()) return;
+    history = { id, versions };
+    ctx.render();
+  });
+}
 
 async function select(ctx: OptionsContext, p: Prompt | null): Promise<void> {
   if (!(await guardDirty(ctx))) return;
@@ -850,7 +887,8 @@ function bulkBar(ctx: OptionsContext, refill: () => void): HTMLElement | null {
     ),
   );
   more.hidden = !bulkMoreOpen;
-  const moreToggle = button(t('bulkMore'), {
+  // A chevron marks it as something that opens; it turns when the extra actions are showing.
+  const moreToggle = button(h('span', { text: t('bulkMore') }), {
     class: 'btn tiny ghost bulk-more-toggle',
     onClick: () => {
       bulkMoreOpen = !bulkMoreOpen;
@@ -858,6 +896,7 @@ function bulkBar(ctx: OptionsContext, refill: () => void): HTMLElement | null {
       moreToggle.setAttribute('aria-expanded', String(bulkMoreOpen));
     },
   });
+  moreToggle.append(chevronDownIcon(document));
   moreToggle.setAttribute('aria-controls', BULK_MORE_ID);
   moreToggle.setAttribute('aria-expanded', String(bulkMoreOpen));
 
@@ -1076,6 +1115,7 @@ function editorPane(ctx: OptionsContext): HTMLElement {
     ? (state.all.find((p) => p.id === state.selectedId && isActive(p)) ?? null)
     : null;
   const key = prompt ? prompt.id : state.creating ? 'new' : '';
+  if (state.view === 'library') rememberOpen(prompt?.id ?? null);
   if (key !== '' && liveEditor?.key === key && liveEditor.dirty()) return liveEditor.pane;
   liveEditor = null;
   const pane = buildEditorPane(ctx, prompt);

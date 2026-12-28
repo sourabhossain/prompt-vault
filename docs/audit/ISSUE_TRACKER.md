@@ -67,6 +67,35 @@ to `tests/options-layout.test.ts`, `tests/workflow-fill.test.ts`, `tests/popup.t
 Found and fixed during the polish: the wider "new name" fields first made Settings scroll
 sideways at 320 px (caught by `scripts/e2e-a11y.mjs`); they now shrink with the window.
 
+### 1.3.0 second polish pass and store screenshots (2026-12-27)
+
+Six further items from the same screenshot review, done after commit `0ebd6a0` (uncommitted
+at the time of writing). No defects; these are design changes, listed under Changed in
+`CHANGELOG.md` 1.3.0:
+
+- The Library reopens the prompt last open in it (id kept in `chrome.storage.session` only).
+- The settings sidebar is tighter (measured in headless Chrome at 1280 px wide: no scrolling
+  at 860 px tall without workspaces, 900 px with the workspace switcher).
+- "More actions" has a chevron that turns when open.
+- The workflow runner shows a stepper, marks an empty required field as "[Topic]" on a tint
+  band in the step text (Copy still refuses until it is filled), and has a quieter "Fill in
+  this step" caption.
+
+Tried and dropped: hiding the sidebar scrollbar until hover left the sidebar's "more links"
+shadow showing in the empty scrollbar gutter (seen in a zoomed screenshot), so the scrollbar
+stays as it was.
+
+New tests: `tests/library-reopen.test.ts` (six tests; five fail with the feature switched off),
+and additions to `tests/workflow-fill.test.ts`, `tests/options-layout.test.ts` and
+`scripts/e2e-features.mjs` (the tint band shares the text box's font, padding and size in
+Chrome). Two older assertions that expected an empty gap for a missing required field were
+changed to the new "[Topic]" text, as asked for.
+
+The Chrome Web Store screenshots in `store-assets/` dated from 2026-12-07 and showed the 1.2
+interface (raw `{{name}}` in list rows, category on its own line, a sync dot in the popup
+header). They were regenerated from the current build with `scripts/store-assets.mjs`; the
+old files are kept in `release/superseded/store-assets-2026-12-07/`.
+
 ## Security audit (2026-12-17)
 
 Details, evidence and the test matrix: `docs/audit/SECURITY_AUDIT_2026-12-17.md`.

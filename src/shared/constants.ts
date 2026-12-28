@@ -52,6 +52,8 @@ export const STORAGE_KEYS = {
   editorDraft: `${NS}:editor-draft`,
   /** session: diagnostics ring buffer (no prompt content, ever). */
   diagnostics: `${NS}:diag`,
+  /** session: id of the prompt last open in the options library (an id only, no content). */
+  lastOpened: `${NS}:lastOpened`,
   /** sync | local: the workspace extras record (blocks, workflows, ...), chunked like the library. */
   extrasMeta: `${NS}:x:meta`,
   extrasChunkPrefix: `${NS}:x:chunk:`,

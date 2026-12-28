@@ -1124,10 +1124,20 @@ async function main() {
     op,
     `document.querySelector('.wf-fields label[for="' + ${topicField}?.id + '"]')?.textContent`,
   );
+  // The empty required field shows its name in brackets on a tint band behind the text; the
+  // band layer must share the text box's metrics or the band would sit off the words.
+  const band = await b.evaluate(
+    op,
+    `(() => { const t = ${stepOut}; const m = document.querySelector('.wf-runner .body-backdrop mark.tok'); const d = m?.parentElement; if (!t || !d) return null; const a = getComputedStyle(t), c = getComputedStyle(d); const same = ['fontFamily', 'fontSize', 'lineHeight', 'paddingTop', 'paddingLeft', 'borderTopWidth', 'whiteSpace'].every((k) => a[k] === c[k]); const tr = t.getBoundingClientRect(), dr = d.getBoundingClientRect(); return { mark: m.textContent, same, box: Math.round(tr.width) === Math.round(dr.width) && Math.round(tr.height) === Math.round(dr.height) }; })()`,
+  );
   check(
     'workflow: the first step shows its prompt text with a field for {{topic!}}',
-    step1 === 'Outline the topic ' && topicLabel === `Topic (${L('formRequired')})`,
-    JSON.stringify([step1, topicLabel]),
+    step1 === 'Outline the topic [Topic]' &&
+      topicLabel === `Topic (${L('formRequired')})` &&
+      band?.mark === '[Topic]' &&
+      band.same &&
+      band.box,
+    JSON.stringify([step1, topicLabel, band]),
   );
   await b.send('Emulation.setFocusEmulationEnabled', { enabled: true }, op);
   await b.evaluate(op, `navigator.clipboard.writeText('pv-clip-before').then(() => true)`);
