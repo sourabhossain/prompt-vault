@@ -1,6 +1,6 @@
 # Prompt Vault Privacy Policy
 
-_Last updated: 2026-12-17 · Applies to Prompt Vault version 1.2.1_
+_Last updated: 2026-12-24 · Applies to Prompt Vault version 1.3.0_
 
 Prompt Vault is a browser extension that saves reusable text prompts and inserts them into the
 text box you are typing in. This policy explains exactly what the extension does with your
@@ -71,14 +71,18 @@ to us, and contains no analytics or third-party code.**
   from password or one-time-code fields. On a site your administrator has disabled, Quick
   Capture opens empty and takes nothing from the page.
 - **Page address in prompts.** `{{@url}}` inserts the page address without anything after `?`
-  or `#`; only `{{@url:full}}` inserts the whole address.
+  or `#`; only `{{@url:full}}` inserts the whole address. **Fill in and copy** in the toolbar
+  popup and side panel reads the active tab's title for `{{@title}}`, and its address for
+  `{{@url}}` only on web pages, when you open the form. Values typed into that form or into a
+  workflow step's fields are kept in memory only and never saved.
 - **Global variables are not a password manager.** Values such as your name or company are
   stored like prompts, unencrypted. Prompt Vault warns you if a value looks like a password or
   key. Never store passwords, API keys or card numbers there.
 - **Prompt packs** are for sharing and leave out device-only prompts and blocks, usage data,
   history and variable values.
 - **Remember values** never stores a value from a field named like a password, PIN, one-time
-  code, token or API key, or a value that looks like a card number or key.
+  code, token or API key, or a value that looks like a card number, a key, a password written
+  as `password=…` or in JSON, an `Authorization` header or a database address with a password.
 - **CSV export** puts an apostrophe before cells that start with `=`, `+`, `-` or `@`, so a
   spreadsheet cannot run them as formulas. Its **Device only** column keeps that setting, so a
   device-only prompt stays off Chrome Sync when the file is imported again.

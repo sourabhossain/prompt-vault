@@ -1,16 +1,25 @@
 import { EXTRAS_LIMITS, mutateExtras, newId } from '../shared/extras';
-import { plural, t } from '../shared/i18n';
+import { formatNumber, plural, t } from '../shared/i18n';
+import { humanizeLabel } from '../shared/humanize';
 import { resolveBody } from '../shared/resolve';
 import { isActive } from '../shared/storage';
 import type { Workflow, WorkflowRun, WorkflowStep } from '../shared/types';
-import { fillVariables, parseVariables, previewFieldValue } from '../shared/variables';
+import {
+  fillVariables,
+  isFieldActive,
+  isTruthy,
+  missingRequired,
+  parseVariables,
+  type VariableField,
+} from '../shared/variables';
 import { advance, back, isFinished, readRuns, saveRun, startRun } from '../shared/workflowRuns';
 import { actionButton } from '../shared/ui/actions';
 import { confirmDialog } from '../shared/ui/dialog';
 import { button, field, h, section, selectEl, toggle } from '../shared/ui/dom';
-import { chevronDownIcon, chevronUpIcon } from '../shared/ui/icons';
+import { checkIcon, chevronDownIcon, chevronUpIcon } from '../shared/ui/icons';
 import { renderEmpty } from '../shared/ui/promptRow';
 import { toast } from '../shared/ui/toast';
+import { fieldControl, type FieldControl } from '../shared/ui/variableFields';
 import type { OptionsContext } from './context';
 import { offerUndo } from './undo';
 
@@ -23,6 +32,36 @@ let draft: Workflow | null = null;
 let running: string | null = null;
 let runs: Record<string, WorkflowRun> = {};
 let runsLoaded = false;
+// Values typed into a step's fill-in fields. Memory only (never chrome.storage), shared by every
+// step of the open run so a later step with the same field starts with the same value, and
+// forgotten on Close, Reset and Restart.
+let fieldValues: Record<string, string> = Object.create(null) as Record<string, string>;
+// A step's text after the user changed it by hand; the fields stop rewriting it until the user
+// asks to rebuild it from them, or moves to another step.
+let editedText: { workflowId: string; stepId: string; text: string } | null = null;
+
+function forgetFill(): void {
+  fieldValues = Object.create(null) as Record<string, string>;
+  editedText = null;
+}
+
+/**
+ * The run's value for a field, when it fits that field; otherwise the field's own default. Two
+ * steps can use one name in different ways ({{tone:formal|casual}}, then {{tone:short|long}}):
+ * the control must show what Copy copies, and a menu cannot show an option it does not have.
+ */
+function carriedValue(f: VariableField): string {
+  if (!Object.hasOwn(fieldValues, f.name)) return f.default;
+  const value = fieldValues[f.name]!;
+  if (f.kind === 'choice') return f.options.includes(value) ? value : f.default;
+  // A yes/no box can only be ticked or not: copy what the box shows.
+  if (f.kind === 'bool') return isTruthy(value) ? 'yes' : '';
+  if (value === '') return value;
+  // Number() accepts what a number box can hold while it is typed (".5", "1e3").
+  if (f.kind === 'number' && !Number.isFinite(Number(value))) return f.default;
+  if (f.kind === 'date' && !/^\d{4}-\d{2}-\d{2}$/.test(value)) return f.default;
+  return value;
+}
 
 function stepText(ctx: OptionsContext, step: WorkflowStep): string {
   const prompt = step.promptId
@@ -34,6 +73,7 @@ function stepText(ctx: OptionsContext, step: WorkflowStep): string {
 function editorFor(ctx: OptionsContext): HTMLElement {
   const { state } = ctx;
   const w = draft!;
+  const existing = state.extras.workflows.find((x) => x.id === w.id);
   const prompts = state.all.filter(isActive).sort((a, b) => a.title.localeCompare(b.title));
   const name = h('input', {
     class: 'input',
@@ -133,7 +173,7 @@ function editorFor(ctx: OptionsContext): HTMLElement {
       h(
         'div',
         { class: 'row gap' },
-        h('span', { class: 'wf-num', text: String(i + 1) }),
+        h('span', { class: 'wf-num', text: formatNumber(i + 1) }),
         title,
         up,
         down,
@@ -207,8 +247,38 @@ function editorFor(ctx: OptionsContext): HTMLElement {
           toast(t('workflowSaved', saved.name), { tone: 'ok' });
         },
       }),
+      existing ? deleteButton(ctx, existing) : null,
     ),
   );
+}
+
+/** Delete for a saved workflow, set apart at the end of its editor's buttons. Undo restores it. */
+function deleteButton(ctx: OptionsContext, w: Workflow): HTMLButtonElement {
+  return actionButton(t('actionDelete'), {
+    class: 'btn danger-outline wf-aside',
+    run: async () => {
+      const ok = await confirmDialog({
+        title: t('workflowDeleteTitle'),
+        message: t('workflowDeleteMessage', w.name),
+        confirmLabel: t('actionDelete'),
+        danger: true,
+      });
+      if (!ok) return;
+      const back2 = structuredClone(w);
+      await mutateExtras((x) => {
+        x.workflows = x.workflows.filter((y) => y.id !== w.id);
+        return { value: null };
+      });
+      await saveRun(null, w.id);
+      delete runs[w.id];
+      if (running === w.id) running = null;
+      editing = null;
+      draft = null;
+      await ctx.reload();
+      ctx.render();
+      void offerUndo(t('workflowDeleted', w.name), { kind: 'workflow', workflow: back2 });
+    },
+  });
 }
 
 function runner(ctx: OptionsContext, w: Workflow): HTMLElement {
@@ -240,11 +310,18 @@ function runner(ctx: OptionsContext, w: Workflow): HTMLElement {
       h(
         'div',
         { class: 'row gap' },
-        actionButton(t('workflowRestart'), { class: 'btn', run: () => persist(startRun(w)) }),
+        actionButton(t('workflowRestart'), {
+          class: 'btn',
+          run: () => {
+            forgetFill();
+            return persist(startRun(w));
+          },
+        }),
         button(t('workflowClose'), {
           class: 'btn',
           onClick: () => {
             running = null;
+            forgetFill();
             ctx.render();
           },
         }),
@@ -252,16 +329,137 @@ function runner(ctx: OptionsContext, w: Workflow): HTMLElement {
     );
   }
   const step = w.steps[run.step]!;
-  // The step's text with blocks and global variables expanded; fill-in fields get their
-  // defaults and stay visible as [name] so the user sees what still needs a value.
+  // The step's text with blocks and global variables expanded. Its fill-in fields are asked for
+  // above the text, which shows exactly what Copy copies.
   const composed = resolveBody(stepText(ctx, step), env).text;
-  const values: Record<string, string> = {};
-  for (const f of parseVariables(composed).fields) values[f.name] = previewFieldValue(f);
+  const fields = parseVariables(composed).fields;
+  const current = (): Record<string, string> => {
+    const values = Object.create(null) as Record<string, string>;
+    for (const f of fields) values[f.name] = carriedValue(f);
+    return values;
+  };
+  // A required field still empty would leave only a gap, so the text shows its name in brackets
+  // ("[Topic]") where the answer goes. Copy refuses until such a field is filled (readyToCopy),
+  // so a bracketed name is never copied by accident. The backdrop behind the text tints each
+  // bracketed name, the way the editor marks {{fields}}.
+  let markers: string[] = [];
+  const filled = (): string => {
+    const values = current();
+    const shown = Object.assign(Object.create(null) as Record<string, string>, values);
+    markers = [];
+    for (const f of fields) {
+      if (f.required && values[f.name]!.trim() === '' && isFieldActive(f, values)) {
+        const marker = `[${humanizeLabel(f.name)}]`;
+        shown[f.name] = marker;
+        markers.push(marker);
+      }
+    }
+    return fillVariables(composed, { values: shown, context: { locale: navigator.language } }).text;
+  };
+  const edited =
+    editedText?.workflowId === w.id && editedText.stepId === step.id ? editedText : null;
+  if (!edited) editedText = null;
   const out = h('textarea', {
-    class: 'input',
+    class: 'input body-input',
     attrs: { rows: '8', 'aria-label': t('workflowStepText') },
   });
-  out.value = fillVariables(composed, { values, context: { locale: navigator.language } }).text;
+  const backdrop = h('div', { class: 'body-backdrop', attrs: { 'aria-hidden': 'true' } });
+  const paint = (): void => {
+    backdrop.textContent = '';
+    const text = out.value;
+    let at = 0;
+    if (markers.length > 0) {
+      const pattern = new RegExp(markers.map(escapeRegExp).join('|'), 'g');
+      for (const m of text.matchAll(pattern)) {
+        backdrop.append(text.slice(at, m.index), h('mark', { class: 'tok', text: m[0] }));
+        at = m.index + m[0].length;
+      }
+    }
+    // A trailing newline needs a character after it to take up a line in the backdrop.
+    backdrop.append(text.slice(at), '\u200b');
+    backdrop.scrollTop = out.scrollTop;
+  };
+  /** Put text in the box (a rebuild from the fields) and repaint the marks behind it. */
+  const show = (text: string): void => {
+    out.value = text;
+    paint();
+  };
+  out.addEventListener('input', paint);
+  out.addEventListener('scroll', () => {
+    backdrop.scrollTop = out.scrollTop;
+  });
+  // filled() also works out which names to mark, so it runs for a hand-edited text too.
+  const rebuilt = filled();
+  show(edited ? edited.text : rebuilt);
+
+  const controls = new Map<string, { field: VariableField; control: FieldControl }>();
+  const rebuildRow = h(
+    'div',
+    { class: `row gap wrap wf-rebuild-row${edited ? '' : ' hidden'}` },
+    h('p', { class: 'subtle', text: t('workflowEditedNote') }),
+    button(t('workflowRebuild'), {
+      class: 'btn tiny wf-rebuild',
+      onClick: () => {
+        editedText = null;
+        show(filled());
+        rebuildRow.classList.add('hidden');
+        out.focus();
+      },
+    }),
+  );
+  if (fields.length > 0)
+    out.addEventListener('input', () => {
+      editedText = { workflowId: w.id, stepId: step.id, text: out.value };
+      rebuildRow.classList.remove('hidden');
+    });
+  for (const f of fields) {
+    const control = fieldControl(f, carriedValue(f), (next) => {
+      fieldValues[f.name] = next;
+      if (next.trim() !== '') control.setError(null);
+      // A hand-edited text stays as typed; the marks still follow which names are missing.
+      const rebuilt = filled();
+      if (editedText) paint();
+      else show(rebuilt);
+      showPending();
+    });
+    controls.set(f.name, { field: f, control });
+  }
+  // An empty field leaves only a gap in the text below, so the fields still empty are named
+  // under the form. A yes/no field is never "empty": off is an answer.
+  const pending = h('p', { class: 'subtle wf-pending', attrs: { 'aria-live': 'polite' } });
+  const showPending = (): void => {
+    const values = current();
+    const empty = fields
+      .filter((f) => f.kind !== 'bool' && isFieldActive(f, values) && values[f.name] === '')
+      .map((f) => humanizeLabel(f.name));
+    pending.textContent = empty.length > 0 ? t('workflowStillEmpty', empty.join(', ')) : '';
+    pending.hidden = empty.length === 0;
+  };
+  showPending();
+  const fieldsBox =
+    fields.length > 0
+      ? h(
+          'fieldset',
+          { class: 'wf-fields' },
+          h('legend', { class: 'wf-legend', text: t('workflowFields') }),
+          ...[...controls.values()].map((c) => c.control.element),
+          pending,
+        )
+      : null;
+
+  /** Required fields that matter and are still empty get a reason; the first takes focus. */
+  const readyToCopy = (): boolean => {
+    const values = current();
+    const missing = new Set(missingRequired(composed, values));
+    let first: HTMLElement | null = null;
+    for (const { field, control } of controls.values()) {
+      const blocked = missing.has(field.name) && isFieldActive(field, values);
+      control.setError(blocked ? t('formRequiredCopy') : null);
+      if (blocked) first ??= control.input;
+    }
+    first?.focus();
+    return first === null;
+  };
   return h(
     'div',
     { class: 'wf-runner stack' },
@@ -269,35 +467,46 @@ function runner(ctx: OptionsContext, w: Workflow): HTMLElement {
     h(
       'ol',
       { class: 'wf-progress' },
-      ...w.steps.map((s, i) =>
-        h('li', {
-          class:
-            i === run.step
-              ? 'current'
-              : run.done.includes(s.id)
-                ? 'done'
-                : run.skipped.includes(s.id)
-                  ? 'skipped'
-                  : '',
-          text: s.title,
-          attrs: i === run.step ? { 'aria-current': 'step' } : {},
-        }),
-      ),
+      // A stepper: a numbered dot per step (a tick once done), joined by a line.
+      ...w.steps.map((s, i) => {
+        const state =
+          i === run.step
+            ? 'current'
+            : run.done.includes(s.id)
+              ? 'done'
+              : run.skipped.includes(s.id)
+                ? 'skipped'
+                : '';
+        return h(
+          'li',
+          { class: state, attrs: i === run.step ? { 'aria-current': 'step' } : {} },
+          h(
+            'span',
+            { class: 'wf-dot', attrs: { 'aria-hidden': 'true' } },
+            state === 'done' ? checkIcon(document) : formatNumber(i + 1),
+          ),
+          h('span', { class: 'wf-step-name', text: s.title }),
+        );
+      }),
     ),
     h('h3', { text: step.title }),
     step.notes ? h('p', { class: 'subtle', text: step.notes }) : null,
-    out,
+    fieldsBox,
+    h('div', { class: 'body-wrap' }, backdrop, out),
+    fields.length > 0 ? rebuildRow : null,
     h('p', { class: 'subtle', text: t('workflowNoAutoSend') }),
     h(
       'div',
-      { class: 'row gap wrap' },
+      { class: 'wf-actions' },
       button(t('actionCopy'), {
         class: 'btn primary',
-        onClick: () =>
+        onClick: () => {
+          if (!readyToCopy()) return;
           void navigator.clipboard.writeText(out.value).then(
             () => toast(t('toastCopied'), { tone: 'ok' }),
             () => toast(t('toastCopyFailed'), { tone: 'error' }),
-          ),
+          );
+        },
       }),
       actionButton(t('workflowMarkDone'), {
         class: 'btn',
@@ -314,16 +523,29 @@ function runner(ctx: OptionsContext, w: Workflow): HTMLElement {
         disabled: run.step === 0,
         run: () => persist(back(run)),
       }),
-      actionButton(t('workflowReset'), { class: 'btn tiny', run: () => persist(null) }),
+      // Reset and Close end the run rather than move it on: set apart at the end of the row,
+      // the same height as the step buttons.
+      actionButton(t('workflowReset'), {
+        class: 'btn ghost wf-aside',
+        run: () => {
+          forgetFill();
+          return persist(null);
+        },
+      }),
       button(t('workflowClose'), {
-        class: 'btn tiny',
+        class: 'btn ghost',
         onClick: () => {
           running = null;
+          forgetFill();
           ctx.render();
         },
       }),
     ),
   );
+}
+
+function escapeRegExp(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
 export function buildWorkflows(ctx: OptionsContext): HTMLElement {
@@ -360,6 +582,7 @@ export function buildWorkflows(ctx: OptionsContext): HTMLElement {
           : null,
       ),
       w.description ? h('p', { class: 'subtle', text: w.description }) : null,
+      // A card shows at most two buttons (docs/DESIGN_SYSTEM.md): Delete is in the editor.
       h(
         'div',
         { class: 'row gap' },
@@ -367,6 +590,7 @@ export function buildWorkflows(ctx: OptionsContext): HTMLElement {
           class: 'btn tiny primary',
           disabled: w.steps.length === 0,
           onClick: () => {
+            if (running !== w.id) forgetFill();
             running = w.id;
             ctx.render();
           },
@@ -379,30 +603,31 @@ export function buildWorkflows(ctx: OptionsContext): HTMLElement {
             ctx.render();
           },
         }),
-        actionButton(t('actionDelete'), {
-          class: 'btn tiny danger-outline',
-          run: async () => {
-            const ok = await confirmDialog({
-              title: t('workflowDeleteTitle'),
-              message: t('workflowDeleteMessage', w.name),
-              confirmLabel: t('actionDelete'),
-              danger: true,
-            });
-            if (!ok) return;
-            const back2 = structuredClone(w);
-            await mutateExtras((x) => {
-              x.workflows = x.workflows.filter((y) => y.id !== w.id);
-              return { value: null };
-            });
-            await saveRun(null, w.id);
-            await ctx.reload();
-            ctx.render();
-            void offerUndo(t('workflowDeleted', w.name), { kind: 'workflow', workflow: back2 });
-          },
-        }),
       ),
     );
   });
+  const newButton = (primary: boolean): HTMLButtonElement =>
+    button(t('workflowNew'), {
+      class: primary ? 'btn primary' : 'btn',
+      disabled: editing === 'new' || list.length >= EXTRAS_LIMITS.WORKFLOWS,
+      onClick: () => {
+        const now = Date.now();
+        editing = 'new';
+        draft = {
+          id: newId(),
+          name: '',
+          steps: [{ id: newId(), title: '' }],
+          createdAt: now,
+          updatedAt: now,
+        };
+        if (state.active.workspaceId) draft.workspace = state.active.workspaceId;
+        ctx.render();
+        // The button is gone or disabled now: continue in the new workflow's name field.
+        document.querySelector<HTMLInputElement>('.wf-editor input')?.focus();
+      },
+    });
+  // With no workflows, the empty state itself offers "New workflow", under the one title.
+  const empty = rows.length === 0 && editing !== 'new';
   return h(
     'div',
     { class: 'workflows' },
@@ -410,34 +635,16 @@ export function buildWorkflows(ctx: OptionsContext): HTMLElement {
       'header',
       { class: 'page-head' },
       h('h1', { text: t('navWorkflows') }),
-      h('span', { class: 'grow' }),
-      button(t('workflowNew'), {
-        class: 'btn',
-        disabled: editing === 'new' || list.length >= EXTRAS_LIMITS.WORKFLOWS,
-        onClick: () => {
-          const now = Date.now();
-          editing = 'new';
-          draft = {
-            id: newId(),
-            name: '',
-            steps: [{ id: newId(), title: '' }],
-            createdAt: now,
-            updatedAt: now,
-          };
-          if (state.active.workspaceId) draft.workspace = state.active.workspaceId;
-          ctx.render();
-        },
-      }),
+      empty ? null : h('span', { class: 'grow' }),
+      empty ? null : newButton(false),
     ),
-    section(
-      t('navWorkflows'),
-      t('workflowsHelp'),
-      editing === 'new' && draft ? editorFor(ctx) : null,
-      rows.length > 0
-        ? h('ul', { class: 'block-list' }, ...rows)
-        : editing === 'new'
-          ? null
-          : renderEmpty(t('workflowsEmpty'), null, t('workflowsEmptyHint')),
-    ),
+    empty
+      ? renderEmpty(t('workflowsEmpty'), newButton(true), t('workflowsEmptyHint'))
+      : section(
+          t('workflowsYours'),
+          t('workflowsHelp'),
+          editing === 'new' && draft ? editorFor(ctx) : null,
+          rows.length > 0 ? h('ul', { class: 'block-list' }, ...rows) : null,
+        ),
   );
 }

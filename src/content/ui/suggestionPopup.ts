@@ -1,4 +1,4 @@
-import { t } from '../../shared/i18n';
+import { formatNumber, t } from '../../shared/i18n';
 import type { PromptSummary } from '../../shared/types';
 import { pinIcon, plusIcon, slashMark } from '../../shared/ui/icons';
 import type { VariableField } from '../../shared/variables';
@@ -844,7 +844,8 @@ export class SuggestionPopup {
     span.className = 'pv-count';
     const num = document.createElement('span');
     num.className = 'pv-num';
-    num.textContent = shown === total ? String(shown) : `${shown}/${total}`;
+    num.textContent =
+      shown === total ? formatNumber(shown) : `${formatNumber(shown)}/${formatNumber(total)}`;
     span.appendChild(num);
     return span;
   }
@@ -909,7 +910,18 @@ export class SuggestionPopup {
     if (p.preview && p.preview !== p.title) {
       const preview = document.createElement('div');
       preview.className = 'pv-preview';
-      preview.textContent = p.preview;
+      // Fill-in names in a lighter style, as in the toolbar popup's rows (see preview.ts).
+      let at = 0;
+      for (const [start, end] of p.previewVars ?? []) {
+        if (start < at || end > p.preview.length) continue;
+        if (start > at) preview.appendChild(document.createTextNode(p.preview.slice(at, start)));
+        const name = document.createElement('span');
+        name.className = 'pv-preview-var';
+        name.textContent = p.preview.slice(start, end);
+        preview.appendChild(name);
+        at = end;
+      }
+      if (at < p.preview.length) preview.appendChild(document.createTextNode(p.preview.slice(at)));
       main.appendChild(preview);
     }
     item.appendChild(main);

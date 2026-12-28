@@ -729,6 +729,57 @@ try {
     `(() => { [...document.querySelectorAll('button')].find(b => b.textContent.trim() === 'New prompt').click(); return true; })()`,
   );
   await waitEval(ps, `!!document.querySelector('.editor-view')`);
+  // The highlight layer sits behind the text box: both must use one line height, or each line
+  // drifts a little further from its highlight (line 40 was about 25px off).
+  await evaluate(
+    ps,
+    `(() => {
+      const ta = document.querySelector('.editor-view textarea.body-input');
+      ta.value = Array.from({ length: 40 }, (_v, i) => '{{v' + i + '}} line ' + (i + 1)).join('\\n');
+      ta.dispatchEvent(new Event('input', { bubbles: true }));
+      return true;
+    })()`,
+  );
+  await waitEval(ps, `document.querySelectorAll('.editor-view .body-backdrop .tok').length === 40`);
+  const metrics = await evaluate(
+    ps,
+    `(() => {
+      const ta = document.querySelector('.editor-view textarea.body-input');
+      const bd = document.querySelector('.editor-view .body-backdrop');
+      const marks = bd.querySelectorAll('.tok');
+      const taLH = parseFloat(getComputedStyle(ta).lineHeight);
+      const bdLH = parseFloat(getComputedStyle(bd).lineHeight);
+      const span = marks[marks.length - 1].getBoundingClientRect().top - marks[0].getBoundingClientRect().top;
+      const probe = document.createElement('i');
+      probe.style.color = 'var(--pv-border)';
+      document.body.append(probe);
+      const borderToken = getComputedStyle(probe).color;
+      probe.remove();
+      return {
+        taLH,
+        bdLH,
+        marks: marks.length,
+        drift: Math.round((span - 39 * taLH) * 10) / 10,
+        border: getComputedStyle(ta).borderTopColor,
+        borderToken,
+      };
+    })()`,
+  );
+  check(
+    'editor: the text box and its highlight layer have the same computed line height',
+    metrics.taLH === metrics.bdLH,
+    `${metrics.taLH}px / ${metrics.bdLH}px`,
+  );
+  check(
+    "editor: the text box keeps its visible border (not the highlight layer's transparent one)",
+    metrics.border === metrics.borderToken,
+    `${metrics.border} / ${metrics.borderToken}`,
+  );
+  check(
+    'editor: the highlight of line 40 sits on line 40 of the text',
+    metrics.marks === 40 && Math.abs(metrics.drift) < 1,
+    `drift ${metrics.drift}px`,
+  );
   await evaluate(
     ps,
     `(() => {
@@ -929,6 +980,61 @@ try {
       sp,
       `document.body.dataset.surface === 'sidepanel' && !!document.querySelector('.list-view')`,
     ),
+  );
+
+  // Copy on a prompt with a fill-in opens the "Fill in and copy" form (a real modal <dialog>):
+  // Escape closes it with focus back on Copy, and the filled text reaches the clipboard.
+  await send('Browser.grantPermissions', {
+    origin: `chrome-extension://${extId}`,
+    permissions: ['clipboardReadWrite', 'clipboardSanitizedWrite'],
+  });
+  await send('Page.bringToFront', {}, sp);
+  await send('Emulation.setFocusEmulationEnabled', { enabled: true }, sp);
+  await clickButton(sp, 'New prompt');
+  await waitEval(sp, `!!document.querySelector('.editor-view')`);
+  await evaluate(
+    sp,
+    `(() => {
+      const set = (el, v) => { el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); };
+      set(document.querySelector('.editor-view input.input'), 'Fill copy check');
+      set(document.querySelector('.editor-view textarea.body-input'), 'Dear {{name}}, thanks!');
+      [...document.querySelectorAll('button')].find(b => b.textContent.trim() === 'Create prompt').click();
+      return true;
+    })()`,
+  );
+  const mailCopy = `[...document.querySelectorAll('.card')].find(c => c.querySelector('.card-title')?.textContent === 'Fill copy check')?.querySelector('button[aria-label="Copy text"]')`;
+  await waitEval(sp, `!!${mailCopy}`);
+  await evaluate(sp, `navigator.clipboard.writeText('pv-before').then(() => true)`);
+  await evaluate(sp, `${mailCopy}.click(), true`);
+  const formOpen = await waitEval(
+    sp,
+    `(() => { const d = document.querySelector('dialog.fill-dialog'); return !!d && d.open && d.matches(':modal') && d.contains(document.activeElement) && document.activeElement.matches('input'); })()`,
+  );
+  check('side panel: Copy on a prompt with {{name}} opens the fill-in form', formOpen === true);
+  await key(sp, 'Escape', 'Escape', 27);
+  const escaped = await waitEval(
+    sp,
+    `!document.querySelector('dialog.fill-dialog') && document.activeElement === ${mailCopy}`,
+  );
+  const clipAfterEsc = await evaluate(sp, `navigator.clipboard.readText()`);
+  check(
+    'side panel: Escape closes the form, focus returns to Copy, nothing is copied',
+    escaped === true && clipAfterEsc === 'pv-before',
+    JSON.stringify([escaped, clipAfterEsc]),
+  );
+  await evaluate(sp, `${mailCopy}.click(), true`);
+  await waitEval(sp, `!!document.querySelector('dialog.fill-dialog input')`);
+  await typeText(sp, 'Rahim');
+  await evaluate(
+    sp,
+    `[...document.querySelectorAll('dialog.fill-dialog button')].find(b => b.textContent.trim() === 'Fill in and copy').click(), true`,
+  );
+  await waitEval(sp, `!document.querySelector('dialog.fill-dialog')`);
+  const filledClip = await evaluate(sp, `navigator.clipboard.readText()`);
+  check(
+    'side panel: "Fill in and copy" puts the filled text on the clipboard',
+    filledClip === 'Dear Rahim, thanks!',
+    JSON.stringify(filledClip),
   );
 
   // Options page renders every view without errors.

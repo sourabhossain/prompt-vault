@@ -3,6 +3,7 @@ import '../shared/ui/controls.css';
 import '../shared/ui/rows.css';
 import './popup.css';
 import { openCaptureWindow } from '../background/captureWindow';
+import { categoryDisplayName } from '../shared/categoryName';
 import { DEFAULT_SETTINGS, RATE_PROMPT_AFTER_INSERTS, STORAGE_KEYS } from '../shared/constants';
 import { cleanSiteRule, mutateExtras } from '../shared/extras';
 import { loadResolveEnv, resolvePrompt, siteRuleFor, type ResolveEnv } from '../shared/resolve';
@@ -29,6 +30,7 @@ import {
   duplicatePrompt,
   getSyncStatus,
   isActive,
+  readManagedPolicy,
   readVault,
   restorePrompt,
   setPinned,
@@ -37,7 +39,7 @@ import {
   type StorageWarning,
 } from '../shared/storage';
 import type { Category, Prompt, Settings, SyncStatus, WorkflowRun } from '../shared/types';
-import { copyPromptBody } from '../shared/clipboard';
+import { copyPromptBody, hasFillIns, type CopyResult } from '../shared/clipboard';
 import { button, clear, h, kbd, selectEl, slot, withSlots } from '../shared/ui/dom';
 import { renderEditor, type EditorHandle, type EditorSaveData } from '../shared/ui/editor';
 import {
@@ -59,8 +61,10 @@ import {
 import { syncPill, warningText, warningTone } from '../shared/ui/status';
 import { toast } from '../shared/ui/toast';
 import { guarded } from '../shared/ui/actions';
+import { starterPackButton } from '../shared/ui/starterPack';
 import { applyAppearance, injectTokens } from '../shared/ui/tokens';
 import { shortcutKey } from '../shared/shortcut';
+import { fillCopyDialog } from './fillCopy';
 
 // The toolbar popup AND the side panel (same app; the side panel sets data-surface on <body>).
 // One read of the vault per render cycle; every write goes through the shared storage layer.
@@ -138,7 +142,8 @@ function noteWarning(warning?: StorageWarning): void {
 }
 
 function categoryName(id: string): string {
-  return state.categories.find((c) => c.id === id)?.name ?? t('categoryGeneral');
+  const category = state.categories.find((c) => c.id === id);
+  return category ? categoryDisplayName(category) : t('categoryGeneral');
 }
 
 function visible(): Array<{ prompt: Prompt; titleMatches?: number[] }> {
@@ -191,6 +196,21 @@ async function insertIntoPage(p: Prompt): Promise<void> {
 /** The prompt as an insert would use it: reusable blocks and profile variables expanded. */
 function resolved(p: Prompt): Prompt {
   return state.env ? resolvePrompt(p, state.env) : p;
+}
+
+/** A row's Copy: a prompt with fill-ins opens the "Fill in and copy" form (null: copy at once). */
+function fillCopy(p: Prompt): Promise<CopyResult | null> | null {
+  const prompt = resolved(p);
+  if (!hasFillIns(prompt.body)) return null;
+  return (async () => {
+    // readManagedPolicy never throws: a failed read keeps the last policy it read.
+    const [tab, policy] = await Promise.all([activeTab(), readManagedPolicy()]);
+    return fillCopyDialog(prompt, {
+      url: tab?.url ?? '',
+      title: tab?.title ?? '',
+      clipboardDisabled: policy.disableClipboardVariable === true,
+    });
+  })();
 }
 
 async function activeTab(): Promise<chrome.tabs.Tab | undefined> {
@@ -319,13 +339,26 @@ function updateResults(): void {
   const rows = visible();
   if (rows.length === 0) {
     if (state.prompts.length === 0) {
+      // A new library starts fastest from the ready-made prompts; writing one's own comes second.
+      const addPack = starterPackButton(
+        t('emptyLibraryAddStarter'),
+        'btn primary',
+        (res) =>
+          void (async () => {
+            noteWarning(res.warning);
+            await reload();
+            renderIfListing();
+          })(),
+      );
       resultsHost.append(
         renderEmpty(
           t('emptyLibraryTitle'),
-          button(t('emptyLibraryAction'), {
-            class: 'btn primary',
-            onClick: () => openEditor(null),
-          }),
+          h(
+            'div',
+            { class: 'empty-actions' },
+            addPack,
+            button(t('emptyLibraryAction'), { class: 'btn', onClick: () => openEditor(null) }),
+          ),
           t('emptyLibraryHint', state.settings.triggerSequence),
         ),
       );
@@ -347,6 +380,7 @@ function updateResults(): void {
       openLabel: t('rowOpenInsert'),
       trigger: state.settings.triggerSequence,
       resolve: resolved,
+      fillCopy,
     });
     if (i === 0) row.tabIndex = 0;
     return row;
@@ -497,7 +531,10 @@ function buildEditorView(
 
 function header(): HTMLElement {
   const actions = h('div', { class: 'header-actions' });
-  if (state.sync) {
+  // Only a sync problem (waiting to sync, this device only, managed) earns a place in the
+  // compact header; when everything is synced there is nothing to act on, so nothing is shown.
+  // Settings and the library's sidebar still say "Synced".
+  if (state.sync && (state.sync.mode !== 'sync' || state.sync.pending)) {
     actions.append(
       syncPill(state.sync, () => {
         void chrome.runtime.openOptionsPage();
@@ -772,7 +809,7 @@ function buildListView(): HTMLElement {
   const categorySelect = selectEl(
     [
       { value: 'all', label: t('categoryAll') },
-      ...state.categories.map((c) => ({ value: c.id, label: c.name })),
+      ...state.categories.map((c) => ({ value: c.id, label: categoryDisplayName(c) })),
     ],
     state.categoryFilter,
     (v) => {
@@ -805,7 +842,7 @@ function buildListView(): HTMLElement {
       if (surface === 'popup') window.close();
     },
   });
-  optionsBtn.append(h('span', { text: t('actionOptions') }));
+  optionsBtn.append(h('span', { class: 'footer-label', text: t('actionOptions') }));
   const captureBtn = button(captureIcon(document), {
     class: 'btn ghost tiny icon',
     title: t('actionCaptureSelection'),
@@ -910,6 +947,7 @@ chrome.storage.onChanged.addListener((changes) => {
 document.addEventListener('keydown', (e) => {
   if (state.view.mode !== 'list') return;
   const target = e.target as HTMLElement;
+  if (target.closest?.('dialog')) return; // keys typed in a dialog belong to it
   // An open customizable select sends its keys (type-to-select letters too) from the <option>
   // under the keyboard, so anything inside a <select> counts as typing.
   const typing =

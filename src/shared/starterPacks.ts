@@ -17,7 +17,7 @@ export interface StarterPack {
 const STARTER_CATEGORIES: Array<{ id: string; en: string; bn: string }> = [
   { id: 'starter-writing', en: 'Writing', bn: 'লেখা' },
   { id: 'starter-work', en: 'Work', bn: 'কাজ' },
-  { id: 'starter-ai', en: 'AI assistants', bn: 'এআই সহকারী' },
+  { id: 'starter-ai', en: 'AI assistants', bn: 'AI সহকারী' },
 ];
 
 export const STARTER_PACKS: StarterPack[] = [
@@ -91,7 +91,7 @@ export const STARTER_PACKS: StarterPack[] = [
         title: 'লেখাটির সারসংক্ষেপ',
         body: 'নিচের লেখাটি {{দৈর্ঘ্য:৩টি পয়েন্টে|এক অনুচ্ছেদে|এক বাক্যে}} সংক্ষেপ করো। নাম, সংখ্যা ও সিদ্ধান্ত রাখো; অপ্রয়োজনীয় অংশ বাদ দাও।\n\n{{clipboard}}',
         category: 'starter-ai',
-        tags: ['এআই', 'সারাংশ'],
+        tags: ['AI', 'সারাংশ'],
       },
       {
         id: 'starter-bn-translate',

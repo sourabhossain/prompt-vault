@@ -32,11 +32,20 @@ const STRUCTURE = `
   --pv-space-7: 32px;
   --pv-space-8: 48px;
 
-  /* Radius follows hierarchy: small things are tighter, floating things rounder. */
+  /* Radius follows hierarchy: small things are tighter, floating things rounder. Inline is for
+     marks inside a line of text (search hits, diff, fill-in names) and focus outlines; a bar,
+     meter or switch is fully round (999px). */
+  --pv-radius-inline: 4px;
   --pv-radius-chip: 6px;
   --pv-radius-control: 8px;
   --pv-radius-card: 12px;
   --pv-radius-popup: 14px;
+
+  /* Three weights on the variable face: medium for controls and chips, semibold for labels
+     and section titles, bold for page titles and the brand. Body text stays at 400. */
+  --pv-fw-medium: 540;
+  --pv-fw-semibold: 600;
+  --pv-fw-bold: 680;
 
   --pv-dur: 160ms;
   --pv-dur-fast: 90ms;
@@ -104,6 +113,11 @@ const LIGHT = `
   --pv-danger-hover: #9c1d24;
   --pv-danger-fg: #ffffff;
   --pv-danger-tint: #fcebec;
+  /* The explicit "Delete" confirm button: a solid fill in light. */
+  --pv-danger-btn-bg: #b4232b;
+  --pv-danger-btn-hover: #9c1d24;
+  --pv-danger-btn-fg: #ffffff;
+  --pv-danger-btn-line: transparent;
   --pv-warn-bg: #fbf1dc;
   --pv-warn-fg: #6f4a0c;
   --pv-ok-bg: #e3f1eb;
@@ -113,6 +127,8 @@ const LIGHT = `
   --pv-builtin-bg: #e8eef7;
   --pv-builtin-line: rgba(46, 88, 140, 0.3);
   --pv-focus-ring: ${BRAND_ACCENT};
+  /* The soft halo around a focused field (its accent border is the indicator). */
+  --pv-focus-halo: rgba(0, 104, 74, 0.15);
   --pv-key-bg: #ffffff;
   --pv-key-edge: #c5cdc9;
   --pv-shadow-resting: 0 1px 2px rgba(16, 32, 25, 0.06), 0 0 0 1px rgba(16, 32, 25, 0.02);
@@ -152,6 +168,12 @@ const DARK = `
   --pv-danger-hover: #f58c8f;
   --pv-danger-fg: #2a0b0c;
   --pv-danger-tint: #3a1a1c;
+  /* On dark a solid light-red fill is the loudest thing on screen; the confirm button is a
+     dark red wash with red text and edge instead (5.7:1). */
+  --pv-danger-btn-bg: #3a1a1c;
+  --pv-danger-btn-hover: color-mix(in srgb, #f2777a 14%, #3a1a1c);
+  --pv-danger-btn-fg: #f2777a;
+  --pv-danger-btn-line: rgba(242, 119, 122, 0.5);
   --pv-warn-bg: #2e2612;
   --pv-warn-fg: #e9c77b;
   --pv-ok-bg: #16302a;
@@ -161,12 +183,14 @@ const DARK = `
   --pv-builtin-bg: #1a2636;
   --pv-builtin-line: rgba(140, 180, 230, 0.32);
   --pv-focus-ring: #5ec79e;
+  /* Stronger than light's: at 15% the jade turned a muddy grey-green on graphite. */
+  --pv-focus-halo: rgba(94, 199, 158, 0.28);
   --pv-key-bg: #1d2622;
   --pv-key-edge: #3c4943;
   --pv-shadow-resting: 0 1px 2px rgba(0, 0, 0, 0.3);
   --pv-shadow-raised: 0 1px 2px rgba(0, 0, 0, 0.32), 0 6px 16px -6px rgba(0, 0, 0, 0.45);
   --pv-shadow-floating: 0 18px 44px -14px rgba(0, 0, 0, 0.62), 0 4px 12px -4px rgba(0, 0, 0, 0.4),
-    0 0 0 1px rgba(228, 235, 231, 0.06);
+    0 0 0 1px rgba(228, 235, 231, 0.1);
   --pv-backdrop: rgba(0, 0, 0, 0.55);
 `;
 

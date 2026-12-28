@@ -1,4 +1,100 @@
-# Issue Tracker: Prompt Vault 1.2.1 (with the 1.2.0 and 1.1.0 audits)
+# Issue Tracker: Prompt Vault 1.3.0 (with the 1.2.1, 1.2.0 and 1.1.0 audits)
+
+## 1.3.0 (2026-12-24)
+
+A full review of the changes since 1.2.1 ran on 2026-12-24: correctness review of the options
+page, the popup and shared code, a security and privacy review, a text, docs and site review,
+and a second review of the fixes. It was AI-assisted code review with probes, not an external
+audit or pen test. It found no Critical or High issue. What it found, all fixed in the working
+tree after commit `942b00a`, each with a unit test that fails on the old code:
+
+| ID     | Pri | Problem                                                                                                                                                    | Status | Evidence                                          |
+| ------ | --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ | ------------------------------------------------- |
+| PV-134 | P2  | Secret warning skipped real passwords that start with `$`, `%` or `<` (`password=$uper$ecret99`), in key/value pairs, auth headers and database URLs       | Fixed  | `tests/data-security.test.ts`                     |
+| PV-135 | P2  | Library bulk actions (Delete, Move, Add tag, Export...) also changed selected prompts that a filter or search hid                                          | Fixed  | `tests/options-layout.test.ts` (mutation-checked) |
+| PV-136 | P3  | The secret warning's key label could repeat part of a token written straight before the key word (`ghp_…_token=`)                                          | Fixed  | `tests/data-security.test.ts`                     |
+| PV-137 | P3  | Secret warning missed `SECRET_KEY=`, `aws_secret_access_key=` and `Authorization: Token`; `process.env.X\|\|value` and `<Hunter2>` counted as placeholders | Fixed  | `tests/data-security.test.ts`                     |
+| PV-138 | P3  | Workflow: a value carried to a later step's choice or yes/no field of the same name showed one thing in the field and copied another                       | Fixed  | `tests/workflow-fill.test.ts`                     |
+| PV-139 | P3  | In Bangla, a second category could be named "সাধারণ", the name the built-in category shows                                                                 | Fixed  | `tests/ui-polish.test.ts`                         |
+| PV-140 | P3  | Insights stayed on "Loading" for good when the statistics read failed (since 1.2)                                                                          | Fixed  | `tests/insights-load.test.ts`                     |
+| PV-141 | P4  | Markdown export kept line breaks in category, tag and workspace names, so an imported name could start a heading or list item                              | Fixed  | `tests/export-formats.test.ts`                    |
+| PV-142 | P4  | `npm test` exited 1 about 1 run in 4 (popup refresh after jsdom teardown), although every test passed                                                      | Fixed  | Commit `942b00a`; 8 of 8 full runs clean after it |
+
+Reviewed and left as they are, with the reason:
+
+- `{{@title}}` copies the page's own title, which the page controls. Nothing is stored or sent;
+  `{{@url}}` already drops everything after `?` and `#`.
+- Insights reads its numbers again after each render of its page (one extra render, then it
+  settles). By design, so the numbers stay current.
+- `SECRET_KEY_BASE=…` and `secret key: …` (with a space) are still not flagged. Catching them
+  needs a looser key rule that would also flag `token_limit=100000`. Not a regression.
+- `npm audit`: 3 high and 3 moderate advisories, all in build and test tools
+  (`@crxjs/vite-plugin` via `node-html-parser`, and `jsdom` via `parse5`). None of them is in
+  the package; the one runtime dependency (the Bangla font) has none.
+- The landing site keeps a visitor's Light or Dark choice in that site's localStorage (Auto
+  stores nothing). It is not tracking, and the site says nothing to the contrary.
+
+SEC-02 and SEC-03 (Low, below) are still open and not release blockers. The 1.3.0 fixes are
+listed under Fixed and Security in `CHANGELOG.md`. Open limitations for 1.3.0:
+
+- The new Bangla text is AI-written and has no native review yet.
+- The one-time "On AI chat sites" upgrade runs only on the update event. If the vault is being
+  served from the local backup copy at that moment (a torn or cleared sync record), it skips,
+  and that user keeps the 1.2.1 list.
+- A device that updates later can add `arena.ai` back if, between the two updates, the user
+  removed `arena.ai` on another device but kept `lmarena.ai` (no stored marker, by design).
+
+### 1.3.0 UI audit and polish (2026-12-27)
+
+A UI audit of every page on 2026-12-27 (about 300 headless screenshots in English and Bangla,
+light and dark, popup, side panel at 320 and 560 px, plus a computed-style inventory) found two
+bugs and 23 polish items. It was an AI review of screenshots and styles, not a usability study
+or a native Bangla review. All are fixed in commit `1075d62`:
+
+| ID     | Pri | Problem                                                                                      | Status | Evidence                                                     |
+| ------ | --- | -------------------------------------------------------------------------------------------- | ------ | ------------------------------------------------------------ |
+| PV-143 | P2  | Insights bars (Most used, Sites, Categories) were 0 px wide: labels and numbers with no bars | Fixed  | Measured `.bar-track` width in headless Chrome, before/after |
+| PV-144 | P3  | Quick Capture's logo was drawn in its tile's own green, so it showed as an empty square      | Fixed  | Screenshot before/after; `src/capture/capture.css`           |
+
+The polish items (bulk bar, Filter badge, fill-in labels, workflow runner and card, template
+and onboarding buttons, editor fill-in marks, line length, keyboard shortcut section, popup sync
+status, On-device AI section, Health and Insights empty states, export dialog spacing, narrow
+side panel, sidebar, dark mode, radius and weight tokens, Bangla wording) are listed under
+Changed in `CHANGELOG.md` 1.3.0. New unit tests: `tests/workflow-cards.test.ts`, and additions
+to `tests/options-layout.test.ts`, `tests/workflow-fill.test.ts`, `tests/popup.test.ts`,
+`tests/first-run.test.ts` and `tests/tokens.test.ts`.
+
+Found and fixed during the polish: the wider "new name" fields first made Settings scroll
+sideways at 320 px (caught by `scripts/e2e-a11y.mjs`); they now shrink with the window.
+
+### 1.3.0 second polish pass and store screenshots (2026-12-27)
+
+Six further items from the same screenshot review, in commit `a458386`. No defects; these are
+design changes, listed under Changed in `CHANGELOG.md` 1.3.0. The final 1.3.0 package was
+rebuilt from `a458386` (SHA-256 `4ff8b886...`, see `docs/audit/RELEASE_READINESS.md`):
+
+- The Library reopens the prompt last open in it (id kept in `chrome.storage.session` only).
+- The settings sidebar is tighter (measured in headless Chrome at 1280 px wide: no scrolling
+  at 860 px tall without workspaces, 900 px with the workspace switcher).
+- "More actions" has a chevron that turns when open.
+- The workflow runner shows a stepper, marks an empty required field as "[Topic]" on a tint
+  band in the step text (Copy still refuses until it is filled), and has a quieter "Fill in
+  this step" caption.
+
+Tried and dropped: hiding the sidebar scrollbar until hover left the sidebar's "more links"
+shadow showing in the empty scrollbar gutter (seen in a zoomed screenshot), so the scrollbar
+stays as it was.
+
+New tests: `tests/library-reopen.test.ts` (six tests; five fail with the feature switched off),
+and additions to `tests/workflow-fill.test.ts`, `tests/options-layout.test.ts` and
+`scripts/e2e-features.mjs` (the tint band shares the text box's font, padding and size in
+Chrome). Two older assertions that expected an empty gap for a missing required field were
+changed to the new "[Topic]" text, as asked for.
+
+The Chrome Web Store screenshots in `store-assets/` dated from 2026-12-07 and showed the 1.2
+interface (raw `{{name}}` in list rows, category on its own line, a sync dot in the popup
+header). They were regenerated from the current build with `scripts/store-assets.mjs`; the
+old files are kept in `release/superseded/store-assets-2026-12-07/`.
 
 ## Security audit (2026-12-17)
 

@@ -357,6 +357,28 @@ export async function readDiagnostics(): Promise<DiagnosticEntry[]> {
   return (res[STORAGE_KEYS.diagnostics] as DiagnosticEntry[] | undefined) ?? [];
 }
 
+// The prompt last open in the options library: an id only, kept in session memory (never synced
+// or written to disk, gone when the browser closes), so the library can show it again.
+
+export async function readLastOpened(): Promise<string | null> {
+  try {
+    const res = await sessionArea().get(STORAGE_KEYS.lastOpened);
+    const id = res[STORAGE_KEYS.lastOpened];
+    return typeof id === 'string' && id !== '' ? id : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function writeLastOpened(id: string | null): Promise<void> {
+  try {
+    if (id) await sessionArea().set({ [STORAGE_KEYS.lastOpened]: id });
+    else await sessionArea().remove(STORAGE_KEYS.lastOpened);
+  } catch {
+    // Best effort: forgetting which prompt was open costs nothing but a click.
+  }
+}
+
 export async function setWhatsNew(version: string): Promise<void> {
   await chrome.storage.local.set({ [STORAGE_KEYS.whatsNew]: version });
 }

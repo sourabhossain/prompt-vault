@@ -200,6 +200,16 @@ ${tokensCss(':host')}
   overflow: hidden;
   text-overflow: ellipsis;
 }
+/* Fill-ins in the preview read by name, on a light tint (as in the toolbar popup's rows). The
+   highlighted row is tinted too, so there the name keeps a thin outline. Inline-block: where the
+   line is cut, the ellipsis hides a name whole instead of leaving a sliver of its tint. */
+.pv-preview-var {
+  display: inline-block;
+  padding: 0 3px;
+  border-radius: 4px;
+  background: var(--pv-accent-tint);
+}
+.pv-item.selected .pv-preview-var { box-shadow: inset 0 0 0 1px var(--pv-accent-line); }
 
 .pv-footer {
   display: flex;

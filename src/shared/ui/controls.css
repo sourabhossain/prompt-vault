@@ -5,7 +5,7 @@
      .btn                 secondary: raised white key with a hairline edge.
      .btn.ghost           tertiary: text only until hovered (toolbars, dense rows).
      .btn.danger-outline  neutral at rest, danger on hover (the pre-confirm step).
-     .btn.danger          solid danger for the explicit confirm.
+     .btn.danger          the explicit confirm: solid danger in light, a red wash in dark.
 
    Heights follow --pv-control-h so buttons line up with the inputs beside them. */
 
@@ -18,7 +18,7 @@
   padding: 0 14px;
   font: inherit;
   font-size: var(--pv-fs-secondary);
-  font-weight: 560;
+  font-weight: var(--pv-fw-medium);
   line-height: 1;
   color: var(--pv-fg);
   background: var(--pv-elevated);
@@ -95,7 +95,7 @@
   height: 28px;
   padding: 0 10px;
   font-size: var(--pv-fs-meta);
-  border-radius: 7px;
+  border-radius: var(--pv-radius-control);
 }
 
 .btn.tiny.icon {
@@ -117,14 +117,14 @@
 }
 
 .btn.danger {
-  background: var(--pv-danger);
-  color: var(--pv-danger-fg);
-  border-color: transparent;
+  background: var(--pv-danger-btn-bg);
+  color: var(--pv-danger-btn-fg);
+  border-color: var(--pv-danger-btn-line);
 }
 
 .btn.danger:hover {
-  background: var(--pv-danger-hover);
-  color: var(--pv-danger-fg);
+  background: var(--pv-danger-btn-hover);
+  color: var(--pv-danger-btn-fg);
 }
 
 .btn[disabled] {
@@ -133,8 +133,13 @@
   box-shadow: none;
 }
 
+/* A primary action that cannot run yet goes neutral rather than a faded green, so it never
+   reads as the thing to press. */
 .btn.primary[disabled] {
-  opacity: 0.45;
+  opacity: 1;
+  color: var(--pv-fg-subtle);
+  background: var(--pv-surface);
+  border-color: var(--pv-border);
 }
 
 @media (forced-colors: active) {

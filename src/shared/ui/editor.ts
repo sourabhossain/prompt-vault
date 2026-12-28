@@ -1,4 +1,5 @@
 import { aiStatus, aiUnsupportedText, parseTags, runAi, type AiTask } from '../ai';
+import { categoryDisplayName } from '../categoryName';
 import { IMPORT_LIMITS } from '../importExport';
 import { formatRelativeTime } from '../relativeTime';
 import { formatNumber, t, type MessageKey } from '../i18n';
@@ -157,8 +158,13 @@ function secretLabel(kind: SecretKind): string {
       return t('secretApiToken');
     case 'password':
       return t('secretPassword');
+    case 'auth-header':
+      return t('secretAuthHeader');
   }
 }
+
+/** Whether the on-device AI disclosure was left open; null until the user opens or closes it. */
+let aiOpen: boolean | null = null;
 
 export function renderEditor(props: EditorProps): EditorHandle {
   const p = props.prompt;
@@ -258,7 +264,7 @@ export function renderEditor(props: EditorProps): EditorHandle {
 
   const categorySelect = selectEl(
     [
-      ...props.categories.map((c) => ({ value: c.id, label: c.name })),
+      ...props.categories.map((c) => ({ value: c.id, label: categoryDisplayName(c) })),
       { value: NEW_CATEGORY, label: t('editorNewCategory') },
     ],
     props.categories.some((c) => c.id === init.category) ? init.category : 'general',
@@ -348,8 +354,12 @@ export function renderEditor(props: EditorProps): EditorHandle {
 
   const error = h('div', { class: 'inline-error hidden', attrs: { role: 'alert' } });
 
-  // AI assist (feature-detected)
-  const aiRow = h('div', { class: 'ai-row hidden' });
+  // AI assist (feature-detected). A disclosure, so four buttons and a note do not push the
+  // category and shortcut fields below the fold: closed at first in the popup and Quick Capture,
+  // open in the library; it stays as the user left it for the rest of the visit.
+  const aiRow = h('details', { class: 'ai-row hidden' });
+  aiRow.open = aiOpen ?? !props.compact;
+  aiRow.addEventListener('toggle', () => (aiOpen = aiRow.open));
   const aiResult = h('div', { class: 'ai-result hidden', attrs: { 'aria-live': 'polite' } });
   let aiAbort: AbortController | null = null;
   const aiButton = (task: AiTask, label: string): HTMLButtonElement =>
@@ -363,8 +373,8 @@ export function renderEditor(props: EditorProps): EditorHandle {
   const aiLangNote = h('span', { class: 'subtle hidden', text: t('aiNoBangla') });
   const aiDownloadNote = h('span', { class: 'subtle hidden', text: t('aiDownloadNote') });
   aiRow.append(
-    h('span', { class: 'ai-label', text: t('aiLabel') }),
-    ...aiButtons,
+    h('summary', { class: 'ai-label', text: t('aiLabel') }),
+    h('div', { class: 'ai-actions' }, ...aiButtons),
     aiLangNote,
     aiDownloadNote,
   );
@@ -445,7 +455,7 @@ export function renderEditor(props: EditorProps): EditorHandle {
     aiResult.replaceChildren(h('div', { class: 'row gap ai-working' }, status, cancel));
     const onDownload = (loaded: number): void => {
       status.textContent =
-        loaded >= 1 ? t('aiPreparing') : t('aiDownloading', String(Math.floor(loaded * 100)));
+        loaded >= 1 ? t('aiPreparing') : t('aiDownloading', Math.floor(loaded * 100));
     };
     try {
       const out = await runAi(task, { title: titleInput.value, body }, ctrl.signal, onDownload);

@@ -10,6 +10,7 @@ import {
   saveLastValues,
 } from '../shared/localData';
 import { openCaptureWindow } from './captureWindow';
+import { flattenPreview, previewParts } from '../shared/preview';
 import { loadResolveEnv, resolvePrompt, siteRuleFor, type ResolveEnv } from '../shared/resolve';
 import { pinnedFirst, rankForSite, searchWithMatches } from '../shared/search';
 import { effectiveSettings } from '../shared/settingsRules';
@@ -69,25 +70,16 @@ function vault(): Promise<ReadResult> {
   return cached;
 }
 
-const PREVIEW_CHARS = 140;
-
-/** First non-empty line of the body, trimmed and truncated. */
-export function previewOf(body: string): string {
-  for (const raw of body.split('\n')) {
-    const line = raw.trim();
-    if (line !== '') return line.length > PREVIEW_CHARS ? `${line.slice(0, PREVIEW_CHARS)}…` : line;
-  }
-  return '';
-}
-
 function summarize(p: Prompt, titleMatches?: number[]): PromptSummary {
+  const preview = flattenPreview(previewParts(p.body));
   const s: PromptSummary = {
     id: p.id,
     title: p.title,
-    preview: previewOf(p.body),
+    preview: preview.text,
     pinned: p.pinned,
     category: p.category,
   };
+  if (preview.variables.length > 0) s.previewVars = preview.variables;
   if (p.shortcut) s.shortcut = p.shortcut;
   if (titleMatches && titleMatches.length > 0) s.titleMatches = titleMatches;
   return s;

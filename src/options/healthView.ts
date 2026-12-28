@@ -4,7 +4,6 @@ import { profileValues } from '../shared/resolve';
 import { isActive } from '../shared/storage';
 import { h, section, selectEl } from '../shared/ui/dom';
 import { healthText } from '../shared/ui/editor';
-import { renderEmpty } from '../shared/ui/promptRow';
 import type { OptionsContext } from './context';
 
 // Library health check: deterministic local rules (no AI). Errors are things that will insert
@@ -12,6 +11,8 @@ import type { OptionsContext } from './context';
 // the prompt, block or workflow to fix by hand.
 
 let show: 'all' | 'error' = 'all';
+
+export const HEALTH_PART_ID = 'pv-health';
 
 function issueList(issues: HealthIssue[]): HTMLElement {
   return h(
@@ -32,6 +33,7 @@ function issueList(issues: HealthIssue[]): HTMLElement {
   );
 }
 
+/** The Health part of the "Health and insights" page (main.ts adds the page title above it). */
 export function buildHealth(ctx: OptionsContext): HTMLElement {
   const { state } = ctx;
   const variables = profileValues({ extras: state.extras, active: state.active });
@@ -79,12 +81,12 @@ export function buildHealth(ctx: OptionsContext): HTMLElement {
   filter.setAttribute('aria-label', t('healthShow'));
   const clean = promptRows.length === 0 && blockRows.length === 0 && workflowRows.length === 0;
   return h(
-    'div',
-    { class: 'health' },
+    'section',
+    { class: 'health review-part', attrs: { id: HEALTH_PART_ID } },
     h(
       'header',
-      { class: 'page-head' },
-      h('h1', { text: t('navHealth') }),
+      { class: 'part-head' },
+      h('h2', { text: t('navHealth') }),
       h('span', { class: 'grow' }),
       filter,
     ),
@@ -94,7 +96,8 @@ export function buildHealth(ctx: OptionsContext): HTMLElement {
       text: t('healthSummary', errors, warnings, state.all.filter(isActive).length),
     }),
     h('p', { class: 'subtle', text: t('healthMethod') }),
-    clean ? renderEmpty(t('healthClean')) : null,
+    // A one-line all-clear: the part's heading and summary already say what was checked.
+    clean ? h('div', { class: 'banner ok health-clean', text: t('healthClean') }) : null,
     promptRows.length > 0
       ? section(
           t('navLibrary'),

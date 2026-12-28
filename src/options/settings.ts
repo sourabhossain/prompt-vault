@@ -1,3 +1,4 @@
+import { categoryDisplayName } from '../shared/categoryName';
 import { DEFAULT_FOCUS_ICON_ALLOWLIST, DEFAULT_CATEGORY } from '../shared/constants';
 import { plural, t } from '../shared/i18n';
 import { clearLastValues } from '../shared/localData';
@@ -16,7 +17,7 @@ import {
 } from '../shared/storage';
 import type { FocusIconMode, Settings } from '../shared/types';
 import { confirmDialog } from '../shared/ui/dialog';
-import { button, field, h, section, selectEl, toggle } from '../shared/ui/dom';
+import { button, field, h, kbd, section, selectEl, toggle } from '../shared/ui/dom';
 import { toast } from '../shared/ui/toast';
 import { actionButton, guarded } from '../shared/ui/actions';
 import type { OptionsContext } from './context';
@@ -118,11 +119,49 @@ function hostList(
   return h(
     'div',
     { class: 'host-list' },
-    h('div', { class: 'row gap' }, input, button(t('actionAdd'), { class: 'btn', onClick: add })),
+    h(
+      'div',
+      { class: 'row gap add-row' },
+      input,
+      button(t('actionAdd'), { class: 'btn', onClick: add }),
+    ),
     error,
     rows.length > 0
       ? h('ul', { class: 'hosts' }, ...rows)
       : h('div', { class: 'subtle', text: emptyText }),
+  );
+}
+
+/**
+ * The browser's keyboard shortcuts for Prompt Vault and a link to change them. Settings and
+ * "Sites and shortcuts" show this same section, under the same name.
+ */
+export function shortcutsSection(): HTMLElement {
+  const list = h('div', { class: 'kbd-list' });
+  void chrome.commands?.getAll?.().then((cmds) => {
+    list.replaceChildren(
+      ...cmds
+        .filter((c) => c.name && c.name !== '_execute_action')
+        .map((c) =>
+          h(
+            'div',
+            { class: 'kbd-row' },
+            c.shortcut
+              ? kbd(c.shortcut)
+              : h('span', { class: 'key key-unset', text: t('shortcutUnset') }),
+            h('span', { text: commandLabel(c.name ?? '') }),
+          ),
+        ),
+    );
+  });
+  return section(
+    t('settingsShortcuts'),
+    t('settingsShortcutsHelp'),
+    list,
+    button(t('actionCustomizeShortcuts'), {
+      class: 'btn',
+      onClick: () => void chrome.tabs.create({ url: 'chrome://extensions/shortcuts' }),
+    }),
   );
 }
 
@@ -223,28 +262,6 @@ export function buildSettings(ctx: OptionsContext): HTMLElement {
   const forced = normalizeHostList(policy.forcedBlocklist ?? []);
   const userBlocklist = s.blocklist.filter((x) => !forced.includes(x));
 
-  const shortcutLink = button(t('actionCustomizeShortcuts'), {
-    class: 'btn',
-    onClick: () => void chrome.tabs.create({ url: 'chrome://extensions/shortcuts' }),
-  });
-  const shortcutText = h('div', { class: 'kbd-list' });
-  void chrome.commands?.getAll?.().then((cmds) => {
-    shortcutText.replaceChildren(
-      ...cmds
-        .filter((c) => c.name && c.name !== '_execute_action')
-        .map((c) =>
-          h(
-            'div',
-            { class: 'kbd-row' },
-            c.shortcut
-              ? h('kbd', { text: c.shortcut })
-              : h('span', { class: 'key key-unset', text: t('shortcutUnset') }),
-            h('span', { text: commandLabel(c.name ?? '') }),
-          ),
-        ),
-    );
-  });
-
   return h(
     'div',
     { class: 'settings' },
@@ -295,7 +312,7 @@ export function buildSettings(ctx: OptionsContext): HTMLElement {
         }),
       ),
     ),
-    section(t('settingsShortcuts'), t('settingsShortcutsHelp'), shortcutText, shortcutLink),
+    shortcutsSection(),
     section(
       t('settingsIcon'),
       t('settingsIconHelp'),
@@ -421,22 +438,24 @@ export function buildCategories(ctx: OptionsContext): HTMLElement {
   });
 
   const rows = state.categories.map((c) => {
+    // The field starts from the name people see; leaving it unchanged renames nothing.
+    const shown = categoryDisplayName(c);
     const name = h('input', {
       class: 'input',
       // Each field names its own category, so a screen reader can tell the rows apart.
-      attrs: { type: 'text', maxlength: '60', 'aria-label': t('categoryRenameNamed', c.name) },
+      attrs: { type: 'text', maxlength: '60', 'aria-label': t('categoryRenameNamed', shown) },
     });
-    name.value = c.name;
+    name.value = shown;
     const commit = (): void => {
       const next = name.value.trim();
-      if (!next || next === c.name) {
-        name.value = c.name;
+      if (!next || next === shown) {
+        name.value = shown;
         return;
       }
       guarded(async () => {
         const res = await renameCategory(c.id, next);
         if (res.duplicate) {
-          name.value = c.name;
+          name.value = shown;
           toast(t('categoryNameTaken', next), { tone: 'error' });
           return;
         }
@@ -449,7 +468,7 @@ export function buildCategories(ctx: OptionsContext): HTMLElement {
     name.addEventListener('keydown', (e) => {
       if (e.key === 'Enter') name.blur();
       if (e.key === 'Escape') {
-        name.value = c.name;
+        name.value = shown;
         name.blur();
       }
     });
@@ -466,7 +485,7 @@ export function buildCategories(ctx: OptionsContext): HTMLElement {
             run: async () => {
               const ok = await confirmDialog({
                 title: t('categoryDeleteTitle'),
-                message: t('categoryDeleteMessage', c.name),
+                message: t('categoryDeleteMessage', shown),
                 confirmLabel: t('actionDelete'),
                 danger: true,
               });
@@ -486,7 +505,12 @@ export function buildCategories(ctx: OptionsContext): HTMLElement {
     section(
       t('navCategories'),
       t('categoriesHelp'),
-      h('div', { class: 'row gap' }, input, button(t('actionAdd'), { class: 'btn', onClick: add })),
+      h(
+        'div',
+        { class: 'row gap add-row' },
+        input,
+        button(t('actionAdd'), { class: 'btn', onClick: add }),
+      ),
       h('ul', { class: 'cat-list' }, ...rows),
     ),
     workspacesSection(ctx),

@@ -113,7 +113,12 @@ export function workspacesSection(ctx: OptionsContext): HTMLElement {
   return section(
     t('workspacesTitle'),
     t('workspacesHelp'),
-    h('div', { class: 'row gap' }, input, button(t('actionAdd'), { class: 'btn', onClick: add })),
+    h(
+      'div',
+      { class: 'row gap add-row' },
+      input,
+      button(t('actionAdd'), { class: 'btn', onClick: add }),
+    ),
     rows.length > 0
       ? h('ul', { class: 'cat-list' }, ...rows)
       : h('p', { class: 'subtle', text: t('workspacesEmpty') }),

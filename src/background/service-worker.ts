@@ -3,6 +3,7 @@ import { t } from '../shared/i18n';
 import { clearWhatsNew, setWhatsNew } from '../shared/localData';
 import type { Message, TabMessage, TabResponse } from '../shared/messages';
 import { applySyncRecovery, purgeExpiredTrashNow, readVault } from '../shared/storage';
+import { upgradeStoredAllowlist } from './allowlistUpgrade';
 import { openCaptureWindow } from './captureWindow';
 import { runMigrations } from './migrations';
 import { ONBOARDING_PATH, shouldOpenOnboarding, shouldAnnounceUpdate } from './onboarding';
@@ -32,6 +33,7 @@ function registerContextMenu(): void {
 
 chrome.runtime.onInstalled.addListener((details) => {
   void runMigrations()
+    .then(() => upgradeStoredAllowlist(details.reason, details.previousVersion).catch(() => false))
     .then(() => purgeExpiredTrashNow())
     .catch(() => undefined);
   registerContextMenu();

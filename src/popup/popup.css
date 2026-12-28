@@ -61,7 +61,7 @@ body[data-surface='sidepanel'] #app {
 .app-title {
   margin: 0;
   font-size: var(--pv-fs-title);
-  font-weight: 680;
+  font-weight: var(--pv-fw-bold);
   letter-spacing: -0.015em;
   white-space: nowrap;
   overflow: hidden;
@@ -75,24 +75,6 @@ body[data-surface='sidepanel'] #app {
   gap: 4px;
 }
 
-/* In the compact header a healthy sync state is just the green dot (the label stays for
-   screen readers and the tooltip); a warning keeps its words. */
-.header-actions .pill-ok {
-  width: 28px;
-  padding: 0;
-  justify-content: center;
-  border-color: transparent;
-}
-
-.header-actions .pill-ok .pill-label {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-
 .new-btn {
   padding: 0 12px 0 10px;
 }
@@ -103,8 +85,10 @@ body[data-surface='sidepanel'] #app {
     width: var(--pv-control-h);
     padding: 0;
   }
-  /* Visually hidden, so the button keeps its spoken name. */
-  .new-btn .new-label {
+  /* Visually hidden, so the button keeps its spoken name. The footer's Library and settings
+     button does the same, leaving the shortcut hint room to be read. */
+  .new-btn .new-label,
+  .popup-footer .footer-label {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -167,7 +151,7 @@ body[data-surface='sidepanel'] #app {
 /* The quiet look above must not hide keyboard focus (it outranks .control:focus). */
 .controls .control:focus {
   border-color: var(--pv-accent);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--pv-accent) 15%, transparent);
+  box-shadow: 0 0 0 3px var(--pv-focus-halo);
 }
 
 .insights {
@@ -199,6 +183,25 @@ body[data-surface='sidepanel'] #app {
 
 .card-note.quiet .btn.tiny {
   min-height: 26px;
+}
+
+/* In a narrow pane (a side panel at 320 px, a long translation) the text takes the first line
+   and the buttons go together on the next, instead of the text being squeezed beside them. */
+.card-note {
+  container-type: inline-size;
+  flex-wrap: wrap;
+  row-gap: 4px;
+}
+
+.card-note > .banner-text {
+  flex: 1 1 10rem;
+  text-wrap: pretty;
+}
+
+@container (max-width: 20rem) {
+  .card-note > .banner-text {
+    flex-basis: 100%;
+  }
 }
 
 /* Side panel: Chrome's own panel header already shows the extension's name and icon, so the
@@ -261,11 +264,14 @@ body[data-surface='sidepanel'] .brand {
   background: var(--pv-bg);
 }
 
+/* Up to two lines, so a long translation or shortcut is read in full rather than cut to "...". */
 .footer-hint {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
   min-width: 0;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  line-height: 1.35;
   font-size: var(--pv-fs-meta);
   color: var(--pv-fg-subtle);
 }
@@ -317,4 +323,26 @@ body[data-surface='sidepanel'] .brand {
   align-items: center;
   gap: 2px;
   flex: none;
+}
+
+/* "Fill in and copy": the fields scroll inside the dialog while the buttons stay in view at
+   the bottom: the main action across the full width, Cancel and Copy template below it. The
+   scroll padding keeps a field that takes focus (a required one left empty) clear of the row. */
+.fill-dialog {
+  scroll-padding-bottom: 8rem;
+}
+
+.fill-dialog .fill-actions {
+  position: sticky;
+  bottom: calc(-1 * var(--pv-space-6));
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  margin: var(--pv-space-2) 0 calc(-1 * var(--pv-space-6));
+  padding: var(--pv-space-3) 0 var(--pv-space-6);
+  background: var(--pv-elevated);
+  border-top: 1px solid var(--pv-divider);
+}
+
+.fill-dialog .fill-actions > .primary {
+  grid-column: 1 / -1;
 }

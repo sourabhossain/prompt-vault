@@ -10,16 +10,18 @@ import {
 } from './icons';
 import { categoryDotColor } from './categoryColor';
 import { formatRelativeTime } from '../relativeTime';
-import { copyPromptBody } from '../clipboard';
+import { copyPromptBody, type CopyResult } from '../clipboard';
 import { plural, t } from '../i18n';
+import { previewParts, type PreviewPart } from '../preview';
 import { announce } from './live';
 import { toast } from './toast';
 import type { Prompt } from '../types';
 
 // Shared prompt-list row for the toolbar popup, the side panel and the options page.
-//   line 1: title (+ pinned / shortcut / device-only markers) and the action cluster
-//   line 2: one-line body preview (omitted when it just repeats the title)
-//   line 3: quiet meta: category and usage on the left, recency on the right
+//   line 1: title (+ pinned / shortcut / device-only markers), the category on the right; on
+//           hover or keyboard focus the action buttons take the category's place
+//   line 2: one-line body preview (omitted when it just repeats the title), see preview.ts
+//   line 3: usage on the left, recency on the right; only once the prompt has been used
 //
 // The row itself is focusable: Enter runs the primary action (insert in the popup, open in
 // the options page). Deleting moves the prompt to the trash immediately; the caller offers Undo.
@@ -57,14 +59,12 @@ export interface RowOptions {
   trigger?: string;
   /** Expand reusable blocks and profile variables before copying (what an insert would use). */
   resolve?: (p: Prompt) => Prompt;
-}
-
-function firstLine(body: string): string {
-  for (const raw of body.split('\n')) {
-    const line = raw.trim();
-    if (line !== '') return line;
-  }
-  return '';
+  /**
+   * Popup and side panel: for a prompt with fill-ins, open the "Fill in and copy" form instead
+   * of copying the template at once. Returns null when there is nothing to fill in (Copy stays
+   * one click), else resolves with the copy result, or null when the form closed without one.
+   */
+  fillCopy?: (p: Prompt) => Promise<CopyResult | null> | null;
 }
 
 function iconButton(
@@ -91,7 +91,11 @@ function iconButton(
  * Copy button with inline feedback: the icon swaps to a check for 1200ms (announced politely),
  * or flashes danger on failure. Copying is not "usage" (usage means insertion).
  */
-function copyButton(p: Prompt, resolve?: (p: Prompt) => Prompt): HTMLButtonElement {
+function copyButton(
+  p: Prompt,
+  resolve?: (p: Prompt) => Prompt,
+  fillCopy?: RowOptions['fillCopy'],
+): HTMLButtonElement {
   const label = t('actionCopy');
   const btn = h(
     'button',
@@ -108,7 +112,11 @@ function copyButton(p: Prompt, resolve?: (p: Prompt) => Prompt): HTMLButtonEleme
   btn.addEventListener('click', (e) => {
     e.stopPropagation();
     void (async () => {
-      const { ok } = await copyPromptBody(resolve ? resolve(p) : p);
+      const form = fillCopy?.(p) ?? null;
+      const result = form ? await form : await copyPromptBody(resolve ? resolve(p) : p);
+      if (form) btn.focus(); // the form closed: back to where the user started
+      if (!result) return;
+      const { ok } = result;
       clearTimeout(timer);
       const text = ok ? t('toastCopied') : t('toastCopyFailed');
       btn.classList.toggle('copied', ok);
@@ -123,23 +131,41 @@ function copyButton(p: Prompt, resolve?: (p: Prompt) => Prompt): HTMLButtonEleme
   return btn;
 }
 
-function metaLine(p: Prompt, categoryName: string, now: number): HTMLElement {
-  const category = h(
+function categoryTag(p: Prompt, categoryName: string): HTMLElement {
+  return h(
     'span',
     { class: 'meta-cat' },
     h('span', {
       class: 'cat-dot',
       attrs: { style: `background:${categoryDotColor(p.category)}`, 'aria-hidden': 'true' },
     }),
-    h('span', { text: categoryName }),
+    h('span', { class: 'meta-cat-name', text: categoryName }),
   );
-  // Usage and recency only appear once a prompt has been used. "Never used" repeated on
-  // every row of a fresh library is noise (the Never used view lists those), and a creation
-  // time beside it would read as "used just now".
-  if (p.usageCount === 0) return h('div', { class: 'row-meta' }, category);
+}
+
+/**
+ * Usage and recency, once a prompt has been used. "Never used" repeated on every row of a fresh
+ * library is noise (the Never used view lists those), and a creation time beside it would read
+ * as "used just now", so an unused prompt has no third line.
+ */
+function metaLine(p: Prompt, now: number): HTMLElement | null {
+  if (p.usageCount === 0) return null;
   const usage = h('span', { class: 'meta-usage', text: plural('metaUsed', p.usageCount) });
   const lastUsed = h('span', { class: 'meta-time', text: formatRelativeTime(p.lastUsedAt, now) });
-  return h('div', { class: 'row-meta' }, category, usage, lastUsed);
+  return h('div', { class: 'row-meta' }, usage, lastUsed);
+}
+
+/** The preview line: fill-ins by name, in a lighter style. */
+function previewLine(parts: PreviewPart[]): HTMLElement {
+  return h(
+    'div',
+    { class: 'preview' },
+    ...parts.map((part) =>
+      part.variable
+        ? h('span', { class: 'preview-var', text: part.text })
+        : document.createTextNode(part.text),
+    ),
+  );
 }
 
 /** Shortcut keycap: the trigger in green, then the shortcut ("//hi"). */
@@ -211,7 +237,7 @@ export function renderPromptRow(p: Prompt, hnd: RowHandlers, opts: RowOptions): 
   const actions = h(
     'div',
     { class: 'row-actions' },
-    copyButton(p, opts.resolve),
+    copyButton(p, opts.resolve, opts.fillCopy),
     iconButton(
       pinIcon(document, p.pinned),
       p.pinned ? t('actionUnpin') : t('actionPin'),
@@ -231,8 +257,7 @@ export function renderPromptRow(p: Prompt, hnd: RowHandlers, opts: RowOptions): 
     'div',
     { class: 'row-head' },
     titleWrap,
-    h('span', { class: 'row-spacer' }),
-    actions,
+    h('div', { class: 'row-end' }, categoryTag(p, opts.categoryName), actions),
   );
   const card = h('div', {
     class: opts.selected ? 'card selected' : 'card',
@@ -246,10 +271,11 @@ export function renderPromptRow(p: Prompt, hnd: RowHandlers, opts: RowOptions): 
   if (opts.selected) card.setAttribute('aria-current', 'true');
   card.append(head);
 
-  const previewText = firstLine(p.body);
-  if (previewText && previewText !== titleText)
-    card.append(h('div', { class: 'preview', text: previewText }));
-  card.append(metaLine(p, opts.categoryName, opts.now));
+  const parts = previewParts(p.body);
+  const previewText = parts.map((part) => part.text).join('');
+  if (previewText && previewText !== titleText) card.append(previewLine(parts));
+  const meta = metaLine(p, opts.now);
+  if (meta) card.append(meta);
 
   card.addEventListener('click', (e) => {
     if ((e.target as HTMLElement).closest('button')) return;

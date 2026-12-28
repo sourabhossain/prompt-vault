@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { clipboardText, copyPromptBody } from '../src/shared/clipboard';
+import { clipboardText, copyPromptBody, hasFillIns } from '../src/shared/clipboard';
 
 describe('clipboardText: what goes on the clipboard', () => {
   it('copies {{name}} and {{clipboard}} placeholders VERBATIM (does not resolve)', () => {
@@ -39,5 +39,20 @@ describe('copyPromptBody', () => {
     const res = await copyPromptBody({ body: 'x' });
     expect(res.ok).toBe(false);
     expect(res.error).toBe('denied');
+  });
+});
+
+describe('hasFillIns: whether Copy offers the fill-in form', () => {
+  it('is true for fields, {{clipboard}} and built-ins', () => {
+    expect(hasFillIns('Hi {{name}}')).toBe(true);
+    expect(hasFillIns('Paste {{clipboard}}')).toBe(true);
+    expect(hasFillIns('Today is {{@date}}')).toBe(true);
+    expect(hasFillIns('{{#if formal}}Dear{{/if}}')).toBe(true);
+  });
+
+  it('is false for plain text, {{cursor}} alone and text that is not a token', () => {
+    expect(hasFillIns('just text')).toBe(false);
+    expect(hasFillIns('before{{cursor}}after')).toBe(false);
+    expect(hasFillIns('Meet at {{10:30}}')).toBe(false);
   });
 });

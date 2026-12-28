@@ -643,6 +643,88 @@ async function main() {
     'bulk: add a tag',
     byTitle(s, 'Summary').tags.includes('q4') && byTitle(s, 'Outline').tags.includes('q4'),
   );
+  // Tags are shown as "#tag", so people type the "#" too: both buttons must read it the same way.
+  await rowCheckbox(op, 'Summary', true);
+  await setInput(op, `document.querySelector('.bulk-bar input.tiny-input')`, '#urgent');
+  await click(op, L('bulkAddTag'), `document.querySelector('.bulk-bar')`);
+  await sleep(700);
+  s = await state(op);
+  check(
+    'bulk: add a tag typed as "#urgent" stores "urgent"',
+    byTitle(s, 'Summary').tags.includes('urgent') &&
+      !byTitle(s, 'Summary').tags.some((tg) => tg.startsWith('#')),
+    JSON.stringify(byTitle(s, 'Summary').tags),
+  );
+  await rowCheckbox(op, 'Summary', true);
+  await setInput(op, `document.querySelector('.bulk-bar input.tiny-input')`, '#urgent');
+  await click(op, L('bulkRemoveTag'), `document.querySelector('.bulk-bar')`);
+  await sleep(700);
+  s = await state(op);
+  check(
+    'bulk: remove the tag typed as "#urgent" again',
+    !byTitle(s, 'Summary').tags.some((tg) => tg.replace(/^#+/, '') === 'urgent'),
+    JSON.stringify(byTitle(s, 'Summary').tags),
+  );
+  for (const title of ['Summary', 'Outline']) await rowCheckbox(op, title, true);
+  await setInput(op, `document.querySelector('.bulk-bar input.tiny-input')`, 'q4');
+  await click(op, L('bulkRemoveTag'), `document.querySelector('.bulk-bar')`);
+  await sleep(700);
+  s = await state(op);
+  check(
+    'bulk: remove a tag from every selected prompt, keeping the others',
+    !byTitle(s, 'Summary').tags.includes('q4') &&
+      !byTitle(s, 'Outline').tags.includes('q4') &&
+      byTitle(s, 'Summary').tags.includes('ai'),
+    JSON.stringify([byTitle(s, 'Summary').tags, byTitle(s, 'Outline').tags]),
+  );
+  for (const title of ['Draft', 'Code review']) await rowCheckbox(op, title, true);
+  await clearToasts(op);
+  await click(op, L('actionUnpin'), `document.querySelector('.bulk-bar')`);
+  await sleep(700);
+  s = await state(op);
+  check(
+    'bulk: unpin',
+    !byTitle(s, 'Draft').pinned && !byTitle(s, 'Code review').pinned,
+    `${byTitle(s, 'Draft').pinned} ${byTitle(s, 'Code review').pinned} ${await toastText(op)}`,
+  );
+  // Pin them again: later steps expect them at the top of a list that grows to 2,000 rows.
+  for (const title of ['Draft', 'Code review']) await rowCheckbox(op, title, true);
+  await click(op, L('actionPin'), `document.querySelector('.bulk-bar')`);
+  await sleep(700);
+  await rowCheckbox(op, 'Summary', true);
+  await click(op, L('bulkDeviceOnly'), `document.querySelector('.bulk-bar')`);
+  await sleep(900);
+  s = await state(op);
+  // In the storage-full fallback the library lives on this device and the last copy in Chrome
+  // Sync is left as it was until the library fits again, so the raw sync text is checked only
+  // while the library is syncing.
+  const inFallback = await b.evaluate(
+    op,
+    `chrome.storage.local.get('pv:fallback').then((x) => x['pv:fallback'] === true)`,
+  );
+  check(
+    'bulk: keep on this device takes the prompt out of the synced library',
+    byTitle(s, 'Summary').localOnly === true &&
+      !s.syncedPromptIds.includes('p-summary') &&
+      (inFallback || !s.syncText.includes('Summarize:')),
+    `fallback=${inFallback} ${JSON.stringify(s.syncedPromptIds)}`,
+  );
+  await rowCheckbox(op, 'Summary', true);
+  await click(op, L('bulkSyncAgain'), `document.querySelector('.bulk-bar')`);
+  const syncAsked = await b.waitEval(op, `!!document.querySelector('dialog[open]')`);
+  await b.evaluate(
+    op,
+    `(() => { const d = document.querySelector('dialog[open]'); [...d.querySelectorAll('button')].find(b => b.classList.contains('danger') || b.classList.contains('primary')).click(); return true; })()`,
+  );
+  await sleep(900);
+  s = await state(op);
+  check(
+    'bulk: sync again asks first, then puts the prompt back in sync storage',
+    syncAsked === true &&
+      !byTitle(s, 'Summary').localOnly &&
+      s.syncedPromptIds.includes('p-summary'),
+    JSON.stringify(s.syncedPromptIds),
+  );
   for (const title of ['Summary']) await rowCheckbox(op, title, true);
   await setSelect(
     op,
@@ -717,6 +799,34 @@ async function main() {
     'bulk: no prompt was lost or duplicated across all bulk steps',
     new Set(s.prompts.map((p) => p.id)).size === s.prompts.length && otherIds.includes('p-reply'),
   );
+
+  // Restore from the Trash page with the bulk bar.
+  await rowCheckbox(op, 'Code review', true);
+  await click(op, L('actionDelete'), `document.querySelector('.bulk-bar')`);
+  await b.waitEval(op, `!!document.querySelector('dialog[open]')`);
+  await b.evaluate(
+    op,
+    `(() => { const d = document.querySelector('dialog[open]'); [...d.querySelectorAll('button')].find(b => b.classList.contains('danger') || b.classList.contains('primary')).click(); return true; })()`,
+  );
+  await sleep(800);
+  await go(op, 'trash');
+  if (!(await b.evaluate(op, `!!document.querySelector('.bulk-bar')`)))
+    await waitClick(op, L('bulkSelect'));
+  await b.waitEval(op, `!!document.querySelector('input.bulk-check')`);
+  await rowCheckbox(op, 'Code review', true);
+  await click(op, L('actionRestore'), `document.querySelector('.bulk-bar')`);
+  await sleep(800);
+  s = await state(op);
+  check(
+    'bulk: restore from the Trash page',
+    byTitle(s, 'Code review').deletedAt === undefined,
+    String(byTitle(s, 'Code review').deletedAt),
+  );
+  await go(op, 'library');
+  await sleep(1000); // let the refresh after the Restore write finish before the next step
+  if (!(await b.evaluate(op, `!!document.querySelector('.bulk-bar')`)))
+    await waitClick(op, L('bulkSelect'));
+  await b.waitEval(op, `!!document.querySelector('input.bulk-check')`);
 
   // Undo when the library write fails (PV-077): the first library write after the patch is made
   // to fail inside the real page, as a full or unavailable storage would. Undo must keep its
@@ -881,6 +991,14 @@ async function main() {
     'csv export: formula cells are neutralized with an apostrophe',
     csvOutText.includes("'=1+2 should stay text"),
   );
+  const csvHeader = csvOutText.replace(/^\uFEFF/, '').split('\r\n')[0];
+  check(
+    'csv export: the header row has readable column titles and on/off cells say Yes or No',
+    csvHeader ===
+      '"Title","Prompt","Category","Tags","Shortcut","Pinned","Workspace","Device only"' &&
+      /^"Formula",.*,"(Yes|No)",.*,"(Yes|No)"\r?$/m.test(csvOutText),
+    csvHeader,
+  );
   const countBeforeRt = (await state(op)).prompts.length;
   if (csvOut) {
     await importFile(op, csvOut);
@@ -899,6 +1017,25 @@ async function main() {
       byTitle(s, 'Formula')?.body === '=1+2 should stay text' &&
       byTitle(s, 'বাংলা নোট')?.body === 'আজকের কাজ: "রিপোর্ট" জমা দিন',
     `${s.prompts.length - countBeforeRt} added`,
+  );
+
+  // Markdown export: a titled document with labelled details under each prompt.
+  clearDownloads();
+  await waitClick(op, L('actionExportFormats'));
+  await b.waitEval(op, `!!document.querySelector('dialog[open]')`);
+  await b.evaluate(
+    op,
+    `(() => { const btn = [...document.querySelectorAll('dialog[open] button')].find(b => b.querySelector('.choice-label')?.textContent === ${JSON.stringify(L('formatMarkdown'))}); btn?.click(); return !!btn; })()`,
+  );
+  const mdOut = await latestDownload('.md', 8000);
+  const mdText = mdOut ? readFileSync(mdOut, 'utf8') : '';
+  const summaryLine = new RegExp(
+    `^# Prompt Vault\\n\\n${L('exportFileSummary', '.+', '.+')}\\n\\n## `,
+  );
+  check(
+    'markdown export: a title, a summary line, then each prompt with labelled details',
+    summaryLine.test(mdText) && /\n## Formula\n\n- \*\*Category:\*\* [^\n]+\n/.test(mdText),
+    mdText.split('\n').slice(0, 3).join(' / '),
   );
 
   // --- 7. Prompt packs ---------------------------------------------------------------------
@@ -980,20 +1117,54 @@ async function main() {
   await b.waitEval(op, `document.body.innerText.includes('Article')`, 8000);
   await waitClick(op, L('workflowStart'));
   await b.waitEval(op, `!!document.querySelector('.wf-runner')`);
-  const step1 = await b.evaluate(op, `document.querySelector('.wf-runner textarea')?.value`);
+  const stepOut = `document.querySelector('.wf-runner textarea[aria-label=${JSON.stringify(L('workflowStepText'))}]')`;
+  const topicField = `document.querySelector('.wf-fields input.input')`;
+  const step1 = await b.evaluate(op, `${stepOut}?.value`);
+  const topicLabel = await b.evaluate(
+    op,
+    `document.querySelector('.wf-fields label[for="' + ${topicField}?.id + '"]')?.textContent`,
+  );
+  // The empty required field shows its name in brackets on a tint band behind the text; the
+  // band layer must share the text box's metrics or the band would sit off the words.
+  const band = await b.evaluate(
+    op,
+    `(() => { const t = ${stepOut}; const m = document.querySelector('.wf-runner .body-backdrop mark.tok'); const d = m?.parentElement; if (!t || !d) return null; const a = getComputedStyle(t), c = getComputedStyle(d); const same = ['fontFamily', 'fontSize', 'lineHeight', 'paddingTop', 'paddingLeft', 'borderTopWidth', 'whiteSpace'].every((k) => a[k] === c[k]); const tr = t.getBoundingClientRect(), dr = d.getBoundingClientRect(); return { mark: m.textContent, same, box: Math.round(tr.width) === Math.round(dr.width) && Math.round(tr.height) === Math.round(dr.height) }; })()`,
+  );
   check(
-    'workflow: the first step shows its prompt text',
-    step1 === 'Outline the topic {{topic!}}' || /Outline the topic/.test(step1 ?? ''),
-    JSON.stringify(step1),
+    'workflow: the first step shows its prompt text with a field for {{topic!}}',
+    step1 === 'Outline the topic [Topic]' &&
+      topicLabel === `Topic (${L('formRequired')})` &&
+      band?.mark === '[Topic]' &&
+      band.same &&
+      band.box,
+    JSON.stringify([step1, topicLabel, band]),
   );
   await b.send('Emulation.setFocusEmulationEnabled', { enabled: true }, op);
+  await b.evaluate(op, `navigator.clipboard.writeText('pv-clip-before').then(() => true)`);
+  await click(op, L('actionCopy'));
+  await sleep(400);
+  const blocked = await b.evaluate(
+    op,
+    `(() => { const i = ${topicField}; const why = document.getElementById(i?.getAttribute('aria-describedby') ?? ''); return { focused: document.activeElement === i, invalid: i?.getAttribute('aria-invalid'), why: why?.textContent }; })()`,
+  );
+  const clipBlocked = await b.evaluate(op, `navigator.clipboard.readText().catch(e => 'ERR ' + e)`);
+  check(
+    'workflow: Copy is refused while the required field is empty, with the reason and focus there',
+    clipBlocked === 'pv-clip-before' &&
+      blocked?.focused === true &&
+      blocked?.invalid === 'true' &&
+      blocked?.why === L('formRequiredCopy'),
+    JSON.stringify({ clipBlocked, blocked }),
+  );
+  await setInput(op, topicField, 'Solar power');
+  const step1Filled = await b.evaluate(op, `${stepOut}?.value`);
   await click(op, L('actionCopy'));
   await sleep(400);
   const clip = await b.evaluate(op, `navigator.clipboard.readText().catch(e => 'ERR ' + e)`);
   check(
-    'workflow: Copy puts the step text on the clipboard (nothing is sent anywhere)',
-    /Outline the topic/.test(clip),
-    String(clip).slice(0, 60),
+    'workflow: a filled field updates the text and Copy puts it on the clipboard (nothing is sent)',
+    step1Filled === 'Outline the topic Solar power' && clip === 'Outline the topic Solar power',
+    JSON.stringify([step1Filled, String(clip).slice(0, 60)]),
   );
   await click(op, L('workflowMarkDone'));
   await sleep(500);

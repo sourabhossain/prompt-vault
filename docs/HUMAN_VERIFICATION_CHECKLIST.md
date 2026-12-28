@@ -1,4 +1,4 @@
-# Human Verification Checklist: Prompt Vault 1.2.1
+# Human Verification Checklist: Prompt Vault 1.3.0
 
 These checks need a person, real accounts or another operating system, so the automated
 audit could not run them. Each one says what you need, what to do, what should happen, what
@@ -6,12 +6,12 @@ counts as a failure, what to save as evidence, and how serious a failure is.
 
 **Before you start**
 
-- Use the release package: `release/prompt-vault-1.2.1.zip`, built from a committed tree, with
+- Use the release package: `release/prompt-vault-1.3.0.zip`, built from a committed tree, with
   `npm run verify:package -- --release` passing. Note its SHA-256 at the top of your results.
   Never use a zip from `release/quarantine/` or `release/superseded/`.
-- Current release candidate: version 1.2.1. Its commit and SHA-256 are recorded in
+- Current release candidate: version 1.3.0. Its commit and SHA-256 are recorded in
   `docs/audit/RELEASE_READINESS.md` and `release/SHA256SUMS` once the package is built from the
-  committed tree. Check it with `sha256sum release/prompt-vault-1.2.1.zip` before you start. If
+  committed tree. Check it with `sha256sum release/prompt-vault-1.3.0.zip` before you start. If
   the SHA-256 differs, the package was rebuilt: use the value in `release/SHA256SUMS` and redo
   any check already run on the old package.
 - Use a test Chrome profile and test accounts, not your everyday profile.
@@ -128,7 +128,7 @@ for any failure, and the Chrome version (`chrome://version`).
 - Result: S1 ☐ S2 ☐ S3 ☐ S4 ☐ S5 ☐ S6 ☐ S7 ☐ S8 ☐ S9 ☐ S10 ☐ S11 ☐ S12 ☐ S13 ☐ S14 ☐ Subject ☐
 
 **If any of HV-01 to HV-04 fails at P1:** fix it before upload. The listing and store images do
-not name any site in 1.2.1; do not add a site's name unless its check passes.
+not name any site in 1.3.0; do not add a site's name unless its check passes.
 
 ## HV-05 Two-device Chrome Sync
 
@@ -269,21 +269,35 @@ not name any site in 1.2.1; do not add a site's name unless its check passes.
 
 ## HV-13 Final packaged extension
 
-- **Environment:** a fresh Chrome profile; the release zip.
+- **Environment:** a fresh Chrome profile; the release zip. For steps 6 and 7, a second fresh
+  profile and `release/prompt-vault-1.2.1.zip`.
 - **Steps:**
-  1. `sha256sum release/prompt-vault-1.2.1.zip` matches the hash in RELEASE_READINESS.md and
+  1. `sha256sum release/prompt-vault-1.3.0.zip` matches the hash in RELEASE_READINESS.md and
      `release/SHA256SUMS`.
   2. Unzip, Load unpacked, confirm no errors. Onboarding opens.
   3. Run MANUAL_TESTING.md sections 1 to 3 and 5 to 13.
   4. Check `chrome://extensions`, Details: permissions are only "Read and change all your data
      on all websites" (needed to insert text), with no others requested.
-  5. Typing methods (1.2.1 only reacts to real typing, composition, paste or drop): in a plain
-     text box, insert `//pvv` + Space with (a) a Bangla IME (Avro or Google Input Tools), (b)
-     Windows voice typing (Win+H) or macOS dictation, and (c) the Windows on-screen keyboard.
+  5. Typing methods (since 1.2.1 the trigger reacts only to real typing, composition, paste or
+     drop): in a plain text box, insert `//pvv` + Space with (a) a Bangla IME (Avro or Google
+     Input Tools), (b) Windows voice typing (Win+H) or macOS dictation, and (c) the Windows
+     on-screen keyboard.
      Also paste `//pvv ` with Ctrl+V. Note for each whether the list or the expansion appears.
-  6. Upload this exact file (same hash) to the Chrome Web Store, never a rebuilt one.
+  6. Update from 1.2.1: in the second profile, unzip the 1.2.1 zip into a new folder, Load
+     unpacked, and save one test prompt without opening Settings. Replace the folder's contents
+     with the 1.3.0 zip's contents and click Reload on `chrome://extensions` (Chrome treats this
+     as an update). In Settings, the "On AI chat sites" list of the floating icon now has
+     `arena.ai`, `copilot.com`, `copilot.cloud.microsoft`, `m365.cloud.microsoft`, `duck.ai`,
+     `character.ai`, `aistudio.google.com` and `notebooklm.google.com`, and no longer
+     `lmarena.ai` or `copilot.microsoft.com`. The test prompt is still there, and the toolbar
+     icon shows the New badge.
+  7. Repeat step 6 with a list edited in 1.2.1 (remove `lmarena.ai`, add `example.com`). After
+     the update `example.com` stays, neither `lmarena.ai` nor `arena.ai` is listed, the three
+     Copilot addresses follow `copilot.microsoft.com`, and the four new sites are not added.
+  8. Upload this exact file (same hash) to the Chrome Web Store, never a rebuilt one.
 - **Expected:** hash matches; all sections pass; the trigger works with the IME, the on-screen
-  keyboard and paste. Voice typing may not open the trigger; record the result either way.
+  keyboard and paste. Voice typing may not open the trigger; record the result either way. The
+  update keeps the library and changes the list as steps 6 and 7 describe.
 - **Failure signs:** different hash; any error on load; an extra permission warning.
 - **Evidence:** terminal output of step 1; screenshot of the extension details page.
 - **Severity if failed:** hash mismatch or extra permission P0 (do not upload); a failing section

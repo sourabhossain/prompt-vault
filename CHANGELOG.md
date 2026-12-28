@@ -2,6 +2,223 @@
 
 All notable changes to Prompt Vault. Versions follow [Semantic Versioning](https://semver.org).
 
+## 1.3.0 (2026-12-24)
+
+A feature update: fill-in fields for workflow steps and for Copy in the toolbar popup and side
+panel, a wider secret warning, a tidier Library and options pages, and more AI chat sites for
+the floating icon. No new permissions, no change to the security policy, and still no network
+requests.
+
+### Added
+
+- Workflow steps with fill-in fields (`{{topic}}`, `{{notes:long}}`, choices, yes/no, numbers,
+  dates) now show those fields above the step text, with defaults and the required mark, and
+  the text updates as you type. A required field that is still empty stops Copy, says why next
+  to the field and moves focus there; a required field inside a switched-off `{{#if}}` section
+  does not. A later step with a field of the same name starts with the value you typed.
+- If you change the step text by hand, the fields no longer rewrite it; "Rebuild from the
+  fields" brings the generated text back.
+- The values stay in memory only. They are never saved, and Close, Reset and Restart forget
+  them. Steps without fields work as before.
+- Copy in the toolbar popup and the side panel: a prompt with fill-ins (`{{name}}`,
+  `{{clipboard}}`, `{{@date}}` and so on) now opens a small form with "Fill in and copy" and
+  "Copy template". "Copy template" copies the prompt with its `{{placeholders}}`, as Copy did
+  before. A prompt with nothing to fill in still copies in one click.
+- In that form, blocks and global variables are filled in as they are on insert, required
+  fields follow the same rules as everywhere else, and `{{cursor}}` is dropped.
+  `{{clipboard}}` and `{{@selection}}` get a box to type in; Prompt Vault does not read the
+  clipboard or the page for them. When the administrator has turned `{{clipboard}}` off, the
+  form says so and leaves it empty. `{{@title}}` and `{{@url}}` come from the active tab
+  (`{{@url}}` without anything after `?` or `#`, and only for web pages). Escape closes the
+  form and returns to Copy. The values are not saved, and copying does not count as a use.
+  Copy in the options library and the clipboard fallback of Insert are unchanged.
+
+### Changed
+
+- CSV export: the header row now has readable column titles in the interface language
+  (Title, Prompt, Category, Tags, Shortcut, Pinned, Workspace, Device only, or the same in
+  Bangla), and the Pinned and Device only columns say Yes or No instead of `yes` or an empty
+  cell. CSV import reads these titles in either language, and files exported by earlier
+  versions import as before.
+- Markdown export starts with a title and a line with the number of prompts and the date, and
+  lists each prompt's category, tags, shortcut, workspace and pinned or device-only state as
+  labelled lines above its text. Plain-text export leaves a blank line under each title and
+  sizes the underline to the title, Bangla included. A prompt with no title is shown as
+  "(untitled)" in both.
+- The Library button that starts bulk selection is now called "Select prompts".
+- Prompt lists (toolbar popup, side panel, options library and the in-page list) show the line
+  that tells a prompt apart. A short opening line such as "Hi {{name}}," or "প্রিয় {{নাম}},"
+  is skipped for the next one; when every line is short, the first is shown. Fill-ins read by
+  their name on a light tint (`{{length:short|long}}` reads "length"), and `{{cursor}}` and
+  the `{{#if}}` marks are left out. All lists use the same rule.
+- In those rows the category now sits on the title line, on the right. On hover or keyboard
+  focus the row buttons take its place, so they no longer cover the title. Usage and the last
+  used time get their own line only once a prompt has been used, so at Chrome's default font
+  size the 580 px popup shows at least five unused prompts with the backup reminder open.
+- The first-run checklist follows the order things happen: add prompts, insert one, pin the
+  extension, learn the shortcut. While the library is empty, "Try it right here" offers the
+  ready-made prompts too; once they are added, that button goes and focus moves to the
+  practice box. Without a keyboard shortcut, the last step asks you to set one instead of
+  reading "with not set".
+- An empty toolbar popup leads with "Add ready-made prompts", with "Create your first prompt"
+  beside it. Adding runs once however often the button is clicked, says so if it fails, and
+  says so when the prompts are already in the library or its Trash.
+- Template cards have two buttons on one line, "Add to library" and "Preview", in Bangla too.
+  "Customize first" now appears under the template text once Preview is open.
+- The Library shows the search box, the sort menu, "Filter" and "Select prompts" at the top.
+  Category, collection, workspace (when you have workspaces) and tag filters, and Save search
+  or Delete saved search, are in the Filter panel. The Filter button shows how many filters
+  are on, and each one shows as a chip above the list that one click removes, with "Clear
+  all" beside them. Escape closes the panel and returns focus to Filter. With the panel open
+  on a short window or at a large font, the top of the list scrolls on its own so the list
+  stays in view.
+- Health check and Insights are one page, "Health and insights", with the Health check first
+  and Insights below it, and one link in the sidebar. Links to `#health` and `#insights` still
+  work; `#insights` opens the page at Insights. Insights keeps its numbers on screen while
+  they refresh, so changing the Health check filter does not make the page jump.
+- The sidebar keeps its scroll position when the page updates, keeps the current page's link
+  in view, and on a short window shows a soft band at the edge where more links are out of
+  sight.
+- The floating icon's default "On AI chat sites" list follows chats that moved: `arena.ai`
+  (formerly `lmarena.ai`), and `copilot.com`, `copilot.cloud.microsoft` and
+  `m365.cloud.microsoft` (formerly `copilot.microsoft.com`). It also adds `duck.ai`,
+  `character.ai`, `aistudio.google.com` and `notebooklm.google.com`.
+- When you update from 1.2.1 or earlier, an "On AI chat sites" list you never changed becomes
+  the new list. A list you changed keeps your sites; where it still has `lmarena.ai` or
+  `copilot.microsoft.com`, the new address is added next to it. Sites you removed stay
+  removed, and the four new sites are not added to a list you changed.
+- The Library's bulk bar is two rows: the count, "Select all" and Delete (set apart at the
+  end), then Pin, Move to category, Export and "More actions". Add or remove a tag, Unpin,
+  Move to workspace, Keep on this device and Sync again are behind "More actions", which stays
+  open while you work through a selection.
+- The Filter button's count is a small badge on its corner, so turning a filter on no longer
+  moves the buttons beside it, and the Filter panel's menus share its width in columns.
+- Fill-in fields in workflow steps, the popup's "Fill in and copy" form and Quick Capture are
+  labelled with the name in words (`{{customer_name}}` reads "Customer Name"). The Playground,
+  where you test the template itself, still shows the names as typed.
+- A workflow step names the fields that are still empty under the form ("Not filled in yet:
+  Topic"). Reset and Close sit apart at the end of the step's buttons, the same size as them.
+- A workflow card has two buttons, Start and Edit. Delete moved into the workflow's editor,
+  after Cancel and Save, still with a confirm and Undo.
+- Template cards: "Add to library" is a normal button, so the green on that page marks what
+  you have selected rather than every card.
+- In the editor, fill-ins are marked with a light band behind the text instead of a boxed
+  outline, so neighbouring fill-ins no longer run into each other.
+- Help text and notes on options pages stop at about 75 characters a line.
+- First run: the in-box "Add ready-made prompts" is the one green button; the checklist's copy
+  is a normal button, and once the prompts are added it is replaced by "Added" instead of a
+  faded button. In Bangla the checklist is numbered in Bangla digits.
+- "Keyboard shortcuts" is one section, under the same name, in Settings and in Sites and
+  shortcuts. A command without a key reads "Not set" in plain text rather than in a box that
+  looked like a field. On Sites and shortcuts the prompt shortcut table shows its Status
+  column only when two prompts share a shortcut.
+- The popup and side panel show the sync status in their header only when there is something
+  to know (waiting to sync, this device only, managed); while everything is synced nothing is
+  shown there. Settings and the Library's sidebar still say "Synced".
+- On-device AI in the editor is a section you open ("On-device AI"): closed at first in the
+  popup and Quick Capture, open in the Library, and it stays as you left it during a visit. A
+  soft fade above the pinned Save and Cancel buttons shows there is more of the form below.
+- Health check: when nothing needs attention it says so in one green line instead of a large
+  empty state. Insights: before anything has been inserted on this device it explains how the
+  numbers start instead of showing four zeros.
+- The "new name" fields above the category, workspace, profile and site lists are as wide as
+  the names below them, so their placeholders are not cut, and they shrink in a narrow window.
+- In a narrow side panel, a notice's buttons move under its text instead of squeezing it, the
+  footer hint can take two lines instead of ending in "...", and "Library & settings" shows as
+  its icon (its name stays for screen readers).
+- The sidebar's sync status stays at the bottom of the sidebar when the links scroll.
+- Dark mode: the Delete confirm button is a dark red wash with red text instead of a bright
+  solid fill; the halo around a focused field is clearer; the in-page list and dialogs have a
+  slightly stronger edge. A primary button that cannot be used yet is grey rather than faded
+  green, in both themes.
+- Corner radii and font weights come from a small set of design tokens, so similar things
+  look the same across pages.
+- Bangla: "AI" is written the same way everywhere (the ready-made category is "AI সহকারী"),
+  the on-device AI label reads "অন-ডিভাইস AI", and "Prompt Vault" no longer breaks across two
+  lines inside a sentence.
+- The Library reopens the prompt you had open when you come back to it from another page of
+  the settings, or reload the page, instead of an empty "Select a prompt" pane. Cancel closes
+  it for good. Only the prompt's id is kept, in memory for this browser session (never synced
+  or written to disk). Pinned, Never used and Trash start empty as before.
+- The settings sidebar is tighter, so all its links fit without scrolling in a window about
+  860 px tall, or about 900 px with the workspace switcher shown.
+- "More actions" in the bulk bar has a chevron that turns when the extra actions are open.
+- Running a workflow: the steps show as a stepper, with a numbered dot per step, a tick once a
+  step is done and a line to the next step. A required field that is still empty shows its
+  name in brackets on a light band in the step's text ("[Topic]"), where the answer will go,
+  instead of leaving a gap; Copy still waits until it is filled, so the bracketed name is
+  never copied. "Fill in this step" is a quieter caption above the field names.
+
+### Fixed
+
+- Insights' bars were drawn 0 px wide, so Most used prompts, Sites and Categories showed
+  labels and numbers with no bars. They now fill the column.
+- Quick Capture's logo was drawn in the same green as its tile, so it showed as an empty
+  square. The mark is visible again.
+- The export dialog's "1 prompt" line touched the first format; it now has the same spacing as
+  other dialogs.
+
+- Bulk "Add tag" kept a typed `#`: a tag entered as `#urgent` was saved as `#urgent`, shown as
+  `##urgent`, and "Remove tag" could not remove it. Both buttons now ignore leading `#` signs.
+- The editor's highlights drifted a little further from the text on every line (about 25 px by
+  line 40), because the text box used a line height of 1.55 and the highlight layer 1.6. Both
+  now use the same line height; other text boxes are unchanged.
+- In Bangla, the sidebar counts, workflow step numbers, the result count in the in-page list,
+  the on-device model download percentage and the sync notice now use Bangla digits. Exported
+  files and stored data keep their numbers as they were.
+- In Bangla, the built-in category shows as "সাধারণ" instead of "General" in the editor, the
+  library, the popup, Insights, Sites and Organize. Only the shown name changes: the stored
+  name stays, and a name you gave it yourself is shown as you wrote it.
+- Options pages have the same space under every page title. Insights has room between its
+  tiles and the divider below them. The Templates search and cards line up with the title.
+  The dividers on Sites and shortcuts are all full width, and the site box is wide enough for
+  its placeholder. The Library's "Select prompts" button is as tall as the menus beside it, at
+  any density and font size.
+- A tag filter left on in the Library also narrowed the Trash, with nothing there to show it
+  or turn it off. It now shows in the Trash as a chip that removes it.
+- An empty Workflows page now offers "New workflow" in the empty state and no longer shows
+  "Workflows" twice; with workflows, the list is titled "Your workflows". After "New
+  workflow", focus moves to the new workflow's name.
+- Bulk actions in the Library (Delete, Move, Add tag, Export and the rest) also changed
+  selected prompts that a filter or the search had since hidden. They now apply only to the
+  selected prompts still on screen, and the count says how many that is. Clearing the filter
+  shows the rest still selected.
+- In a workflow, a choice made in one step's menu was carried into a later step's menu of the
+  same name even when that menu did not have the option: the menu showed its first option
+  while the step text used the old one. A carried value is now used only when it fits the
+  field; otherwise the field starts from its own default.
+- In Bangla, a new or renamed category could be called "সাধারণ", the name the built-in category
+  shows, leaving two categories that look the same. That name now means the built-in category,
+  as "General" already did.
+- Insights stayed on "Loading" for good if this device's statistics could not be read. It now
+  says that it did not work, and tries again the next time the page updates.
+- Markdown export kept line breaks in category, tag and workspace names (possible in an
+  imported file), so a name could start a heading or a list item of its own. Each name now
+  stays on its own labelled line.
+
+### Security
+
+- The warning about secrets in a prompt now also catches passwords written as JSON or Python
+  (`"password": "…"`), keys with a prefix (`DB_PASSWORD=…`, `store_passwd=…`,
+  `client_secret=…`, `clientSecret: …`), `Authorization: Bearer …` and `Authorization: Basic …`
+  headers, and database URLs with a password in them (`mysql://`, `postgres://`, `mongodb://`,
+  `redis://` and similar), and also `SECRET_KEY=…`, `aws_secret_access_key=…` and
+  `Authorization: Token …`. The warning names the key, with at most a short word-like prefix,
+  and shows none of the value: a token written straight before the key word
+  (`ghp_…_token=…`) is not repeated in it.
+- References that name a secret instead of holding one, such as `{{password}}`,
+  `${DB_PASSWORD}`, `$DB_PASSWORD`, `%DB_PASSWORD%`, `process.env.DB_PASSWORD`,
+  `<YOUR_PASSWORD>` and `********`, are not flagged. Only the whole value counts: a real
+  password that merely starts with `$`, `%` or `<` (`$uper$ecret99`) is flagged. The same
+  check keeps these values out of "Remember values" and warns when one is saved in a variable
+  profile that syncs.
+
+### Known limitations
+
+- The new Bangla text was written with AI help and has not had a native speaker's review yet.
+- Real-site editors, two-device Chrome Sync and the update from 1.2.1 on a real Chrome install
+  still need manual verification (`docs/HUMAN_VERIFICATION_CHECKLIST.md`, HV-13).
+
 ## 1.2.1 (2026-12-17)
 
 A security and reliability update. No new permissions, no new features, and still no network

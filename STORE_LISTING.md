@@ -1,24 +1,24 @@
-# Chrome Web Store Submission Sheet: Prompt Vault 1.2.1
+# Chrome Web Store Submission Sheet: Prompt Vault 1.3.0
 
 Everything the developer dashboard asks for. Every block marked `text` is plain text: copy it
 and paste it as is (the store does not render Markdown). Capture assets from the real packaged
-build (`prompt-vault-1.2.1.zip`). The listing is provided in **English** and **Bangla
+build (`prompt-vault-1.3.0.zip`). The listing is provided in **English** and **Bangla
 (বাংলা)**. The extension itself is localized in both languages (`default_locale: en`).
 
 ---
 
-## 1.2.1 submission, tab by tab
+## 1.3.0 submission, tab by tab
 
 Do not submit until HV-13 in `docs/HUMAN_VERIFICATION_CHECKLIST.md` passes on the exact zip
 below.
 
-| Dashboard tab     | What to do                                                                                                                                                                                                                                                                  |
-| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Package           | Upload `release/prompt-vault-1.2.1.zip` (SHA-256 `a1a82c7cf5e75445bd0c94442b6ab6cd64ac813ee129cac3c3ecdeb7ec974574`). Do not rebuild it first.                                                                                                                              |
-| Store listing     | Title and summary come from the package; nothing to type. Paste the English description, then switch the language to Bangla and paste the Bangla description. Under Additional fields, add the homepage and support URLs. Category, screenshots and icons stay as they are. |
-| Privacy           | Paste the single purpose and each permission justification from this sheet, check the data usage answers and the privacy policy URL, and certify the three checkboxes.                                                                                                      |
-| Test instructions | Optional. Paste the test instructions block.                                                                                                                                                                                                                                |
-| Distribution      | No change.                                                                                                                                                                                                                                                                  |
+| Dashboard tab     | What to do                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Package           | Upload `release/prompt-vault-1.3.0.zip` after HV-13, checking its SHA-256 against `release/SHA256SUMS` and `docs/audit/RELEASE_READINESS.md`. The zip to upload was built on 2026-12-28 from `a458386`, SHA-256 `4ff8b88662846b8c9cbffaf12b7d32343a24a0f8c0aaf9911dac810ffdb7ba2e`. The zips built from `1075d62` (`868540bc...`, before the second polish pass), `c90b84f` (`30a5289e...`) and `c27133b` (`990f026d...`) are superseded (`release/superseded/`): do not upload them.                                                                                              |
+| Store listing     | Title and summary come from the package; nothing to type. If the English and Bangla descriptions below are already live, leave them; otherwise paste them. Under Additional fields, check the homepage and support URLs. Category and the store icon stay as they are. **Replace all five screenshots** in each language (English from `store-assets/en/`, Bangla from `store-assets/bn/`, in the order under Screenshots below) and the small promo tile and marquee: they were regenerated on 2026-12-27 from the 1.3.0 build, and the ones on the store show the 1.2 interface. |
+| Privacy           | Paste the single purpose and each permission justification from this sheet, check the data usage answers and the privacy policy URL, and certify the three checkboxes.                                                                                                                                                                                                                                                                                                                                                                                                             |
+| Test instructions | Optional. Paste the test instructions block.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| Distribution      | No change.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 
 ---
 
@@ -228,7 +228,7 @@ form-action 'none'; img-src 'self' data:; font-src 'self' data:; media-src 'none
 https://github.com/sourabhossain/prompt-vault/blob/main/PRIVACY.md
 ```
 
-Open it in a browser before saving: it must show the 1.2.1 policy dated 2026-12-17.
+Open it in a browser before saving: it must show the 1.3.0 policy dated 2026-12-24.
 
 ---
 

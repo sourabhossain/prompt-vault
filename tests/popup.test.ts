@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createPrompt } from '../src/shared/storage';
 import { installFakeChrome, waitFor, type FakeChrome } from './helpers/fakeChrome';
 
@@ -69,6 +69,12 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+// The popup reloads 150 ms after a storage change (src/popup/main.ts), and that read can wait up
+// to 2 x 200 ms for a torn sync record plus 150 ms for the extras. Let a reload the last tests
+// started finish while jsdom is still up: under load it could otherwise resume after teardown
+// and fail the run with "document is not defined", although every test passed.
+afterAll(() => new Promise<void>((resolve) => setTimeout(resolve, 800)));
+
 async function loadPopup(): Promise<void> {
   await import('../src/popup/main');
   await waitFor(() => !!document.querySelector('.list-view'));
@@ -88,6 +94,21 @@ async function createPromptViaUi(title: string, body = 'Some body'): Promise<voi
 }
 
 describe('popup', () => {
+  it('shows no sync status in the header while everything is synced', async () => {
+    await loadPopup();
+    await waitFor(() => !!document.querySelector('.header-actions'));
+    expect(document.querySelector('.header-actions .pill')).toBeNull();
+  });
+
+  it('shows the sync status in the header when prompts stay on this device', async () => {
+    await fake.managed.set({ disableSync: true });
+    await loadPopup();
+    await waitFor(() => !!document.querySelector('.header-actions .pill'));
+    const pill = document.querySelector<HTMLElement>('.header-actions .pill')!;
+    expect(pill.classList.contains('pill-warn')).toBe(true);
+    expect(pill.textContent).toBe(chrome.i18n.getMessage('syncManaged'));
+  });
+
   it('renders a helpful empty state with a create action on first load', async () => {
     await loadPopup();
     expect(document.querySelector('.empty')).toBeTruthy();

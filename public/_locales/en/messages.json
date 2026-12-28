@@ -194,6 +194,15 @@
   "actionCancel": {
     "message": "Cancel"
   },
+  "actionFillCopy": {
+    "message": "Fill in and copy"
+  },
+  "actionCopyTemplate": {
+    "message": "Copy template"
+  },
+  "fillCopyHelp": {
+    "message": "Fill in the fields to copy a ready prompt, or copy the template with its {{placeholders}}."
+  },
   "actionSave": {
     "message": "Save"
   },
@@ -341,6 +350,9 @@
   "emptyLibraryAction": {
     "message": "Create your first prompt"
   },
+  "emptyLibraryAddStarter": {
+    "message": "Add ready-made prompts"
+  },
   "emptyLibraryHint": {
     "message": "Save text you write often, then type {0} in a text box to insert it."
   },
@@ -414,7 +426,7 @@
     "message": "Unsaved prompt: “{0}”"
   },
   "whatsNewCard": {
-    "message": "Prompt Vault {0} is here: faster, safer and in Bangla."
+    "message": "Prompt Vault {0} is here: fill in before you copy, and a tidier Library."
   },
   "rateCard": {
     "message": "Enjoying Prompt Vault? A quick rating helps others find it."
@@ -438,7 +450,7 @@
     "message": "Type {0} in a text box"
   },
   "shortcutUnset": {
-    "message": "not set"
+    "message": "Not set"
   },
   "syncOn": {
     "message": "Sync on"
@@ -614,6 +626,9 @@
   "secretPassword": {
     "message": "a password"
   },
+  "secretAuthHeader": {
+    "message": "an Authorization header with a token or password"
+  },
   "secretWarnSync": {
     "message": "This looks like it contains {0}. Prompts sync through your Google account, so remove it or turn on “Keep on this device only”."
   },
@@ -621,7 +636,7 @@
     "message": "This looks like it contains {0}. It stays on this device, but anyone using this browser profile can see it."
   },
   "aiLabel": {
-    "message": "On-device AI:"
+    "message": "On-device AI"
   },
   "aiImprove": {
     "message": "Improve"
@@ -718,6 +733,30 @@
   },
   "tagsFilterLabel": {
     "message": "Filter by tag"
+  },
+  "filterButton": {
+    "message": "Filter"
+  },
+  "filterButtonOn_one": {
+    "message": "Filter, {0} on"
+  },
+  "filterButtonOn_other": {
+    "message": "Filter, {0} on"
+  },
+  "filterPanelLabel": {
+    "message": "Filters"
+  },
+  "filterChipText": {
+    "message": "{0}: {1}"
+  },
+  "filterRemove": {
+    "message": "Remove filter {0}"
+  },
+  "filterClearAll": {
+    "message": "Clear all"
+  },
+  "filterActiveLabel": {
+    "message": "Filters on"
   },
   "trashEmpty": {
     "message": "The trash is empty"
@@ -1055,6 +1094,12 @@
   "packAdded_other": {
     "message": "{0} prompts added"
   },
+  "packNothingNew": {
+    "message": "These ready-made prompts are already in your library or its Trash."
+  },
+  "packAddFailed": {
+    "message": "Couldn't add the ready-made prompts. Try again in a moment."
+  },
   "passphraseLabel": {
     "message": "Passphrase"
   },
@@ -1074,28 +1119,28 @@
     "message": "What's new"
   },
   "whatsNew1": {
-    "message": "Bangla and emoji now insert perfectly, with no more deleted characters."
+    "message": "Workflow steps show their fill-in fields, and the step text updates as you type."
   },
   "whatsNew2": {
-    "message": "Enter belongs to your chat box again: it only inserts after you choose a prompt."
+    "message": "Copy in the popup and side panel opens a short form for prompts with fill-ins, or copies the template as it is."
   },
   "whatsNew3": {
-    "message": "Instant shortcuts: type //shortcut and a space to insert."
+    "message": "The secret warning now also catches passwords in JSON and code, Bearer tokens and database addresses, without showing the value."
   },
   "whatsNew4": {
-    "message": "Smarter fill-ins: defaults, choices, long text, dates and remembered values."
+    "message": "A tidier Library: one Filter panel, and every filter that is on shows as a chip you can remove."
   },
   "whatsNew5": {
-    "message": "Keyboard shortcut and side panel, plus insert straight from the popup."
+    "message": "Prompt lists show the line that tells each prompt apart, with fill-ins shown by name."
   },
   "whatsNew6": {
-    "message": "Trash with undo, version history, encrypted backups and share codes."
+    "message": "Health check and Insights share one page, and CSV, Markdown and text exports are easier to read."
   },
   "whatsNew7": {
-    "message": "Safer by design: payment and password fields are ignored, and secrets are flagged before you save."
+    "message": "In Bangla, counts use Bangla digits and the built-in category shows as “সাধারণ”."
   },
   "whatsNew8": {
-    "message": "A fully redesigned, accessible interface, now in English and বাংলা."
+    "message": "The floating icon shows on more AI chat sites, including copilot.com and arena.ai."
   },
   "aboutKeyboard": {
     "message": "Keyboard"
@@ -1199,6 +1244,9 @@
   "onbStepShortcutBody": {
     "message": "Open your prompts on a web page with"
   },
+  "onbStepShortcutUnset": {
+    "message": "Set a keyboard shortcut to open your prompts on any web page."
+  },
   "onbTemplatesTitle": {
     "message": "Templates that fill themselves in"
   },
@@ -1232,6 +1280,9 @@
   },
   "formRequiredMissing": {
     "message": "Fill this in to insert."
+  },
+  "formRequiredCopy": {
+    "message": "Fill this in to copy."
   },
   "secRole": {
     "message": "Role"
@@ -1590,6 +1641,9 @@
   "bulkMoveWorkspace": {
     "message": "Move to workspace"
   },
+  "bulkMore": {
+    "message": "More actions"
+  },
   "bulkRemoveTag": {
     "message": "Remove tag"
   },
@@ -1609,7 +1663,7 @@
     "message": "{0} selected"
   },
   "bulkSelect": {
-    "message": "Select"
+    "message": "Select prompts"
   },
   "bulkSelectAll": {
     "message": "Select all {0}"
@@ -1688,6 +1742,9 @@
   },
   "exportTitle": {
     "message": "Export prompts"
+  },
+  "exportFileSummary": {
+    "message": "{0}, exported on {1}"
   },
   "exportCount_one": {
     "message": "{0} prompt"
@@ -1791,6 +1848,9 @@
   "insightNoUse": {
     "message": "No inserts recorded yet."
   },
+  "insightNoneYet": {
+    "message": "No inserts counted on this device yet. Insert a prompt on a web page, with // or the search, and the numbers start here."
+  },
   "insightSaved": {
     "message": "Typing time saved (estimate)"
   },
@@ -1844,6 +1904,9 @@
   },
   "navInsights": {
     "message": "Insights"
+  },
+  "navHealthInsights": {
+    "message": "Health and insights"
   },
   "navOrganize": {
     "message": "Categories and workspaces"
@@ -2060,12 +2123,6 @@
   },
   "shortcutClash": {
     "message": "Used by more than one prompt"
-  },
-  "shortcutsCommands": {
-    "message": "Keyboard commands"
-  },
-  "shortcutsCommandsHelp": {
-    "message": "The browser manages these keys. Change them on the browser's extension shortcuts page."
   },
   "shortcutsExpander": {
     "message": "Prompt shortcuts"
@@ -2343,6 +2400,9 @@
   "workflowSaved": {
     "message": "Workflow \"{0}\" saved"
   },
+  "workflowsYours": {
+    "message": "Your workflows"
+  },
   "workflowsEmpty": {
     "message": "No workflows yet"
   },
@@ -2366,6 +2426,18 @@
   },
   "workflowStepText": {
     "message": "Text for this step"
+  },
+  "workflowFields": {
+    "message": "Fill in this step"
+  },
+  "workflowStillEmpty": {
+    "message": "Not filled in yet: {0}"
+  },
+  "workflowEditedNote": {
+    "message": "You changed the text by hand, so the fields no longer update it."
+  },
+  "workflowRebuild": {
+    "message": "Rebuild from the fields"
   },
   "workspaceActive": {
     "message": "Active workspace"
