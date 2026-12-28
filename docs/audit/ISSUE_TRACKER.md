@@ -69,9 +69,9 @@ sideways at 320 px (caught by `scripts/e2e-a11y.mjs`); they now shrink with the 
 
 ### 1.3.0 second polish pass and store screenshots (2026-12-27)
 
-Six further items from the same screenshot review, done after commit `0ebd6a0` (uncommitted
-at the time of writing). No defects; these are design changes, listed under Changed in
-`CHANGELOG.md` 1.3.0:
+Six further items from the same screenshot review, in commit `a458386`. No defects; these are
+design changes, listed under Changed in `CHANGELOG.md` 1.3.0. The final 1.3.0 package was
+rebuilt from `a458386` (SHA-256 `4ff8b886...`, see `docs/audit/RELEASE_READINESS.md`):
 
 - The Library reopens the prompt last open in it (id kept in `chrome.storage.session` only).
 - The settings sidebar is tighter (measured in headless Chrome at 1280 px wide: no scrolling

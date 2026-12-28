@@ -1,12 +1,9 @@
 # Release Readiness: Prompt Vault 1.3.0 (with the 1.2.1, 1.2.0 and 1.1.0 assessments)
 
-## 1.3.0 release candidate (2026-12-24; UI polish and final package 2026-12-27)
+## 1.3.0 release candidate (2026-12-24; UI polish 2026-12-27; final package 2026-12-28)
 
-**Verdict: CODE CHANGED AFTER THE FINAL PACKAGE; REPACKAGE AFTER COMMIT; HUMAN CHECKS PENDING.
-Not approved for upload.** The package below (`868540bc...`, from `1075d62`) no longer matches
-the source: a second polish pass changed the options page after it was built (see "Second
-polish pass" below). It needs a new package and strict verification from the commit that
-contains those changes.
+**Verdict: PACKAGE BUILT AND VERIFIED; HUMAN CHECKS PENDING. Not approved for upload until
+HV-13 passes on this exact zip.**
 1.3.0 follows 1.2.1 with the changes listed under 1.3.0 in
 `CHANGELOG.md`: fill-in fields for workflow steps and for Copy in the popup and side panel, a
 wider secret warning, the Library filter panel, one Health and insights page, readable exports,
@@ -14,23 +11,19 @@ Bangla digits, the updated "On AI chat sites" list with a one-time upgrade of st
 the UI polish of 2026-12-27. The manifest is unchanged since 1.2.1: no permission, CSP or
 network change.
 
-**Final package:** `release/prompt-vault-1.3.0.zip`, 39 files, 499,742 bytes, SHA-256
-`868540bc3721e480249c78b18421d718e6176ce3e2c70f7f07a30dff0453c3eb`, built on 2026-12-27 from
-commit `1075d62` (clean tree). Evidence: `release/RELEASE_EVIDENCE-1.3.0.md`.
+**Final package:** `release/prompt-vault-1.3.0.zip`, 39 files, 500,989 bytes, SHA-256
+`4ff8b88662846b8c9cbffaf12b7d32343a24a0f8c0aaf9911dac810ffdb7ba2e`, built on 2026-12-28 from
+commit `a458386` (clean tree). Evidence: `release/RELEASE_EVIDENCE-1.3.0.md`.
 
-**Second polish pass (2026-12-27, uncommitted when written).** The Library reopens the prompt
+**Second polish pass (2026-12-27, commit `a458386`).** The Library reopens the prompt
 last open in it (its id in `chrome.storage.session` only), the settings sidebar is tighter,
 "More actions" has a chevron, and the workflow runner has a stepper, a "[Topic]" mark on a tint
 band for an empty required field (Copy still refuses until it is filled) and a quieter caption.
 Details in `CHANGELOG.md` 1.3.0 and `docs/audit/ISSUE_TRACKER.md`. No manifest, permission,
 CSP, network or message-string change. The Chrome Web Store screenshots, promo tile and marquee
 in `store-assets/` were regenerated from this build (the old ones, from the 1.2 interface, are
-in `release/superseded/store-assets-2026-12-07/`). Checks on the working tree (headless Chrome,
-throwaway profiles, local fixture pages only; none is a real-site test): format, lint,
-typecheck and build exit 0; unit 808/808 (53 files); smoke 48/48, features 68/68, audit 30/30,
-a11y 36/36 (automated axe only, not a full WCAG audit), site 62/62. The package, the update
-test, the NetLog probe and strict release verification were not rerun: they need the new
-commit.
+in `release/superseded/store-assets-2026-12-07/`). The final package below was built from this
+commit and all checks were rerun on it.
 
 **UI polish (2026-12-27).** A UI audit of every page (headless screenshots in English and
 Bangla, light and dark, popup and side panel; an AI review, not a usability study or a native
@@ -40,14 +33,14 @@ in `CHANGELOG.md`. Measured after the fix in headless Chrome: Insights bar track
 fills of 316, 212 and 106 px; the Quick Capture mark is white on its green tile.
 
 Checks on the final package (unzipped, headless Chrome 159, throwaway profiles, local fixture
-pages only; none is a real-site test) and on the source at `1075d62`:
+pages only; none is a real-site test) and on the source at `a458386`:
 
 | Gate                                     | Status                                                                                                                                                                                                                            |
 | ---------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Known release-blocking defects           | None. SEC-02 and SEC-03 (Low) still open, not blocking                                                                                                                                                                            |
-| Strict `verify:package -- --release`     | Met: 18/18 at commit `1075d62`                                                                                                                                                                                                    |
-| Format, lint, typecheck, build verifiers | Met at `1075d62`                                                                                                                                                                                                                  |
-| Unit tests                               | Met: 799/799 (52 files), exit 0, at `1075d62`                                                                                                                                                                                     |
+| Strict `verify:package -- --release`     | Met: 18/18 at commit `a458386`                                                                                                                                                                                                    |
+| Format, lint, typecheck, build verifiers | Met at `a458386`                                                                                                                                                                                                                  |
+| Unit tests                               | Met: 808/808 (53 files), exit 0, at `a458386`                                                                                                                                                                                     |
 | E2E on the unzipped package              | Met: smoke 48/48, features 68/68, a11y 36/36 (automated axe only, light and dark; not a full WCAG audit), audit 30/30                                                                                                             |
 | Update from 1.2.1 on the package         | Met: 14/14, each case from a fresh unzip of the released 1.2.1 zip                                                                                                                                                                |
 | Network probe on the package (NetLog)    | Met: the same 15 hosts as a run without any extension (Chrome's own services), and nothing else; every outbound event carrying a synthetic canary went to the local fixture page, as in the baseline. Not every feature is driven |
@@ -60,9 +53,16 @@ pages only; none is a real-site test) and on the source at `1075d62`:
 Owner steps, in order: run HV-13 on this zip, checking its SHA-256 first; upload that exact file
 without rebuilding it; merge into `main` so the site and the privacy policy URL show 1.3.0.
 
-The build metadata records commit `1075d62`. After a later commit that changes only docs,
+The build metadata records commit `a458386`. After a later commit that changes only docs,
 `verify:package -- --release` reports a commit mismatch for this zip, although the zip is
 unchanged; `npm run package` at the new commit gives the same SHA-256 and updated metadata.
+
+**Superseded package (built before the second polish pass):** `prompt-vault-1.3.0.zip`, 39
+files, 499,742 bytes, SHA-256 `868540bc3721e480249c78b18421d718e6176ce3e2c70f7f07a30dff0453c3eb`,
+built on 2026-12-27 from commit `1075d62`. It passed the same checks (strict verification
+18/18, unit 799/799, e2e, update 14/14, NetLog) but does not have the second polish pass. It
+was moved, with its evidence, to `release/superseded/1.3.0-1075d62-before-second-polish/`; do
+not upload it.
 
 **Superseded package (built before the UI polish):** `prompt-vault-1.3.0.zip`, 39 files, 496,102
 bytes, SHA-256 `30a5289eb8f650767f54065e58dc51397ff67a58a255a0cff1e41401c3ad8427`, built on
