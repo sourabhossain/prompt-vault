@@ -167,11 +167,62 @@ The items the review pass left open:
 - **`homepage_url`.** Unchanged: it is in the manifest and reaches users with the next store
   release; the store listing's own Homepage URL field is set in the developer dashboard (HV-17).
 
-Checks: `npm run test:site` section 12 (Bangla page head and links, assets and fonts, guided
-and manual demo in Bangla, no untranslated English, nav at 12 widths on both pages, reloads,
-theme label and share link) and a headless Firefox 161 run over WebDriver BiDi with a temporary
-profile (both pages at 5 widths, demo by keyboard, CSP, console). Not checked: real phones,
-Safari, real screen readers, live social previews (HV-14 to HV-17).
+Checks: `npm run test:site` 78 of 78 with the new section 12 (Bangla page head and links,
+assets and fonts, guided and manual demo in Bangla, no untranslated English, nav at 12 widths on
+both pages, reloads, theme label and share link); a headless Firefox 161 run over WebDriver BiDi
+with a temporary profile, 9 of 9 (both pages at 5 widths, demo by keyboard, CSP, console); axe
+4.11 (WCAG A and AA tags) on both pages in light and dark, desktop and touch phone, at load and
+with the form error and FAQ answers open: 0 violations in 16 scans, with "incomplete" colour
+contrast items (the demo text box and key caps over layered backgrounds) that need a person to
+judge. Automated axe only, not a full WCAG audit. vitest 808 of 808, lint, Prettier, typecheck
+and build pass. Not checked: real phones, Safari, real screen readers, live social previews
+(HV-14 to HV-17).
+
+### Full site audit (2026-12-28, after deploy)
+
+The deployed site (`https://sourabhossain.github.io/prompt-vault/` and `/bn/`) was byte-identical
+to `site/` (seven files compared by SHA-256), so the audit ran on the live pages and then on the
+fixed local copy, in headless Chrome with a temporary profile. Outgoing links (store, GitHub
+repository, privacy policy, changelog, issues) answered 200.
+
+Found and fixed:
+
+- **The page jumped 34 px when the demo walkthrough ended** (Bangla page at every two-column
+  width, 961 to 1366 px; both pages on phones, 481 px and below; on the English phone layout this
+  was there before). Try it yourself and Replay appear at the end and, with the caption, no
+  longer fit on one row, so the buttons wrapped and the bar under the demo grew from 44 to 78 px.
+  On the Bangla page at 1366 px the headline moved 17 px and the next section 34 px (layout shift
+  0.113 on this run). The bar is now a grid: the caption takes the room the buttons leave and
+  wraps inside it (two lines at line height 1.5 fit the buttons' 44 px), and on phones the caption
+  always has its own row. The bar's height is now the same before and after the walkthrough at 16
+  widths from 320 to 1366 px on both pages; layout shift on this run 0.006 (Bangla, 1366 px).
+- **The open list moved 5 px down when the script started**: the CSS fallback for the list's top
+  (44 px) differed from the value `js/demo.js` measures for the first line (49 px). The fallback
+  is now 49 px (3.0625rem).
+- **Steps changed height on phones** as the current step moved (22 and 28 px, only the current
+  step shows its label there). Each step now keeps the label line's height (1.75rem).
+
+What remains moving is inside the demo by design: the list shrinking as the query is typed and
+the step marks sliding sideways as the current label changes (layout shift 0.004 to 0.03 on this
+run, all within the demo).
+
+Audit checks (26 on the fixed copy, both pages): requests all from the site itself and none
+failing, no CSP violations, all seven sections on the one page with a heading each and nothing
+left invisible after scrolling, nav links landing under the sticky nav with Back working, the skip
+link, a visible focus ring on every one of the 44 tabbed controls, hover on the nav link and
+buttons, the header theme button and the footer Auto, Light and Dark (kept after reload), the
+preview language switch, all four FAQ answers, the walkthrough with Pause, Resume and Replay
+(Keep my text, Clear and replay), Try it yourself, arrow keys, Escape, a mouse pick, Cancel, the
+phone menu (links, language link, theme row, closing by link, Escape and an outside tap) and the
+language links. `npm run test:site` has a new check that the headline, the next section and the
+bar under the demo stay put from the first frame to the end of the walkthrough on both pages at
+1366, 1024 and 390 px.
+
+After the fixes: audit 26 of 26 on the local copy; `npm run test:site` 79 of 79; headless
+Firefox 161, 9 of 9; axe 0 violations in 16 scans (the same "incomplete" colour contrast items as
+before); vitest 808 of 808; lint and Prettier pass. The fixes are in `site/styles.css` and reach
+the live site only when the owner merges them to `main`. Not checked: real phones, Safari, real
+screen readers (HV-14 to HV-16).
 
 ## Security audit (2026-12-17)
 
