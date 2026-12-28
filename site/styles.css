@@ -148,6 +148,7 @@
   --r-card: 16px;
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
   --fast: 170ms;
+  --nav-h: 4.25rem; /* the sticky nav row; in-page links stop just below it */
 
   interpolate-size: allow-keywords; /* lets FAQ answers animate to height: auto */
 }
@@ -195,7 +196,7 @@
 
 html {
   -webkit-text-size-adjust: 100%;
-  scroll-padding-top: 5rem;
+  scroll-padding-top: calc(var(--nav-h) + 1px); /* the nav row and its bottom border */
 }
 
 body {
@@ -205,7 +206,19 @@ body {
   font-family: var(--font);
   font-size: 1.0625rem; /* 17px */
   line-height: 1.6;
-  text-rendering: optimizeLegibility;
+  /* Not optimizeLegibility: with hinting on, Chrome on Linux at 1x snaps the dot of i onto the
+     stem in bold text from 13 to 16px ("Polite" read as "Pollte"). geometricPrecision turns
+     hinting off; kerning stays on. */
+  text-rendering: geometricPrecision;
+  font-kerning: normal;
+}
+
+/* Form controls do not inherit text-rendering from the page by default. */
+button,
+input,
+select,
+textarea {
+  text-rendering: inherit;
 }
 
 img,
@@ -251,9 +264,13 @@ h3 {
   line-height: 1.25;
 }
 
-/* Bangla needs its natural spacing and taller lines for matras and conjuncts. */
+/* Bangla needs its natural spacing and taller lines for matras and conjuncts. The Bengali face has
+   no width axis, so the condensed heading widths do not apply. Covers the Bangla page (bn/), whose
+   h1 and closing h2 would otherwise keep the condensed Latin settings. */
+:lang(bn) h1,
 :lang(bn) h2,
-h2:lang(bn) {
+h2:lang(bn),
+:lang(bn) .final h2 {
   font-family: var(--font);
   font-stretch: 100%;
   letter-spacing: 0;
@@ -406,7 +423,7 @@ kbd {
   display: flex;
   align-items: center;
   gap: 1rem;
-  min-height: 4.25rem;
+  min-height: var(--nav-h);
 }
 
 .brand {
@@ -604,6 +621,56 @@ h1 i {
   color: var(--on-forest);
 }
 
+/* Phones and tablets: install happens on a computer, so offer to send the link there. */
+.phone-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1rem;
+  margin-top: 1.25rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid rgba(195, 222, 211, 0.18);
+  font-size: 1rem;
+  color: var(--on-forest);
+}
+
+.phone-note[hidden] {
+  display: none;
+}
+
+.share-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  padding: 0 1rem;
+  font: inherit;
+  font-size: 1rem;
+  font-weight: 650;
+  color: var(--white);
+  background: transparent;
+  border: 1.5px solid rgba(195, 222, 211, 0.5);
+  border-radius: var(--r-control);
+  cursor: pointer;
+  transition:
+    border-color var(--fast) var(--ease),
+    background-color var(--fast) var(--ease);
+}
+
+.share-btn:hover {
+  border-color: var(--on-forest);
+  background: rgba(195, 222, 211, 0.08);
+}
+
+.share-btn svg {
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
 /* ---- HeroDemo ------------------------------------------------------------------------------ */
 /* Spacing follows 4/8/12/16/24/32px. Radii: workspace 16px, panel 12px, controls 8px. */
 
@@ -752,6 +819,7 @@ h1 i {
 .composer-body {
   display: grid;
   grid-template-areas: 'stack';
+  grid-template-columns: minmax(0, 1fr); /* long one-line text inside never widens the box */
   min-height: 21rem;
   padding: 0.5rem;
 }
@@ -776,6 +844,11 @@ h1 i {
   border: 0;
   font: inherit;
   font-size: 1.0625rem;
+  /* The mirror splits the text into marks and spans; kerning or ligatures across those edges
+     changed its width by a fraction of a pixel and, at some widths, wrapped a word one line later
+     than the text box (the note then hid). Without them both measure the same. */
+  font-kerning: none;
+  font-variant-ligatures: none;
   line-height: 1.6;
   white-space: pre-wrap;
   overflow-wrap: break-word;
@@ -1045,9 +1118,18 @@ h1 i {
   gap: 0 0.75rem;
 }
 
-.fill label {
-  display: block;
+/* The label and its error share one row, so a validation message never makes the form taller
+   (a taller workspace moved the hero headline next to it). */
+.fill-label-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 0.5rem;
   margin: 0.75rem 0 0.25rem;
+}
+
+.fill label {
   font-size: 0.8125rem;
   font-weight: 600;
 }
@@ -1094,7 +1176,6 @@ h1 i {
 }
 
 .field-error {
-  margin-top: 0.25rem;
   font-size: 0.8125rem;
   font-weight: 600;
   color: var(--danger);
@@ -1118,11 +1199,13 @@ h1 i {
   color: var(--muted);
 }
 
+/* One line, so a longer prompt never makes the form taller than the space kept for it. */
 .preview-text {
+  overflow: hidden;
   font-size: 0.875rem;
   line-height: 1.5;
-  white-space: pre-wrap;
-  overflow-wrap: break-word;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
 /* Filled values: slightly heavier with a dotted line, so the sentence still reads as one. */
@@ -1667,6 +1750,98 @@ mark {
   stroke-linecap: round;
 }
 
+/* Template gallery: a title with its category, as in the gallery's own list. */
+.mock-templates ul {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mock-templates li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  min-height: 2.75rem;
+  padding: 0.35rem 0.85rem;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-control);
+}
+
+.tpl-title {
+  min-width: 0;
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.tpl-cat {
+  flex: none;
+  padding: 0.05rem 0.5rem;
+  border-radius: var(--r-chip);
+  background: var(--tint);
+  color: var(--accent-strong);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+/* Secret warning: the prompt line, the extension's own warning text, and the device-only switch. */
+.mock-secret > div {
+  display: grid;
+  gap: 0.6rem;
+}
+
+.secret-line {
+  padding: 0.55rem 0.85rem;
+  border: 1px solid var(--control-border);
+  border-radius: var(--r-control);
+  font-family: var(--mono);
+  font-size: 0.875rem;
+}
+
+.secret-mask {
+  letter-spacing: 0.08em;
+  color: var(--muted);
+}
+
+.secret-warn {
+  padding: 0.6rem 0.85rem;
+  border-left: 3px solid var(--danger);
+  border-radius: var(--r-field);
+  background: var(--panel);
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+
+.secret-switch {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.switch {
+  position: relative;
+  flex: none;
+  width: 2.25rem;
+  height: 1.25rem;
+  border-radius: 999px;
+  background: var(--emerald);
+}
+
+.switch::after {
+  content: '';
+  position: absolute;
+  top: 0.1875rem;
+  right: 0.1875rem;
+  width: 0.875rem;
+  height: 0.875rem;
+  border-radius: 50%;
+  background: var(--white);
+}
+
 /* ---- BanglaPreview ------------------------------------------------------------------------- */
 
 .bangla {
@@ -2009,6 +2184,10 @@ html:not(.js) .seg {
   font-size: 1.125rem;
 }
 
+.faq-a p:not(:last-child) {
+  padding-bottom: 0.75rem;
+}
+
 /* ---- Final CTA and footer ------------------------------------------------------------------ */
 
 .final {
@@ -2204,26 +2383,10 @@ html:not(.js) .seg {
 
 /* ---- Responsive ---------------------------------------------------------------------------- */
 
-@media (max-width: 960px) {
-  .hero-grid,
-  .bangla-grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .popup-mock {
-    justify-self: start;
-  }
-
-  .bento {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  }
-
-  .faq-grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
-@media (max-width: 760px) {
+/* The nav folds its links into the menu button below the width where the brand, every link and
+   the install button fit on one row in both languages (the Bangla page, bn/, is the widest).
+   js/page.js uses the same width to close the menu when the window widens. */
+@media (max-width: 1060px) {
   .nav-row {
     flex-wrap: wrap;
   }
@@ -2280,6 +2443,36 @@ html:not(.js) .seg {
     clip-path: none;
   }
 
+  /* Folded: brand, install button, then the menu button at the far right. */
+  .menu-btn {
+    order: 3;
+  }
+
+  .nav-links {
+    order: 4;
+  }
+}
+
+@media (max-width: 960px) {
+  .hero-grid,
+  .bangla-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .popup-mock {
+    justify-self: start;
+  }
+
+  .bento {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  .faq-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 760px) {
   .flow,
   .trust-list {
     grid-template-columns: minmax(0, 1fr);
@@ -2299,15 +2492,6 @@ html:not(.js) .seg {
   .panel-lg {
     gap: 1.25rem;
   }
-
-  /* Small screens: brand, install button, then the menu button at the far right. */
-  .menu-btn {
-    order: 3;
-  }
-
-  .nav-links {
-    order: 4;
-  }
 }
 
 @media (max-width: 480px) {
@@ -2323,6 +2507,17 @@ html:not(.js) .seg {
   /* Keeps brand, install button and menu button on one row; the hero button keeps its icon. */
   .nav-cta .btn-icon {
     display: none;
+  }
+
+  /* The Bangla page's install label is longer: on phones the nav button shows "যোগ করুন" and
+     keeps "Chrome-এ যোগ করুন" as its name for screen readers. */
+  .nav-cta .cta-where {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 
   .brand span {

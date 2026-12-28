@@ -2,6 +2,14 @@
 
 All notable changes to Prompt Vault. Versions follow [Semantic Versioning](https://semver.org).
 
+## Unreleased
+
+### Changed
+
+- The store page's website link (the manifest's `homepage_url`) now opens the product site,
+  https://sourabhossain.github.io/prompt-vault/, instead of the GitHub repository. The About
+  page still links to the repository for the privacy policy and issues.
+
 ## 1.3.0 (2026-12-24)
 
 A feature update: fill-in fields for workflow steps and for Copy in the toolbar popup and side

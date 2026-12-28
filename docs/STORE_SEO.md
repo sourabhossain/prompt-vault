@@ -101,6 +101,11 @@ with Google's official "Available in the Chrome Web Store" badge below it.
   itself: no third-party requests, no cookies, no analytics.
 - Search basics: title, description, canonical URL, Open Graph image (`img/og.png`), a
   `SoftwareApplication` JSON-LD block with no ratings, `robots.txt` and `sitemap.xml`.
+- A Bangla copy of the page at `/bn/` (`site/bn/index.html`) with its own title, description,
+  canonical URL and Open Graph image (`img/og-bn.png`). Both pages have `hreflang` links (en, bn,
+  x-default) and a nav link to the other language, and `sitemap.xml` lists both. The scripts pick
+  their text by the page's `lang`. Keep the two pages in step when either changes. Its Bangla is
+  pending native review (HV-18).
 - Product previews are built in HTML from the extension's own UI strings and the sample prompts
   used for the store captures. The first version of the site is kept in
   `release/superseded/site-v1/`.
@@ -114,8 +119,9 @@ with Google's official "Available in the Chrome Web Store" badge below it.
 The store listing is live at https://chromewebstore.google.com/detail/prompt-vault/kpimmhpdfgmfmjbnidbnappdnnmjlddf. The site's install buttons, its JSON-LD `installUrl`
 and the README link point there.
 
-After the site is live, consider pointing the manifest's `homepage_url` at it, and add the site
-to Google Search Console to submit the sitemap.
+The manifest's `homepage_url` points at the site from the release after 1.3.0 (see
+`CHANGELOG.md`, Unreleased). Adding the site to Google Search Console to submit the sitemap is
+still to do.
 
 ## What to measure
 

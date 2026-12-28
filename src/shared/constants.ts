@@ -102,7 +102,8 @@ export const RATE_PROMPT_AFTER_INSERTS = 20;
  */
 export const UNINSTALL_SURVEY_URL = '';
 
-/** Public source repository (manifest homepage_url, About page). */
+/** Public source repository (About page: privacy policy and issues). The manifest's homepage_url
+ * points at the product site instead. */
 export const HOMEPAGE_URL = 'https://github.com/sourabhossain/prompt-vault';
 
 /**

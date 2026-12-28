@@ -96,6 +96,83 @@ interface (raw `{{name}}` in list rows, category on its own line, a sync dot in 
 header). They were regenerated from the current build with `scripts/store-assets.mjs`; the
 old files are kept in `release/superseded/store-assets-2026-12-07/`.
 
+### Landing site review (2026-12-28)
+
+An outside review of the live site (no defects that break the page) asked for clearer
+messaging and some polish. Changes in `site/`, plus the manifest's `homepage_url`:
+
+- The hero says "AI prompts" and "Chrome on desktop", and "Open source". No AI product names
+  and no user or rating counts.
+- The FAQ explains Chrome's "read and change data on all websites" warning. The "Do I need an
+  account?" question is gone; the privacy section still says it.
+- Two new feature panels: the 68 templates (43 English, 25 Bangla, counted from
+  `src/shared/templates.ts`) and the secret warning, using the extension's own warning text.
+- The nav link to the Bangla section reads "Bangla support". A separate `/bn/` page was not
+  part of this pass; it followed the same day (below).
+- Phones and tablets (touch only) see "On a phone? Prompt Vault installs in Chrome on a
+  computer" and a button that opens the share sheet, or copies the site address.
+- In-page links stopped 11 px early and showed a strip of the hero under the nav. The offset now
+  follows the nav height.
+- Bold text from 13 to 16 px drew the dot of i onto the stem at 1x on Linux ("Pollte"). The site
+  now uses `text-rendering: geometricPrecision` instead of `optimizeLegibility`; checked in
+  zoomed headless screenshots at 13, 14 and 15 px.
+- The demo: a validation error made the workspace 17 px taller and moved the headline 8 to 9 px.
+  The error now sits on the label's row. The sample prompt is longer and the preview is one line,
+  so the finished result leaves about 187 px of the box empty instead of about 245 px. While
+  making this change the one-line preview widened the page by 235 px; fixed (the box's grid
+  column is `minmax(0, 1fr)`) and covered by a check. The longer prompt also showed that the
+  marks drawn behind the text box could wrap one line later than the box (at 390 px after a long
+  draft, so "Prompt inserted" was hidden): kerning across the marks' edges changed the width by
+  a fraction of a pixel. Kerning and ligatures are now off in both; 24 width and text
+  combinations measured the same, and the long-draft check now compares their heights.
+- Screen readers now hear the new count when the list is filtered ("1 prompt.", "No matching
+  prompts.").
+- `site/img/og.png` no longer shows "1.2"; the chip was painted out of the same image (old file
+  in `release/superseded/site-og-2026-12-17/`).
+- `homepage_url` now points at the site. It reaches users only with the next store release.
+
+Checks: `npm run test:site` (new checks for each item above), and axe (WCAG A/AA tags) on the
+site in light and dark, desktop and touch phone, at load and with the form error and FAQ answers
+open: no violations. Automated axe only, not a full WCAG audit. Not checked: real phones,
+Firefox, Safari, real screen readers.
+
+### Landing site follow-up (2026-12-28)
+
+The items the review pass left open:
+
+- **Bangla page.** `site/bn/index.html` is the whole page in Bangla, with its own title,
+  description, canonical address, `og:image` (`img/og-bn.png`) and `og:locale`. Both pages carry
+  `hreflang` links for en, bn and x-default, `sitemap.xml` lists both, and each nav has a link to
+  the other language (marked with `lang` and `hreflang`). The demo plays the Bangla starter
+  prompt (`//uttor`) and speaks Bangla: counts in Bangla digits, "কোনো প্রম্পট মেলেনি।",
+  "নাম লিখুন।", "প্রম্পট বসানো হয়েছে". `js/demo.js` and `js/page.js` pick their text by the
+  page's `lang`; there is one copy of each script. Wording follows the extension's Bangla
+  strings and the Bangla store description. AI-written, not reviewed by a native speaker
+  (HV-18).
+- **Bangla headings.** The Bangla heading rule now covers `h1` and the closing `h2` too (natural
+  width and letter spacing, taller lines), in the same single rule.
+- **Nav squeeze (found while testing the Bangla page, also present before on the English
+  page).** Between 761 and about 900 px the links did not fit: "Prompt Vault" and "Bangla
+  support" wrapped onto two lines. With the language link and the longer Bangla labels it got
+  worse, and at 375 to 415 px the Bangla install button pushed the menu button onto a second
+  row. The links now fold into the menu below 1061 px (the narrowest width where the Bangla nav
+  fits on one row, about 1010 px, plus margin), in one media query; `js/page.js` uses the same
+  width. On phones the Bangla nav button shows "যোগ করুন" and keeps "Chrome-এ যোগ করুন" as its
+  accessible name.
+- **Social images rebuilt.** `release/social/v8/` renders both images from HTML instead of
+  painting over the old one: `img/og.png` (English, no version chip) and the new `img/og-bn.png`
+  (Bangla, with a real capture of the extension's Bangla form from `dist/`). The patched image
+  is in `release/superseded/site-og-2026-12-28-patched/`. How they look in real social previews
+  can only be checked after deploy (HV-17).
+- **`homepage_url`.** Unchanged: it is in the manifest and reaches users with the next store
+  release; the store listing's own Homepage URL field is set in the developer dashboard (HV-17).
+
+Checks: `npm run test:site` section 12 (Bangla page head and links, assets and fonts, guided
+and manual demo in Bangla, no untranslated English, nav at 12 widths on both pages, reloads,
+theme label and share link) and a headless Firefox 161 run over WebDriver BiDi with a temporary
+profile (both pages at 5 widths, demo by keyboard, CSP, console). Not checked: real phones,
+Safari, real screen readers, live social previews (HV-14 to HV-17).
+
 ## Security audit (2026-12-17)
 
 Details, evidence and the test matrix: `docs/audit/SECURITY_AUDIT_2026-12-17.md`.
