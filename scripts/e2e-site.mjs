@@ -1540,6 +1540,49 @@ async function main() {
     JSON.stringify(navs.filter((n) => n.page === 'bn').map((n) => [n.width, n.cta, n.name])),
   );
 
+  // The walkthrough's end (Try it yourself and Replay appear, longer in Bangla) and the script's
+  // start never move the page: the bar under the demo keeps its height and the list its place.
+  const still = [];
+  for (const [url, width, height] of [
+    [HTTP, 1366, 800],
+    [HTTP, 1024, 800],
+    [HTTP, 390, 844],
+    [BN, 1366, 800],
+    [BN, 1024, 800],
+    [BN, 390, 844],
+  ]) {
+    await freshTab({ width, height });
+    await b.send('Page.navigate', { url }, sid);
+    await b.waitEval(sid, `document.readyState === 'complete'`);
+    const at = `JSON.stringify({ how: Math.round(document.getElementById('how').getBoundingClientRect().top + scrollY), h1: Math.round(document.getElementById('hero-title').getBoundingClientRect().top + scrollY), bar: Math.round(document.querySelector('.demo-bar').getBoundingClientRect().height), list: Math.round(document.getElementById('demo-picker').getBoundingClientRect().top + scrollY), end: !document.getElementById('demo-try').hidden })`;
+    await sleep(150);
+    const start = JSON.parse(await evaluate(at));
+    if (width < 600)
+      await evaluate(`document.getElementById('demo').scrollIntoView({ block: 'center' }), true`);
+    await sleep(9500);
+    const end = JSON.parse(await evaluate(at));
+    still.push({ page: url === BN ? 'bn' : 'en', width, start, end });
+  }
+  check(
+    'both pages at 1366, 1024 and 390px: from the first frame to the end of the walkthrough the headline, the next section and the bar under the demo stay put',
+    still.every(
+      (x) =>
+        x.end.end &&
+        x.start.how === x.end.how &&
+        x.start.h1 === x.end.h1 &&
+        x.start.bar === x.end.bar,
+    ),
+    JSON.stringify(
+      still.filter(
+        (x) =>
+          !x.end.end ||
+          x.start.how !== x.end.how ||
+          x.start.h1 !== x.end.h1 ||
+          x.start.bar !== x.end.bar,
+      ),
+    ),
+  );
+
   // Reloads on the Bangla page stay at the top, as on the English page.
   await freshTab();
   await navigate(BN, 1500);

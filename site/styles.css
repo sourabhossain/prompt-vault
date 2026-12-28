@@ -697,6 +697,7 @@ h1 i {
   display: inline-flex;
   align-items: center;
   gap: 0.5rem;
+  min-height: 1.75rem; /* a step's label line: steps keep their height as the current one moves */
 }
 
 .step-mark {
@@ -956,7 +957,9 @@ h1 i {
   align-self: start;
   justify-self: start;
   width: min(30rem, 100% - 1rem);
-  margin: var(--panel-top, 2.75rem) 0 0 0.5rem;
+  /* js/demo.js sets --panel-top under the trigger's line; the fallback is the same value for the
+     first line (mark top 10px + height 31px + 8px), so the open list does not move when it starts. */
+  margin: var(--panel-top, 3.0625rem) 0 0 0.5rem;
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: var(--r-panel);
@@ -1354,11 +1357,14 @@ h1 i {
 
 /* ---- Below the workspace: what this is, and the playback controls ---- */
 
+/* The caption and the buttons share a row. The caption takes the room the buttons leave and
+   wraps inside it (two lines fit the buttons' height), so the bar keeps its height when the
+   buttons change: Pause while playing, then Try it yourself and Replay, longer in Bangla. When
+   the buttons wrapped instead, the bar grew 34 px at the end and moved the page. */
 .demo-bar {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  justify-content: space-between;
   gap: 0.75rem 1rem;
   min-height: 2.75rem;
   margin-top: 0.75rem;
@@ -1366,16 +1372,20 @@ h1 i {
 
 .demo-caption {
   font-size: 0.875rem;
+  line-height: 1.5; /* two lines (42 px) stay inside the buttons' 44 px */
   color: var(--on-forest);
+  text-wrap: balance;
 }
 
 .demo-controls {
   display: flex;
   flex-wrap: wrap;
+  justify-content: flex-end;
   gap: 0.5rem;
 }
 
 .demo-confirm {
+  grid-column: 1 / -1;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -2558,8 +2568,14 @@ html:not(.js) .seg {
     grid-template-columns: minmax(0, 1fr);
   }
 
+  /* Phones: the caption on its own row above the buttons in every state, so the bar's height
+     never depends on which buttons show. */
   .demo-bar {
-    align-items: flex-start;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .demo-controls {
+    justify-content: flex-start;
   }
 }
 
