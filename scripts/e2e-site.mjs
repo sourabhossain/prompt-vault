@@ -380,7 +380,8 @@ async function main() {
   const once = await evaluate(`document.getElementById('demo-input').value`);
   check(
     'Replay clicked repeatedly runs one playback, not several',
-    once === 'Write a friendly email reply to Rahim. Keep it clear and concise.',
+    once ===
+      'Write a friendly email reply to Rahim.\nThank them for their message, answer each of their questions, and keep it under 120 words.',
     `"${once}"`,
   );
 
@@ -540,7 +541,8 @@ async function main() {
   );
 
   // --- 9. Demo: guided playback controls and the hand-over to the visitor ------------------
-  const FINAL = 'Write a friendly email reply to Rahim. Keep it clear and concise.';
+  const FINAL =
+    'Write a friendly email reply to Rahim.\nThank them for their message, answer each of their questions, and keep it under 120 words.';
   const demo = `JSON.stringify({ v: document.getElementById('demo-input').value,
     play: document.getElementById('demo-play').textContent.trim(),
     state: document.getElementById('demo-state').textContent,
@@ -785,7 +787,8 @@ async function main() {
   );
   await enter(); // Insert prompt
   const k6 = await D();
-  const want = 'Hi Write a friendly email reply to রহিম. Keep it clear and concise. bye';
+  const want =
+    'Hi Write a friendly email reply to রহিম.\nThank them for their message, answer each of their questions, and keep it under 120 words. bye';
   check(
     'keyboard: //rep finds the prompt and marks why it matched; Enter customizes',
     k1.n === 1 &&
@@ -956,12 +959,13 @@ async function main() {
       const note = R(noteEl);
       return { insSeen: ins.top >= box.top && ins.bottom <= box.bottom, noteBelow: note.top >= ins.bottom - 1,
         noteSeen: getComputedStyle(noteEl).visibility === 'visible' && note.bottom <= box.bottom + 1,
-        scrolled: document.getElementById('demo-input').scrollTop };
+        scrolled: document.getElementById('demo-input').scrollTop,
+        sameWrap: document.getElementById('demo-mirror').scrollHeight === document.getElementById('demo-input').scrollHeight };
     })())`),
   );
   check(
-    'a long draft: the box scrolls to the inserted prompt and the note sits under it, on no text',
-    long.insSeen && long.noteBelow && long.noteSeen && long.scrolled > 0,
+    'a long draft: the box scrolls to the inserted prompt and the note sits under it, on no text; the marks wrap exactly like the text',
+    long.insSeen && long.noteBelow && long.noteSeen && long.scrolled > 0 && long.sameWrap,
     JSON.stringify(long),
   );
 
@@ -1162,6 +1166,170 @@ async function main() {
     await evaluate(`localStorage.removeItem('pv-theme'), true`); // the next width starts in Auto
   }
   await evaluate(`localStorage.removeItem('pv-theme'), true`);
+
+  // --- 11. Landing review (2026-12-28) -----------------------------------------------------
+  // In-page links stop each section right under the sticky nav: no strip of the section above.
+  await freshTab();
+  await navigate(HTTP, 1500);
+  const stops = [];
+  for (const id of ['how', 'bangla', 'faq']) {
+    await evaluate(`scrollTo(0, 0), true`);
+    await sleep(200);
+    await evaluate(`document.querySelector('.nav-links a[href="#${id}"]').click(), true`);
+    await sleep(1400);
+    stops.push(
+      JSON.parse(
+        await evaluate(
+          `JSON.stringify({ id: '${id}', gap: Math.round(document.getElementById('${id}').getBoundingClientRect().top - document.getElementById('nav').getBoundingClientRect().bottom) })`,
+        ),
+      ),
+    );
+  }
+  check(
+    'nav links stop each section right under the nav, with no strip of the section above',
+    stops.every((x) => x.gap >= 0 && x.gap <= 1),
+    JSON.stringify(stops),
+  );
+
+  // The words the review asked for, and nothing it asked to leave out.
+  const copy = JSON.parse(
+    await evaluate(`JSON.stringify({
+      lede: document.querySelector('.lede').textContent.replace(/\\s+/g, ' '),
+      trust: document.querySelector('.trust').textContent.replace(/\\s+/g, ' '),
+      nav: document.querySelector('.nav-links a[href="#bangla"]').textContent.trim(),
+      faq: [...document.querySelectorAll('.faq summary')].map((x) => x.textContent.trim()),
+      features: [...document.querySelectorAll('.bento h3')].map((x) => x.textContent.trim()),
+      templates: document.querySelector('.mock-templates')?.closest('.panel')?.textContent ?? '',
+      names: /ChatGPT|Claude|Gemini|Copilot/.test(document.body.textContent),
+      counts: /\\b\\d+\\s+(users|ratings|reviews)\\b/i.test(document.body.textContent) })`),
+  );
+  check(
+    'copy: AI prompts and Chrome on desktop in the hero, "Bangla support" in the nav, templates and the secret warning in the features, the permission in the FAQ; no account question, AI product names or user counts',
+    /AI prompts/.test(copy.lede) &&
+      /Chrome on desktop/.test(copy.trust) &&
+      /Open source/.test(copy.trust) &&
+      copy.nav === 'Bangla support' &&
+      copy.features.length === 5 &&
+      /68 ready-made prompts in English and Bangla/.test(copy.templates) &&
+      copy.features.some((x) => /secrets/i.test(x)) &&
+      copy.faq.some((x) => /read and change data on all websites/.test(x)) &&
+      !copy.faq.some((x) => /account/i.test(x)) &&
+      !copy.names &&
+      !copy.counts,
+    JSON.stringify({ ...copy, templates: copy.templates.slice(0, 60) }),
+  );
+
+  // Small bold text is drawn without hinting, so the dot of i stays off the stem at 1x.
+  const rendering = JSON.parse(
+    await evaluate(
+      `JSON.stringify(['.opt-title', '.composer-title', '#demo-input', '#demo-play', '.tpl-title'].map((x) => getComputedStyle(document.querySelector(x)).textRendering))`,
+    ),
+  );
+  check(
+    'text, buttons and the demo box use geometricPrecision rendering (no "Pollte" at 1x)',
+    rendering.every((x) => x === 'geometricprecision'),
+    rendering.join(),
+  );
+
+  // Screen readers hear the new count when the visitor filters the list.
+  await freshTab();
+  await navigate(HTTP, 800);
+  await evaluate(`document.querySelector('[data-try-demo]').click(), true`);
+  await sleep(700);
+  await b.typeText(sid, '//');
+  await sleep(500);
+  const said1 = await evaluate(`document.getElementById('demo-status').textContent`);
+  await b.typeText(sid, 'rep');
+  await sleep(800);
+  const said2 = await evaluate(`document.getElementById('demo-status').textContent`);
+  await b.typeText(sid, 'zz');
+  await sleep(800);
+  const said3 = await evaluate(`document.getElementById('demo-status').textContent`);
+  check(
+    'filtering announces the new count, in the singular for one, and "No matching prompts" for none',
+    /^3 prompts\./.test(said1) && said2 === '1 prompt.' && said3 === 'No matching prompts.',
+    JSON.stringify([said1, said2, said3]),
+  );
+
+  // The headline next to the demo never moves: result, list, form, validation error, insert.
+  for (const width of [1366, 1024]) {
+    await freshTab({ width, height: 800 });
+    await navigate(HTTP, 9500); // the walkthrough has finished
+    // The headline's page position, or -1 when the page is wider than the window.
+    const top = `document.documentElement.scrollWidth > document.documentElement.clientWidth ? -1 : Math.round(document.getElementById('hero-title').getBoundingClientRect().top + scrollY)`;
+    const tops = [await evaluate(top)];
+    await evaluate(`document.querySelector('[data-try-demo]').click(), true`);
+    await sleep(700);
+    await b.typeText(sid, '//rep');
+    await sleep(400);
+    tops.push(await evaluate(top));
+    await enter(); // Customize
+    await sleep(400);
+    tops.push(await evaluate(top));
+    await enter(); // Insert with an empty Name: the error shows
+    await sleep(300);
+    const err = JSON.parse(
+      await evaluate(
+        `JSON.stringify({ shown: !!document.querySelector('.field-error:not([hidden])'), text: document.querySelector('.field-error:not([hidden])')?.textContent, rows: [...document.querySelectorAll('.fill-label-row')].map((r) => Math.round(r.getBoundingClientRect().height)) })`,
+      ),
+    );
+    tops.push(await evaluate(top));
+    await b.typeText(sid, 'Ana');
+    await enter(); // Insert
+    await sleep(500);
+    tops.push(await evaluate(top));
+    const end = JSON.parse(
+      await evaluate(
+        `JSON.stringify({ v: document.getElementById('demo-input').value, note: !document.getElementById('demo-inserted').hidden })`,
+      ),
+    );
+    check(
+      `at ${width}px the hero headline stays put through the demo, including the validation error, and the page never gets wider than the window`,
+      new Set(tops).size === 1 &&
+        tops[0] > 0 &&
+        err.shown &&
+        err.text === 'Enter a name.' &&
+        new Set(err.rows).size === 1 &&
+        end.note &&
+        end.v.startsWith('Write a friendly email reply to Ana.'),
+      `tops ${tops.join(',')}, error ${JSON.stringify(err)}`,
+    );
+  }
+
+  // Phones: the hero says where it installs and offers to send the link to a computer.
+  await freshTab();
+  await navigate(HTTP, 1000);
+  const deskNote = await evaluate(`document.getElementById('phone-note').hidden`);
+  await freshTab({ width: 390, height: 844 });
+  await b.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 }, sid);
+  await b.send('Browser.grantPermissions', {
+    origin: HTTP.replace(/\/$/, ''),
+    permissions: ['clipboardReadWrite', 'clipboardSanitizedWrite'],
+  });
+  await navigate(HTTP, 1200);
+  const phone = JSON.parse(
+    await evaluate(
+      `JSON.stringify({ media: matchMedia('(hover: none) and (pointer: coarse)').matches, hidden: document.getElementById('phone-note').hidden, share: typeof navigator.share })`,
+    ),
+  );
+  await clickAt('#share-link', { scroll: true });
+  await sleep(400);
+  const shared = JSON.parse(
+    await evaluate(
+      `(async () => JSON.stringify({ label: document.querySelector('#share-link .share-label').textContent, said: document.getElementById('share-status').textContent, clip: await navigator.clipboard.readText().catch((e) => 'error: ' + e.name) }))()`,
+    ),
+  );
+  check(
+    'phones: the hero offers to send the link to a computer and copies the site address; desktops do not see it',
+    deskNote === true &&
+      phone.media &&
+      !phone.hidden &&
+      (phone.share === 'function' ||
+        (shared.label === 'Link copied' &&
+          shared.clip === 'https://sourabhossain.github.io/prompt-vault/' &&
+          /Link copied/.test(shared.said))),
+    JSON.stringify({ deskNote, phone, shared }),
+  );
 }
 
 try {

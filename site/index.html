@@ -25,7 +25,7 @@
     <meta property="og:title" content="Prompt Vault: AI Prompt Manager and Templates for Chrome" />
     <meta
       property="og:description"
-      content="Save once. Type // to find and insert your prompts. Free, no account, English and Bangla."
+      content="Save your AI prompts once. Type // in any text box to find and insert them. Free and open source, in English and Bangla."
     />
     <meta property="og:url" content="https://sourabhossain.github.io/prompt-vault/" />
     <meta property="og:image" content="https://sourabhossain.github.io/prompt-vault/img/og.png" />
@@ -85,7 +85,7 @@
         <nav class="nav-links" id="nav-links" aria-label="Main">
           <ul>
             <li><a href="#how">How it works</a></li>
-            <li><a href="#bangla" lang="bn">বাংলা</a></li>
+            <li><a href="#bangla">Bangla support</a></li>
             <li><a href="#faq">FAQ</a></li>
             <li>
               <a class="gh-link" href="https://github.com/sourabhossain/prompt-vault"
@@ -160,7 +160,9 @@
               Your best prompts,<br />
               right where you <span class="nowrap">write <i aria-hidden="true">//</i></span>
             </h1>
-            <p class="lede">Save once. Type <kbd>//</kbd> to find and insert your prompts.</p>
+            <p class="lede">
+              Save your AI prompts once. Type <kbd>//</kbd> in any text box to find and insert them.
+            </p>
             <div class="actions">
               <a
                 class="btn btn-mint"
@@ -179,7 +181,29 @@
               >
               <a class="btn btn-line" href="#demo" data-try-demo>Try it yourself</a>
             </div>
-            <p class="trust">Free · No account · English + <span lang="bn">বাংলা</span></p>
+            <p class="trust">
+              Free for Chrome on desktop · Open source ·
+              <span class="nowrap">English + <span lang="bn">বাংলা</span></span>
+            </p>
+            <!-- Phones and tablets cannot install Chrome extensions. Shown there by js/page.js. -->
+            <p class="phone-note" id="phone-note" hidden>
+              <span>On a phone? Prompt Vault installs in Chrome on a computer.</span>
+              <button class="share-btn" type="button" id="share-link">
+                <svg
+                  viewBox="0 0 24 24"
+                  width="18"
+                  height="18"
+                  aria-hidden="true"
+                  focusable="false"
+                >
+                  <path
+                    d="M12 15V3.5M7.5 8 12 3.5 16.5 8M5 12.5V19a1.5 1.5 0 0 0 1.5 1.5h11A1.5 1.5 0 0 0 19 19v-6.5"
+                  />
+                </svg>
+                <span class="share-label">Send yourself the link</span>
+              </button>
+              <span class="sr-only" id="share-status" role="status" aria-live="polite"></span>
+            </p>
           </div>
 
           <!-- ===== HeroDemo: a small copy of the in-page flow (js/demo.js) =====
@@ -284,8 +308,8 @@
                         <span class="opt-title">Polite email reply</span>
                         <kbd>//reply</kbd>
                         <span class="opt-snippet"
-                          >Write a {{tone}} email reply to {{name}}. Keep it clear and
-                          concise.</span
+                          >Write a {{tone}} email reply to {{name}}. Thank them for their message,
+                          answer each of their questions, and keep it under 120 words.</span
                         >
                       </li>
                       <li role="option" id="demo-opt-1" aria-selected="false">
@@ -368,7 +392,7 @@
                 >
               </div>
               <h3>Save once.</h3>
-              <p>Add a prompt to your library, or save selected text from any page.</p>
+              <p>Add your AI prompts and reply templates, or save selected text from any page.</p>
             </li>
             <li>
               <div class="frag" aria-hidden="true">
@@ -459,6 +483,61 @@
                   <span class="mock-input">Rahim</span>
                   <span class="mock-label">Tone</span>
                   <span class="mock-input mock-select">friendly</span>
+                </div>
+              </div>
+            </article>
+
+            <article class="panel">
+              <div class="panel-text">
+                <h3>Start from a template.</h3>
+                <p>
+                  68 ready-made prompts in English and Bangla, for writing, coding, research and
+                  more.
+                </p>
+              </div>
+              <div
+                class="mock mock-templates"
+                role="img"
+                aria-label="Three templates from the gallery: Code review, Summarize an article, and a Bangla translation template, each with its category"
+              >
+                <ul aria-hidden="true">
+                  <li>
+                    <span class="tpl-title">Code review</span><span class="tpl-cat">Coding</span>
+                  </li>
+                  <li>
+                    <span class="tpl-title">Summarize an article</span
+                    ><span class="tpl-cat">Research</span>
+                  </li>
+                  <li lang="bn">
+                    <span class="tpl-title">বাংলা থেকে ইংরেজি অনুবাদ</span
+                    ><span class="tpl-cat">লেখালেখি</span>
+                  </li>
+                </ul>
+              </div>
+            </article>
+
+            <article class="panel">
+              <div class="panel-text">
+                <h3>Warns about secrets.</h3>
+                <p>
+                  Before you save, it checks for card numbers, API keys and passwords, and suggests
+                  keeping that prompt on this device only.
+                </p>
+              </div>
+              <div
+                class="mock mock-secret"
+                role="img"
+                aria-label="A warning under a prompt that contains a password: Prompt Vault suggests removing it or turning on Keep on this device only"
+              >
+                <div aria-hidden="true">
+                  <p class="secret-line">password = <span class="secret-mask">••••••••••</span></p>
+                  <p class="secret-warn">
+                    This looks like it contains a password. Prompts sync through your Google
+                    account, so remove it or turn on “Keep on this device only”.
+                  </p>
+                  <p class="secret-switch">
+                    <span class="switch" aria-hidden="true"></span>Keep on this device only
+                  </p>
                 </div>
               </div>
             </article>
@@ -622,9 +701,19 @@
               </div>
             </details>
             <details>
-              <summary>Do I need an account?</summary>
+              <summary>Why does Chrome say it can read and change data on all websites?</summary>
               <div class="faq-a">
-                <p>No. Your prompts are kept in Chrome's extension storage.</p>
+                <p>
+                  Chrome shows that warning for any extension that works on every site. Prompt Vault
+                  needs it so that typing <kbd>//</kbd> opens your prompts in whatever text box you
+                  are in.
+                </p>
+                <p>
+                  It reacts only to the trigger you type and inserts only the prompt you pick. It
+                  stays off in password and one-time-code fields, never sends page content anywhere,
+                  and has no servers or analytics. You can pause it on any site, and the source code
+                  is public.
+                </p>
               </div>
             </details>
             <details>

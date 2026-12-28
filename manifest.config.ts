@@ -11,7 +11,8 @@ export default defineManifest((env) => ({
   description: '__MSG_extDescription__',
   default_locale: 'en',
   version: pkg.version,
-  homepage_url: 'https://github.com/sourabhossain/prompt-vault',
+  // The store page's link to the product site. The source repository stays in HOMEPAGE_URL.
+  homepage_url: 'https://sourabhossain.github.io/prompt-vault/',
   // sidePanel.open() and the Popover API used by the in-page UI need Chrome 116+.
   minimum_chrome_version: '116',
 

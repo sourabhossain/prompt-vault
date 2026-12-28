@@ -135,6 +135,55 @@
     });
   }
 
+  // ---- Phones and tablets: send the link to a computer -------------------------------------
+  // Chrome extensions install only on a computer. On a touch-only device the hero says so and
+  // offers the system share sheet, or copies the link where sharing is not available. Nothing is
+  // sent by the page itself.
+  const phoneNote = document.getElementById('phone-note');
+  const shareBtn = document.getElementById('share-link');
+  const shareStatus = document.getElementById('share-status');
+  const touchOnly = window.matchMedia('(hover: none) and (pointer: coarse)');
+  const canShare = typeof navigator.share === 'function';
+  const canCopy = !!navigator.clipboard && window.isSecureContext;
+  if (phoneNote && shareBtn && shareStatus && (canShare || canCopy)) {
+    const canonical = document.querySelector('link[rel="canonical"]');
+    const url = canonical ? canonical.href : location.href.split('#')[0];
+    const label = shareBtn.querySelector('.share-label');
+    const idle = label.textContent;
+    let resetTimer = 0;
+    const say = (text) => {
+      shareStatus.textContent = '';
+      window.setTimeout(() => (shareStatus.textContent = text), 40);
+    };
+    const showNote = () => (phoneNote.hidden = !touchOnly.matches);
+    showNote();
+    touchOnly.addEventListener('change', showNote);
+    shareBtn.addEventListener('click', async () => {
+      if (canShare) {
+        try {
+          await navigator.share({
+            title: 'Prompt Vault',
+            text: 'Save your AI prompts and type // to insert them. Install it in Chrome on a computer.',
+            url,
+          });
+          return;
+        } catch (err) {
+          if (err && err.name === 'AbortError') return; // the visitor closed the share sheet
+        }
+      }
+      try {
+        await navigator.clipboard.writeText(url);
+        label.textContent = 'Link copied';
+        say('Link copied. Open it on your computer.');
+      } catch {
+        label.textContent = url.replace(/^https:\/\//, '');
+        say(`Copy this link: ${url}`);
+      }
+      window.clearTimeout(resetTimer);
+      resetTimer = window.setTimeout(() => (label.textContent = idle), 4000);
+    });
+  }
+
   // ---- Colour theme: Auto by the hour, or the visitor's own choice ---------------------------
   // js/boot.js already set the theme before the first paint; this runs the controls. A choice of
   // Light or Dark is kept in localStorage on this site only. Auto keeps nothing.

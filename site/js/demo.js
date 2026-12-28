@@ -11,7 +11,7 @@
     {
       title: 'Polite email reply',
       shortcut: 'reply',
-      body: 'Write a {{tone:friendly|formal|warm}} email reply to {{name}}. Keep it clear and concise.',
+      body: 'Write a {{tone:friendly|formal|warm}} email reply to {{name}}.\nThank them for their message, answer each of their questions, and keep it under 120 words.',
       order: ['name', 'tone'],
       hints: { name: 'e.g. Rahim' },
     },
@@ -73,13 +73,19 @@
   let range = { start: 0, end: 2 }; // the typed //query that an insert replaces
   let current = null; // the prompt being customized
   let lastInsert = null; // { start, end, text, fills: [[start, end]], at }: cleared by any edit
+  let shownCount = -1; // how many results the last announcement reported
+  let sayTimer = 0;
 
   // ---- Small helpers -----------------------------------------------------------------------
 
-  function announce(text) {
+  /** Live-region message. A newer message replaces one not yet spoken (typing a query fast). */
+  function announce(text, delay = 40) {
+    window.clearTimeout(sayTimer);
     el.status.textContent = '';
-    window.setTimeout(() => (el.status.textContent = text), 40);
+    sayTimer = window.setTimeout(() => (el.status.textContent = text), delay);
   }
+
+  const promptCount = (n) => (n === 1 ? '1 prompt' : `${n} prompts`);
 
   function node(tag, cls, text) {
     const n = document.createElement(tag);
@@ -241,7 +247,16 @@
   function revealInsert() {
     const ins = mirror.querySelector('.ins');
     if (!ins) return;
-    const bottom = ins.offsetTop + ins.offsetHeight + el.note.offsetHeight + 16;
+    // The note goes under the last line (placeNote measures the end marker, which can sit a few
+    // pixels lower than the prompt's own box). When that line is the prompt's last line, keep
+    // room under the marker, or the note is hidden as off screen.
+    const end = mirror.lastElementChild;
+    const insBottom = ins.offsetTop + ins.offsetHeight;
+    const lineBottom =
+      end && end.offsetTop < insBottom
+        ? Math.max(insBottom, end.offsetTop + end.offsetHeight)
+        : insBottom;
+    const bottom = lineBottom + el.note.offsetHeight + 16;
     if (bottom > input.scrollTop + input.clientHeight) {
       input.scrollTop = bottom - input.clientHeight;
       mirror.scrollTop = input.scrollTop;
@@ -345,9 +360,13 @@
     picker.hidden = false;
     renderList();
     setPhase('searching');
+    const n = matches.length;
     if (!wasOpen && S.mode === 'manual')
-      announce(`${matches.length} prompts. Use the arrow keys, then Enter.`);
-    else if (matches.length === 0 && wasOpen) announce('No matching prompts.');
+      announce(`${promptCount(n)}. Use the arrow keys, then Enter.`);
+    // Filtering: say the new count once typing pauses, only when it changed.
+    else if (wasOpen && n !== shownCount && (n === 0 || S.mode === 'manual'))
+      announce(n === 0 ? 'No matching prompts.' : `${promptCount(n)}.`, 300);
+    if (wasOpen || S.mode === 'manual') shownCount = n;
   }
 
   function closePicker() {
@@ -418,7 +437,9 @@
       const err = node('p', 'field-error');
       err.id = `${id}-error`;
       err.hidden = true;
-      cell.append(l, control, err);
+      const labelRow = node('div', 'fill-label-row');
+      labelRow.append(l, err);
+      cell.append(labelRow, control);
       grid.append(cell);
     });
     const preview = node('div', 'preview');
@@ -483,7 +504,7 @@
     const missing = [...form.querySelectorAll('input[required]')].filter((c) => !c.value.trim());
     for (const c of form.querySelectorAll('input[required]')) {
       const what = c.name === 'name' ? 'a name' : label(c.name);
-      setError(c, missing.includes(c) ? `Enter ${what} to insert the prompt.` : '');
+      setError(c, missing.includes(c) ? `Enter ${what}.` : '');
     }
     if (missing.length) {
       missing[0].focus();

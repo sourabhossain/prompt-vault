@@ -114,8 +114,9 @@ with Google's official "Available in the Chrome Web Store" badge below it.
 The store listing is live at https://chromewebstore.google.com/detail/prompt-vault/kpimmhpdfgmfmjbnidbnappdnnmjlddf. The site's install buttons, its JSON-LD `installUrl`
 and the README link point there.
 
-After the site is live, consider pointing the manifest's `homepage_url` at it, and add the site
-to Google Search Console to submit the sitemap.
+The manifest's `homepage_url` points at the site from the release after 1.3.0 (see
+`CHANGELOG.md`, Unreleased). Adding the site to Google Search Console to submit the sitemap is
+still to do.
 
 ## What to measure
 
