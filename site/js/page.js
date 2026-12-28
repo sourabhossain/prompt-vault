@@ -17,6 +17,26 @@
   // natively (hash, focus start point, history); this only turns smoothing on for that scroll.
   const html = document.documentElement;
   let followTimer = 0;
+
+  // The page's own language (site/index.html is English, site/bn/index.html Bangla).
+  const T =
+    html.lang === 'bn'
+      ? {
+          shareText:
+            'AI প্রম্পট সংরক্ষণ করুন আর // টাইপ করে বসান। কম্পিউটারের Chrome-এ ইনস্টল করুন।',
+          copied: 'লিংক কপি হয়েছে',
+          copiedSay: 'লিংক কপি হয়েছে। কম্পিউটারে খুলুন।',
+          copyThis: (url) => `এই লিংকটি কপি করুন: ${url}`,
+          switchTo: (theme) => (theme === 'dark' ? 'গাঢ় থিমে যান' : 'হালকা থিমে যান'),
+        }
+      : {
+          shareText:
+            'Save your AI prompts and type // to insert them. Install it in Chrome on a computer.',
+          copied: 'Link copied',
+          copiedSay: 'Link copied. Open it on your computer.',
+          copyThis: (url) => `Copy this link: ${url}`,
+          switchTo: (theme) => `Switch to ${theme} theme`,
+        };
   const stopFollowing = () => {
     window.clearTimeout(followTimer);
     html.classList.remove('is-following-link');
@@ -35,7 +55,7 @@
   const menuBtn = document.querySelector('.menu-btn');
   const links = document.getElementById('nav-links');
   if (nav && menuBtn && links) {
-    const narrow = window.matchMedia('(max-width: 760px)');
+    const narrow = window.matchMedia('(max-width: 1060px)');
     const close = () => {
       links.classList.remove('is-open');
       menuBtn.setAttribute('aria-expanded', 'false');
@@ -163,7 +183,7 @@
         try {
           await navigator.share({
             title: 'Prompt Vault',
-            text: 'Save your AI prompts and type // to insert them. Install it in Chrome on a computer.',
+            text: T.shareText,
             url,
           });
           return;
@@ -173,11 +193,11 @@
       }
       try {
         await navigator.clipboard.writeText(url);
-        label.textContent = 'Link copied';
-        say('Link copied. Open it on your computer.');
+        label.textContent = T.copied;
+        say(T.copiedSay);
       } catch {
         label.textContent = url.replace(/^https:\/\//, '');
-        say(`Copy this link: ${url}`);
+        say(T.copyThis(url));
       }
       window.clearTimeout(resetTimer);
       resetTimer = window.setTimeout(() => (label.textContent = idle), 4000);
@@ -196,7 +216,7 @@
   };
   const showTheme = () => {
     if (themeBtn) {
-      const label = `Switch to ${html.dataset.theme === 'dark' ? 'light' : 'dark'} theme`;
+      const label = T.switchTo(html.dataset.theme === 'dark' ? 'light' : 'dark');
       themeBtn.title = label;
       themeBtn.querySelector('.theme-label').textContent = label;
     }

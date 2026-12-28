@@ -7,25 +7,102 @@
 (() => {
   'use strict';
 
-  const PROMPTS = [
-    {
-      title: 'Polite email reply',
-      shortcut: 'reply',
-      body: 'Write a {{tone:friendly|formal|warm}} email reply to {{name}}.\nThank them for their message, answer each of their questions, and keep it under 120 words.',
-      order: ['name', 'tone'],
-      hints: { name: 'e.g. Rahim' },
+  // ---- Language: the page's own. site/index.html is English, site/bn/index.html is Bangla. ----
+  // The guided playback types `query` into the box and `value` into the `field` of the first
+  // prompt, then moves to its `next` field.
+  const toBn = (n) => String(n).replace(/\d/g, (d) => '০১২৩৪৫৬৭৮৯'[d]);
+  const TEXT = {
+    en: {
+      prompts: [
+        {
+          title: 'Polite email reply',
+          shortcut: 'reply',
+          body: 'Write a {{tone:friendly|formal|warm}} email reply to {{name}}.\nThank them for their message, answer each of their questions, and keep it under 120 words.',
+          order: ['name', 'tone'],
+          hints: { name: 'e.g. Rahim' },
+        },
+        {
+          title: 'Summarize this',
+          shortcut: 'sum',
+          body: 'Summarize the text below in {{length:three bullet points|one short paragraph|one sentence}}. Keep names and numbers exact.\n\n',
+        },
+        {
+          title: 'Daily stand-up',
+          shortcut: 'standup',
+          body: 'Yesterday: {{yesterday}}\nToday: {{today}}\nBlockers: {{blockers=None}}',
+        },
+      ],
+      play: { query: 'rep', field: 'name', value: 'Rahim', next: 'tone' },
+      count: (n) => (n === 1 ? '1 prompt' : `${n} prompts`),
+      opened: (count) => `${count}. Use the arrow keys, then Enter.`,
+      filtered: (count) => `${count}.`,
+      none: 'No matching prompts.',
+      inserted: (title) => `Prompt inserted: ${title}.`,
+      yourTurnSay: 'Your turn. Type two slashes to find a prompt.',
+      done: ', done',
+      playing: 'Playing demo',
+      paused: 'Paused',
+      yourTurn: 'Your turn',
+      pause: 'Pause',
+      resume: 'Resume',
+      replay: 'Replay',
+      playDemo: 'Play demo',
+      navigate: 'Navigate',
+      customize: 'Customize',
+      insert: 'Insert',
+      close: 'Close',
+      preview: 'Preview',
+      cancel: 'Cancel',
+      insertPrompt: 'Insert prompt',
+      required: (name, label) => `Enter ${name === 'name' ? 'a name' : label}.`,
     },
-    {
-      title: 'Summarize this',
-      shortcut: 'sum',
-      body: 'Summarize the text below in {{length:three bullet points|one short paragraph|one sentence}}. Keep names and numbers exact.\n\n',
+    bn: {
+      // The first and third are the extension's Bangla starter prompts' titles and shortcuts.
+      prompts: [
+        {
+          title: 'ভদ্র ইমেইল উত্তর',
+          shortcut: 'uttor',
+          body: 'একটি {{ধরন:বন্ধুত্বপূর্ণ|আনুষ্ঠানিক|আন্তরিক}} ইমেইল উত্তর লেখো, প্রাপক {{নাম}}।\nবার্তার জন্য ধন্যবাদ দাও, প্রতিটি প্রশ্নের উত্তর দাও, আর ১২০ শব্দের মধ্যে রাখো।',
+          order: ['নাম', 'ধরন'],
+          hints: { নাম: 'যেমন রহিম' },
+        },
+        {
+          title: 'লেখাটির সারসংক্ষেপ',
+          shortcut: 'sar',
+          body: 'নিচের লেখাটি {{দৈর্ঘ্য:৩টি পয়েন্টে|এক অনুচ্ছেদে|এক বাক্যে}} সংক্ষেপ করো। নাম ও সংখ্যা হুবহু রাখো।\n\n',
+        },
+        {
+          title: 'দৈনিক আপডেট',
+          shortcut: 'update',
+          body: 'গতকাল: {{গতকাল}}\nআজ: {{আজ}}\nবাধা: {{বাধা=নেই}}',
+        },
+      ],
+      play: { query: 'utt', field: 'নাম', value: 'রহিম', next: 'ধরন' },
+      count: (n) => `${toBn(n)}টি প্রম্পট`,
+      opened: (count) => `${count}। অ্যারো কী দিয়ে বেছে নিয়ে Enter চাপুন।`,
+      filtered: (count) => `${count}।`,
+      none: 'কোনো প্রম্পট মেলেনি।',
+      inserted: (title) => `প্রম্পট বসানো হয়েছে: ${title}।`,
+      yourTurnSay: 'এবার আপনার পালা। প্রম্পট খুঁজতে দুটি স্ল্যাশ (//) টাইপ করুন।',
+      done: ', সম্পন্ন',
+      playing: 'ডেমো চলছে',
+      paused: 'থামানো আছে',
+      yourTurn: 'এবার আপনার পালা',
+      pause: 'থামান',
+      resume: 'আবার চালান',
+      replay: 'আবার দেখুন',
+      playDemo: 'ডেমো চালান',
+      navigate: 'চলাচল',
+      customize: 'পূরণ করুন',
+      insert: 'বসান',
+      close: 'বন্ধ',
+      preview: 'প্রিভিউ',
+      cancel: 'বাতিল',
+      insertPrompt: 'প্রম্পট বসান',
+      required: (_name, label) => `${label} লিখুন।`,
     },
-    {
-      title: 'Daily stand-up',
-      shortcut: 'standup',
-      body: 'Yesterday: {{yesterday}}\nToday: {{today}}\nBlockers: {{blockers=None}}',
-    },
-  ];
+  }[document.documentElement.lang === 'bn' ? 'bn' : 'en'];
+  const PROMPTS = TEXT.prompts;
 
   const $ = (id) => document.getElementById(id);
   const root = $('demo');
@@ -85,7 +162,7 @@
     sayTimer = window.setTimeout(() => (el.status.textContent = text), delay);
   }
 
-  const promptCount = (n) => (n === 1 ? '1 prompt' : `${n} prompts`);
+  const promptCount = TEXT.count;
 
   function node(tag, cls, text) {
     const n = document.createElement(tag);
@@ -147,7 +224,7 @@
       const i = STEPS.indexOf(li.dataset.step);
       const done = i < at;
       li.classList.toggle('is-done', done);
-      li.querySelector('.step-state').textContent = done ? ', done' : '';
+      li.querySelector('.step-state').textContent = done ? TEXT.done : '';
       if (i === at) li.setAttribute('aria-current', 'step');
       else li.removeAttribute('aria-current');
     }
@@ -158,20 +235,20 @@
     const guided = S.mode === 'guided';
     el.state.textContent =
       guided && S.playback === 'playing'
-        ? 'Playing demo'
+        ? TEXT.playing
         : guided && S.playback === 'paused'
-          ? 'Paused'
-          : 'Your turn';
+          ? TEXT.paused
+          : TEXT.yourTurn;
     root.classList.toggle('is-playing', guided && S.playback === 'playing');
     root.classList.toggle('is-paused', guided && S.playback === 'paused');
     el.play.textContent =
       guided && S.playback === 'playing'
-        ? 'Pause'
+        ? TEXT.pause
         : guided && S.playback === 'paused'
-          ? 'Resume'
+          ? TEXT.resume
           : S.started
-            ? 'Replay'
-            : 'Play demo';
+            ? TEXT.replay
+            : TEXT.playDemo;
     el.play.hidden = false;
     el.tryIt.hidden = !(guided && S.playback === 'done');
     render();
@@ -307,11 +384,11 @@
     const hasFields = matches[active] && fieldsOf(matches[active].p).length > 0;
     const groups = matches.length
       ? [
-          group(['↑', '↓'], 'Navigate'),
-          group(['Enter'], hasFields ? 'Customize' : 'Insert'),
-          group(['Esc'], 'Close'),
+          group(['↑', '↓'], TEXT.navigate),
+          group(['Enter'], hasFields ? TEXT.customize : TEXT.insert),
+          group(['Esc'], TEXT.close),
         ]
-      : [group(['Esc'], 'Close')];
+      : [group(['Esc'], TEXT.close)];
     el.keys.replaceChildren();
     groups.forEach((g, i) => el.keys.append(...(i ? [' · ', g] : [g])));
   }
@@ -361,11 +438,10 @@
     renderList();
     setPhase('searching');
     const n = matches.length;
-    if (!wasOpen && S.mode === 'manual')
-      announce(`${promptCount(n)}. Use the arrow keys, then Enter.`);
+    if (!wasOpen && S.mode === 'manual') announce(TEXT.opened(promptCount(n)));
     // Filtering: say the new count once typing pauses, only when it changed.
     else if (wasOpen && n !== shownCount && (n === 0 || S.mode === 'manual'))
-      announce(n === 0 ? 'No matching prompts.' : `${promptCount(n)}.`, 300);
+      announce(n === 0 ? TEXT.none : TEXT.filtered(promptCount(n)), 300);
     if (wasOpen || S.mode === 'manual') shownCount = n;
   }
 
@@ -444,12 +520,12 @@
     });
     const preview = node('div', 'preview');
     const previewText = node('p', 'preview-text');
-    preview.append(node('p', 'preview-label', 'Preview'), previewText);
+    preview.append(node('p', 'preview-label', TEXT.preview), previewText);
     const actions = node('div', 'fill-actions');
-    const cancel = node('button', 'fill-cancel', 'Cancel');
+    const cancel = node('button', 'fill-cancel', TEXT.cancel);
     cancel.type = 'button';
     cancel.addEventListener('click', () => backToResults());
-    const ok = node('button', 'fill-insert', 'Insert prompt');
+    const ok = node('button', 'fill-insert', TEXT.insertPrompt);
     ok.type = 'submit';
     actions.append(cancel, ok);
     form.append(head, grid, preview, actions);
@@ -502,10 +578,8 @@
     e.preventDefault();
     if (!current) return;
     const missing = [...form.querySelectorAll('input[required]')].filter((c) => !c.value.trim());
-    for (const c of form.querySelectorAll('input[required]')) {
-      const what = c.name === 'name' ? 'a name' : label(c.name);
-      setError(c, missing.includes(c) ? `Enter ${what}.` : '');
-    }
+    for (const c of form.querySelectorAll('input[required]'))
+      setError(c, missing.includes(c) ? TEXT.required(c.name, label(c.name)) : '');
     if (missing.length) {
       missing[0].focus();
       return;
@@ -559,7 +633,7 @@
     el.note.hidden = false;
     setPhase('inserted');
     revealInsert();
-    announce(`Prompt inserted: ${prompt.title}.`);
+    announce(TEXT.inserted(prompt.title));
   }
 
   // ---- Initial state -----------------------------------------------------------------------
@@ -626,18 +700,19 @@
     };
     at(0, () => resetBox(''));
     typeIn('//', R ? 700 : 450, 110, typeBox);
-    typeIn('rep', R ? 1200 : 600, 130, typeBox);
+    typeIn(TEXT.play.query, R ? 1200 : 600, 130, typeBox);
     if (!R) at(650, () => cue('#demo-list [aria-selected="true"]', 'is-pressed', true));
     at(R ? 1300 : 180, () => {
       clearCues();
       choose(matches[active].p);
     });
-    if (!R) at(450, () => cue('#demo-form [name="name"]', 'is-typing', true));
-    typeIn('Rahim', R ? 1100 : 120, 100, (t) => typeField('name', t));
+    const { field, value, next } = TEXT.play;
+    if (!R) at(450, () => cue(`#demo-form [name="${field}"]`, 'is-typing', true));
+    typeIn(value, R ? 1100 : 120, 100, (t) => typeField(field, t));
     if (!R)
       at(300, () => {
-        cue('#demo-form [name="name"]', 'is-typing', false);
-        cue('#demo-form [name="tone"]', 'is-typing', true);
+        cue(`#demo-form [name="${field}"]`, 'is-typing', false);
+        cue(`#demo-form [name="${next}"]`, 'is-typing', true);
       });
     if (!R) at(500, () => (clearCues(), cue('#demo-form .fill-insert', 'is-pressed', true)));
     at(R ? 1300 : 180, () => {
@@ -749,7 +824,7 @@
     input.focus({ preventScroll: scroll });
     const end = input.value.length;
     input.setSelectionRange(end, end);
-    announce('Your turn. Type two slashes to find a prompt.');
+    announce(TEXT.yourTurnSay);
   }
 
   el.tryIt.addEventListener('click', () => tryIt({ scroll: false }));

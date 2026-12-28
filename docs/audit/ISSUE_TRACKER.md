@@ -107,8 +107,8 @@ messaging and some polish. Changes in `site/`, plus the manifest's `homepage_url
   account?" question is gone; the privacy section still says it.
 - Two new feature panels: the 68 templates (43 English, 25 Bangla, counted from
   `src/shared/templates.ts`) and the secret warning, using the extension's own warning text.
-- The nav link to the Bangla section reads "Bangla support". A separate `/bn/` page is not
-  built.
+- The nav link to the Bangla section reads "Bangla support". A separate `/bn/` page was not
+  part of this pass; it followed the same day (below).
 - Phones and tablets (touch only) see "On a phone? Prompt Vault installs in Chrome on a
   computer" and a button that opens the share sheet, or copies the site address.
 - In-page links stopped 11 px early and showed a strip of the hero under the nav. The offset now
@@ -135,6 +135,43 @@ Checks: `npm run test:site` (new checks for each item above), and axe (WCAG A/AA
 site in light and dark, desktop and touch phone, at load and with the form error and FAQ answers
 open: no violations. Automated axe only, not a full WCAG audit. Not checked: real phones,
 Firefox, Safari, real screen readers.
+
+### Landing site follow-up (2026-12-28)
+
+The items the review pass left open:
+
+- **Bangla page.** `site/bn/index.html` is the whole page in Bangla, with its own title,
+  description, canonical address, `og:image` (`img/og-bn.png`) and `og:locale`. Both pages carry
+  `hreflang` links for en, bn and x-default, `sitemap.xml` lists both, and each nav has a link to
+  the other language (marked with `lang` and `hreflang`). The demo plays the Bangla starter
+  prompt (`//uttor`) and speaks Bangla: counts in Bangla digits, "কোনো প্রম্পট মেলেনি।",
+  "নাম লিখুন।", "প্রম্পট বসানো হয়েছে". `js/demo.js` and `js/page.js` pick their text by the
+  page's `lang`; there is one copy of each script. Wording follows the extension's Bangla
+  strings and the Bangla store description. AI-written, not reviewed by a native speaker
+  (HV-18).
+- **Bangla headings.** The Bangla heading rule now covers `h1` and the closing `h2` too (natural
+  width and letter spacing, taller lines), in the same single rule.
+- **Nav squeeze (found while testing the Bangla page, also present before on the English
+  page).** Between 761 and about 900 px the links did not fit: "Prompt Vault" and "Bangla
+  support" wrapped onto two lines. With the language link and the longer Bangla labels it got
+  worse, and at 375 to 415 px the Bangla install button pushed the menu button onto a second
+  row. The links now fold into the menu below 1061 px (the narrowest width where the Bangla nav
+  fits on one row, about 1010 px, plus margin), in one media query; `js/page.js` uses the same
+  width. On phones the Bangla nav button shows "যোগ করুন" and keeps "Chrome-এ যোগ করুন" as its
+  accessible name.
+- **Social images rebuilt.** `release/social/v8/` renders both images from HTML instead of
+  painting over the old one: `img/og.png` (English, no version chip) and the new `img/og-bn.png`
+  (Bangla, with a real capture of the extension's Bangla form from `dist/`). The patched image
+  is in `release/superseded/site-og-2026-12-28-patched/`. How they look in real social previews
+  can only be checked after deploy (HV-17).
+- **`homepage_url`.** Unchanged: it is in the manifest and reaches users with the next store
+  release; the store listing's own Homepage URL field is set in the developer dashboard (HV-17).
+
+Checks: `npm run test:site` section 12 (Bangla page head and links, assets and fonts, guided
+and manual demo in Bangla, no untranslated English, nav at 12 widths on both pages, reloads,
+theme label and share link) and a headless Firefox 161 run over WebDriver BiDi with a temporary
+profile (both pages at 5 widths, demo by keyboard, CSP, console). Not checked: real phones,
+Safari, real screen readers, live social previews (HV-14 to HV-17).
 
 ## Security audit (2026-12-17)
 

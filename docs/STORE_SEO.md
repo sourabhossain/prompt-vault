@@ -101,6 +101,11 @@ with Google's official "Available in the Chrome Web Store" badge below it.
   itself: no third-party requests, no cookies, no analytics.
 - Search basics: title, description, canonical URL, Open Graph image (`img/og.png`), a
   `SoftwareApplication` JSON-LD block with no ratings, `robots.txt` and `sitemap.xml`.
+- A Bangla copy of the page at `/bn/` (`site/bn/index.html`) with its own title, description,
+  canonical URL and Open Graph image (`img/og-bn.png`). Both pages have `hreflang` links (en, bn,
+  x-default) and a nav link to the other language, and `sitemap.xml` lists both. The scripts pick
+  their text by the page's `lang`. Keep the two pages in step when either changes. Its Bangla is
+  pending native review (HV-18).
 - Product previews are built in HTML from the extension's own UI strings and the sample prompts
   used for the store captures. The first version of the site is kept in
   `release/superseded/site-v1/`.

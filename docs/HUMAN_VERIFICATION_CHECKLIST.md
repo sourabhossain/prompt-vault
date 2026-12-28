@@ -47,6 +47,11 @@ counts as a failure, what to save as evidence, and how serious a failure is.
 | HV-11 Native Bangla review         | ☐ Pass ☐ Fail                 |                 |               |
 | HV-12 On-device AI                 | ☐ Pass ☐ Fail ☐ Not available |                 |               |
 | HV-13 Final packaged extension     | ☐ Pass ☐ Fail                 |                 |               |
+| HV-14 Site on a real phone         | ☐ Pass ☐ Fail                 |                 |               |
+| HV-15 Site in Safari and Firefox   | ☐ Pass ☐ Fail                 |                 |               |
+| HV-16 Site with a screen reader    | ☐ Pass ☐ Fail                 |                 |               |
+| HV-17 Site after deploy            | ☐ Pass ☐ Fail                 |                 |               |
+| HV-18 Native review of bn/ page    | ☐ Pass ☐ Fail                 |                 |               |
 
 ---
 
@@ -302,3 +307,93 @@ not name any site in 1.3.0; do not add a site's name unless its check passes.
 - **Evidence:** terminal output of step 1; screenshot of the extension details page.
 - **Severity if failed:** hash mismatch or extra permission P0 (do not upload); a failing section
   per its own severity.
+
+## Landing site checks (HV-14 to HV-18)
+
+These cover the landing site in `site/` (English at `/`, Bangla at `/bn/`), which is published
+to GitHub Pages and is not part of the extension package. Automated checks run it in headless
+Chrome (`npm run test:site`) and once in headless Firefox; nothing has been run on a real phone,
+in Safari or with a screen reader. Run HV-14 to HV-16 on the deployed site, or on a local copy
+served with any static server.
+
+## HV-14 Site on a real phone
+
+- **Environment:** one Android phone with Chrome and one iPhone with Safari, each in portrait.
+- **Steps:**
+  1. Open `/` and `/bn/`. The page never scrolls sideways; the nav shows the logo, the install
+     button and the menu button on one row (on `/bn/` the button reads "যোগ করুন").
+  2. Open the menu: every link, the language link (বাংলা or English) and the theme row are
+     reachable; a link closes the menu and lands on its section just under the nav.
+  3. Tap **Try it yourself** (নিজে চালিয়ে দেখুন), type `//` with the on-screen keyboard, pick a
+     prompt, fill the name (on `/bn/` with a Bangla keyboard such as Gboard Bangla or Ridmik) and
+     insert it.
+  4. The note under the buttons says the extension installs in Chrome on a computer; **Send
+     yourself the link** opens the share sheet (or copies the link) with the page's own address.
+- **Expected:** as written; Bangla conjuncts look right; no text is cut off.
+- **Failure signs:** sideways scroll, a second nav row, the keyboard covering the demo with no
+  way to reach it, a share link to the wrong page.
+- **Evidence:** screenshots of each page's top, the open menu and the inserted demo prompt.
+- **Severity if failed:** sideways scroll or an unreachable link P2; cosmetic P3.
+
+## HV-15 Site in Safari and Firefox
+
+- **Environment:** Safari on macOS (current), Firefox on Windows or Linux (current).
+- **Steps:** repeat HV-14 steps 1 to 3 at a full-width window and at about 800 px wide, with the
+  keyboard only (Tab, the arrow keys, Enter, Escape). Switch the theme in the footer.
+- **Expected:** the Anek Bangla fonts load (the headline is not in a system font), the demo
+  works by keyboard, the theme changes and is kept after a reload.
+- **Failure signs:** a system font in the headline, overlapping text, a key that does nothing.
+- **Evidence:** screenshots; the browser version.
+- **Severity if failed:** the demo not working P2; cosmetic P3.
+
+## HV-16 Site with a screen reader
+
+- **Environment:** at least one of NVDA with Firefox or Chrome (Windows), VoiceOver with Safari
+  (macOS or iPhone), TalkBack with Chrome (Android), or Orca with Firefox (Linux).
+- **Steps:**
+  1. The first Tab reaches **Skip to content** (মূল অংশে যান) and it works.
+  2. Move through the nav: each link is read; the language link is read in its own language.
+  3. In the demo, type `//`: the number of prompts is read once (on `/bn/` in Bangla, for
+     example "৩টি প্রম্পট"). Narrow it, then type something with no match: "No matching
+     prompts" (কোনো প্রম্পট মেলেনি) is read.
+  4. Press Enter twice with the name empty: the error "Enter a name." (নাম লিখুন।) is read. Fill
+     it and insert: "Prompt inserted" (প্রম্পট বসানো হয়েছে) is read.
+  5. Open each FAQ question; switch the preview language in the Bangla section.
+- **Expected:** every control has a spoken name; Bangla is read with a Bangla voice where one is
+  installed; each status is read once.
+- **Failure signs:** silence after typing, messages read twice, Bangla read letter by letter by
+  an English voice where a Bangla voice is installed.
+- **Evidence:** the screen reader's speech log or a recording.
+- **Severity if failed:** an unnamed control or a silent demo P2; double reading P3.
+
+## HV-17 Site after deploy
+
+- **Environment:** the live site after the owner merges `site/` changes to `main` and the
+  **Site** workflow finishes.
+- **Steps:**
+  1. `https://sourabhossain.github.io/prompt-vault/` and `.../bn/` both load; the language
+     links go between them.
+  2. Paste each address into a social preview checker (for example the Facebook Sharing
+     Debugger or the LinkedIn Post Inspector) and into a private chat to yourself: the English
+     page shows `img/og.png`, the Bangla page `img/og-bn.png`, each with its own title and
+     description.
+  3. Chrome Web Store developer dashboard, Store listing: the **Homepage URL** field is
+     `https://sourabhossain.github.io/prompt-vault/`.
+  4. `https://sourabhossain.github.io/prompt-vault/sitemap.xml` lists both pages.
+- **Expected:** as written.
+- **Failure signs:** a 404, a missing or old preview image (checkers cache images; use their
+  refresh or re-scrape button), a different homepage URL in the dashboard.
+- **Evidence:** screenshots of both previews and of the dashboard field.
+- **Severity if failed:** a 404 or wrong homepage URL P2; an old preview image P3.
+
+## HV-18 Native review of the bn/ page
+
+- **Environment:** a native Bangla speaker (as HV-11).
+- **Steps:** read `site/bn/index.html` in a browser from top to bottom, including the demo
+  (let it play, then try it), the FAQ answers, the footer and the browser tab title; look at
+  `release/social/v8/out/og-bn.png`. Compare the wording with the extension's Bangla interface.
+- **Expected:** natural, consistent wording that matches the extension's own terms.
+- **Failure signs:** wrong meaning, unnatural phrasing, a term that differs from the extension.
+- **Evidence:** a list of changes, or "no changes", with the reviewer's name and date.
+- **Severity if failed:** wrong meaning P2; style P3.
+- Until this passes, describe the Bangla page as **Pending Native Review**.

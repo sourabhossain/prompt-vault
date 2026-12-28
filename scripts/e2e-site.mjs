@@ -1330,6 +1330,245 @@ async function main() {
           /Link copied/.test(shared.said))),
     JSON.stringify({ deskNote, phone, shared }),
   );
+
+  // --- 12. The Bangla page (bn/) ---------------------------------------------------------------
+  const BN = `${HTTP}bn/`;
+  const SITE = 'https://sourabhossain.github.io/prompt-vault/';
+  const headOf = `JSON.stringify({
+    lang: document.documentElement.lang,
+    canonical: document.querySelector('link[rel="canonical"]')?.href,
+    alt: Object.fromEntries([...document.querySelectorAll('link[rel="alternate"][hreflang]')].map((l) => [l.hreflang, l.href])),
+    ogImage: document.querySelector('meta[property="og:image"]')?.content,
+    ogUrl: document.querySelector('meta[property="og:url"]')?.content,
+    langLink: (() => { const a = document.querySelector('.nav-links a.lang-link'); return a && { href: a.href, hreflang: a.hreflang, lang: a.lang, text: a.textContent.trim() }; })() })`;
+  await freshTab();
+  await navigate(HTTP, 800);
+  const enHead = JSON.parse(await evaluate(headOf));
+  await navigate(BN, 1500);
+  const bnHead = JSON.parse(await evaluate(headOf));
+  const alts = { en: SITE, bn: `${SITE}bn/`, 'x-default': SITE };
+  check(
+    'bn/: lang="bn", its own canonical and og:url, the Bangla social image, and hreflang en, bn and x-default on both pages pointing at each other',
+    bnHead.lang === 'bn' &&
+      bnHead.canonical === `${SITE}bn/` &&
+      bnHead.ogUrl === `${SITE}bn/` &&
+      bnHead.ogImage === `${SITE}img/og-bn.png` &&
+      enHead.ogImage === `${SITE}img/og.png` &&
+      JSON.stringify(bnHead.alt) === JSON.stringify(alts) &&
+      JSON.stringify(enHead.alt) === JSON.stringify(alts),
+    JSON.stringify({ en: enHead.alt, bn: bnHead }),
+  );
+  check(
+    'each page links to the other language in the nav, marked with its language',
+    enHead.langLink?.href === BN &&
+      enHead.langLink.hreflang === 'bn' &&
+      enHead.langLink.lang === 'bn' &&
+      bnHead.langLink?.href === HTTP &&
+      bnHead.langLink.hreflang === 'en' &&
+      bnHead.langLink.lang === 'en' &&
+      bnHead.langLink.text === 'English',
+    JSON.stringify([enHead.langLink, bnHead.langLink]),
+  );
+
+  // Everything the Bangla page asks for exists (it lives one folder down) and the fonts load.
+  const files = JSON.parse(
+    await evaluate(`JSON.stringify([...new Set([
+      ...[...document.querySelectorAll('link[href], script[src], img[src]')].map((e) => e.href || e.src),
+      document.querySelector('meta[property="og:image"]').content.replace('${SITE}', '${HTTP}'),
+    ])].filter((u) => u.startsWith('${HTTP}')))`),
+  );
+  const missing = [];
+  for (const u of files) if ((await fetch(u)).status !== 200) missing.push(u);
+  const bnFonts = JSON.parse(
+    await evaluate(
+      `document.fonts.ready.then(() => JSON.stringify({ bengali: document.fonts.check('700 40px "PV Anek Bengali"', 'আপনার'), latin: document.fonts.check('700 40px "PV Anek"', 'Prompt'), sheet: document.styleSheets[0].cssRules.length > 100, h1: getComputedStyle(document.getElementById('hero-title')).letterSpacing }))`,
+    ),
+  );
+  check(
+    'bn/: every stylesheet, script, image and the social image it names load, the Bangla and Latin fonts load, and the headline keeps natural letter spacing',
+    files.length >= 8 &&
+      missing.length === 0 &&
+      bnFonts.bengali &&
+      bnFonts.latin &&
+      bnFonts.sheet &&
+      bnFonts.h1 === 'normal',
+    JSON.stringify({ files: files.length, missing, bnFonts }),
+  );
+
+  // The guided demo plays the Bangla prompt, and nothing on the page is left in English.
+  await freshTab();
+  await navigate(BN, 9500);
+  const bnPlayed = await evaluate(`document.getElementById('demo-input').value`);
+  const latin = JSON.parse(
+    await evaluate(
+      `JSON.stringify([...new Set((document.body.innerText.match(/[A-Za-z]+(?:['-][A-Za-z]+)*/g) || []))])`,
+    ),
+  );
+  const allowed = new Set([
+    'Prompt',
+    'Vault',
+    'Chrome',
+    'GitHub',
+    'English',
+    'AI',
+    'API',
+    'key',
+    'CSV',
+    'Markdown',
+    'MIT',
+    'Google',
+    'Code',
+    'review',
+    'password',
+    'Enter',
+    'Esc',
+    'uttor',
+    'sar',
+    'update',
+  ]);
+  const english = latin.filter((w) => !allowed.has(w));
+  check(
+    'bn/: the guided demo fills the Bangla prompt, and the page shows no English words beyond names, keys and shortcuts',
+    bnPlayed ===
+      'একটি বন্ধুত্বপূর্ণ ইমেইল উত্তর লেখো, প্রাপক রহিম।\nবার্তার জন্য ধন্যবাদ দাও, প্রতিটি প্রশ্নের উত্তর দাও, আর ১২০ শব্দের মধ্যে রাখো।' &&
+      english.length === 0,
+    JSON.stringify({ bnPlayed: bnPlayed.slice(0, 40), english }),
+  );
+
+  // The visitor's own turn, in Bangla: counts, no match, the required field and the insert.
+  await freshTab();
+  await navigate(BN, 800);
+  await evaluate(`document.querySelector('[data-try-demo]').click(), true`);
+  await sleep(700);
+  await b.typeText(sid, '//');
+  await sleep(500);
+  const bnSaid1 = await evaluate(`document.getElementById('demo-status').textContent`);
+  await b.typeText(sid, 'utt');
+  await sleep(800);
+  const bnSaid2 = await evaluate(`document.getElementById('demo-status').textContent`);
+  await b.typeText(sid, 'zz');
+  await sleep(800);
+  const bnSaid3 = await evaluate(`document.getElementById('demo-status').textContent`);
+  const bnEmpty = await evaluate(
+    `document.getElementById('demo-empty').textContent.replace(/\\s+/g, ' ').trim()`,
+  );
+  for (let i = 0; i < 2; i++) await b.key(sid, 'Backspace', 'Backspace', 8);
+  await sleep(400);
+  await enter(); // পূরণ করুন
+  await sleep(400);
+  await enter(); // বসান with an empty নাম: the error shows
+  await sleep(300);
+  const bnErr = await evaluate(
+    `document.querySelector('.field-error:not([hidden])')?.textContent ?? ''`,
+  );
+  await b.typeText(sid, 'রহিম');
+  await enter();
+  await sleep(500);
+  const bnEnd = JSON.parse(
+    await evaluate(
+      `JSON.stringify({ v: document.getElementById('demo-input').value, said: document.getElementById('demo-status').textContent, note: document.querySelector('#demo-inserted .note-main').textContent.trim() })`,
+    ),
+  );
+  check(
+    'bn/: the demo announces counts in Bangla digits, says when nothing matches, asks for the name in Bangla and inserts the filled Bangla prompt',
+    /^৩টি প্রম্পট।/.test(bnSaid1) &&
+      bnSaid2 === '১টি প্রম্পট।' &&
+      bnSaid3 === 'কোনো প্রম্পট মেলেনি।' &&
+      /“uttor”, “sar” বা “update”/.test(bnEmpty) &&
+      bnErr === 'নাম লিখুন।' &&
+      bnEnd.v.startsWith('একটি বন্ধুত্বপূর্ণ ইমেইল উত্তর লেখো, প্রাপক রহিম।') &&
+      bnEnd.said === 'প্রম্পট বসানো হয়েছে: ভদ্র ইমেইল উত্তর।' &&
+      bnEnd.note === 'প্রম্পট বসানো হয়েছে',
+    JSON.stringify({
+      bnSaid1,
+      bnSaid2,
+      bnSaid3,
+      bnEmpty,
+      bnErr,
+      bnEnd: { ...bnEnd, v: bnEnd.v.slice(0, 40) },
+    }),
+  );
+
+  // The nav keeps one row wherever its links show, and folds them into the menu below that.
+  const navAt = `JSON.stringify((() => {
+    const row = document.querySelector('.nav-row');
+    const shown = [...row.children].filter((e) => getComputedStyle(e).display !== 'none');
+    const tops = new Set(shown.map((e) => Math.round(e.getBoundingClientRect().top)));
+    const tall = shown.some((e) => e.getBoundingClientRect().height > 46);
+    const cta = document.querySelector('.nav-cta');
+    return { links: getComputedStyle(document.getElementById('nav-links')).display !== 'none', oneRow: tops.size === 1 && !tall,
+      wide: document.documentElement.scrollWidth > document.documentElement.clientWidth,
+      cta: cta.getBoundingClientRect().width > 0 && cta.innerText.trim(), name: cta.textContent.replace(/\\s+/g, ' ').trim() };
+  })())`;
+  const navs = [];
+  for (const [url, width] of [
+    [HTTP, 1366],
+    [HTTP, 1061],
+    [HTTP, 1060],
+    [HTTP, 800],
+    [HTTP, 375],
+    [BN, 1366],
+    [BN, 1061],
+    [BN, 1060],
+    [BN, 800],
+    [BN, 481],
+    [BN, 412],
+    [BN, 375],
+  ]) {
+    await freshTab({ width, height: 800 });
+    await navigate(url, 900);
+    navs.push({ page: url === BN ? 'bn' : 'en', width, ...JSON.parse(await evaluate(navAt)) });
+  }
+  check(
+    'both pages: the nav stays on one row at every width (links shown above 1060px, folded below), and the page is never wider than the window',
+    navs.every((n) => n.oneRow && !n.wide && n.links === n.width > 1060),
+    JSON.stringify(navs.filter((n) => !n.oneRow || n.wide || n.links !== n.width > 1060)),
+  );
+  check(
+    'bn/ on phones: the nav button reads "যোগ করুন" and keeps "Chrome-এ যোগ করুন" as its name; wider screens show the full label',
+    navs
+      .filter((n) => n.page === 'bn')
+      .every(
+        (n) =>
+          n.name === 'Chrome-এ যোগ করুন' &&
+          n.cta === (n.width <= 480 ? 'যোগ করুন' : 'Chrome-এ যোগ করুন'),
+      ),
+    JSON.stringify(navs.filter((n) => n.page === 'bn').map((n) => [n.width, n.cta, n.name])),
+  );
+
+  // Reloads on the Bangla page stay at the top, as on the English page.
+  await freshTab();
+  await navigate(BN, 1500);
+  r = await reloads(6);
+  check('6 reloads of bn/ never leave the top', r.ok, r.detail);
+
+  // Theme label and the phone share link speak Bangla and point at the Bangla page.
+  await freshTab({ width: 390, height: 844 });
+  await b.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 }, sid);
+  await b.send('Browser.grantPermissions', {
+    origin: HTTP.replace(/\/$/, ''),
+    permissions: ['clipboardReadWrite', 'clipboardSanitizedWrite'],
+  });
+  await navigate(BN, 1200);
+  const bnTheme = await evaluate(
+    `document.querySelector('#theme-toggle .theme-label').textContent`,
+  );
+  await clickAt('#share-link', { scroll: true });
+  await sleep(400);
+  const bnShared = JSON.parse(
+    await evaluate(
+      `(async () => JSON.stringify({ share: typeof navigator.share, label: document.querySelector('#share-link .share-label').textContent, said: document.getElementById('share-status').textContent, clip: await navigator.clipboard.readText().catch((e) => 'error: ' + e.name) }))()`,
+    ),
+  );
+  check(
+    'bn/: the theme button and the phone share link speak Bangla, and the copied link is the Bangla page',
+    /^(গাঢ়|হালকা) থিমে যান$/.test(bnTheme) &&
+      (bnShared.share === 'function' ||
+        (bnShared.label === 'লিংক কপি হয়েছে' &&
+          bnShared.clip === `${SITE}bn/` &&
+          /লিংক কপি হয়েছে/.test(bnShared.said))),
+    JSON.stringify({ bnTheme, bnShared }),
+  );
 }
 
 try {

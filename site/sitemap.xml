@@ -1,6 +1,15 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
   <url>
     <loc>https://sourabhossain.github.io/prompt-vault/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://sourabhossain.github.io/prompt-vault/" />
+    <xhtml:link rel="alternate" hreflang="bn" href="https://sourabhossain.github.io/prompt-vault/bn/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://sourabhossain.github.io/prompt-vault/" />
+  </url>
+  <url>
+    <loc>https://sourabhossain.github.io/prompt-vault/bn/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://sourabhossain.github.io/prompt-vault/" />
+    <xhtml:link rel="alternate" hreflang="bn" href="https://sourabhossain.github.io/prompt-vault/bn/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://sourabhossain.github.io/prompt-vault/" />
   </url>
 </urlset>

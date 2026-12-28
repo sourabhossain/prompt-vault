@@ -264,9 +264,13 @@ h3 {
   line-height: 1.25;
 }
 
-/* Bangla needs its natural spacing and taller lines for matras and conjuncts. */
+/* Bangla needs its natural spacing and taller lines for matras and conjuncts. The Bengali face has
+   no width axis, so the condensed heading widths do not apply. Covers the Bangla page (bn/), whose
+   h1 and closing h2 would otherwise keep the condensed Latin settings. */
+:lang(bn) h1,
 :lang(bn) h2,
-h2:lang(bn) {
+h2:lang(bn),
+:lang(bn) .final h2 {
   font-family: var(--font);
   font-stretch: 100%;
   letter-spacing: 0;
@@ -2379,26 +2383,10 @@ html:not(.js) .seg {
 
 /* ---- Responsive ---------------------------------------------------------------------------- */
 
-@media (max-width: 960px) {
-  .hero-grid,
-  .bangla-grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .popup-mock {
-    justify-self: start;
-  }
-
-  .bento {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  }
-
-  .faq-grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
-@media (max-width: 760px) {
+/* The nav folds its links into the menu button below the width where the brand, every link and
+   the install button fit on one row in both languages (the Bangla page, bn/, is the widest).
+   js/page.js uses the same width to close the menu when the window widens. */
+@media (max-width: 1060px) {
   .nav-row {
     flex-wrap: wrap;
   }
@@ -2455,6 +2443,36 @@ html:not(.js) .seg {
     clip-path: none;
   }
 
+  /* Folded: brand, install button, then the menu button at the far right. */
+  .menu-btn {
+    order: 3;
+  }
+
+  .nav-links {
+    order: 4;
+  }
+}
+
+@media (max-width: 960px) {
+  .hero-grid,
+  .bangla-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .popup-mock {
+    justify-self: start;
+  }
+
+  .bento {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  .faq-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 760px) {
   .flow,
   .trust-list {
     grid-template-columns: minmax(0, 1fr);
@@ -2474,15 +2492,6 @@ html:not(.js) .seg {
   .panel-lg {
     gap: 1.25rem;
   }
-
-  /* Small screens: brand, install button, then the menu button at the far right. */
-  .menu-btn {
-    order: 3;
-  }
-
-  .nav-links {
-    order: 4;
-  }
 }
 
 @media (max-width: 480px) {
@@ -2498,6 +2507,17 @@ html:not(.js) .seg {
   /* Keeps brand, install button and menu button on one row; the hero button keeps its icon. */
   .nav-cta .btn-icon {
     display: none;
+  }
+
+  /* The Bangla page's install label is longer: on phones the nav button shows "যোগ করুন" and
+     keeps "Chrome-এ যোগ করুন" as its name for screen readers. */
+  .nav-cta .cta-where {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 
   .brand span {
