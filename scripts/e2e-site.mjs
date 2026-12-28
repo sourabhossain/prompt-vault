@@ -1496,9 +1496,13 @@ async function main() {
     const tops = new Set(shown.map((e) => Math.round(e.getBoundingClientRect().top)));
     const tall = shown.some((e) => e.getBoundingClientRect().height > 46);
     const cta = document.querySelector('.nav-cta');
+    // innerText keeps visually hidden (clipped) text, so leave out the part that is clipped to 1px.
+    const where = cta.querySelector('.cta-where');
+    const clipped = !!where && where.getBoundingClientRect().width <= 1 && getComputedStyle(where).clipPath !== 'none';
+    const seen = (clipped ? cta.textContent.replace(where.textContent, '') : cta.textContent).replace(/\\s+/g, ' ').trim();
     return { links: getComputedStyle(document.getElementById('nav-links')).display !== 'none', oneRow: tops.size === 1 && !tall,
       wide: document.documentElement.scrollWidth > document.documentElement.clientWidth,
-      cta: cta.getBoundingClientRect().width > 0 && cta.innerText.trim(), name: cta.textContent.replace(/\\s+/g, ' ').trim() };
+      cta: cta.getBoundingClientRect().width > 0 && seen, name: cta.textContent.replace(/\\s+/g, ' ').trim() };
   })())`;
   const navs = [];
   for (const [url, width] of [
